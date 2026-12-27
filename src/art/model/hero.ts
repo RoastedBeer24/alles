@@ -15,7 +15,7 @@ const hash = (a: number, b: number, c = 0) => {
 const C = {
   skin: hex("#f2c9a4"), skinShade: hex("#d99f7c"), blush: hex("#ee9f8c"), mouth: hex("#c27d68"),
   eye: hex("#241816"), eyeLight: hex("#ffffff"),
-  hair: hex("#7a4a2c"), hairLight: hex("#b0743f"), hairDark: hex("#4f2d1c"),
+  hair: hex("#7a4a2c"), hairLight: hex("#9c6436"), hairDark: hex("#4f2d1c"),
   tunic: hex("#3d6f92"), tunicLight: hex("#5b90b0"), tunicDark: hex("#2a4f6c"), trim: hex("#d9c58c"),
   shirt: hex("#e8dcc0"),
   leather: hex("#6a4427"), leatherLight: hex("#8c5f37"), leatherDark: hex("#45290f"), gold: hex("#e0b84c"),
@@ -59,20 +59,22 @@ const head = (t: Texel): RGBA => {
   return mul(Math.abs(t.z) < 1 && y > 2 && y < 5 ? C.skinShade : C.skin, 0.95);
 };
 
-/** 머리카락: 층마다 위는 밝고 끝은 어둡다. 정수리 앞쪽에 윤기가 한 줄 돌고, 드문드문 밝은 가닥이 섞인다. */
+/** 머리카락: 가르마에서 빗어 내린 가닥의 결. 가닥마다 밝기가 다르고, 정수리 앞쪽에 윤기가 어긋나게 걸리며, 끝은 어둡다. */
 const hair = (t: Texel): RGBA => {
   let c = C.hair;
   if (t.ny > 0) {
-    // 위에서 보이는 면: 맨 위층은 밝고, 그 아래층에는 앞쪽으로 휜 윤기 한 줄, 뒤통수 쪽은 어둡다
-    const arc = -3.4 + (t.x / 4.5) ** 2 * 1.4;
-    if (t.box.name === "hair_tip") c = t.z < 1.5 ? C.hairLight : C.hair;
-    else if (t.box.name === "hair_top" && Math.abs(t.x) < 4 && t.z > arc && t.z < arc + 1) c = C.hairLight;
-    else if (t.z > 3.5) c = C.hairDark;
+    // 위에서 보이는 면: 앞뒤로 흐르는 가닥이 드문드문 밝고, 앞쪽에 윤기가 끊어진 띠로 걸린다. 가르마는 살짝 한쪽으로 치우친다.
+    const strand = Math.floor(t.x + 6);
+    if (hash(strand, 7) > 0.8) c = C.hairLight;
+    if (t.z > -2 && t.z < -1 && hash(strand, 3) > 0.4) c = C.hairLight;
+    if (Math.abs(t.x - 1) < 0.5 && t.z < 0.5) c = C.hairDark;
+    if (t.z > 3.8) c = C.hairDark;
   } else if (t.ny === 0) {
-    const along = t.nx !== 0 ? t.z : t.x;
+    // 옆과 앞뒤: 세로로 내려오는 가닥
+    const along = Math.floor(t.nx !== 0 ? t.z : t.x), s = hash(along, t.nx * 3 + t.nz * 5, 11);
+    c = s > 0.84 ? C.hairLight : s < 0.12 ? C.hairDark : C.hair;
     if (t.y < t.box.from[1] + 1 && t.box.to[1] - t.box.from[1] >= 2) c = C.hairDark;
-    else if (hash(Math.floor(along), Math.floor(t.y / 2), t.nx * 3 + t.nz * 5) > 0.84) c = C.hairLight;
-  }
+  } else c = C.hairDark;
   return mul(c, facing(t));
 };
 
@@ -156,22 +158,30 @@ const boxes: BoxDef[] = [
   { name: "scarf_tail", bone: "scarfTail", from: [-4, N - 8.5, 3.1], to: [-1, N - 1, 4.1], paint: scarfTail },
 
   { name: "head", bone: "head", from: [-5, N, -4.5], to: [5, N + 10, 4.5], paint: head },
-  // 아래층: 머리를 두르는 띠. 네 귀를 한 칸씩 깎는다 (가운데 덩어리 + 양옆 조각).
+  // 아래층: 머리를 두르는 덩어리. 네 귀를 한 칸씩 깎는다 (가운데 덩어리 + 양옆 조각).
   { name: "hair_band", bone: "head", from: [-4.5, N + 7, -5], to: [4.5, N + 10, 5.5], paint: hair },
   { name: "hair_band_r", bone: "head", from: [4.5, N + 7, -4], to: [5.5, N + 10, 4.5], paint: hair },
   { name: "hair_band_l", bone: "head", from: [-5.5, N + 7, -4], to: [-4.5, N + 10, 4.5], paint: hair },
-  // 가운데층과 맨 위층: 한 칸씩 들어가며 정수리가 된다
-  { name: "hair_top", bone: "head", from: [-4.5, N + 10, -4], to: [4.5, N + 11.5, 4.5], paint: hair },
-  { name: "hair_tip", bone: "head", from: [-3, N + 11.5, -2.5], to: [3, N + 12.5, 3], paint: hair },
+  // 정수리: 뒤로 갈수록 높아지는 세 층. 가운데를 벗어나게 쌓아 모자처럼 반듯해 보이지 않게 한다.
+  { name: "hair_top", bone: "head", from: [-4.5, N + 10, -4], to: [4.5, N + 11.2, 4.8], paint: hair },
+  { name: "hair_crown", bone: "head", from: [-3.5, N + 11.2, -2.2], to: [3.8, N + 12.2, 4], paint: hair },
+  { name: "hair_tip", bone: "head", from: [-2, N + 12.2, 0], to: [3, N + 13, 3.2], paint: hair },
+  // 삐친 머리 한 가닥
+  { name: "hair_tuft", bone: "head", from: [0.4, N + 12.6, 0.6], to: [1.6, N + 15, 1.8], rot: [-22, 0, -14], pivot: [1, N + 12.6, 1.2], paint: hair },
   // 뒷머리와 목덜미, 귀를 덮는 옆머리
   { name: "hair_back", bone: "head", from: [-4.5, N + 2, 4.5], to: [4.5, N + 7, 5.5], paint: hair },
   { name: "hair_nape", bone: "head", from: [-3.5, N + 0.5, 4.5], to: [3.5, N + 2, 5.3], paint: hair },
   { name: "hair_side_r", bone: "head", from: [4.5, N + 3, -1.5], to: [5.5, N + 7, 5], paint: hair },
   { name: "hair_side_l", bone: "head", from: [-5.5, N + 3, -1.5], to: [-4.5, N + 7, 5], paint: hair },
-  // 앞머리: 길이가 서로 달라 이마에 들쭉날쭉한 선이 생긴다
-  { name: "bang_r", bone: "head", from: [2.5, N + 6, -5], to: [4.5, N + 7, -4], paint: hair },
-  { name: "bang_m", bone: "head", from: [-0.5, N + 6, -5], to: [1.5, N + 7, -4], paint: hair },
-  { name: "bang_l", bone: "head", from: [-4.5, N + 5, -5], to: [-1.5, N + 7, -4], paint: hair },
+  // 얼굴 옆으로 내려온 머리채: 귀 앞에서 뺨까지
+  { name: "lock_r", bone: "head", from: [4.5, N + 2.2, -4.6], to: [5.6, N + 7, -2.6], paint: hair },
+  { name: "lock_l", bone: "head", from: [-5.6, N + 3, -4.6], to: [-4.5, N + 7, -2.6], paint: hair },
+  // 앞머리: 가르마에서 양쪽으로 갈라지고, 가닥마다 길이가 달라 이마에 들쭉날쭉한 선이 생긴다
+  { name: "bang_r2", bone: "head", from: [3, N + 5.4, -5.2], to: [4.5, N + 7, -4.2], paint: hair },
+  { name: "bang_r1", bone: "head", from: [1.5, N + 6.1, -5.2], to: [3, N + 7, -4.2], paint: hair },
+  { name: "bang_l1", bone: "head", from: [-1.5, N + 6.2, -5.2], to: [0.5, N + 7, -4.2], paint: hair },
+  { name: "bang_l2", bone: "head", from: [-3.2, N + 5.5, -5.2], to: [-1.5, N + 7, -4.2], paint: hair },
+  { name: "bang_l3", bone: "head", from: [-4.5, N + 5, -5.2], to: [-3.2, N + 7, -4.2], paint: hair },
 
   { name: "arm_r", bone: "armR", from: [4.25, HIP, -1.5], to: [7.25, N, 1.5], paint: arm },
   { name: "arm_l", bone: "armL", from: [-7.25, HIP, -1.5], to: [-4.25, N, 1.5], paint: arm },

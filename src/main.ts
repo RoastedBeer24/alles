@@ -34,7 +34,6 @@ function start(): void {
     } else if (code === "Space") session.sendAction({ kind: "jump" });
     else if (code === "KeyP") view.postOn = !view.postOn;
     else if (code === "KeyC") view.showSolids = !view.showSolids;
-    else if (code === "KeyM") view.flatHero = !view.flatHero;
     else if (code === "BracketLeft" || code === "BracketRight") {
       const i = SCALES.indexOf(view.scale) + (code === "BracketLeft" ? -1 : 1);
       view.scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, i))];
@@ -93,8 +92,7 @@ function start(): void {
       act(kind: "jump" | "roll") {
         session.sendAction({ kind });
       },
-      set(o: { post?: boolean; scale?: number; solids?: boolean; flat?: boolean }) {
-        if (o.flat !== undefined) view.flatHero = o.flat;
+      set(o: { post?: boolean; scale?: number; solids?: boolean }) {
         if (o.post !== undefined) view.postOn = o.post;
         if (o.solids !== undefined) view.showSolids = o.solids;
         if (o.scale !== undefined) {

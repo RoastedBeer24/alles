@@ -9,12 +9,12 @@ import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
 import { ActorModel } from "./hero-model";
 import { PropModels } from "./prop-models";
-import { ActorSprite, PropLayer } from "./sprites";
+import { PropLayer } from "./sprites";
 import { buildTerrain, WATER, type Terrain } from "./terrain";
 import { FOV, PITCH } from "./view";
 
 interface Actor {
-  sprite: ActorSprite | ActorModel;
+  sprite: ActorModel;
   prev: EntityState;
   curr: EntityState;
   /** 물속을 걸을 때 다음 물둘레가 퍼질 때까지 남은 시간. */
@@ -36,7 +36,6 @@ export class GameView {
   private post: Post;
   private sun: THREE.DirectionalLight;
   private actors = new Map<number, Actor>();
-  private flat = false;
   private target = new THREE.Vector3();
   private hasTarget = false;
   private time = 0;
@@ -146,24 +145,6 @@ export class GameView {
     this.zoom = Math.max(1, Math.round(h / 360));
   }
 
-  private make(): ActorSprite | ActorModel {
-    return this.flat ? new ActorSprite(this.waterCol, this.foamCol) : new ActorModel(this.waterCol, this.foamCol);
-  }
-
-  /** 캐릭터를 납작한 도트 그림으로 그릴 것인가. 아니면 블록형 3D 모델이다. 둘을 견주어 보려고 둔다. */
-  get flatHero(): boolean {
-    return this.flat;
-  }
-  set flatHero(on: boolean) {
-    if (on === this.flat) return;
-    this.flat = on;
-    for (const a of this.actors.values()) {
-      this.scene.remove(a.sprite.mesh);
-      a.sprite = this.make();
-      this.scene.add(a.sprite.mesh);
-    }
-  }
-
   get size(): { w: number; h: number } {
     return { w: this.canvas.width, h: this.canvas.height };
   }
@@ -177,7 +158,7 @@ export class GameView {
         a.prev = a.curr;
         a.curr = e;
       } else {
-        const sprite = this.make();
+        const sprite = new ActorModel(this.waterCol, this.foamCol);
         this.scene.add(sprite.mesh);
         this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0 });
       }

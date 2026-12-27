@@ -56,8 +56,9 @@ const SHOTS = [
   { name: "props-wagon", at: [27.2, 25.2], frames: 30, crop: [900, 520], set: { post: false } },
   { name: "props-camp", at: [18.3, 30.3], frames: 30, crop: [700, 480], set: { post: false } },
   { name: "props-sign", at: [18.4, 23.6], frames: 30, crop: [640, 420, -300, -80], set: { post: false } },
-  { name: "hero-2d", frames: 30, crop: [420, 320], set: { post: false, flat: true } },
 ];
+
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:";
 
 if (!process.env.SHOT_SKIP_BUILD) execSync("npx vite build", { stdio: "inherit" });
 const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
@@ -72,6 +73,12 @@ try {
     const [w, h] = s.viewport ?? [1920, 1080];
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     const errors = [];
+    // 아티팩트 페이지와 같은 제한을 건다: 제 파일 말고는 fetch가 막히고(data:, blob: 포함) 그림만 data:와 blob:이 된다.
+    // 이 제한에 걸리면 브라우저가 조용히 막으므로, 여기서 같은 조건으로 찍어야 놓치지 않는다.
+    await page.route("**/*", async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, headers: { ...res.headers(), "content-security-policy": CSP } });
+    });
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     for (let i = 0; ; i++) {
