@@ -40,6 +40,23 @@ const SHOTS = [
   { name: "behind-tree", behind: "broadleaf|autumn", frames: 30 },
   { name: "behind-pine", behind: "pine", frames: 30 },
   { name: "wide-720", frames: 30, viewport: [1280, 720] },
+  // 캐릭터를 가까이서: 서기, 걷기(네 방향), 달리기, 점프, 구르기, 물속, 나무 뒤
+  { name: "hero-idle", frames: 30, crop: [420, 320], set: { post: false } },
+  { name: "hero-walk-e", frames: 2, crop: [420, 320], set: { post: false }, input: { mx: 1, mz: 0, run: false }, walk: 17, keep: true },
+  { name: "hero-walk-w", frames: 2, crop: [420, 320], set: { post: false }, input: { mx: -1, mz: 0, run: false }, walk: 23, keep: true },
+  { name: "hero-walk-n", frames: 2, crop: [420, 320], set: { post: false }, input: { mx: 0.3, mz: -1, run: false }, walk: 20, keep: true },
+  { name: "hero-walk-s", frames: 2, crop: [420, 320], set: { post: false }, input: { mx: -0.4, mz: 1, run: false }, walk: 14, keep: true },
+  { name: "hero-run", frames: 2, crop: [420, 320], set: { post: false }, input: { mx: 1, mz: 0.3, run: true }, walk: 14, keep: true },
+  { name: "hero-jump", frames: 6, crop: [420, 320], set: { post: false }, act: "jump", input: { mx: 1, mz: 0, run: false }, walk: 6 },
+  { name: "hero-fall", frames: 13, crop: [420, 320], set: { post: false }, act: "jump", input: { mx: -1, mz: 0.5, run: false }, walk: 6 },
+  { name: "hero-roll", frames: 5, crop: [420, 320], set: { post: false }, act: "roll", input: { mx: 1, mz: 0.2, run: true }, walk: 6 },
+  { name: "hero-wade", at: [44.9, 30.6], frames: 2, crop: [420, 320, 270, 50], set: { post: false }, input: { mx: -0.6, mz: 0.6, run: false }, walk: 14, keep: true },
+  { name: "hero-crate", on: "crate", frames: 20, crop: [420, 320], set: { post: false } },
+  { name: "hero-behind", behind: "broadleaf|autumn", frames: 30, crop: [420, 320], set: { post: false } },
+  { name: "props-wagon", at: [27.2, 25.2], frames: 30, crop: [900, 520], set: { post: false } },
+  { name: "props-camp", at: [18.3, 30.3], frames: 30, crop: [700, 480], set: { post: false } },
+  { name: "props-sign", at: [18.4, 23.6], frames: 30, crop: [640, 420, -300, -80], set: { post: false } },
+  { name: "hero-2d", frames: 30, crop: [420, 320], set: { post: false, flat: true } },
 ];
 
 if (!process.env.SHOT_SKIP_BUILD) execSync("npx vite build", { stdio: "inherit" });
@@ -67,6 +84,7 @@ try {
       }
     }
     await page.waitForFunction(() => window.__game, null, { timeout: 120000 });
+    await page.evaluate(() => window.__game.ready);
     const result = await page.evaluate((s) => {
       const g = window.__game;
       if (s.set) g.set(s.set);
@@ -86,7 +104,8 @@ try {
       if (s.input) {
         g.input(s.input);
         g.step(s.walk ?? 10);
-        g.input(null);
+        // keep: 걷는 채로 찍는다
+        if (!s.keep) g.input(null);
       }
       if (s.cast) g.cast(...s.cast);
       if (s.act) {
@@ -95,7 +114,9 @@ try {
       }
       return g.step(s.frames);
     }, s);
-    await page.screenshot({ path: `${OUT}/${s.name}.png` });
+    // crop: 화면 한가운데(캐릭터 둘레)만 잘라 찍는다. [너비, 높이, 오른쪽으로, 아래로]
+    const clip = s.crop ? { x: (w - s.crop[0]) / 2 + (s.crop[2] ?? 0), y: (h - s.crop[1]) / 2 + 20 + (s.crop[3] ?? 0), width: s.crop[0], height: s.crop[1] } : undefined;
+    await page.screenshot({ path: `${OUT}/${s.name}.png`, clip });
     console.log(`${OUT}/${s.name}.png  그리기 ${result.calls}회, 삼각형 ${result.triangles}, 이펙트 ${result.fx}개`);
     for (const e of errors) console.log("  오류:", e);
     await page.close();

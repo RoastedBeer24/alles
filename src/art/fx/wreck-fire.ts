@@ -19,14 +19,24 @@ export const meta: FxMeta = {
     /** 불이 붙은 폭의 절반(픽셀). */
     reach: 30,
     height: 30,
+    /** 연기의 양과 빛의 세기 (1이 기본). 여러 개를 겹쳐 놓을 때 줄인다. */
+    smoke: 1,
+    glow: 1,
     seed: 5,
   },
 };
+
+/** 크기를 바꾼 불. 그림판도 불의 크기에 맞춰 줄인다. */
+export function sized(reach: number, height: number, smoke = 1, glow = 1): { meta: FxMeta; draw: typeof draw } {
+  return { meta: { ...meta, size: [2 * reach + 116, height + 138], origin: [reach + 48, height + 120], options: { ...meta.options, reach, height, smoke, glow } }, draw };
+}
 
 interface Opts {
   palette: string[];
   reach: number;
   height: number;
+  smoke?: number;
+  glow?: number;
   seed: number;
 }
 
@@ -53,6 +63,8 @@ const TONGUES: [number, number, number, number, number][] = [
 
 export function draw(p: Painter, t: number, o: Opts): void {
   const F = fit(o.palette, 9), H = hotFirst(F), S = o.seed, R = new Rng(S), HC = o.height, RX = o.reach;
+  // 불이 좁으면 연기와 불티도 그만큼 준다
+  const WIDE = RX / 30, SM = WIDE * (o.smoke ?? 1), GL = o.glow ?? 1;
   const N = (rate: number, seed = 0, off = 0) => NL(t, rate, seed, off);
   const fla = (tt: number) => 0.74 + 0.16 * NL(tt, 7.3, S + 1) + 0.1 * NL(tt, 19, S + 2), fl = fla(t);
   const GLOW = mix(mix(H[3], H[4], 0.5), WHITE, 0.25), SMOKE = mix(SMOKE1, H[6], 0.12);
@@ -76,7 +88,7 @@ export function draw(p: Painter, t: number, o: Opts): void {
   };
 
   // 연기: 굵고 어둡게, 바람을 타고 오른쪽 위로 길게 눕는다
-  looped(t, D, 70, S + 300, (r: Rng) => ({ x: r.range(-RX, RX), y: -HC * 0.6 - r.range(0, 8), vx: r.range(6, 16), vy: -r.range(14, 24), life: r.range(2.2, 3), s: r.range(3, 5.2) }), (q: any, age: number) => {
+  looped(t, D, Math.round(70 * SM), S + 300, (r: Rng) => ({ x: r.range(-RX, RX), y: -HC * 0.6 - r.range(0, 8), vx: r.range(6, 16), vy: -r.range(14, 24), life: r.range(2.2, 3), s: r.range(3, 5.2) }), (q: any, age: number) => {
     const [x, y] = drift(q.x, q.y, q.vx, q.vy, age, 14, -22, 1.0, 0.9);
     smokePuff(p, x + NL(t - age, 0.8, S + 60) * (2 + 3 * age), y, 1 - age / q.life, q.s * (1 + age * 0.25), SMOKE, true);
   });
@@ -102,7 +114,7 @@ export function draw(p: Painter, t: number, o: Opts): void {
     return n > 0.35 ? H[1] : n > -0.1 ? H[2] : n > -0.5 ? H[3] : H[4];
   });
   // 타는 나무에서 올라오는 작은 불꽃들
-  looped(t, D, 120, S + 210, (r: Rng) => ({ x: r.range(-RX, RX), y: -r.range(-1, 5), vx: r.range(-3, 7), vy: -r.range(20, 40), life: r.range(0.16, 0.3), s: r.range(1, 1.8), f: r.next() }), (q: any, age: number) => {
+  looped(t, D, Math.round(120 * WIDE), S + 210, (r: Rng) => ({ x: r.range(-RX, RX), y: -r.range(-1, 5), vx: r.range(-3, 7), vy: -r.range(20, 40), life: r.range(0.16, 0.3), s: r.range(1, 1.8), f: r.next() }), (q: any, age: number) => {
     const [x, y] = drift(q.x, q.y, q.vx, q.vy, age, 0, -95, 5, 3.2);
     firePuff(p, x, y, 1 - age / q.life, q.s, q.f, H);
   });
@@ -114,16 +126,16 @@ export function draw(p: Painter, t: number, o: Opts): void {
   for (const [x, y, k, s, f] of puffs) firePuff(p, x, y, k, s, f, H);
 
   // 불티: 열기를 타고 올라 바람에 흩어진다
-  looped(t, D, 54, S + 500, (r: Rng) => ({ x: r.range(-RX, RX), y: -r.range(4, 16), vx: r.range(-6, 24), vy: -r.range(25, 60), life: r.range(1.1, 2.5), s: r.chance(0.15) ? 2 : r.range(1, 1.6), a: r.range(0, 6.3), b: r.range(0, 6.3) }), (q: any, age: number) => {
+  looped(t, D, Math.round(54 * WIDE), S + 500, (r: Rng) => ({ x: r.range(-RX, RX), y: -r.range(4, 16), vx: r.range(-6, 24), vy: -r.range(25, 60), life: r.range(1.1, 2.5), s: r.chance(0.15) ? 2 : r.range(1, 1.6), a: r.range(0, 6.3), b: r.range(0, 6.3) }), (q: any, age: number) => {
     const [x, y] = drift(q.x, q.y, q.vx, q.vy, age, 3, -30, 1.6, 1.6);
     ember(p, x + 7 * (Math.sin(age * 2.3 + q.a) - Math.sin(q.a)), y + 2 * (Math.sin(age * 3 + q.b) - Math.sin(q.b)), 1 - age / q.life, q.s, EMB, age * 40 + q.a);
   });
 
   // 빛: 불 전체를 감싸는 따뜻한 빛과 불길마다의 뜨거운 속
   const br = 0.92 + 0.08 * N(0.67, S + 3);
-  p.glow(0, -8, (RX + 44) * br * (0.9 + 0.1 * fl), GLOW, 0.26 * fl);
+  p.glow(0, -8, (RX + 44) * br * (0.9 + 0.1 * fl), GLOW, 0.26 * fl * GL);
   for (const [fx, y, k] of [[-0.6, -14, 0.8], [-0.1, -19, 1], [0.6, -15, 0.85]]) {
-    p.glow(fx * RX, y, 40 * br, GLOW, 0.26 * k * fl);
-    p.glow(fx * RX, y + 11, 13, H[2], 0.16 * k * fl);
+    p.glow(fx * RX, y, 40 * br, GLOW, 0.26 * k * fl * GL);
+    p.glow(fx * RX, y + 11, 13, H[2], 0.16 * k * fl * GL);
   }
 }

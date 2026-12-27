@@ -7,13 +7,27 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 
 - **지인 전용이다.** 포가튼 렐름 설정을 그대로 쓰므로 공개 배포하거나 공개 게임 플랫폼에 올리지 않는다.
 - 맵, 소품, 텍스처, 이펙트는 코드로 그린다 (`src/art/`). 그림 파일을 손으로 넣지 않는다.
-- 캐릭터는 단순한 도트(2등신, 검은 외곽선, 정면 한 방향)로 코드로 그린다 (`src/art/hero.ts`).
+- 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차)은 블록형 3D 모델이다 (`src/art/model/props.ts`).
+  나무, 덤불, 풀, 바위처럼 블록으로 만들면 투박해지는 것은 납작한 그림으로 둔다 (`src/art/props.ts`). 유리한 것만 3D로 한다.
+- 캐릭터는 블록형 3D(`src/art/model/hero.ts`)와 2D 도트(`src/art/hero.ts`)를 M 키로 비교하는 중이다. 정해지기 전에는 둘 다 둔다.
   코드로는 품질이 모자란 복잡한 그림만 사용자가 별도의 Gemini 세션에서 받아 전달한다.
 - `src/sim/`은 화면과 무관한 순수 로직이다. DOM, Three.js, 시계, `Math.random`을 쓰지 않는다.
   호스트의 브라우저가 서버 역할을 하므로, 같은 입력에는 같은 결과가 나와야 한다.
 - 지형은 사각형 칸으로 만들지 않는다. 높이는 연속이고 절벽, 길, 물길은 곡선이다 (`docs/design.md` 10장).
   맵은 `src/maps/`에서 곡선으로 적고, 보이는 모양(`src/render/terrain.ts`)과 막히는 모양(`src/sim/`)은 같은 값을 읽는다.
 - 소품이 막는 범위는 `src/maps/solids.ts`에 그림에 맞춰 적는다. 소품 그림을 고치면 `npm run shot -- solids`로 선을 띄워 대조한다.
+  3D 모델은 원점을 막는 범위의 가운데에 두고 만든다.
+
+## 블록형 3D 모델
+
+모델도 코드로 적는다 (`src/art/model/*.ts`: 블록, 면의 색칠, 동작). 형식은 `src/art/model/types.ts`에 있다.
+
+- `npm run model` (하나만: `npm run model -- wagon`)이 Blockbench 웹 버전을 화면 없는 브라우저로 열어 조립하고,
+  `src/art/model/<이름>.bbmodel`(편집용)과 `<이름>.gltf`(게임용)을 뽑는다. 둘 다 저장소에 올린다.
+- Blockbench는 처음 한 번 소스에서 빌드한다 (`.cache/blockbench`, 저장소에는 올리지 않는다).
+- 뽑은 뒤에는 `records/model/*.png`(Blockbench 화면)와 `npm run shot -- props`, `npm run shot -- hero`로 게임 안에서 본다.
+- 단위: Blockbench 1단위 = 텍스처 1픽셀 = 게임의 1/32칸. 캐릭터는 -Z를 보고, 소품은 +Z(카메라 쪽)가 앞면이다.
+- 소품을 새로 3D로 만들면 `src/render/prop-models.ts`의 목록에 넣고 `src/art/catalog.ts`(납작한 그림 목록)에서는 뺀다.
 
 ## Pixelfx
 
@@ -25,7 +39,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 
 방법은 "초안 → 렌더 → 눈으로 확인 → 수정"이다. 그림을 고치면 반드시 렌더해서 직접 본다.
 
-- `npm run art` : `src/art/`의 타일과 소품을 `records/art/*.png`로 뽑는다.
+- `npm run art` : `src/art/`의 타일과 납작한 소품을 `records/art/*.png`로 뽑는다.
 - `npm run shot` : 게임을 빌드해 장면을 `records/shots/*.png`로 찍는다.
 
 ## 명령
@@ -42,8 +56,8 @@ npm test         # 로직 테스트
 src/sim/      게임 로직 (맵, 이동, 충돌, 틱)
 src/net/      세션. 지금은 한 브라우저 안의 호스트뿐이고, 나중에 WebRTC가 같은 인터페이스로 붙는다
 src/maps/     맵 데이터
-src/art/      코드로 그린 픽셀 그림
+src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리)
 src/ui/       화면 위 UI
-tools/        렌더와 스크린샷 도구
+tools/        렌더, 스크린샷, 모델 조립 도구
 ```

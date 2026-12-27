@@ -9,7 +9,8 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "art": "tsx tools/art-sheet.ts",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "model": "tsx tools/model.ts"
   },
   "dependencies": {
     "pixelfx": "github:patch-gg/pixelfx#5294518",

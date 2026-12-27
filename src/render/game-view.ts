@@ -7,12 +7,14 @@ import { BODY_RADIUS } from "../sim/world";
 import type { EntityState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
+import { ActorModel } from "./hero-model";
+import { PropModels } from "./prop-models";
 import { ActorSprite, PropLayer } from "./sprites";
 import { buildTerrain, WATER, type Terrain } from "./terrain";
 import { FOV, PITCH } from "./view";
 
 interface Actor {
-  sprite: ActorSprite;
+  sprite: ActorSprite | ActorModel;
   prev: EntityState;
   curr: EntityState;
   /** 물속을 걸을 때 다음 물둘레가 퍼질 때까지 남은 시간. */
@@ -29,10 +31,12 @@ export class GameView {
   private camera = new THREE.PerspectiveCamera(FOV, 1, 1, 140);
   private terrain: Terrain;
   private props: PropLayer;
+  readonly propModels: PropModels;
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
   private actors = new Map<number, Actor>();
+  private flat = false;
   private target = new THREE.Vector3();
   private hasTarget = false;
   private time = 0;
@@ -57,7 +61,7 @@ export class GameView {
   zoom = 3;
 
   constructor(private canvas: HTMLCanvasElement, private map: GameMap) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -86,6 +90,8 @@ export class GameView {
     this.scene.add(this.terrain.group);
     this.props = new PropLayer(map, buildCatalog());
     this.scene.add(...this.props.meshes);
+    this.propModels = new PropModels(map);
+    this.scene.add(this.propModels.group);
 
     const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
     this.fx = new FxLayer(glowing + 2);
@@ -140,6 +146,24 @@ export class GameView {
     this.zoom = Math.max(1, Math.round(h / 360));
   }
 
+  private make(): ActorSprite | ActorModel {
+    return this.flat ? new ActorSprite(this.waterCol, this.foamCol) : new ActorModel(this.waterCol, this.foamCol);
+  }
+
+  /** 캐릭터를 납작한 도트 그림으로 그릴 것인가. 아니면 블록형 3D 모델이다. 둘을 견주어 보려고 둔다. */
+  get flatHero(): boolean {
+    return this.flat;
+  }
+  set flatHero(on: boolean) {
+    if (on === this.flat) return;
+    this.flat = on;
+    for (const a of this.actors.values()) {
+      this.scene.remove(a.sprite.mesh);
+      a.sprite = this.make();
+      this.scene.add(a.sprite.mesh);
+    }
+  }
+
   get size(): { w: number; h: number } {
     return { w: this.canvas.width, h: this.canvas.height };
   }
@@ -153,7 +177,7 @@ export class GameView {
         a.prev = a.curr;
         a.curr = e;
       } else {
-        const sprite = new ActorSprite(this.waterCol, this.foamCol);
+        const sprite = this.make();
         this.scene.add(sprite.mesh);
         this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0 });
       }
@@ -195,7 +219,7 @@ export class GameView {
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
       const wl = this.map.waterLevel, inWater = wl !== null && waterDepth(this.map, x, z) > 0.02;
-      a.sprite.update(dt, x, y, z, a.curr, inWater ? wl : null);
+      a.sprite.update(dt, x, y, z, a.curr, inWater ? wl : null, a.curr.x - a.prev.x, a.curr.z - a.prev.z);
       // 물속을 걸으면 발목 둘레로 물둘레가 퍼진다
       if (inWater && a.curr.act === "none" && a.curr.speed > 0.5) {
         a.wade -= dt;
@@ -242,6 +266,6 @@ export class GameView {
 
   stats(): { calls: number; triangles: number; fx: number; props: number } {
     const r = this.renderer.info.render;
-    return { calls: r.calls, triangles: r.triangles, fx: this.fx.count, props: this.props.count };
+    return { calls: r.calls, triangles: r.triangles, fx: this.fx.count, props: this.props.count + this.propModels.count };
   }
 }

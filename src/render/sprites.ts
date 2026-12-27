@@ -20,10 +20,11 @@ function shadowMaterial(map: THREE.Texture): THREE.MeshDepthMaterial {
 
 /**
  * 그리는 순서. 캐릭터가 가려진 부분을 비쳐 보이게 하려면 순서가 중요하다:
- * 땅과 키 큰 소품 → 캐릭터 → 가려진 캐릭터의 비침 → 낮은 소품(풀포기 따위).
+ * 땅과 키 큰 소품 → 가려진 캐릭터의 비침 → 캐릭터 → 낮은 소품(풀포기 따위).
+ * 비침을 캐릭터보다 먼저 그리므로, 입체 캐릭터가 제 몸에 가린 부분까지 비쳐 보이지는 않는다.
  * 낮은 소품을 맨 뒤에 그리므로, 발목을 덮는 풀 때문에 캐릭터가 비쳐 보이지는 않는다.
  */
-export const ORDER = { actor: 1, ghost: 2, lowProps: 3 };
+export const ORDER = { ghost: 1, actor: 2, lowProps: 3 };
 
 export class PropLayer {
   /** [키 큰 소품, 낮은 소품]. 같은 아틀라스와 재질을 쓴다. */
@@ -189,7 +190,7 @@ export class ActorSprite {
   }
 
   /** waterY는 그 자리의 수면 높이. 물이 없으면 null. */
-  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null): void {
+  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null, _vx = 0, _vz = 0): void {
     // 바닥 픽셀 격자에 맞춰 세운다. 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다
     // (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다).
     this.mesh.position.set(Math.round(x / PX) * PX, y + e.front * TAN_PITCH, z + e.front);

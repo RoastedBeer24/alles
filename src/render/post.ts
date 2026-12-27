@@ -91,7 +91,10 @@ export class Post {
   private bloom: UnrealBloomPass;
 
   constructor(private renderer: THREE.WebGLRenderer, w: number, h: number) {
-    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w, h) });
+    // 깊이와 함께 스텐실도 둔다 (가려진 캐릭터의 비침이 쓴다)
+    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
+    depth.format = THREE.DepthStencilFormat;
+    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: depth, stencilBuffer: true });
     this.composer = new EffectComposer(renderer);
     // 첫 패스는 앞 패스의 결과 대신 우리가 그린 장면을 읽는다
     this.dof = new ShaderPass(DofShader, "none");

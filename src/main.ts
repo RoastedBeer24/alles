@@ -1,3 +1,4 @@
+import { heroReady } from "./render/hero-model";
 import { createAmbushSite } from "./maps/ambush-site";
 import { HostSession } from "./net/session";
 import { GameView } from "./render/game-view";
@@ -33,6 +34,7 @@ function start(): void {
     } else if (code === "Space") session.sendAction({ kind: "jump" });
     else if (code === "KeyP") view.postOn = !view.postOn;
     else if (code === "KeyC") view.showSolids = !view.showSolids;
+    else if (code === "KeyM") view.flatHero = !view.flatHero;
     else if (code === "BracketLeft" || code === "BracketRight") {
       const i = SCALES.indexOf(view.scale) + (code === "BracketLeft" ? -1 : 1);
       view.scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, i))];
@@ -91,7 +93,8 @@ function start(): void {
       act(kind: "jump" | "roll") {
         session.sendAction({ kind });
       },
-      set(o: { post?: boolean; scale?: number; solids?: boolean }) {
+      set(o: { post?: boolean; scale?: number; solids?: boolean; flat?: boolean }) {
+        if (o.flat !== undefined) view.flatHero = o.flat;
         if (o.post !== undefined) view.postOn = o.post;
         if (o.solids !== undefined) view.showSolids = o.solids;
         if (o.scale !== undefined) {
@@ -99,6 +102,8 @@ function start(): void {
           view.resize();
         }
       },
+      /** 3D 모델을 다 읽으면 끝나는 약속. 찍기 전에 기다린다. */
+      ready: Promise.all([heroReady(), view.propModels.ready]),
       select,
       map,
       view,

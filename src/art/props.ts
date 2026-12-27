@@ -1,4 +1,5 @@
-// 소품. 모두 코드로 그린다. 원점 (0, 0)은 소품이 바닥에 닿는 발밑 가운데이고 y는 위쪽이 음수다.
+// 납작한 그림으로 세우는 소품. 모두 코드로 그린다. (상자, 통, 통나무, 그루터기, 이정표, 마차는 3D 모델이다: src/art/model/props.ts)
+// 원점 (0, 0)은 소품이 바닥에 닿는 발밑 가운데이고 y는 위쪽이 음수다.
 // 카메라가 비스듬히 내려다보므로 윗면이 살짝 보이는 3/4 시점으로 그린다.
 
 import { at, clamp, hex, mix, noise2, rand, Rng, smooth, type Painter } from "pixelfx";
@@ -174,158 +175,7 @@ export function rock(seed = 1, size = 26, mossy = false): Sprite {
 }
 
 /** 그루터기. */
-export function stump(seed = 1): Sprite {
-  return sprite(24, 18, 12, 16, (p) => {
-    p.shade(-9, -9, 9, 0, (x, y) => {
-      const hw = 6.5 + (y > -2.5 ? (y + 2.5) * 1.1 : 0);
-      if (Math.abs(x) > hw) return 0;
-      return at(C.bark, clamp(0.55 - (x / hw) * 0.34 + noise2(x * 0.9, y * 0.2, seed) * 0.2));
-    });
-    // 잘린 단면
-    oval(p, 0, -9, 6.5, 2.6, (x, y) => at(C.wood, clamp(0.95 - Math.hypot(x / 6.5, y / 2.6) * 0.2 + (x < 0 ? 0.08 : -0.06))));
-    p.ellipse(0, -9, 3.4, 1.3, C.wood[4]);
-    p.px(0, -9, C.wood[3]);
-  });
-}
-
-/** 쓰러진 통나무. */
-export function log(seed = 1): Sprite {
-  return sprite(44, 18, 22, 16, (p) => {
-    p.shade(-18, -10, 17, 0, (x, y) => {
-      const v = (y + 5) / 5;
-      if (Math.abs(v) > 1) return 0;
-      return at(C.bark, clamp(0.52 - v * 0.36 + noise2(x * 0.18, y * 0.9, seed) * 0.2));
-    });
-    oval(p, 17, -5, 2.6, 5, (x, y) => at(C.wood, clamp(0.7 - Math.hypot(x / 2.6, y / 5) * 0.25)));
-    p.ellipse(17, -5, 1.2, 2.4, C.wood[3]);
-    p.beam(-8, -9, -12, -14, 1.6, C.bark[2]);
-    for (let i = 0; i < 5; i++) p.px(-14 + i * 6 + rand(seed, i) * 3, -10, C.moss[3]);
-  });
-}
-
 // ---- 습격 현장의 물건들
-
-/** 판자 한 면. (x, y)부터 w x h, 세로 결이면 vertical. */
-function planks(p: Painter, x: number, y: number, w: number, h: number, seed: number, vertical: boolean, tone = 0.55, charAt?: (x: number, y: number) => number): void {
-  p.shade(x, y, x + w, y + h, (px, py) => {
-    const along = vertical ? py : px, across = vertical ? px - x : py - y, board = Math.floor(across / 5);
-    const seam = Math.floor(across) % 5 === 4;
-    let l = tone + (rand(seed, board) - 0.5) * 0.16 + noise2(along * 0.16, board * 3.3, seed) * 0.12 - ((px - x) / w - 0.5) * 0.16;
-    if (seam) l -= 0.26;
-    const c = at(C.wood, clamp(l)), k = charAt ? charAt(px, py) : 0;
-    return k > 0.5 ? at(C.char, clamp((1 - k) * 2 + l * 0.6)) : c;
-  });
-}
-
-/** 바퀴. 서 있으면 원, flat이면 바닥에 누운 타원. */
-function wheel(p: Painter, cx: number, cy: number, r: number, flat: boolean, dark = 0): void {
-  const sy = flat ? 0.4 : 1;
-  p.ellipse(cx, cy, r - 1, (r - 1) * sy, at(C.char, 0.5), 0.8);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.2;
-    p.line(cx, cy, cx + Math.cos(a) * (r - 1.5), cy + Math.sin(a) * (r - 1.5) * sy, at(C.wood, 0.5 - dark));
-  }
-  for (let a = 0; a < Math.PI * 2; a += 0.04) {
-    const co = Math.cos(a), si = Math.sin(a);
-    p.px(cx + co * r, cy + si * r * sy, at(C.iron, clamp(0.5 - si * 0.25 - co * 0.2 - dark)));
-    p.px(cx + co * (r - 1), cy + si * (r - 1) * sy, at(C.wood, clamp(0.42 - si * 0.2 - dark)));
-    p.px(cx + co * (r - 2), cy + si * (r - 2) * sy, at(C.wood, clamp(0.34 - si * 0.2 - dark)));
-  }
-  p.ellipse(cx, cy, 2.4, 2.4 * sy + (flat ? 0.6 : 0), at(C.iron, 0.55 - dark));
-  p.px(cx - 0.5, cy - 0.5 * sy, at(C.iron, 0.85 - dark));
-}
-
-/** 불에 탄 포장마차. 앞바퀴가 빠져 앞으로 기울었다. */
-export function wagon(seed = 1): Sprite {
-  const W = 128, H = 92, ax = 60, ay = 86;
-  const charK = (x: number, y: number) => smooth(4, 30, x + noise2(x * 0.12, y * 0.12, seed) * 16 - y * 0.25);
-  return sprite(W, H, ax, ay, (p) => {
-    const tilt = 0.105;
-    // 뒤쪽 바퀴(먼 쪽)
-    p.place(ax, ay, false, tilt);
-    wheel(p, -24, -13, 12, false, 0.16);
-    // 차축과 바닥 그늘
-    p.rect(-36, -17, 74, 3, C.wood[1]);
-    // 짐칸: 가로 판자 세 줄
-    planks(p, -36, -33, 72, 16, seed, false, 0.56, charK);
-    p.rect(-36, -34, 72, 1, at(C.wood, 0.82));
-    for (const x of [-34, -2, 31]) fill(p, x, -33, 2, 16, (px, py) => at(C.iron, clamp(0.5 - (py + 25) * 0.02)));
-    // 마부석
-    planks(p, 36, -38, 7, 21, seed + 1, true, 0.5, charK);
-    p.rect(36, -39, 8, 1, at(C.wood, 0.75));
-    // 끌채
-    p.beam(42, -18, 66, -9, 1.6, at(C.wood, 0.4));
-    // 포장: 살은 남고 천은 타서 뚫렸다
-    const top = -63;
-    for (const x of [-33, -11, 11, 33]) p.line(x, -34, x, top + 4, at(C.wood, 0.44));
-    p.line(-33, top + 4, 33, top + 4, at(C.wood, 0.5));
-    p.shade(-36, top, 36, -33, (x, y) => {
-      const u = (x + 36) / 72, v = (y - top) / (-33 - top);
-      // 위 모서리가 둥글다
-      const edge = Math.min(u, 1 - u) * 72, round = edge < 7 ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - edge / 7, 2))) * 7 : 7;
-      if (y < top + 7 - round) return 0;
-      const hole = noise2(x * 0.085, y * 0.11, seed + 9) * 0.5 + noise2(x * 0.24, y * 0.24, seed + 2) * 0.22 + smooth(-10, 34, x) * 0.5 - v * 0.12;
-      if (hole > 0.3) return 0;
-      if (hole > 0.18) return at(C.char, clamp((0.3 - hole) * 6));
-      const fold = Math.sin((x + 36) * 0.285) * 0.1;
-      return at(C.cloth, clamp(0.74 - v * 0.26 - u * 0.2 + fold + noise2(x * 0.4, y * 0.4, seed) * 0.06));
-    });
-    // 가까운 쪽 뒷바퀴
-    wheel(p, -20, -12, 12, false);
-    // 빠져서 바닥에 누운 앞바퀴
-    p.place(ax, ay);
-    wheel(p, 50, -5, 11, true, 0.05);
-    // 바닥에 떨어진 판자
-    p.beam(20, -2, 34, -4, 1.4, at(C.wood, 0.4));
-    p.beam(-48, -3, -38, -1, 1.4, at(C.char, 0.8));
-  });
-}
-
-/** 나무 상자. */
-export function crate(seed = 1): Sprite {
-  return sprite(24, 24, 12, 22, (p) => {
-    planks(p, -9, -13, 18, 13, seed, true, 0.5);
-    // 테두리와 대각 보강재
-    p.rect(-9, -13, 18, 2, at(C.wood, 0.36)); p.rect(-9, -2, 18, 2, at(C.wood, 0.28));
-    p.rect(-9, -13, 2, 13, at(C.wood, 0.42)); p.rect(7, -13, 2, 13, at(C.wood, 0.26));
-    p.line(-7, -3, 6, -11, at(C.wood, 0.3)); p.line(-7, -4, 6, -12, at(C.wood, 0.66));
-    // 윗면
-    planks(p, -9, -19, 18, 6, seed + 5, true, 0.74);
-    p.rect(-9, -19, 18, 1, at(C.wood, 0.92)); p.rect(-9, -14, 18, 1, at(C.wood, 0.5));
-    p.rect(-9, -19, 1, 6, at(C.wood, 0.82)); p.rect(8, -19, 1, 6, at(C.wood, 0.56));
-  });
-}
-
-/** 통. lying이면 옆으로 누웠다. */
-export function barrel(seed = 1, lying = false): Sprite {
-  if (lying)
-    return sprite(30, 20, 15, 18, (p) => {
-      p.shade(-11, -13, 9, 0, (x, y) => {
-        const u = (x + 11) / 20, hh = 5.2 + Math.sin(u * Math.PI) * 1.5, v = (y + 6.5) / hh;
-        if (Math.abs(v) > 1) return 0;
-        if (Math.abs(u - 0.22) < 0.045 || Math.abs(u - 0.78) < 0.045) return at(C.iron, clamp(0.52 - v * 0.3));
-        const seam = Math.abs(((v * 3 + 9) % 1) - 0.5) > 0.44;
-        return at(C.wood, clamp(0.56 - v * 0.34 - (seam ? 0.16 : 0) + noise2(x * 0.3, y, seed) * 0.06));
-      });
-      oval(p, 9, -6.5, 2.6, 5.4, (x, y) => at(C.wood, clamp(0.62 - Math.hypot(x / 2.6, y / 5.4) * 0.2)));
-      p.line(9, -11, 9, -2, at(C.wood, 0.36));
-    });
-  return sprite(20, 26, 10, 24, (p) => {
-    p.shade(-8, -17, 8, 0, (x, y) => {
-      const v = (y + 17) / 17, hw = 5.6 + Math.sin(v * Math.PI) * 1.5;
-      const nx = x / hw;
-      if (Math.abs(nx) > 1) return 0;
-      // 쇠테는 가운데가 처진 곡선
-      const sag = (1 - nx * nx) * 1.2;
-      if (Math.abs(y + 13 - sag) < 0.9 || Math.abs(y + 4 - sag) < 0.9) return at(C.iron, clamp(0.52 - nx * 0.34));
-      const seam = Math.abs((((nx + 1) * 2.6) % 1) - 0.5) > 0.42;
-      return at(C.wood, clamp(0.56 - nx * 0.34 - (seam ? 0.18 : 0) + noise2(x, y * 0.2, seed) * 0.06));
-    });
-    oval(p, 0, -17, 5.6, 2.3, (x, y) => at(C.wood, clamp(0.8 - Math.hypot(x / 5.6, y / 2.3) * 0.12 + (x < 0 ? 0.06 : -0.08))));
-    p.ellipse(0, -17, 4, 1.4, at(C.wood, 0.6));
-    p.line(-3, -17, 3, -17, at(C.wood, 0.46));
-  });
-}
 
 /** 자루. */
 export function sack(seed = 1): Sprite {
@@ -344,21 +194,6 @@ export function arrow(seed = 1): Sprite {
     p.line(0, 0, lean, -12, at(C.wood, 0.7));
     p.px(lean - 1, -12, hex("#b8b0a4")); p.px(lean + 1, -11, hex("#8e8a86")); p.px(lean - 1, -10, hex("#d8d0c0")); p.px(lean + 1, -13, hex("#b8b0a4"));
     p.px(lean, -13, hex("#d8d0c0"));
-  });
-}
-
-/** 이정표. 글자는 3x5 글꼴. */
-export function signpost(text = "PHANDALIN"): Sprite {
-  return sprite(52, 40, 26, 38, (p) => {
-    fill(p, -1.5, -32, 3, 32, (x) => at(C.wood, x < 0 ? 0.6 : 0.36));
-    p.rect(-2.5, -3, 5, 3, at(C.wood, 0.3));
-    // 오른쪽을 가리키는 화살 모양 판자
-    p.poly([[-21, -31], [17, -31], [22, -26.5], [17, -22], [-21, -22]], (x: number, y: number) =>
-      at(C.wood, clamp(0.7 - (y + 31) * 0.03 + noise2(x * 0.2, y * 0.9, 3) * 0.08)));
-    p.line(-21, -31, 17, -31, at(C.wood, 0.92));
-    p.line(-21, -22, 17, -22, at(C.wood, 0.36));
-    p.text(text, -1, -29, at(C.char, 0.2), { align: "center" });
-    p.px(-18, -26.5, at(C.iron, 0.7)); p.px(14, -26.5, at(C.iron, 0.7));
   });
 }
 

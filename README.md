@@ -28,6 +28,7 @@ npm run dev
 | 1 ~ 6 | 이펙트 고르기 |
 | P | 후처리 켜고 끄기 (속도 비교용) |
 | C | 충돌 범위를 선으로 보기 |
+| M | 캐릭터를 3D ↔ 2D로 바꿔 보기 (비교용) |
 | [ ] | 렌더 해상도 낮추기, 높이기 |
 
 속도는 화면 오른쪽 위에 초당 프레임으로 나온다. 느리면 `P`로 후처리를 끄거나 `[`로 해상도를 낮춰 비교한다.
@@ -35,8 +36,12 @@ npm run dev
 ## 그림 확인
 
 ```
-npm run art     # 소품, 지형, 직접 만든 이펙트를 records/art/*.png 로 뽑는다
+npm run art     # 납작한 소품, 지형, 직접 만든 이펙트를 records/art/*.png 로 뽑는다
 npm run shot    # 게임을 빌드해 장면들을 records/shots/*.png 로 찍는다
+npm run model   # 3D 모델(src/art/model/*.ts)을 Blockbench로 조립해 .bbmodel 과 .gltf 로 뽑는다
 ```
+
+`npm run model`은 처음 한 번 Blockbench 소스를 받아 웹 버전으로 빌드한다 (`.cache/blockbench`, 몇 분 걸린다).
+뽑힌 `src/art/model/*.bbmodel`은 Blockbench에서 열어 볼 수 있다. Blockbench 화면은 `records/model/*.png`로 남는다.
 
 `records/`는 저장소에 올리지 않는다.
