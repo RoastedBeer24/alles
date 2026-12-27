@@ -2,10 +2,11 @@
 // 잘린 자리에 벽을 세운다. 그래서 절벽이 격자가 아니라 곡선을 따라 선다. 개울에는 물결치는 수면을 덮는다.
 
 import * as THREE from "three";
-import { paintCliff, paintGround } from "../art/ground";
+import { CLIFF, FRINGE, paintCliff, paintFringe, paintGround } from "../art/ground";
 import { STEP } from "../sim/field";
 import { heightAt, wallHeight, type GameMap } from "../sim/map";
-import { PITCH, pixTexture } from "./view";
+import { BATTER } from "../sim/world";
+import { PITCH, pixTexture, PX, STAND } from "./view";
 
 export interface Terrain {
   group: THREE.Group;
@@ -14,6 +15,9 @@ export interface Terrain {
   /** 매 프레임 시간을 넣어 준다. */
   waterTime: { value: number };
 }
+
+/** 물의 색. 캐릭터의 물에 잠긴 부분도 같은 색으로 물든다. */
+export const WATER = { deep: "#0d2a36", shallow: "#2b6e68", light: "#7cc0ae", foam: "#d9efe0", glint: "#ffcf9a" };
 
 class Tris {
   pos: number[] = [];
@@ -51,13 +55,14 @@ interface Seg {
   b: P2;
 }
 
-/** 절벽 벽이 아래로 갈수록 바깥으로 벌어지는 정도. 깎아지른 벽보다 자연스럽고, 위에서도 벽면이 보인다. */
-const BATTER = 0.16;
+const SLOPE_LIGHT = 0.5;
+/** 벽면 그림의 픽셀 밀도를 바닥과 맞춘다: 가로는 길이 1당 32픽셀, 세로는 비스듬히 보는 만큼 눌러서. */
+const WALL_U = 32 / CLIFF.w, WALL_V = (32 * Math.cos(PITCH)) / CLIFF.h;
 
 export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
   const { w: W, h: H } = map, K = map.cliffs.length;
   const cols = Math.round(W / STEP), rows = Math.round(H / STEP);
-  const top = new Tris(), cliff = new Tris(), water = new Tris();
+  const top = new Tris(), cliff = new Tris(), water = new Tris(), fringe = new Tris();
   const segs: Seg[][] = map.cliffs.map(() => []);
 
   /** 윗면의 꼭짓점: 높이와, 주변 기울기에서 구한 면의 방향. */
@@ -66,8 +71,9 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
     const y = heightAt(map, p.x, p.z, side);
     const gx = (heightAt(map, p.x + E, p.z, side) - heightAt(map, p.x - E, p.z, side)) / (2 * E);
     const gz = (heightAt(map, p.x, p.z + E, side) - heightAt(map, p.x, p.z - E, side)) / (2 * E);
-    const l = Math.hypot(gx, 1, gz);
-    return [p.x, y, p.z, p.x / W, p.z / H, -gx / l, 1 / l, -gz / l];
+    // 비탈이 빛을 받는 차이를 절반쯤만 준다. 그대로 두면 해를 등진 비탈이 시커먼 덩어리가 된다.
+    const sx = gx * SLOPE_LIGHT, sz = gz * SLOPE_LIGHT, l = Math.hypot(sx, 1, sz);
+    return [p.x, y, p.z, p.x / W, p.z / H, -sx / l, 1 / l, -sz / l];
   };
 
   const WL = map.waterLevel;
@@ -127,7 +133,8 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
       let total = 0;
       const along = line.map((p, i) => (i === 0 ? 0 : (total += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z))));
       // 닫힌 선은 무늬가 한 바퀴 돌아 딱 맞게 이어지도록 늘이거나 줄인다
-      const uScale = closed ? Math.max(1, Math.round(total / 4)) / (total / 4) : 1;
+      const lap = 1 / WALL_U, uScale = closed ? Math.max(1, Math.round(total / lap)) / (total / lap) : 1;
+      const nl = Math.hypot(1, BATTER), FH = FRINGE.h * PX * STAND;
       const ring = line.map((p, i) => {
         // 그 자리에서 높은 쪽을 가리키는 방향: 앞뒤 토막의 평균
         const a = line[i > 0 ? i - 1 : closed ? n - 2 : 0], b = line[i < n - 1 ? i + 1 : closed ? 1 : n - 1];
@@ -137,14 +144,19 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
         const yTop = heightAt(map, p.x, p.z, side);
         side[k] = -1;
         const tall = yTop - heightAt(map, p.x, p.z, side), fx = p.x - nx * tall * BATTER, fz = p.z - nz * tall * BATTER;
-        const yFoot = heightAt(map, fx, fz, side) - 0.08, u = (along[i] * uScale) / 4;
+        // 밑동은 땅에 조금 묻는다. 비탈진 땅에서도 틈이 보이지 않는다.
+        const yFoot = Math.min(heightAt(map, fx, fz, side), yTop - tall) - 0.12, u = along[i] * uScale * WALL_U;
         // 벽면은 위로 갈수록 안쪽으로 기울었으므로 살짝 하늘을 본다
-        const nl = Math.hypot(1, BATTER);
-        const vK = 0.5 * Math.cos(PITCH);
+        const N = [-nx / nl, BATTER / nl, -nz / nl];
+        // 풀은 벼랑 끝에서 조금 안쪽에 선다. 바위가 드러난 곳에는 세우지 않는다.
+        const gx = p.x + nx * 0.03, gz = p.z + nz * 0.03, gu = (along[i] * 32) / FRINGE.w;
         return {
           tall,
-          t: [p.x, yTop, p.z, u, 0, -nx / nl, BATTER / nl, -nz / nl],
-          f: [fx, yFoot, fz, u, (yTop - yFoot) * vK, -nx / nl, BATTER / nl, -nz / nl],
+          grassy: map.paint.rock.at(p.x + nx * 0.3, p.z + nz * 0.3) < 0.5,
+          t: [p.x, yTop, p.z, u, 0, ...N],
+          f: [fx, yFoot, fz, u, (yTop - yFoot) * WALL_V, ...N],
+          g0: [gx, yTop - 0.02, gz, gu, 1, 0, 0.8, 0.6],
+          g1: [gx, yTop - 0.02 + FH, gz, gu, 0, 0, 0.8, 0.6],
         };
       });
       for (let i = 0; i + 1 < n; i++) {
@@ -152,6 +164,10 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
         if (Math.max(a.tall, b.tall) < 0.015) continue;
         cliff.tri(a.f, b.f, b.t);
         cliff.tri(a.f, b.t, a.t);
+        if (a.grassy && b.grassy && Math.min(a.tall, b.tall) > 0.12) {
+          fringe.tri(a.g0, b.g0, b.g1);
+          fringe.tri(a.g0, b.g1, a.g1);
+        }
       }
     }
   }
@@ -171,6 +187,21 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
   };
   const topMesh = mk(top, texGround);
   mk(cliff, texCliff);
+  const fringeMesh = new THREE.Mesh(fringe.geometry(), new THREE.MeshLambertMaterial({ map: pixTexture(paintFringe(), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }));
+  fringeMesh.receiveShadow = true;
+  fringeMesh.matrixAutoUpdate = false;
+  group.add(fringeMesh);
+
+  // 물길을 따라 잰 좌표(흐르는 방향으로 along, 가로질러 across)를 텍스처로 올린다. 물결이 물길의 굽이를 따라 흐른다.
+  const flow = map.paint.flow, fc = flow ? flow.along.cols : 1, fr = flow ? flow.along.rows : 1, flowData = new Uint16Array(fc * fr * 2);
+  if (flow)
+    for (let i = 0; i < fc * fr; i++) {
+      flowData[i * 2] = THREE.DataUtils.toHalfFloat(flow.along.data[i]);
+      flowData[i * 2 + 1] = THREE.DataUtils.toHalfFloat(flow.across.data[i]);
+    }
+  const texFlow = new THREE.DataTexture(flowData, fc, fr, THREE.RGFormat, THREE.HalfFloatType);
+  texFlow.magFilter = texFlow.minFilter = THREE.LinearFilter;
+  texFlow.needsUpdate = true;
 
   const waterTime = { value: 0 };
   const waterMat = new THREE.ShaderMaterial({
@@ -179,11 +210,14 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
     uniforms: {
       uTime: waterTime,
       tGround: { value: texGround },
+      tFlow: { value: texFlow },
       uMap: { value: new THREE.Vector2(W, H) },
-      uDeep: { value: new THREE.Color("#143a58") },
-      uMid: { value: new THREE.Color("#2a7090") },
-      uFoam: { value: new THREE.Color("#bfe6e2") },
-      uGlint: { value: new THREE.Color("#ffb060") },
+      uGrid: { value: new THREE.Vector3(STEP, fc, fr) },
+      uDeep: { value: new THREE.Color(WATER.deep) },
+      uShallow: { value: new THREE.Color(WATER.shallow) },
+      uLight: { value: new THREE.Color(WATER.light) },
+      uFoam: { value: new THREE.Color(WATER.foam) },
+      uGlint: { value: new THREE.Color(WATER.glint) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vW;
@@ -193,9 +227,9 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
-      uniform sampler2D tGround;
+      uniform sampler2D tGround, tFlow;
       uniform vec2 uMap;
-      uniform vec3 uDeep, uMid, uFoam, uGlint;
+      uniform vec3 uGrid, uDeep, uShallow, uLight, uFoam, uGlint;
       varying vec2 vW;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -205,24 +239,37 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
       }
       void main() {
         // 게임 픽셀 격자에 맞춰 계단지게 한다. 시간도 뚝뚝 끊어 프레임 애니메이션처럼 보이게 한다.
-        vec2 p = floor(vW * 32.0) / 32.0;
+        vec2 p = (floor(vW * 32.0) + 0.5) / 32.0;
         // 바닥 그림의 알파에 물의 깊이가 적혀 있다 (255는 땅, 250은 물가, 50은 깊은 곳)
-        float mark = textureLod(tGround, (p + 0.5 / 32.0) / uMap, 0.0).a * 255.0;
+        float mark = textureLod(tGround, p / uMap, 0.0).a * 255.0;
         if (mark > 252.0) discard;
         float depth = (250.0 - mark) / 200.0;
         float t = floor(uTime * 8.0) / 8.0;
-        vec2 flow = vec2(-0.55, 0.3) * t;
-        float n = noise((p + flow) * vec2(2.2, 5.0)) * 0.6 + noise((p + flow * 1.7) * vec2(5.0, 11.0)) * 0.4;
-        float band = floor(n * 5.0) / 5.0;
-        vec3 col = mix(uDeep, uMid, band);
-        // 얕은 곳은 바닥의 자갈이 비친다
-        float a = mix(0.34, 0.72, smoothstep(0.0, 0.55, depth));
-        float spark = noise((p + flow * 2.3) * vec2(7.0, 19.0));
-        if (depth > 0.12 && spark > 0.84) { col = mix(uMid, uFoam, 0.6); a = 0.85; }
-        if (depth > 0.2 && spark > 0.93) { col = uGlint * 1.25; a = 1.0; }
-        // 물가에서 들고 나는 잔물결
-        float lap = 0.05 + 0.035 * sin(t * 1.7 + p.x * 1.9 + p.y * 2.7) + (noise(p * 6.0) - 0.5) * 0.05;
-        if (depth < lap) { col = mix(uMid, uFoam, 0.75); a = 0.6; }
+        // 물길 좌표: s는 흐르는 방향, d는 가로지르는 방향
+        vec2 sd = texture2D(tFlow, (p / uGrid.x + 0.5) / uGrid.yz).rg;
+        float s = sd.x, d = sd.y;
+
+        // 얕은 곳은 맑아서 바닥의 자갈이 비치고, 깊은 곳은 검푸르게 가라앉는다
+        vec3 col = mix(uShallow, uDeep, smoothstep(0.05, 0.75, depth));
+        float a = mix(0.2, 0.84, smoothstep(0.0, 0.7, depth));
+
+        // 물살: 흐르는 방향으로 길게 늘어진 밝고 어두운 결. 가운데가 가장자리보다 빨리 흐른다.
+        float speed = 0.9 + 0.9 * smoothstep(0.0, 0.5, depth);
+        float n1 = noise(vec2((s - t * speed) * 1.05, d * 6.5));
+        float n2 = noise(vec2((s - t * speed * 1.6) * 2.4 + 7.3, d * 12.0 + 3.1));
+        float streak = n1 * 0.62 + n2 * 0.38;
+        if (streak > 0.72) { col = mix(col, uLight, 0.36); a = min(1.0, a + 0.1); }
+        else if (streak < 0.3) { col *= 0.84; }
+        // 저녁 햇빛이 깊은 물 위에서 드문드문 반짝인다
+        if (depth > 0.35 && n2 > 0.84 && n1 > 0.62) { col = uGlint; a = 0.95; }
+
+        // 얕은 여울과 돌 둘레에서는 물이 부서져 희게 인다
+        float rough = noise(vec2((s - t * 1.8) * 3.2, d * 9.0 + 1.7));
+        float riffle = (1.0 - smoothstep(0.03, 0.22, depth)) * smoothstep(0.012, 0.05, depth);
+        if (riffle * rough > 0.56) { col = mix(uLight, uFoam, 0.45); a = 0.7; }
+        // 물가: 테를 두르지 않고, 들고 나는 잔물결이 군데군데 닿는다
+        float lap = 0.028 + 0.022 * sin(t * 1.9 + s * 2.3) + (noise(p * 5.0) - 0.5) * 0.03;
+        if (depth < lap && noise(vec2(s * 1.7 + t * 0.4, d * 2.0)) > 0.42) { col = mix(uShallow, uFoam, 0.6); a = 0.55; }
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }`,

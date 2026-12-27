@@ -2,32 +2,53 @@ import { describe, expect, it } from "vitest";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { HostSession } from "../src/net/session";
 import { Field } from "../src/sim/field";
-import { heightAt, inBounds, waterDepth, type GameMap } from "../src/sim/map";
-import { DT, type Snapshot } from "../src/sim/types";
-import { BODY_RADIUS, RUN_SPEED, WALK_SPEED, World } from "../src/sim/world";
+import { heightAt, inBounds, solidDist, wallHeight, waterDepth, type GameMap, type PropInst } from "../src/sim/map";
+import { DT, type SimEvent, type Snapshot } from "../src/sim/types";
+import { BODY_RADIUS, JUMP_HEIGHT, ROLL_COOLDOWN_TICKS, ROLL_DIST, ROLL_TICKS, RUN_SPEED, WALK_SPEED, World } from "../src/sim/world";
 
 const map = createAmbushSite();
-/** 첫째 절벽: 길이 있는 아랫단과 그 위의 단을 가른다. */
-const cliffA = map.cliffs[0];
 
-/** 시험용 빈 맵: 12 x 12 평지. 가장자리에서 1 안쪽까지만 걸을 수 있다. */
-function flat(props: GameMap["props"] = []): GameMap {
+/**
+ * 시험용 맵: 12 x 12 평지. 가장자리에서 1 안쪽까지만 걸을 수 있다.
+ * ledge를 주면 z = 6을 따라 그 높이의 턱이 생긴다 (북쪽, 곧 z가 작은 쪽이 높다).
+ */
+function flat(props: PropInst[] = [], ledge = 0): GameMap {
   const w = 12, h = 12, zero = Field.constant(w, h, 0);
   return {
-    name: "시험", w, h, base: zero, cliffs: [], bounds: Field.from(w, h, (x, z) => Math.min(x - 1, w - 1 - x, z - 1, h - 1 - z)), waterLevel: null,
+    name: "시험", w, h, base: zero, bounds: Field.from(w, h, (x, z) => Math.min(x - 1, w - 1 - x, z - 1, h - 1 - z)), waterLevel: null,
+    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => 6 - z), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 30 }] : [],
     props, spawn: { x: 2, z: 2 }, ambient: [], paint: { path: zero, road: zero, forest: zero, rock: zero, scorch: [] }, view: { x0: 0, x1: w, z0: 0, z1: h },
   };
 }
+/** 소품 하나. top이 0이면 넘을 수 없고, 양수면 그 높이의 낮은 물건이다. */
+const prop = (x: number, z: number, r: number, top = 0, hw = 0): PropInst => ({ kind: "rock", variant: 0, x, z, solid: { x, z, hw, r, top } });
 const me = (w: World, id: number) => w.snapshot().entities.find((e) => e.id === id)!;
+/** n틱을 돌리고 그동안 일어난 일을 모은다. */
 const run = (w: World, n: number) => {
-  for (let i = 0; i < n; i++) w.step();
+  const events: SimEvent[] = [];
+  for (let i = 0; i < n; i++) {
+    w.step();
+    events.push(...w.snapshot().events);
+  }
+  return events;
 };
+/** 그 자리들을 차례로 향해 걷는다. */
+function walkTo(w: World, id: number, points: number[][], runKey = false): void {
+  for (const [tx, tz] of points)
+    for (let i = 0; i < 400; i++) {
+      const e = me(w, id), dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
+      if (d < 0.25) break;
+      w.setInput(id, { mx: dx / d, mz: dz / d, run: runKey });
+      w.step();
+    }
+  w.setInput(id, { mx: 0, mz: 0, run: false });
+}
 
 describe("맵", () => {
   it("같은 코드에서는 같은 맵이 나온다", () => {
     const b = createAmbushSite();
     expect(Array.from(b.base.data)).toEqual(Array.from(map.base.data));
-    expect(Array.from(b.cliffs[0].f.data)).toEqual(Array.from(cliffA.f.data));
+    expect(Array.from(b.cliffs[0].f.data)).toEqual(Array.from(map.cliffs[0].f.data));
     expect(b.props).toEqual(map.props);
   });
 
@@ -35,36 +56,40 @@ describe("맵", () => {
     const { x, z } = map.spawn;
     expect(inBounds(map, x, z)).toBe(true);
     expect(waterDepth(map, x, z)).toBeLessThan(0);
-    expect(cliffA.f.at(x, z)).toBeLessThan(-1);
   });
 
-  it("높이는 절벽선에서만 끊기고 나머지는 완만하게 이어진다", () => {
-    // 절벽선을 건너지 않는 짧은 걸음에서는 높이가 조금만 변한다
-    for (let i = 0; i < 4000; i++) {
-      const x = 9 + ((i * 7919) % 4200) / 100, z = 8 + ((i * 104729) % 2800) / 100, x2 = x + 0.1, z2 = z + 0.1;
-      if (map.cliffs.some((c) => c.f.at(x, z) > 0 !== c.f.at(x2, z2) > 0)) continue;
-      expect(Math.abs(heightAt(map, x2, z2) - heightAt(map, x, z))).toBeLessThan(0.12);
+  it("높이는 암벽에서만 끊기고 나머지는 완만하게 이어진다", () => {
+    // 벽을 건너지 않는 짧은 걸음에서는 높이가 조금만 변한다. 한 점만 튀어 오른 곳도 없어야 한다.
+    for (let i = 0; i < 6000; i++) {
+      const x = 9 + ((i * 7919) % 4200) / 100, z = 6 + ((i * 104729) % 3000) / 100, x2 = x + 0.1, z2 = z + 0.1;
+      if (map.cliffs.some((c) => c.f.at(x, z) > 0 !== c.f.at(x2, z2) > 0 && Math.max(c.rise.at(x, z), c.rise.at(x2, z2)) > 0)) continue;
+      expect(Math.abs(heightAt(map, x2, z2) - heightAt(map, x, z))).toBeLessThan(0.2);
     }
   });
 
-  it("오솔길이 넘는 자리에서는 절벽이 비탈이 된다", () => {
-    let soft = 0, hard = 0;
-    for (let x = 10; x < 50; x += 0.25)
-      for (let z = 14; z < 20; z += 0.25) {
-        if (Math.abs(cliffA.f.at(x, z)) > 0.15) continue;
-        if (cliffA.soft.at(x, z) > 0.95) soft++;
-        else if (cliffA.soft.at(x, z) < 0.05) hard++;
-      }
-    expect(soft).toBeGreaterThan(0);
-    expect(hard).toBeGreaterThan(soft);
+  it("암벽은 양 끝에서 땅에 묻힌다", () => {
+    // 길가의 암벽들은 가운데가 사람 키를 넘고, 끝에서는 벽이 없어 걸어 돌아갈 수 있다
+    for (const k of [0, 1, 2, 3, 4]) {
+      const c = map.cliffs[k];
+      let tall = 0, none = 0;
+      for (let x = 0; x < map.w; x += 0.25)
+        for (let z = 0; z < map.h; z += 0.25) {
+          if (Math.abs(c.f.at(x, z)) > 0.2) continue;
+          tall = Math.max(tall, wallHeight(c, x, z));
+          if (wallHeight(c, x, z) === 0) none++;
+        }
+      expect(tall).toBeGreaterThan(1.2);
+      expect(none).toBeGreaterThan(0);
+    }
   });
 
-  it("소품은 모두 맵 안에 있다", () => {
+  it("소품은 모두 맵 안에 있고, 부딪히는 범위는 그림 곁에 있다", () => {
     for (const p of map.props) {
       expect(p.x).toBeGreaterThanOrEqual(0);
       expect(p.x).toBeLessThan(map.w);
       expect(p.z).toBeGreaterThanOrEqual(0);
       expect(p.z).toBeLessThan(map.h);
+      if (p.solid) expect(Math.hypot(p.solid.x - p.x, p.solid.z - p.z)).toBeLessThan(1);
     }
   });
 });
@@ -102,58 +127,189 @@ describe("이동", () => {
     expect(e.speed).toBeGreaterThan(0);
   });
 
-  it("소품을 뚫고 지나가지 못한다", () => {
-    const rock = { kind: "rock", variant: 0, x: 6, z: 6, r: 0.5 };
-    const w = new World(flat([rock])), id = w.addPlayer();
+  it("키 큰 소품을 뚫고 지나가지 못한다", () => {
+    const tree = prop(6, 6, 0.5);
+    const w = new World(flat([tree])), id = w.addPlayer();
     w.teleport(id, 3, 6);
     w.setInput(id, { mx: 1, mz: 0, run: true });
     for (let i = 0; i < 90; i++) {
       w.step();
-      const e = me(w, id);
-      expect(Math.hypot(e.x - 6, e.z - 6)).toBeGreaterThanOrEqual(0.5 + BODY_RADIUS - 1e-6);
+      expect(solidDist(tree.solid!, me(w, id).x, me(w, id).z)).toBeGreaterThanOrEqual(0.5 + BODY_RADIUS - 1e-6);
     }
-    // 정면으로 달려들면 그 앞에서 막힌다
+    // 정면으로 달려들면 그 앞에서 막힌다. 뛰어도 넘지 못한다.
     expect(me(w, id).x).toBeGreaterThan(4.9);
+    w.act(id, { kind: "jump" });
+    run(w, 40);
     expect(me(w, id).x).toBeLessThan(6);
   });
 
-  it("절벽은 못 오르고 비탈길로는 오른다", () => {
-    const w = new World(map), id = w.addPlayer();
-    // 절벽: 오솔길에서 떨어진 곳에서 북쪽으로. 벽 앞에서 멈춘다.
-    w.teleport(id, 27, 21);
-    const y0 = me(w, id).y;
-    w.setInput(id, { mx: 0, mz: -1, run: true });
-    run(w, 90);
-    expect(me(w, id).z).toBeLessThan(20);
-    expect(cliffA.f.at(me(w, id).x, me(w, id).z)).toBeLessThan(0);
-    expect(me(w, id).y - y0).toBeLessThan(0.4);
-    // 비탈길: 오솔길을 따라 올라간다
-    w.teleport(id, 20.4, 21);
-    const low = me(w, id).y;
-    for (const [tx, tz] of [[20.2, 19.6], [20.9, 16.6], [22.2, 14.9], [25, 14.4]]) {
-      for (let i = 0; i < 200; i++) {
-        const e = me(w, id), dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz);
-        if (d < 0.3) break;
-        w.setInput(id, { mx: dx / d, mz: dz / d, run: false });
-        w.step();
-      }
+  it("길쭉한 소품은 길쭉한 대로 막는다", () => {
+    // 동서로 누운 통나무: 가운데뿐 아니라 양 끝 쪽에서도 막힌다
+    const log = prop(6, 6, 0.2, 0, 1.2);
+    for (const x of [5, 6, 7]) {
+      const w = new World(flat([log])), id = w.addPlayer();
+      w.teleport(id, x, 4);
+      w.setInput(id, { mx: 0, mz: 1, run: false });
+      run(w, 60);
+      expect(me(w, id).z).toBeLessThan(6 - 0.2 - BODY_RADIUS + 0.01);
     }
-    expect(cliffA.f.at(me(w, id).x, me(w, id).z)).toBeGreaterThan(1.5);
-    expect(me(w, id).y - low).toBeGreaterThan(0.7);
+    // 끝을 벗어나면 지나간다
+    const w = new World(flat([log])), id = w.addPlayer();
+    w.teleport(id, 8.2, 4);
+    w.setInput(id, { mx: 0, mz: 1, run: false });
+    run(w, 60);
+    expect(me(w, id).z).toBeGreaterThan(7);
   });
 
-  it("절벽 위에서 아래로 떨어지지 않는다", () => {
-    const w = new World(map), id = w.addPlayer();
-    w.teleport(id, 27, 15.5);
-    expect(cliffA.f.at(27, 15.5)).toBeGreaterThan(0);
+  it("낮은 물건은 걸어서는 못 넘고, 뛰면 올라선다", () => {
+    const crate = prop(6, 6, 0.45, 0.5);
+    const w = new World(flat([crate])), id = w.addPlayer();
+    w.teleport(id, 4.6, 6);
+    w.setInput(id, { mx: 1, mz: 0, run: false });
+    run(w, 40);
+    expect(me(w, id).x).toBeLessThan(6 - 0.45 - BODY_RADIUS + 0.01);
+    expect(me(w, id).y).toBeCloseTo(0, 5);
+    // 뛰어서 위에 내려선다
+    w.act(id, { kind: "jump" });
+    run(w, 9);
+    w.setInput(id, { mx: 0, mz: 0, run: false });
+    run(w, 30);
+    const e = me(w, id);
+    expect(solidDist(crate.solid!, e.x, e.z)).toBeLessThan(0.45 + BODY_RADIUS * 0.4 + 1e-6);
+    expect(e.y).toBeCloseTo(0.5, 5);
+    expect(e.act).toBe("none");
+    // 물건 위에 선 동안에는 그 그림보다 앞에 그려지도록 당길 거리가 나온다
+    expect(e.front).toBeGreaterThan(0);
+    // 걸어서 내려온다
+    w.setInput(id, { mx: 1, mz: 0, run: false });
+    run(w, 40);
+    expect(me(w, id).y).toBeCloseTo(0, 5);
+    expect(me(w, id).front).toBe(0);
+  });
+
+  it("사람 키만 한 벽은 뛰어도 못 오르고, 낮은 턱은 뛰어서 오른다", () => {
+    for (const [ledge, climbs] of [[2, false], [0.6, true]] as const) {
+      const w = new World(flat([], ledge)), id = w.addPlayer();
+      w.teleport(id, 6, 7.2);
+      w.setInput(id, { mx: 0, mz: -1, run: false });
+      run(w, 30);
+      // 걸어서는 어느 쪽도 못 오른다
+      expect(me(w, id).z).toBeGreaterThan(6);
+      expect(me(w, id).y).toBeCloseTo(0, 5);
+      w.act(id, { kind: "jump" });
+      run(w, 40);
+      if (climbs) {
+        expect(me(w, id).z).toBeLessThan(6);
+        expect(me(w, id).y).toBeCloseTo(heightAt(w.map, 6, me(w, id).z), 5);
+        expect(me(w, id).y).toBeGreaterThan(ledge * 0.9);
+      } else {
+        expect(me(w, id).z).toBeGreaterThan(6);
+        expect(me(w, id).y).toBeCloseTo(0, 5);
+      }
+    }
+  });
+
+  it("높은 벼랑에서는 걸어서 떨어지지 않고, 뛰면 내려간다", () => {
+    const w = new World(flat([], 2)), id = w.addPlayer();
+    w.teleport(id, 6, 4.5);
+    expect(me(w, id).y).toBeGreaterThan(1.9);
     w.setInput(id, { mx: 0, mz: 1, run: true });
-    run(w, 90);
-    expect(cliffA.f.at(me(w, id).x, me(w, id).z)).toBeGreaterThan(0);
-    // 비스듬히 달려도 벽을 타고 미끄러질 뿐 넘어가지 않는다
+    run(w, 60);
+    expect(me(w, id).z).toBeLessThan(6);
+    expect(me(w, id).y).toBeGreaterThan(1.9);
+    // 비스듬히 달려도 벼랑 끝을 타고 미끄러질 뿐이다
     w.setInput(id, { mx: 1, mz: 1, run: true });
-    run(w, 90);
-    expect(cliffA.f.at(me(w, id).x, me(w, id).z)).toBeGreaterThan(0);
-    expect(me(w, id).x).toBeGreaterThan(28);
+    run(w, 30);
+    expect(me(w, id).z).toBeLessThan(6);
+    expect(me(w, id).x).toBeGreaterThan(7);
+    // 뛰어내린다: 높은 데서 떨어졌다는 표시가 붙는다
+    w.setInput(id, { mx: 0, mz: 1, run: true });
+    w.act(id, { kind: "jump" });
+    const events = run(w, 60);
+    expect(me(w, id).z).toBeGreaterThan(6);
+    expect(me(w, id).y).toBeCloseTo(0, 5);
+    const land = events.find((e) => e.kind === "land");
+    expect(land).toMatchObject({ kind: "land", hard: true, wet: false });
+  });
+
+  it("낮은 턱에서는 걸어서 내려선다", () => {
+    const w = new World(flat([], 0.6)), id = w.addPlayer();
+    w.teleport(id, 6, 5);
+    w.setInput(id, { mx: 0, mz: 1, run: false });
+    const events = run(w, 60);
+    expect(me(w, id).z).toBeGreaterThan(6.5);
+    expect(me(w, id).y).toBeCloseTo(0, 5);
+    expect(events.find((e) => e.kind === "land")).toMatchObject({ hard: false });
+  });
+
+  it("제자리 점프는 정해진 높이까지 올랐다 내려온다", () => {
+    const w = new World(flat()), id = w.addPlayer();
+    w.act(id, { kind: "jump" });
+    let peak = 0, air = 0;
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 40; i++) {
+      w.step();
+      events.push(...w.snapshot().events);
+      const e = me(w, id);
+      peak = Math.max(peak, e.y);
+      if (e.act === "jump") air++;
+    }
+    expect(peak).toBeGreaterThan(JUMP_HEIGHT * 0.9);
+    expect(peak).toBeLessThanOrEqual(JUMP_HEIGHT + 0.02);
+    expect(air).toBeGreaterThan(10);
+    expect(me(w, id).y).toBeCloseTo(0, 5);
+    expect(events.map((e) => e.kind)).toEqual(["jump", "land"]);
+    // 공중에서는 다시 뛰지 못한다
+    w.act(id, { kind: "jump" });
+    run(w, 3);
+    w.act(id, { kind: "jump" });
+    expect(run(w, 40).filter((e) => e.kind === "jump")).toHaveLength(0);
+  });
+
+  it("구르기는 정해진 거리를 가고, 처음 한동안은 공격을 피하며, 곧바로 다시 구르지 못한다", () => {
+    const w = new World(flat()), id = w.addPlayer();
+    w.teleport(id, 3, 6);
+    w.setInput(id, { mx: 1, mz: 0, run: false });
+    w.act(id, { kind: "roll" });
+    w.setInput(id, { mx: 0, mz: 0, run: false });
+    w.step();
+    expect(me(w, id)).toMatchObject({ act: "roll", safe: true });
+    run(w, ROLL_TICKS - 2);
+    expect(me(w, id).act).toBe("roll");
+    expect(me(w, id).safe).toBe(false);
+    w.step();
+    expect(me(w, id).x - 3).toBeCloseTo(ROLL_DIST, 3);
+    w.step();
+    expect(me(w, id).act).toBe("none");
+    // 쉬는 동안에는 구르기가 나가지 않는다
+    w.act(id, { kind: "roll" });
+    expect(run(w, 2).filter((e) => e.kind === "roll")).toHaveLength(0);
+    run(w, ROLL_COOLDOWN_TICKS);
+    w.act(id, { kind: "roll" });
+    expect(run(w, 2).filter((e) => e.kind === "roll")).toHaveLength(1);
+  });
+
+  it("암벽은 걸어서 못 오르고, 오솔길로는 언덕 위까지 오른다", () => {
+    const w = new World(map), id = w.addPlayer();
+    // 길에서 북쪽으로 곧장 가면 암벽 앞에서 막힌다
+    w.teleport(id, 31, 21.5);
+    const y0 = me(w, id).y;
+    w.setInput(id, { mx: 0, mz: -1, run: true });
+    run(w, 120);
+    expect(map.cliffs[1].f.at(me(w, id).x, me(w, id).z)).toBeLessThan(0);
+    expect(me(w, id).y - y0).toBeLessThan(1);
+    // 오솔길을 따라가면 암벽 사이의 골로 꼭대기까지 간다. 길은 고르게 오른다.
+    w.teleport(id, 20.6, 22.6);
+    const low = me(w, id).y;
+    let prev = low, steepest = 0;
+    for (const p of [[20.3, 20.6], [21.0, 18.2], [21.3, 16.0], [22.8, 14.7], [26.2, 14.3], [29.2, 13.8], [30.3, 11.7], [30.0, 9.6], [27.6, 8.7], [24.6, 8.9]]) {
+      walkTo(w, id, [p]);
+      expect(Math.hypot(me(w, id).x - p[0], me(w, id).z - p[1])).toBeLessThan(0.3);
+      steepest = Math.max(steepest, me(w, id).y - prev);
+      prev = me(w, id).y;
+    }
+    expect(me(w, id).y - low).toBeGreaterThan(4.5);
+    expect(steepest).toBeLessThan(1);
   });
 
   it("맵 가장자리의 숲으로는 못 들어간다", () => {
@@ -165,31 +321,43 @@ describe("이동", () => {
     expect(me(w, id).x).toBeLessThan(11);
   });
 
-  it("습격 현장의 어떤 소품과도 겹치지 않는다", () => {
+  it("습격 현장을 헤집고 다녀도 어떤 소품과도 겹치지 않는다", () => {
     const w = new World(map), id = w.addPlayer();
     const wagon = map.props.find((p) => p.kind === "wagon")!;
     w.teleport(id, wagon.x - 4, wagon.z - 2.2);
-    for (let i = 0; i < 400; i++) {
-      w.setInput(id, { mx: Math.cos(i * 0.021), mz: Math.sin(i * 0.034) + 0.3, run: i % 50 < 25 });
+    for (let i = 0; i < 900; i++) {
+      w.setInput(id, { mx: Math.cos(i * 0.021), mz: Math.sin(i * 0.034) + 0.2, run: i % 50 < 25 });
+      if (i % 37 === 0) w.act(id, { kind: i % 2 ? "jump" : "roll" });
       w.step();
       const e = me(w, id);
-      for (const p of map.props) if (p.r > 0) expect(Math.hypot(e.x - p.x, e.z - p.z)).toBeGreaterThanOrEqual(p.r + BODY_RADIUS - 1e-6);
+      for (const p of map.props) {
+        const s = p.solid;
+        if (!s) continue;
+        const top = s.top > 0 ? heightAt(map, s.x, s.z) + s.top : Infinity;
+        // 그 물건의 윗면보다 발이 낮으면 옆에서 막혀 있어야 한다
+        if (e.y < top - 0.1) expect(solidDist(s, e.x, e.z)).toBeGreaterThanOrEqual(s.r + BODY_RADIUS - 1e-6);
+      }
     }
   });
 
-  it("얕은 개울은 건널 수 있다", () => {
+  it("개울은 걸어서 건널 수 있고, 물속에서는 느려진다", () => {
     const w = new World(map), id = w.addPlayer();
     // 나무나 바위가 없는 자리에서 출발한다
     let sx = 44;
-    while (map.props.some((p) => p.r > 0 && Math.hypot(p.x - sx, p.z - 26) < p.r + 0.6)) sx += 0.5;
+    while (map.props.some((p) => p.solid && solidDist(p.solid, sx, 26) < p.solid.r + 0.6)) sx += 0.5;
     w.teleport(id, sx, 26);
     w.setInput(id, { mx: 0, mz: 1, run: false });
-    let wet = false;
-    for (let i = 0; i < 150; i++) {
+    let wet = false, slow = false;
+    for (let i = 0; i < 200; i++) {
       w.step();
-      if (waterDepth(map, me(w, id).x, me(w, id).z) > 0.1) wet = true;
+      const e = me(w, id);
+      if (waterDepth(map, e.x, e.z) > 0.15) {
+        wet = true;
+        if (e.speed > 0 && e.speed < WALK_SPEED * 0.9) slow = true;
+      }
     }
     expect(wet).toBe(true);
+    expect(slow).toBe(true);
   });
 });
 
@@ -202,6 +370,7 @@ describe("세션", () => {
       for (let i = 0; i < 300; i++) {
         s.sendInput({ mx: Math.sin(i * 0.05), mz: Math.cos(i * 0.031), run: i % 90 < 40 });
         if (i === 100) s.sendAction({ kind: "cast", fx: "fire/flame-pillar", x: 24, z: 22 });
+        if (i % 45 === 10) s.sendAction({ kind: i % 2 ? "roll" : "jump" });
         s.advance(DT);
       }
       return out;

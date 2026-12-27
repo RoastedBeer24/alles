@@ -25,11 +25,18 @@ const SHOTS = [
   { name: "cast-bloom", frames: 50, cast: ["nature/healing-bloom", 21.5, 25.5] },
   { name: "cast-explosion", frames: 16, cast: ["explosions/small-explosion", 24.5, 26.5] },
   { name: "hill", at: [25, 15.2], frames: 30 },
-  { name: "ramp", at: [20.3, 19.8], frames: 30, input: { mx: 0.1, mz: -1, run: false }, walk: 26 },
+  { name: "tip", at: [18.6, 18.4], frames: 30, set: { post: false } },
+  { name: "trail", at: [21.2, 19.6], frames: 30, input: { mx: 0.1, mz: -1, run: false }, walk: 26 },
   { name: "stream", at: [45.5, 27.4], frames: 30 },
-  { name: "wade", at: [47.2, 29.0], frames: 30 },
+  { name: "wade", at: [44.9, 30.6], frames: 6, input: { mx: -0.6, mz: 0.6, run: false }, walk: 14 },
   { name: "camp", at: [18.3, 30.3], frames: 30 },
   { name: "knoll", at: [34.2, 28.75], frames: 30 },
+  { name: "jump", frames: 5, act: "jump", input: { mx: 1, mz: 0, run: false }, walk: 4 },
+  { name: "roll", frames: 5, act: "roll", input: { mx: 1, mz: 0, run: true }, walk: 4 },
+  { name: "on-crate", on: "crate", frames: 20 },
+  { name: "solids", frames: 20, set: { post: false, solids: true } },
+  { name: "solids-camp", at: [18.3, 30.3], frames: 20, set: { post: false, solids: true } },
+  { name: "solids-hill", at: [25, 15.2], frames: 20, set: { post: false, solids: true } },
   { name: "behind-tree", behind: "broadleaf|autumn", frames: 30 },
   { name: "behind-pine", behind: "pine", frames: 30 },
   { name: "wide-720", frames: 30, viewport: [1280, 720] },
@@ -67,8 +74,13 @@ try {
       if (s.behind) {
         // 시작 지점에서 가장 가까운 그 종류의 나무 바로 뒤(북쪽)에 선다
         const re = new RegExp(s.behind), sp = g.map.spawn;
-        const t = g.map.props.filter((p) => re.test(p.kind) && p.r > 0).sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z))[0];
+        const t = g.map.props.filter((p) => re.test(p.kind) && p.solid).sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z))[0];
         g.teleport(t.x + 0.15, t.z - 0.75);
+      }
+      if (s.on) {
+        // 시작 지점에서 가장 가까운 그 종류의 소품 위에 올라선다
+        const sp = g.map.spawn, t = g.map.props.filter((p) => p.kind === s.on && p.solid).sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z))[0];
+        g.teleport(t.solid.x, t.solid.z);
       }
       g.step(2);
       if (s.input) {
@@ -77,6 +89,10 @@ try {
         g.input(null);
       }
       if (s.cast) g.cast(...s.cast);
+      if (s.act) {
+        g.input(s.input);
+        g.act(s.act);
+      }
       return g.step(s.frames);
     }, s);
     await page.screenshot({ path: `${OUT}/${s.name}.png` });

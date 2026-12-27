@@ -2,18 +2,21 @@
 
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
-import { heightAt, type GameMap } from "../sim/map";
+import { heightAt, waterDepth, type GameMap } from "../sim/map";
+import { BODY_RADIUS } from "../sim/world";
 import type { EntityState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
 import { ActorSprite, PropLayer } from "./sprites";
-import { buildTerrain, type Terrain } from "./terrain";
+import { buildTerrain, WATER, type Terrain } from "./terrain";
 import { FOV, PITCH } from "./view";
 
 interface Actor {
   sprite: ActorSprite;
   prev: EntityState;
   curr: EntityState;
+  /** 물속을 걸을 때 다음 물둘레가 퍼질 때까지 남은 시간. */
+  wade: number;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -35,6 +38,17 @@ export class GameView {
   private time = 0;
   private focus = 20;
   private ray = new THREE.Raycaster();
+  private waterCol = new THREE.Color(WATER.shallow);
+  private foamCol = new THREE.Color(WATER.foam);
+  private solids: THREE.LineSegments;
+  private bodyRing: THREE.LineLoop;
+  /** 부딪히는 범위를 선으로 보여 준다 (C 키). */
+  get showSolids(): boolean {
+    return this.solids.visible;
+  }
+  set showSolids(on: boolean) {
+    this.solids.visible = this.bodyRing.visible = on;
+  }
   /** 후처리(흐림, 빛 번짐)를 쓸지. */
   postOn = true;
   /** 렌더 해상도 배율. 1이면 모니터 해상도 그대로. */
@@ -81,6 +95,35 @@ export class GameView {
       this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1 });
     });
 
+    // 충돌 범위: 소품마다 바닥에 닿는 테두리. 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강.
+    const pts: number[] = [], cols: number[] = [];
+    for (const p of map.props) {
+      const s = p.solid;
+      if (!s) continue;
+      const y = heightAt(map, s.x, s.z) + 0.04, N = 20, c = s.top > 0 ? [1, 0.85, 0.2] : [1, 0.25, 0.2];
+      const at = (i: number) => {
+        const a = (i / N) * Math.PI * 2, cx = Math.cos(a);
+        return [s.x + (cx >= 0 ? s.hw : -s.hw) + cx * s.r, y, s.z + Math.sin(a) * s.r];
+      };
+      for (let i = 0; i < N; i++) {
+        pts.push(...at(i), ...at(i + 1));
+        cols.push(...c, ...c);
+      }
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    lg.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, fog: false });
+    this.solids = new THREE.LineSegments(lg, lineMat);
+    this.solids.renderOrder = 10;
+    this.solids.frustumCulled = false;
+    const ring = new THREE.BufferGeometry();
+    ring.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * Math.PI * 2) * BODY_RADIUS, 0.04, Math.sin((i / 20) * Math.PI * 2) * BODY_RADIUS]).flat(), 3));
+    this.bodyRing = new THREE.LineLoop(ring, new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false }));
+    this.bodyRing.renderOrder = 10;
+    this.scene.add(this.solids, this.bodyRing);
+    this.showSolids = false;
+
     this.post = new Post(this.renderer, 4, 4);
     this.resize();
   }
@@ -110,9 +153,9 @@ export class GameView {
         a.prev = a.curr;
         a.curr = e;
       } else {
-        const sprite = new ActorSprite();
+        const sprite = new ActorSprite(this.waterCol, this.foamCol);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0 });
       }
     }
     for (const [id, a] of this.actors)
@@ -120,7 +163,18 @@ export class GameView {
         this.scene.remove(a.sprite.mesh);
         this.actors.delete(id);
       }
-    for (const ev of s.events) if (ev.kind === "cast" && hasFx(ev.fx)) this.fx.spawn(ev.fx, ev.x, ev.y, ev.z, { glow: 1 });
+    for (const ev of s.events) {
+      if (ev.kind === "cast") {
+        if (hasFx(ev.fx)) this.fx.spawn(ev.fx, ev.x, ev.y, ev.z, { glow: 1 });
+        continue;
+      }
+      // 발밑의 먼지와 물보라. 물에서는 수면 높이에 띄운다.
+      const wl = this.map.waterLevel, wet = wl !== null && waterDepth(this.map, ev.x, ev.z) > 0.04, seed = ev.tick + ev.by * 7;
+      if (wet) this.fx.spawn(ev.kind === "land" ? "alles/splash" : "alles/ripple", ev.x, wl + 0.02, ev.z, { seed });
+      else if (ev.kind === "land") {
+        if (ev.drop > 0.25) this.fx.spawn(ev.hard ? "alles/dust-big" : "alles/dust", ev.x, ev.y, ev.z, { seed });
+      } else this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
+    }
   }
 
   /** 화면의 한 점이 가리키는 바닥. */
@@ -140,7 +194,17 @@ export class GameView {
     let fx = 0, fy = 0, fz = 0, found = false;
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
-      a.sprite.update(dt, x, y, z, a.curr.facing, a.curr.speed);
+      const wl = this.map.waterLevel, inWater = wl !== null && waterDepth(this.map, x, z) > 0.02;
+      a.sprite.update(dt, x, y, z, a.curr, inWater ? wl : null);
+      // 물속을 걸으면 발목 둘레로 물둘레가 퍼진다
+      if (inWater && a.curr.act === "none" && a.curr.speed > 0.5) {
+        a.wade -= dt;
+        if (a.wade <= 0) {
+          a.wade = 0.32;
+          this.fx.spawn("alles/ripple", x, wl! + 0.02, z, { seed: Math.floor(this.time * 10) });
+        }
+      } else a.wade = 0;
+      if (id === focusId) this.bodyRing.position.set(x, y, z);
       if (id === focusId) {
         fx = x;
         fy = y;

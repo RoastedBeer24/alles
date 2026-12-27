@@ -2,7 +2,7 @@
 //   npm run art            전부
 //   npm run art -- props   이름에 props가 들어간 시트만
 import * as P from "../src/art/props";
-import { actorSheet } from "../src/art/actor";
+import { heroFrames } from "../src/art/hero";
 import { paintCliff, paintGround } from "../src/art/ground";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { clearFrame, composite, createFrame, createFx, hex, type FxModule } from "pixelfx";
@@ -28,6 +28,11 @@ function fxFrames(mod: FxModule, times: number[]) {
   });
 }
 
+/** 주인공의 모든 동작. 끝에 크기 비교용 상자와 통을 둔다. */
+function hero() {
+  return sheet([...heroFrames().map((pix) => ({ pix })), { pix: P.crate(1).pix }, { pix: P.barrel(1).pix }], { zoom: 8, cols: 14, pad: 2 });
+}
+
 const only = process.argv[2];
 const sheets: Record<string, () => ReturnType<typeof sheet>> = {
   "props-trees": () => sheet([P.broadleaf(1), P.broadleaf(2), P.broadleaf(3, true), P.broadleaf(4, true), P.pine(1), P.pine(2), P.pine(3)].map((s) => ({ pix: s.pix })), { zoom: 4, cols: 7 }),
@@ -39,7 +44,7 @@ const sheets: Record<string, () => ReturnType<typeof sheet>> = {
   ground: () => paintGround(createAmbushSite()),
   cliff: () => sheet([{ pix: paintCliff() }], { zoom: 6, cols: 1 }),
   "fx-wreck-fire": () => sheet(fxFrames(wreckFire as unknown as FxModule, [0.1, 0.5, 0.9, 1.4, 2.0, 2.6]), { zoom: 3, cols: 3, bg: [10, 10, 16] }),
-  actor: () => sheet([{ pix: actorSheet() }], { zoom: 4, cols: 1 }),
+  hero,
   "props-wagon": () => sheet([P.wagon(1), P.wagon(2)].map((s) => ({ pix: s.pix })), { zoom: 5, cols: 2 }),
 };
 

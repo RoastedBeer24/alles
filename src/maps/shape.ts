@@ -54,6 +54,22 @@ export function nearest(line: Pt[], x: number, z: number, out: Near = { d: 0, si
   return out;
 }
 
+/**
+ * 열린 선의 양 끝 너머까지 매끄럽게 이어지는 부호 있는 거리. 끝을 지나면 끝점의 접선을 곧게 늘인 선까지의 거리를 잰다.
+ * (끝점까지의 거리에 부호를 붙이면, 늘인 선을 넘는 순간 값이 +d에서 -d로 튄다.)
+ * beyond는 끝을 지나친 길이. 선 안쪽이면 0이다.
+ */
+export function signedDist(line: Pt[], x: number, z: number): { f: number; along: number; beyond: number } {
+  const n = nearest(line, x, z, TMP), last = line.length - 1;
+  let total = 0;
+  for (let i = 1; i <= last; i++) total += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  const end = n.along <= 1e-6 ? 0 : n.along >= total - 1e-6 ? last : -1;
+  if (end < 0) return { f: n.d * n.side, along: n.along, beyond: 0 };
+  const a = line[end ? last - 1 : 0], b = line[end ? last : 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
+  const rx = x - line[end][0], rz = z - line[end][1], s = rx * tx + rz * tz;
+  return { f: -(tx * rz - tz * rx), along: n.along, beyond: Math.max(0, end ? s : -s) };
+}
+
 export const dist = (line: Pt[], x: number, z: number) => nearest(line, x, z, TMP).d;
 const TMP: Near = { d: 0, side: 1, along: 0 };
 

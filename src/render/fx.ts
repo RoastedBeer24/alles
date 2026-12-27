@@ -10,12 +10,18 @@ import * as smite from "pixelfx/fx/holy/smite";
 import * as frostNova from "pixelfx/fx/ice/frost-nova";
 import * as lightningStrike from "pixelfx/fx/lightning/lightning-strike";
 import * as healingBloom from "pixelfx/fx/nature/healing-bloom";
+import * as dustPuff from "../art/fx/dust-puff";
+import { ripple, splash } from "../art/fx/splash";
 import * as wreckFire from "../art/fx/wreck-fire";
 import { PITCH, PX, STAND } from "./view";
 
 const REGISTRY: Record<string, FxModule> = {
   "fire/campfire": campfire,
   "alles/wreck-fire": wreckFire as unknown as FxModule,
+  "alles/dust": dustPuff as unknown as FxModule,
+  "alles/dust-big": { ...dustPuff, meta: { ...dustPuff.meta, options: { seed: 1, power: 2 } } } as unknown as FxModule,
+  "alles/splash": splash as unknown as FxModule,
+  "alles/ripple": ripple as unknown as FxModule,
   "fire/flame-pillar": flamePillar,
   "explosions/small-explosion": smallExplosion,
   "holy/smite": smite,

@@ -30,13 +30,16 @@ function start(): void {
     if (code.startsWith("Digit")) {
       const i = Number(code.slice(5)) - 1;
       if (i >= 0 && i < SLOTS.length) select(i);
-    } else if (code === "KeyP") view.postOn = !view.postOn;
+    } else if (code === "Space") session.sendAction({ kind: "jump" });
+    else if (code === "KeyP") view.postOn = !view.postOn;
+    else if (code === "KeyC") view.showSolids = !view.showSolids;
     else if (code === "BracketLeft" || code === "BracketRight") {
       const i = SCALES.indexOf(view.scale) + (code === "BracketLeft" ? -1 : 1);
       view.scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, i))];
       view.resize();
     }
   };
+  keys.onTapRun = () => session.sendAction({ kind: "roll" });
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const p = view.pick(e.clientX, e.clientY);
@@ -85,8 +88,12 @@ function start(): void {
       cast(fx: string, x: number, z: number) {
         session.sendAction({ kind: "cast", fx, x, z });
       },
-      set(o: { post?: boolean; scale?: number }) {
+      act(kind: "jump" | "roll") {
+        session.sendAction({ kind });
+      },
+      set(o: { post?: boolean; scale?: number; solids?: boolean }) {
         if (o.post !== undefined) view.postOn = o.post;
+        if (o.solids !== undefined) view.showSolids = o.solids;
         if (o.scale !== undefined) {
           view.scale = o.scale;
           view.resize();

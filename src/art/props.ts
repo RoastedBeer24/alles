@@ -120,6 +120,24 @@ export function tuft(seed = 1, kind = 0): Sprite {
   }, hex("#0c1814"));
 }
 
+/** 물가의 부들과 갈대. 길고 곧은 잎 사이로 갈색 이삭이 선다. */
+export function reed(seed = 1): Sprite {
+  const R = new Rng(seed * 211 + 5);
+  return sprite(20, 28, 10, 26, (p) => {
+    const n = 6 + (seed % 3);
+    for (let i = 0; i < n; i++) {
+      const x0 = R.range(-5, 5), lean = R.range(-0.28, 0.28), len = R.range(11, 20), tone = R.range(0.3, 0.55);
+      const x1 = x0 + Math.sin(lean) * len, y1 = -Math.cos(lean) * len;
+      p.line(x0, 0, x1, y1, (t: number) => at(C.moss, clamp(tone + t * 0.4)));
+      // 셋 중 하나는 이삭을 달았다
+      if (i % 3 === 0) {
+        p.line(x1, y1, x1 + Math.sin(lean) * 4, y1 - 4, at(C.bark, 0.62));
+        p.px(x1 + Math.sin(lean) * 5, y1 - 5, at(C.bark, 0.8));
+      }
+    }
+  }, hex("#0c1814"));
+}
+
 // ---- 돌
 
 /** 각진 바위. size는 대략의 너비(px). mossy면 윗면에 이끼. */

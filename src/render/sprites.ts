@@ -1,12 +1,12 @@
 // 세워진 그림들. 소품은 한 장의 아틀라스와 한 덩어리의 메시로 묶어 한 번에 그린다.
 
 import * as THREE from "three";
-import { ACTOR, actorSheet } from "../art/actor";
+import { HERO, heroSheet } from "../art/hero";
 import type { PropDef } from "../art/catalog";
 import { blit, makePix, type Sprite } from "../art/pix";
 import { heightAt, type GameMap } from "../sim/map";
-import type { Facing } from "../sim/types";
-import { pixTexture, PX, STAND } from "./view";
+import type { EntityState } from "../sim/types";
+import { PITCH, pixTexture, PX, STAND } from "./view";
 
 /** 세워진 그림이 받는 빛의 방향. 살짝 위를 보게 해서 햇빛과 불빛을 고르게 받는다. */
 const NORMAL = new THREE.Vector3(0, 0.5, 0.866);
@@ -114,24 +114,45 @@ export class PropLayer {
 let sheetTex: THREE.DataTexture | null = null;
 /** 가려진 캐릭터가 비쳐 보이는 정도. */
 const GHOST_OPACITY = 0.5;
+const TAN_PITCH = Math.tan(PITCH);
 
-/** 캐릭터 한 명. 방향과 걸음에 따라 시트의 칸을 바꿔 보여 준다. */
+/** 캐릭터 한 명. 동작에 따라 시트의 칸을 바꿔 보여 준다. 그림은 정면 한 방향뿐이다. */
 export class ActorSprite {
   readonly mesh: THREE.Mesh;
   private uv: THREE.BufferAttribute;
   private phase = 0;
+  private idle = 0;
   private cell = -1;
+  /** 물에 잠긴 높이(세계 좌표의 수면 높이). 물 밖이면 아주 낮은 값. */
+  private water = { value: -1e6 };
 
-  constructor() {
-    sheetTex ??= pixTexture(actorSheet());
-    const w = ACTOR.w * PX, x0 = -ACTOR.ax * PX, yTop = ACTOR.ay * PX * STAND, yBot = -(ACTOR.h - ACTOR.ay) * PX * STAND;
+  constructor(waterColor: THREE.Color, foamColor: THREE.Color) {
+    sheetTex ??= pixTexture(heroSheet());
+    const w = HERO.w * PX, x0 = -HERO.ax * PX, yTop = HERO.ay * PX * STAND, yBot = -(HERO.h - HERO.ay) * PX * STAND;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute([x0, yBot, 0, x0 + w, yBot, 0, x0 + w, yTop, 0, x0, yTop, 0], 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => [NORMAL.x, NORMAL.y, NORMAL.z]), 3));
     this.uv = new THREE.Float32BufferAttribute(8, 2);
     g.setAttribute("uv", this.uv);
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.mesh = new THREE.Mesh(g, spriteMaterial(sheetTex));
+    const mat = spriteMaterial(sheetTex);
+    // 물에 들어가면 수면 아래는 물빛에 잠기고, 수면에는 흰 물금이 한 줄 걸린다
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uWater = this.water;
+      sh.uniforms.uWaterCol = { value: waterColor };
+      sh.uniforms.uFoamCol = { value: foamColor };
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vWorldY;").replace("#include <project_vertex>", "#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vWorldY;\nuniform float uWater;\nuniform vec3 uWaterCol, uFoamCol;")
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+          float under = uWater - vWorldY;
+          if (under > ${(PX * STAND).toFixed(5)}) diffuseColor.rgb = mix(diffuseColor.rgb, uWaterCol, 0.62);
+          else if (under > 0.0) diffuseColor.rgb = uFoamCol;`,
+        );
+    };
+    this.mesh = new THREE.Mesh(g, mat);
     this.mesh.customDepthMaterial = shadowMaterial(sheetTex);
     this.mesh.castShadow = true;
     this.mesh.renderOrder = ORDER.actor;
@@ -156,28 +177,38 @@ export class ActorSprite {
     );
     ghost.renderOrder = ORDER.ghost;
     this.mesh.add(ghost);
-    this.frame(0, 0);
+    this.frame(0);
   }
 
-  private frame(col: number, row: number): void {
-    const cell = row * ACTOR.cols + col;
-    if (cell === this.cell) return;
-    this.cell = cell;
-    const u0 = col / ACTOR.cols, u1 = (col + 1) / ACTOR.cols, v0 = row / ACTOR.rows, v1 = (row + 1) / ACTOR.rows;
-    this.uv.set([u0, v1, u1, v1, u1, v0, u0, v0]);
+  private frame(col: number): void {
+    if (col === this.cell) return;
+    this.cell = col;
+    const u0 = col / HERO.cols, u1 = (col + 1) / HERO.cols;
+    this.uv.set([u0, 1, u1, 1, u1, 0, u0, 0]);
     this.uv.needsUpdate = true;
   }
 
-  update(dt: number, x: number, y: number, z: number, facing: Facing, speed: number): void {
-    // 바닥 픽셀 격자에 맞춰 세운다
-    this.mesh.position.set(Math.round(x / PX) * PX, y, z);
-    if (speed > 0.2) {
-      // 보폭: 걷기 한 바퀴에 1.6칸쯤
-      this.phase = (this.phase + (speed * dt) / (speed > 4.5 ? 2.3 : 1.6)) % 1;
-      this.frame(1 + Math.floor(this.phase * ACTOR.walkFrames), facing);
+  /** waterY는 그 자리의 수면 높이. 물이 없으면 null. */
+  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null): void {
+    // 바닥 픽셀 격자에 맞춰 세운다. 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다
+    // (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다).
+    this.mesh.position.set(Math.round(x / PX) * PX, y + e.front * TAN_PITCH, z + e.front);
+    this.water.value = waterY !== null && e.act !== "jump" ? waterY : -1e6;
+    if (e.act === "roll") {
+      this.frame(HERO.roll + (Math.floor(e.actT * 6) % HERO.rollFrames));
+      this.phase = 0;
+    } else if (e.act === "jump") {
+      this.frame(e.actT < 0.5 ? HERO.jump : HERO.fall);
+      this.phase = 0;
+    } else if (e.speed > 0.2) {
+      // 보폭: 걸음 한 바퀴에 1.3칸쯤, 뛸 때는 더 넓다
+      this.phase = (this.phase + (e.speed * dt) / (e.speed > 4.5 ? 2.0 : 1.3)) % 1;
+      this.frame(HERO.walk + Math.floor(this.phase * HERO.walkFrames));
+      this.idle = 0;
     } else {
       this.phase = 0;
-      this.frame(0, facing);
+      this.idle = (this.idle + dt / 1.3) % 1;
+      this.frame(HERO.idle + (this.idle < 0.5 ? 0 : 1));
     }
   }
 }

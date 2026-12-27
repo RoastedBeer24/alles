@@ -4,8 +4,9 @@
 // 픽셀 수가 많아서 화가를 거치지 않고 바이트에 직접 쓴다.
 
 import { at, fbm, noise2, rand, tileNoise } from "pixelfx";
-import { STEP, type Field } from "../sim/field";
-import { SLOPE_REACH, type GameMap } from "../sim/map";
+import { Field, STEP } from "../sim/field";
+import { heightAt, waterDepth, type GameMap } from "../sim/map";
+import { BATTER } from "../sim/world";
 import { C } from "./palette";
 import { makePix, type Pix } from "./pix";
 
@@ -23,6 +24,7 @@ const set = (pix: Pix, i: number, c: number, a = 255) => {
   pix.data[i + 3] = a;
 };
 const cl = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const cl2 = (v: number, m: number) => (v < -m ? -m : v > m ? m : v);
 const enum M {
   Grass,
   Litter,
@@ -35,7 +37,7 @@ const enum M {
   Char,
   Bed,
 }
-const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood, C.char, C.water];
+const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood, C.char, C.bed];
 const green = (m: number) => m === M.Grass || m === M.Litter;
 
 export function paintGround(map: GameMap): Pix {
@@ -60,9 +62,17 @@ export function paintGround(map: GameMap): Pix {
   const clump = lattice((x, z) => noise2(x * 2.6, z * 2.6, 5) * 0.5 + 0.5); // 섞이는 자리의 덩어리 (0..1)
   const crack = lattice((x, z) => noise2(x * 0.7, z * 3.1, 77)); // 바위의 결: 가로로 길게 눕는다
 
+  // 땅의 높이와 기울기. 암벽을 사이에 두고 재면 턱이 기울기로 잡히므로, 그 자리가 속한 쪽의 땅만 따라가며 잰다.
+  const K = map.cliffs.length, side = new Int8Array(K), E = 0.3;
+  const sideAt = (x: number, z: number) => map.cliffs.forEach((c, k) => (side[k] = c.f.at(x, z) > 0 ? 1 : -1));
+  const hgt = Field.from(map.w, map.h, (x, z) => heightAt(map, x, z));
+  const gradX = Field.from(map.w, map.h, (x, z) => (sideAt(x, z), (heightAt(map, x + E, z, side) - heightAt(map, x - E, z, side)) / (2 * E)));
+  const gradZ = Field.from(map.w, map.h, (x, z) => (sideAt(x, z), (heightAt(map, x, z + E, side) - heightAt(map, x, z - E, side)) / (2 * E)));
+
   // 맵의 값들은 반 칸(16픽셀) 격자에 적혀 있다. 격자 한 칸씩 네 귀퉁이를 읽어 그 안의 픽셀을 채운다.
-  const K = map.cliffs.length, fields: Field[] = [map.base, map.paint.path, map.paint.road, map.paint.forest, map.paint.rock];
-  for (const c of map.cliffs) fields.push(c.f, c.rise, c.soft);
+  const fields: Field[] = [map.base, map.paint.path, map.paint.road, map.paint.forest, map.paint.rock, hgt, gradX, gradZ];
+  const CF = fields.length;
+  for (const c of map.cliffs) fields.push(c.f, c.rise);
   const NF = fields.length, corner = new Float32Array(NF * 4), val = new Float32Array(NF);
   const CELL = TILE * STEP, cols = fields[0].cols, rows = fields[0].rows;
   const WL = map.waterLevel ?? -99;
@@ -83,44 +93,43 @@ export function paintGround(map: GameMap): Pix {
             const a = corner[n * 4] + (corner[n * 4 + 1] - corner[n * 4]) * fu, b = corner[n * 4 + 2] + (corner[n * 4 + 3] - corner[n * 4 + 2]) * fu;
             val[n] = a + (b - a) * fv;
           }
-          const x = (px + 0.5) / TILE, z = (py + 0.5) / TILE;
           const speck = rand(px, py, 1), blade = rand(px, py >> 1, 6);
           const pa = sample(patch, px, py), pb = sample(patch2, px, py), wob = sample(wobble, px, py), cm = sample(clump, px, py);
           const wd = WL - val[0], forest = val[3];
 
-          // 절벽: 벽의 위쪽 끝과 밑동까지의 거리, 그리고 비탈
-          let top = 9, foot = 9, slope = 0, slopeF = 0;
+          // 암벽: 벽 위쪽 끝까지의 거리와, 밑동까지의 거리 (밑동은 벽 높이에 비례해 앞으로 나와 있다)
+          let top = 9, foot = 9, wall = 0;
           for (let k = 0; k < K; k++) {
-            const f = val[5 + k * 3], rise = val[6 + k * 3], soft = val[7 + k * 3], wall = rise * (1 - soft);
-            if (wall > 0.14) {
-              if (f > 0) top = Math.min(top, f);
-              else foot = Math.min(foot, -f);
-            }
-            if (rise > 0 && soft > slope && Math.abs(f) < SLOPE_REACH) {
-              slope = soft;
-              slopeF = f;
-            }
+            const f = val[CF + k * 2], rise = val[CF + k * 2 + 1];
+            if (rise < 0.14) continue;
+            if (f > 0) top = Math.min(top, f);
+            else if (-f - BATTER * rise < foot) (foot = -f - BATTER * rise), (wall = rise);
           }
+          // 비탈: 가파른 정도와, 해를 받는 정도 (해는 남서쪽에 낮게 떠 있다)
+          const gx = val[6], gz = val[7], steep = Math.hypot(gx, gz);
+          const lit = top < 0.3 || foot < 0.3 ? 0 : cl2((gx * 0.83 - gz * 0.55) * 0.3 + (cm - 0.5) * 0.05 + (speck - 0.5) * 0.06, 0.13);
 
           let m: M = M.Grass, t = 0;
           const p = val[1] + wob * 0.26 + (cm - 0.5) * 0.14; // 길의 안쪽인 정도
-          const rocky = Math.max(val[4] + pa * 0.3, foot < 0.5 ? 0.95 - foot * 1.6 + wob * 0.2 : 0);
+          // 바위가 드러나는 자리: 맵이 정한 곳과 암벽 밑
+          const rocky = Math.max(val[4] > 0.05 ? val[4] + pa * 0.3 : 0, foot < 0.5 ? 0.95 - foot * 1.6 + wob * 0.2 : 0);
           depth[i] = wd;
           if (wd > 0) {
-            // 물속 바닥. 얕은 곳은 밝고 자갈이 비친다. 물결은 렌더러가 위에 덮는다.
+            // 물속 바닥. 얕은 곳은 모래와 자갈이 밝게 비치고, 깊어질수록 푸르게 가라앉는다. 물결은 렌더러가 위에 덮는다.
             m = M.Bed;
-            t = 0.4 - cl(wd / DEEP) * 0.26 + pb * 0.1;
-            if (speck > 0.96 - (wd < 0.1 ? 0.05 : 0)) (m = M.Pebble), (t = 0.26 + rand(px, py, 2) * 0.22);
-          } else if (wd > -0.055 + (cm - 0.5) * 0.03) {
-            // 젖은 물가
+            t = 0.86 - cl(wd / (DEEP * 1.3)) * 0.7 + pb * 0.12;
+            if (speck > 0.9 - (wd < 0.12 ? 0.12 : 0)) (m = M.Pebble), (t = cl(0.6 - wd * 1.3) * (0.5 + rand(px, py, 2) * 0.5));
+            else if (speck < 0.06) t -= 0.14;
+          } else if (wd > -0.035 + (cm - 0.5) * 0.04) {
+            // 물이 닿는 젖은 자리. 좁은 띠이고, 군데군데 끊긴다.
             m = M.Mud;
-            t = 0.3 + pb * 0.3 + (speck < 0.06 ? -0.14 : 0);
-            if (speck > 0.9) (m = M.Pebble), (t = 0.34 + rand(px, py, 2) * 0.34);
-          } else if (wd > -0.17 + wob * 0.05 && cm < 0.62 + (wd + 0.17) * 3) {
+            t = 0.62 + pb * 0.3 + (speck < 0.08 ? -0.2 : 0);
+            if (speck > 0.8) (m = M.Pebble), (t = 0.26 + rand(px, py, 2) * 0.3);
+          } else if (wd > -0.11 + wob * 0.05 && cm < 0.62 + (wd + 0.11) * 5) {
             // 물가의 자갈밭. 풀이 덩어리째 끼어든다.
             m = M.Dirt;
-            t = 0.5 + pb * 0.3 + (speck < 0.05 ? -0.16 : 0);
-            if (speck > 0.84) (m = M.Pebble), (t = 0.4 + rand(px, py, 2) * 0.4);
+            t = 0.56 + pb * 0.3 + (speck < 0.05 ? -0.16 : 0);
+            if (speck > 0.86) (m = M.Pebble), (t = 0.3 + rand(px, py, 2) * 0.36);
           } else if (p > 0.2 || (p > -0.32 && cm < (p + 0.32) / 0.52 - 0.06)) {
             // 흙길. 가장자리에서는 덩어리째 풀과 섞인다.
             m = M.Dirt;
@@ -130,12 +139,12 @@ export function paintGround(map: GameMap): Pix {
             if (speck < 0.03) t -= 0.16;
             if (speck > 0.988) (m = M.Pebble), (t = 0.5 + rand(px, py, 2) * 0.35);
             else if (speck > 0.976 && rand(px - 1, py, 1) > 0.5) t += 0.22;
-            // 비탈길에는 통나무를 가로질러 박아 디딤을 만들었다. 등고선을 따라 휜다.
-            if (slope > 0.5 && p > 0.05) {
-              const s = (slopeF + SLOPE_REACH) / 0.62, fr = s - Math.floor(s);
-              if (fr > 0.89) (m = M.Wood), (t = 0.74 + (rand(px >> 2, Math.floor(s), 7) - 0.5) * 0.2 - (fr > 0.95 ? 0 : 0.3));
-              else if (fr > 0.81) t -= 0.3; // 통나무 밑의 그늘
-              else t += (fr - 0.4) * 0.14; // 디딤마다 위쪽이 밝다
+            // 비탈길에는 통나무를 가로질러 박아 디딤을 만들었다. 같은 높이를 따라 놓이므로 등고선처럼 휜다.
+            // 정말 가파른 토막에만 놓는다.
+            if (steep > 0.34 && p > 0.12 && val[2] > 1.6) {
+              const st = val[5] / 0.36, fr = st - Math.floor(st);
+              if (fr > 0.9) (m = M.Wood), (t = 0.74 + (rand(px >> 2, Math.floor(st), 7) - 0.5) * 0.2 - (fr > 0.95 ? 0 : 0.3));
+              else if (fr > 0.84) t -= 0.26; // 통나무 밑의 그늘
             }
           } else if (rocky > 0.62 || (rocky > 0.42 && cm < (rocky - 0.42) / 0.2)) {
             // 드러난 암반: 가로로 누운 결을 따라 층이 지고, 틈마다 이끼와 풀이 낀다
@@ -147,7 +156,7 @@ export function paintGround(map: GameMap): Pix {
             else if (edge < 0.16) t += 0.12;
             if (speck > 0.93 - (edge < 0.12 ? 0.3 : 0) && pa > -0.2) (m = M.Moss), (t = 0.4 + rand(px, py, 2) * 0.4);
             else if (cm > 0.8 && rocky < 0.9) (m = M.Grass), (t = 0.36 + pa * 0.3); // 바위 사이로 올라온 풀
-            else if (foot < 0.5 && speck < 0.12) (m = M.Dirt), (t = 0.3 + rand(px, py, 2) * 0.2); // 절벽 밑은 흙과 돌이 섞인다
+            else if (foot < 0.5 && speck < 0.12) (m = M.Dirt), (t = 0.3 + rand(px, py, 2) * 0.2); // 암벽 밑은 흙과 돌이 섞인다
           } else {
             // 풀. 숲으로 갈수록 어둡고, 길 가까이는 밟혀서 누렇다.
             m = M.Grass;
@@ -155,12 +164,15 @@ export function paintGround(map: GameMap): Pix {
             // 풀잎: 세로로 두 픽셀짜리 밝은 줄과 어두운 줄
             if (blade < 0.035) t += 0.16;
             else if (blade < 0.07) t -= 0.14;
-            if (top < 0.1) t += 0.14; // 절벽 끝의 풀은 볕을 받는다
+            if (top < 0.12) t += 0.14; // 벼랑 끝의 풀은 볕을 받는다
             if (speck > 0.995 - forest * 0.012) (m = M.Litter), (t = 0.3 + rand(px, py, 2) * 0.4); // 낙엽
             else if (p > -0.5 && speck < 0.012) (m = M.Dirt), (t = 0.4); // 길가에 드러난 흙
           }
-          // 절벽 밑동의 그늘
-          if (foot < 0.42 && m !== M.Bed) t -= (1 - foot / 0.42) * 0.3;
+          // 비탈의 명암: 해를 받는 비탈은 밝고 등진 비탈은 어둡다. 이게 있어야 땅의 높낮이가 눈에 읽힌다.
+          if (m !== M.Bed && m !== M.Wood) t += lit;
+          // 암벽 밑동의 그늘. 벽이 높을수록 넓게 진다.
+          const ao = 0.34 + wall * 0.22;
+          if (foot < ao && m !== M.Bed) t -= (1 - Math.max(0, foot) / ao) ** 1.5 * 0.34;
           tone[i] = t;
           mat[i] = m;
         }
@@ -179,6 +191,17 @@ export function paintGround(map: GameMap): Pix {
         const k = cl((1 - d) / 0.55);
         if (k > 0.75 || rand(px, py, 3) < k * 0.8) (mat[i] = M.Char), (tone[i] = 0.25 + rand(px, py, 4) * 0.5 + (1 - k) * 0.25);
         else tone[i] -= 0.16;
+      }
+  }
+
+  // 물에 잠긴 돌 둘레는 얕은 것으로 적어 둔다. 수면 셰이더가 그 둘레에 물살을 그린다.
+  for (const pr of map.props) {
+    if (pr.kind !== "rock" || waterDepth(map, pr.x, pr.z) < 0.03) continue;
+    const R = pr.solid ? 0.42 : 0.3, cx = pr.x * TILE, cy = (pr.z - R * 0.4) * TILE, rp = R * TILE;
+    for (let py = Math.max(0, Math.floor(cy - rp)); py <= Math.min(H - 1, cy + rp); py++)
+      for (let px = Math.max(0, Math.floor(cx - rp * 1.5)); px <= Math.min(W - 1, cx + rp * 1.5); px++) {
+        const d = Math.hypot((px - cx) / 1.5, py - cy) / rp, i = py * W + px;
+        if (d < 1 && depth[i] > 0) depth[i] = Math.min(depth[i], 0.012 + d * d * 0.09);
       }
   }
 
@@ -202,48 +225,71 @@ export function paintGround(map: GameMap): Pix {
   return pix;
 }
 
-const CLIFF_W = 128;
+export const CLIFF = { w: 256, h: 128 };
 /**
- * 절벽 벽면: 128 x 64. 가로로 이어 붙는다. 위 32픽셀은 풀이 늘어진 맨 윗단, 아래 32픽셀은 그 밑의 암벽이다.
+ * 암벽의 벽면: 256 x 128. 가로로 이어 붙고, 위에서부터 벽의 높이만큼만 쓴다 (낮은 벽은 윗부분만 보인다).
+ * 반듯한 돌담이 아니라 금이 가서 조각난 바위다: 세로로 길쭉한 조각들이 제각각의 각도로 빛을 받는다.
+ * 맨 위에는 풀이 늘어진다.
  */
 export function paintCliff(): Pix {
-  const W = CLIFF_W, H = 64, pix = makePix(W, H);
-  const BAND = [6, 9, 7, 10, 6, 11, 7, 8]; // 지층의 두께, 합 64
-  const starts: number[] = [];
-  BAND.reduce((y, h) => (starts.push(y), y + h), 0);
-  // 지층마다 세로 금의 위치를 불규칙하게 정한다
-  const cracks = BAND.map((_, b) => {
-    const xs: number[] = [];
-    for (let x = Math.floor(rand(b, 52) * 20); x < W - 6; x += 9 + Math.floor(rand(b, xs.length, 53) * 30)) xs.push(x);
-    return xs;
-  });
-  const TAU = Math.PI * 2;
+  const { w: W, h: H } = CLIFF, pix = makePix(W, H);
+  // 조각의 씨앗: 흩뜨린 격자. 가로로는 한 바퀴 돌아 이어진다.
+  const GX = 9, GY = 3, cw = W / GX, ch = H / GY;
+  const seeds: { x: number; y: number; tone: number; big: boolean; id: number }[] = [];
+  for (let j = -1; j <= GY; j++)
+    for (let i = 0; i < GX; i++) {
+      // 몇 조각은 크고 밝게 튀어나오고, 몇은 깊이 들어가 어둡다
+      const r = rand(i, j, 84), big = r < 0.22;
+      seeds.push({ x: (i + 0.15 + rand(i, j, 81) * 0.7) * cw, y: (j + 0.1 + rand(i, j, 82) * 0.8) * ch, tone: 0.33 + rand(i, j, 83) * 0.2 + (big ? 0.1 : r > 0.8 ? -0.12 : 0), big, id: seeds.length });
+    }
+  const wrap = (d: number) => (d > W / 2 ? d - W : d < -W / 2 ? d + W : d);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      // 지층의 경계가 물결친다 (가로로 이어 붙도록 주기를 맞춘다)
-      const wave = Math.sin((x / W) * TAU * 2 + y * 0.21) * 1.3 + Math.sin((x / W) * TAU * 5 + 1.7) * 0.8;
-      const yy = Math.min(H - 1, Math.max(0, Math.round(y + wave)));
-      let band = 0;
-      while (band < 7 && yy >= starts[band + 1]) band++;
-      const v = yy - starts[band], bh = BAND[band], xs = cracks[band];
-      let block = 0;
-      while (block < xs.length - 1 && x >= xs[block + 1]) block++;
-      if (x < xs[0]) block = xs.length - 1; // 왼쪽 끝은 오른쪽 끝 덩어리와 이어진다
-      const du = (x - xs[block] + W) % W;
-      let t = 0.34 + rand(band, block, 54) * 0.22 - (y / H) * 0.1 + tileNoise(x / 8, y / 8, 16, 0, 55) * 0.14;
-      if (v === 0) t += 0.2; // 지층의 윗모서리
-      else if (v === bh - 1) t -= 0.26; // 아랫모서리의 그늘
-      if (du === 0 && rand(band, block, 56) < 0.8) t -= 0.24; // 세로 금
-      else if (du === 1) t += 0.08;
-      if (rand(x, y, 57) < 0.045) t -= 0.13;
-      let c = at(C.rock, cl(t));
-      // 이끼
-      if (tileNoise(x / 10.667, y / 7, 12, 0, 58) > 0.4 && v < 3) c = at(C.moss, 0.3 + rand(x, y, 59) * 0.5);
+      // 금이 반듯하지 않게 자리를 조금 흔든다
+      const qx = x + tileNoise(x / 16, y / 16, 16, 0, 86) * 3.5, qy = y + tileNoise(x / 16, y / 16, 16, 0, 87) * 3.5;
+      let d1 = 1e9, d2 = 1e9, s1 = seeds[0], s2 = seeds[0];
+      for (const sd of seeds) {
+        // 세로로 길쭉한 조각이 되도록 세로 거리를 덜 친다. 큰 조각은 더 넓게 차지한다.
+        const dx = wrap(qx - sd.x), dy = (qy - sd.y) * 0.4, d = (dx * dx + dy * dy) * (sd.big ? 0.62 : 1);
+        if (d < d1) (d2 = d1), (s2 = s1), (d1 = d), (s1 = sd);
+        else if (d < d2) (d2 = d), (s2 = sd);
+      }
+      const gap = Math.sqrt(d2) - Math.sqrt(d1); // 이웃 조각과의 경계까지
+      const nx = wrap(s2.x - s1.x), ny = s2.y - s1.y; // 이웃 조각이 있는 쪽
+      // 조각마다 면의 밝기가 다르고, 세로로 물 흐른 자국이 진다
+      const lx = wrap(qx - s1.x) / cw;
+      let t = s1.tone - lx * 0.1 - (y / H) * 0.1 + tileNoise(x / 4, y / 21.33, 64, 0, 55) * 0.11 + tileNoise(x / 8, y / 8, 32, 0, 56) * 0.06;
+      // 경계의 절반쯤은 깊은 금이고, 나머지는 면이 꺾이는 모서리일 뿐이다
+      const deep = rand(Math.min(s1.id, s2.id), Math.max(s1.id, s2.id), 85) < 0.55;
+      if (deep && gap < 1.2) t -= 0.3;
+      else if (gap < (deep ? 2.8 : 1.6)) t += nx > 0 || ny > 0 ? -0.13 : 0.15; // 오른쪽·아래 모서리는 그늘지고, 왼쪽·위 모서리는 빛난다
+      // 가로로 가는 잔금
+      if (tileNoise(x / 32, y / 3.2, 8, 0, 88) > 0.62 && rand(x >> 3, y, 89) < 0.7) t -= 0.14;
+      if (rand(x, y, 57) < 0.035) t -= 0.11;
+      else if (rand(x, y, 58) < 0.02) t += 0.09;
+      let cc = at(C.rock, cl(t));
+      // 위를 향한 턱에는 이끼와 풀이 앉는다
+      if (deep && gap < 3 && ny < -10 && Math.abs(nx) < -ny * 0.5 && tileNoise(x / 12.8, y / 10, 20, 0, 58) > 0.1) cc = at(gap < 1.5 ? C.grass : C.moss, 0.34 + rand(x, y, 59) * 0.4);
       // 맨 위로 늘어진 풀
-      const hang = 4 + Math.floor(rand(x, 60) * 3) + (rand(x >> 1, 61) < 0.3 ? 2 : 0);
-      if (y < hang) c = at(C.grass, cl(0.62 - (y / hang) * 0.4 + (rand(x, y, 62) - 0.5) * 0.16));
-      else if (y === hang) c = at(C.rock, 0.12); // 풀 밑의 그늘
-      set(pix, (y * W + x) * 4, c);
+      const hang = 3 + Math.floor(rand(x >> 1, 60) * 4) + (rand(x >> 2, 61) < 0.3 ? 3 : 0);
+      if (y < hang) cc = at(C.grass, cl(0.66 - (y / hang) * 0.42 + (rand(x, y, 62) - 0.5) * 0.16));
+      else if (y <= hang + 1) cc = at(C.rock, y === hang ? 0.08 : 0.2); // 풀 밑의 그늘
+      set(pix, (y * W + x) * 4, cc);
     }
+  return pix;
+}
+
+export const FRINGE = { w: 128, h: 12 };
+/** 벼랑 끝에 웃자란 풀. 벽 위에 세워서, 반듯한 벼랑선을 풀잎으로 흐트러뜨린다. */
+export function paintFringe(): Pix {
+  const { w: W, h: H } = FRINGE, pix = makePix(W, H);
+  for (let x = 0; x < W; x++) {
+    // 풀은 포기를 이루어 자란다: 포기 가운데가 길다
+    const clumpK = tileNoise(x / 10.667, 0, 12, 0, 91) * 0.5 + 0.5, tall = Math.round(1 + clumpK * 5 + rand(x, 92) * 4.5);
+    for (let k = 0; k < tall && k < H; k++) {
+      const y = H - 1 - k, tip = k / Math.max(1, tall - 1);
+      set(pix, (y * W + x) * 4, at(C.grass, cl(0.4 + tip * 0.36 + (rand(x, 93) - 0.5) * 0.2)));
+    }
+  }
   return pix;
 }

@@ -14,29 +14,41 @@ export const enum Ground {
 }
 
 /**
- * 절벽 하나. 곡선 f = 0 을 따라 땅이 rise만큼 솟는다 (f > 0 인 쪽이 높다).
- * soft가 1에 가까운 곳에서는 벽이 사라지고 그만큼이 완만한 비탈로 펴진다. 길이 절벽을 넘는 자리다.
+ * 암벽 하나. 곡선 f = 0 을 따라 땅이 한 단 돋아 있고(bench), 그 앞면이 rise만큼 벽으로 끊어져 있다 (f > 0 인 쪽이 높다).
+ * 맵 전체의 높이는 바탕(base)이 정하고, 암벽은 그 비탈에 얹힌 둔덕일 뿐이다: 선에서 reach만큼 멀어지면 다시 바탕 높이로 돌아간다.
+ * 벽의 양 끝에서는 rise가 0으로 줄어든다. 윗선은 그대로 두고 앞의 땅이 올라와 벽을 묻는 모양이라,
+ * 끝에서는 풀 비탈을 걸어 단 위로 오른다.
  */
 export interface Cliff {
-  /** 절벽선까지의 거리. 높은 쪽이 양수. */
+  /** 암벽선까지의 거리. 높은 쪽이 양수. */
   f: Field;
-  /** 솟는 높이. 0이면 그 자리에는 절벽이 없다. */
+  /** 선 위쪽 땅이 바탕보다 돋은 높이. */
+  bench: Field;
+  /** 벽의 높이 (bench 이하). 0 이하면 그 자리에는 벽이 없고 땅이 이어진다. */
   rise: Field;
-  /** 비탈로 펴지는 정도 (0..1). */
-  soft: Field;
+  /** 돋은 땅이 바탕 높이로 되돌아가는 거리. */
+  reach: number;
 }
 
-/** 비탈이 절벽선 앞뒤로 펴지는 거리. */
-export const SLOPE_REACH = 2.4;
+/** 부딪히는 모양: 동서로 누운 알약꼴. hw가 0이면 원이다. */
+export interface Solid {
+  x: number;
+  z: number;
+  /** 가운데 선분의 절반 길이. */
+  hw: number;
+  r: number;
+  /** 윗면의 높이. 뛰어서 넘거나 올라설 수 있다. 0이면 넘을 수 없는 키 큰 것이다. */
+  top: number;
+}
 
 export interface PropInst {
   kind: string;
   variant: number;
   x: number;
   z: number;
-  /** 충돌 반지름. 0이면 지나갈 수 있다. */
-  r: number;
   flip?: boolean;
+  /** 없으면 지나갈 수 있다. */
+  solid?: Solid;
 }
 
 export interface FxSpot {
@@ -76,34 +88,45 @@ export interface GameMap {
     rock: Field;
     /** 그을린 자리. */
     scorch: { x: number; z: number; r: number }[];
+    /** 물길을 따라 잰 좌표. 물결이 이 방향으로 흐른다. */
+    flow?: { along: Field; across: Field };
   };
   /** 카메라가 따라갈 수 있는 범위. */
   view: { x0: number; x1: number; z0: number; z1: number };
 }
 
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** 암벽선에서 d만큼 떨어진 곳에 꺾임이 남아 있는 정도 (1 → 0). */
+const fade = (d: number, reach: number) => {
+  const t = d / reach;
+  return t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
+};
 
 /**
- * 임의 지점의 바닥 높이.
- * side를 주면 절벽마다 어느 쪽 땅으로 볼지 정한다 (1: 높은 쪽, -1: 낮은 쪽, 0: 그 자리의 실제 쪽).
- * 절벽선 바로 위에서 윗단과 아랫단의 높이를 따로 구할 때 쓴다.
+ * 임의 지점의 땅 높이.
+ * side를 주면 암벽마다 어느 쪽 땅으로 볼지 정한다 (1: 높은 쪽, -1: 낮은 쪽, 0: 그 자리의 실제 쪽).
+ * 암벽선 바로 위에서 윗단과 아랫단의 높이를 따로 구할 때 쓴다.
  */
 export function heightAt(m: GameMap, x: number, z: number, side?: ArrayLike<number>): number {
   let y = m.base.at(x, z);
   for (let k = 0; k < m.cliffs.length; k++) {
-    const c = m.cliffs[k], rise = c.rise.at(x, z);
-    if (rise <= 0) continue;
-    const f = c.f.at(x, z), r = c.soft.at(x, z), s = side ? side[k] : 0;
-    const up = s > 0 || (s === 0 && f > 0) ? 1 : 0;
-    y += rise * ((1 - r) * up + r * smooth((f + SLOPE_REACH) / (2 * SLOPE_REACH)));
+    const c = m.cliffs[k], f = c.f.at(x, z), d = Math.abs(f);
+    if (d >= c.reach) continue;
+    const s = side ? side[k] : 0, up = s > 0 || (s === 0 && f > 0), rise = c.rise.at(x, z);
+    y += fade(d, c.reach) * (c.bench.at(x, z) - (up || rise <= 0 ? 0 : rise));
   }
   return y;
 }
 
-/** 그 자리에서 절벽 k가 이루는 벽의 높이. 비탈로 펴진 곳은 0에 가깝다. */
+/** 그 자리에서 암벽이 이루는 벽의 높이. */
 export function wallHeight(c: Cliff, x: number, z: number): number {
   const rise = c.rise.at(x, z);
-  return rise <= 0 ? 0 : rise * (1 - c.soft.at(x, z));
+  return rise > 0 ? rise : 0;
+}
+
+/** 알약꼴까지의 거리 (가운데 선분 기준). */
+export function solidDist(s: Solid, x: number, z: number): number {
+  const dx = Math.abs(x - s.x) - s.hw;
+  return Math.hypot(dx > 0 ? dx : 0, z - s.z);
 }
 
 /** 물의 깊이. 물 밖이면 음수. */

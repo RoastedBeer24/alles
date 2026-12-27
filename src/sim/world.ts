@@ -1,21 +1,73 @@
 // 월드: 입력을 받아 한 틱씩 나아간다. 순수 로직이며 같은 입력에는 같은 결과가 나온다.
+//
+// 몸은 원이고, 세상에는 세 가지가 있다.
+//  - 바닥: 땅의 높이, 그리고 그 위에 놓인 낮은 물건(상자, 바위)의 윗면. 발밑의 바닥이 몸을 받친다.
+//  - 턱: 걸어서는 MAX_STEP까지만 오르고 DROP_MAX까지만 내려선다. 그보다 높으면 뛰어야 한다.
+//  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
-import { heightAt, inBounds, type GameMap, type PropInst } from "./map";
+import { heightAt, inBounds, solidDist, waterDepth, type GameMap, type Solid } from "./map";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type SimEvent, type Snapshot } from "./types";
 
 export const WALK_SPEED = 3.2;
 export const RUN_SPEED = 5.6;
 export const BODY_RADIUS = 0.3;
-/** 한 걸음에 오르내릴 수 있는 높이. 비탈은 넘고 절벽은 못 넘는다. */
-const MAX_STEP = 0.25;
-/** 막혔을 때 비켜 가 볼 각도들. 가까운 각도부터 본다. 절벽이나 바위의 굽은 면을 타고 미끄러지게 된다. */
+/** 걸어서 오를 수 있는 턱. 비탈은 넘고 암벽은 못 넘는다. */
+export const MAX_STEP = 0.25;
+/** 걸어서 내려설 수 있는 턱. 이보다 높은 곳에서는 발을 멈춘다. 뛰어내리려면 점프한다. */
+export const DROP_MAX = 0.9;
+/** 발이 윗면보다 이만큼 낮아도 올라선 것으로 친다. */
+const LIP = 0.08;
+/** 암벽 밑동이 벽 높이에 비례해 앞으로 나온 정도. 렌더러의 벽 기울기와 같은 값이다. */
+export const BATTER = 0.16;
+
+export const GRAVITY = 24;
+/** 제자리 높이뛰기로 발이 닿는 높이. */
+export const JUMP_HEIGHT = 0.9;
+// 틱 단위로 끊어 계산하면 꼭대기가 조금 낮게 나오므로 그만큼 보탠다
+const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT) + (GRAVITY * DT) / 2;
+/** 구르기: 0.4초 동안 2.6칸(13피트). 앞의 0.27초는 공격을 피한다. 1초에 한 번 쓸 수 있다. */
+export const ROLL_TICKS = 12;
+export const ROLL_DIST = 2.6;
+const ROLL_SAFE_TICKS = 8;
+export const ROLL_COOLDOWN_TICKS = 30;
+/** 물이 이보다 깊으면 걸음이 느려진다. */
+const WADE_DEPTH = 0.12;
+const WADE_SLOW = 0.75;
+/** 이보다 높은 데서 떨어지면 세게 착지한 것으로 알린다. */
+const HARD_LANDING = 1.2;
+
+/** 막혔을 때 비켜 가 볼 각도들. 가까운 각도부터 본다. 암벽이나 바위의 굽은 면을 타고 미끄러지게 된다. */
 const DEFLECT = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2].map((a) => [Math.cos(a), Math.sin(a)]);
-/** 소품을 나눠 담는 칸 번호를 만들 때 쓰는 폭. 맵보다 넉넉하면 된다. */
+/** 물건을 나눠 담는 칸 번호를 만들 때 쓰는 폭. 맵보다 넉넉하면 된다. */
 const GRID_W = 4096;
 const NO_INPUT: InputCmd = { mx: 0, mz: 0, run: false };
+const FACE_DIR = [[0, 1], [0, -1], [1, 0], [-1, 0]];
 
 interface Ent extends EntityState {
   input: InputCmd;
+  /** 위로 가는 속도. 땅에 있으면 0. */
+  vy: number;
+  grounded: boolean;
+  /** 떠 있는 동안 가장 높았던 발 높이. 착지할 때 떨어진 높이를 잰다. */
+  peak: number;
+  /** 구르기가 끝날 때까지 남은 틱. */
+  roll: number;
+  rollX: number;
+  rollZ: number;
+  /** 다시 구를 수 있을 때까지 남은 틱. */
+  cool: number;
+  /** 뛰는 순간의 달리기 여부. 떠 있는 동안 속도가 바뀌지 않게 한다. */
+  airRun: boolean;
+}
+
+/** 낮은 물건 위에서 가운데가 가장자리 밖으로 이만큼 넘어가면 미끄러져 내려온다. */
+const PERCH = BODY_RADIUS * 0.4;
+/** 미끄러지는 빠르기 (틱당). */
+const SLIP = 0.07;
+
+interface Block extends Solid {
+  /** 윗면의 실제 높이. 넘을 수 없는 것은 아주 높다. */
+  topY: number;
 }
 
 export class World {
@@ -23,19 +75,23 @@ export class World {
   private nextId = 1;
   private ents = new Map<number, Ent>();
   private events: SimEvent[] = [];
-  /** 충돌하는 소품을 칸별로 나눠 담아 둔다. */
-  private grid = new Map<number, PropInst[]>();
+  /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
+  private grid = new Map<number, Block[]>();
+  private side: Int8Array;
 
   constructor(readonly map: GameMap) {
+    this.side = new Int8Array(map.cliffs.length);
     for (const p of map.props) {
-      if (p.r <= 0) continue;
-      const x0 = Math.floor(p.x - p.r - BODY_RADIUS), x1 = Math.floor(p.x + p.r + BODY_RADIUS);
-      const z0 = Math.floor(p.z - p.r - BODY_RADIUS), z1 = Math.floor(p.z + p.r + BODY_RADIUS);
+      const s = p.solid;
+      if (!s) continue;
+      const b: Block = { ...s, topY: s.top > 0 ? heightAt(map, s.x, s.z) + s.top : 1e9 };
+      const pad = s.r + BODY_RADIUS;
+      const x0 = Math.floor(s.x - s.hw - pad), x1 = Math.floor(s.x + s.hw + pad), z0 = Math.floor(s.z - pad), z1 = Math.floor(s.z + pad);
       for (let tz = z0; tz <= z1; tz++)
         for (let tx = x0; tx <= x1; tx++) {
           const k = tz * GRID_W + tx, list = this.grid.get(k);
-          if (list) list.push(p);
-          else this.grid.set(k, [p]);
+          if (list) list.push(b);
+          else this.grid.set(k, [b]);
         }
     }
   }
@@ -44,7 +100,10 @@ export class World {
     const id = this.nextId++, n = this.ents.size;
     // 일행은 시작 지점 둘레에 조금씩 떨어져 선다
     const x = this.map.spawn.x + (n % 2) * 0.9 - (n > 1 ? 0.45 : 0), z = this.map.spawn.z + Math.floor(n / 2) * 0.9;
-    this.ents.set(id, { id, kind: "player", x, z, y: heightAt(this.map, x, z), facing: 0, speed: 0, mode: "adventure", input: NO_INPUT });
+    this.ents.set(id, {
+      id, kind: "player", x, z, y: this.floor(x, z), facing: 0, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false,
+    });
     return id;
   }
 
@@ -67,6 +126,27 @@ export class World {
       if (!Number.isFinite(a.x) || !Number.isFinite(a.z)) return;
       const x = Math.max(0, Math.min(this.map.w - 0.001, a.x)), z = Math.max(0, Math.min(this.map.h - 0.001, a.z));
       this.events.push({ kind: "cast", tick: this.tick, by: id, fx: String(a.fx), x, z, y: heightAt(this.map, x, z) });
+    } else if (a.kind === "jump") {
+      // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
+      if (!e.grounded || e.roll > 0) return;
+      e.vy = JUMP_SPEED;
+      e.grounded = false;
+      e.peak = e.y;
+      e.airRun = e.input.run;
+      this.events.push({ kind: "jump", tick: this.tick, by: id, x: e.x, y: e.y, z: e.z });
+    } else if (a.kind === "roll") {
+      if (!e.grounded || e.roll > 0 || e.cool > 0) return;
+      // 누르고 있는 방향으로, 없으면 보는 방향으로 구른다
+      let dx = e.input.mx, dz = e.input.mz;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.05) [dx, dz] = FACE_DIR[e.facing];
+      else (dx /= len), (dz /= len);
+      e.roll = ROLL_TICKS;
+      e.rollX = dx;
+      e.rollZ = dz;
+      e.cool = ROLL_COOLDOWN_TICKS;
+      e.facing = (Math.abs(dx) > Math.abs(dz) + 0.01 ? (dx > 0 ? 2 : 3) : dz > 0 ? 0 : 1) as Facing;
+      this.events.push({ kind: "roll", tick: this.tick, by: id, x: e.x, y: e.y, z: e.z });
     }
   }
 
@@ -75,64 +155,203 @@ export class World {
     if (!e) return;
     e.x = x;
     e.z = z;
-    e.y = heightAt(this.map, x, z);
+    e.y = this.floor(x, z);
+    e.vy = 0;
+    e.grounded = true;
+    e.roll = 0;
   }
 
-  /** 그 자리에 설 수 있는가. fromY에서 한 걸음에 갈 수 있는 높이인지도 본다. */
-  private free(x: number, z: number, fromY: number): boolean {
+  private blocks(x: number, z: number): Block[] | undefined {
+    return this.grid.get(Math.floor(z) * GRID_W + Math.floor(x));
+  }
+
+  /**
+   * 발밑의 바닥: 땅, 또는 몸이 조금이라도 걸친 낮은 물건의 윗면.
+   * 옆면에 막히는 범위와 올라서는 범위가 같아서, 물건 옆에 끼인 채 떨어지는 일이 없다.
+   */
+  floor(x: number, z: number): number {
+    let y = heightAt(this.map, x, z);
+    const list = this.blocks(x, z);
+    if (list) for (const b of list) if (b.topY < 1e8 && b.topY > y && solidDist(b, x, z) < b.r + BODY_RADIUS) y = b.topY;
+    return y;
+  }
+
+  /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. */
+  private clear(x: number, z: number, y: number): boolean {
     const m = this.map, r = BODY_RADIUS;
     if (!inBounds(m, x - r, z) || !inBounds(m, x + r, z) || !inBounds(m, x, z - r) || !inBounds(m, x, z + r)) return false;
-    const y = heightAt(m, x, z);
-    if (Math.abs(y - fromY) > MAX_STEP) return false;
-    // 몸의 가장자리가 절벽 위나 아래로 걸치지 않게 한다
-    if (Math.abs(heightAt(m, x - r, z) - y) > MAX_STEP || Math.abs(heightAt(m, x + r, z) - y) > MAX_STEP) return false;
-    if (Math.abs(heightAt(m, x, z - r) - y) > MAX_STEP || Math.abs(heightAt(m, x, z + r) - y) > MAX_STEP) return false;
-    const list = this.grid.get(Math.floor(z) * GRID_W + Math.floor(x));
-    if (list)
-      for (const p of list) {
-        const dx = x - p.x, dz = z - p.z, rr = p.r + r;
-        if (dx * dx + dz * dz < rr * rr) return false;
-      }
+    // 암벽의 아래쪽: 밑동이 앞으로 나와 있으므로 그만큼 떨어져야 한다
+    for (let k = 0; k < m.cliffs.length; k++) {
+      const c = m.cliffs[k], wall = c.rise.at(x, z);
+      if (wall <= MAX_STEP) continue;
+      const f = c.f.at(x, z);
+      if (f > 0 || -f >= r + BATTER * wall) continue;
+      this.side.fill(0);
+      this.side[k] = 1;
+      if (y < heightAt(m, x, z, this.side) - LIP) return false;
+    }
+    const list = this.blocks(x, z);
+    if (list) for (const b of list) if (y < b.topY - LIP && solidDist(b, x, z) < b.r + r) return false;
     return true;
+  }
+
+  /** e가 (x, z)로 옮겨 갈 수 있는가. */
+  private free(e: Ent, x: number, z: number): boolean {
+    if (!this.clear(x, z, e.y)) return false;
+    const fl = this.floor(x, z);
+    // 떠 있으면 발보다 낮은 바닥 위로는 어디든 지나간다
+    if (!e.grounded) return fl <= e.y + LIP;
+    return fl - e.y <= MAX_STEP && e.y - fl <= DROP_MAX;
+  }
+
+  /** 벽이나 물건의 옆면에 걸쳤으면 밖으로 밀어낸다. 턱에서 내려서거나 떨어질 때 생긴다. */
+  private pushOut(e: Ent): void {
+    // 땅에서는 조금씩 밀어 움직임이 튀지 않게 하고, 떠 있을 때는 한 번에 빼낸다
+    const m = this.map, r = BODY_RADIUS, MAX = e.grounded ? 0.12 : 1;
+    for (let k = 0; k < m.cliffs.length; k++) {
+      const c = m.cliffs[k], wall = c.rise.at(e.x, e.z);
+      if (wall <= MAX_STEP) continue;
+      const f = c.f.at(e.x, e.z), pen = r + BATTER * wall + f;
+      if (f > 0 || pen <= 0) continue;
+      this.side.fill(0);
+      this.side[k] = 1;
+      if (e.y >= heightAt(m, e.x, e.z, this.side) - LIP) continue;
+      // 벽에서 멀어지는 쪽: f가 줄어드는 방향
+      const gx = c.f.at(e.x + 0.2, e.z) - c.f.at(e.x - 0.2, e.z), gz = c.f.at(e.x, e.z + 0.2) - c.f.at(e.x, e.z - 0.2), gl = Math.hypot(gx, gz);
+      if (gl < 1e-6) continue;
+      const d = Math.min(pen, MAX), nx = e.x - (gx / gl) * d, nz = e.z - (gz / gl) * d;
+      if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
+    }
+    const list = this.blocks(e.x, e.z);
+    if (list)
+      for (const b of list) {
+        if (e.y >= b.topY - LIP) continue;
+        const d = solidDist(b, e.x, e.z), pen = b.r + r - d;
+        if (pen <= 0) continue;
+        // 가운데 선분에서 가장 가까운 점으로부터 바깥쪽
+        const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, e.x));
+        let ox = e.x - cx, oz = e.z - b.z;
+        const ol = Math.hypot(ox, oz);
+        if (ol < 1e-6) (ox = 0), (oz = 1);
+        else (ox /= ol), (oz /= ol);
+        const step = Math.min(pen, MAX), nx = e.x + ox * step, nz = e.z + oz * step;
+        if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
+      }
+  }
+
+  /** 낮은 물건의 가장자리에 걸쳐 섰으면 바깥으로 미끄러져 내려온다. 발 디딜 데 없이 떠 보이지 않게 한다. */
+  private slip(e: Ent): void {
+    const list = this.blocks(e.x, e.z);
+    if (!list) return;
+    for (const b of list) {
+      if (Math.abs(e.y - b.topY) > 1e-6) continue;
+      const d = solidDist(b, e.x, e.z);
+      if (d <= b.r + PERCH || d >= b.r + BODY_RADIUS) continue;
+      const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, e.x)), ox = e.x - cx, oz = e.z - b.z, ol = Math.hypot(ox, oz) || 1;
+      const nx = e.x + (ox / ol) * SLIP, nz = e.z + (oz / ol) * SLIP;
+      if (this.free(e, nx, nz)) (e.x = nx), (e.z = nz);
+      return;
+    }
   }
 
   step(): void {
     this.tick++;
     for (const e of this.ents.values()) {
-      let { mx, mz } = e.input;
-      const len = Math.hypot(mx, mz);
-      if (len < 0.05) {
-        e.speed = 0;
-        continue;
-      }
-      if (len > 1) {
-        mx /= len;
-        mz /= len;
-      }
-      const sp = e.input.run ? RUN_SPEED : WALK_SPEED, dx = mx * sp * DT, dz = mz * sp * DT;
+      if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
-      if (this.free(e.x + dx, e.z + dz, e.y)) {
-        e.x += dx;
-        e.z += dz;
+
+      // ---- 가려는 방향과 속도
+      let dx = 0, dz = 0;
+      const rolling = e.roll > 0;
+      if (rolling) {
+        // 처음에 빠르고 끝에 느려진다. 틱마다의 거리를 모두 더하면 ROLL_DIST가 된다.
+        const i = ROLL_TICKS - e.roll, w = 1.5 - i / (ROLL_TICKS - 1), d = (ROLL_DIST / ROLL_TICKS) * w;
+        dx = e.rollX * d;
+        dz = e.rollZ * d;
+        e.roll--;
       } else {
-        // 막히면 가려던 방향에서 조금씩 틀어 본다. 많이 틀수록 느려지고, 정면으로 부딪히면 멈춘다.
-        for (const [c, sn] of DEFLECT) {
-          const tx = (dx * c - dz * sn) * c, tz = (dx * sn + dz * c) * c;
-          if (!this.free(e.x + tx, e.z + tz, e.y)) continue;
-          e.x += tx;
-          e.z += tz;
-          break;
+        let { mx, mz } = e.input;
+        const len = Math.hypot(mx, mz);
+        if (len >= 0.05) {
+          if (len > 1) (mx /= len), (mz /= len);
+          let sp = (e.grounded ? e.input.run : e.airRun) ? RUN_SPEED : WALK_SPEED;
+          if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
+          dx = mx * sp * DT;
+          dz = mz * sp * DT;
+          e.facing = (Math.abs(mx) > Math.abs(mz) + 0.01 ? (mx > 0 ? 2 : 3) : mz > 0 ? 0 : 1) as Facing;
         }
       }
-      e.y = heightAt(this.map, e.x, e.z);
+
+      // ---- 옆으로
+      if (dx !== 0 || dz !== 0) {
+        if (this.free(e, e.x + dx, e.z + dz)) {
+          e.x += dx;
+          e.z += dz;
+        } else {
+          // 막히면 가려던 방향에서 조금씩 틀어 본다. 많이 틀수록 느려지고, 정면으로 부딪히면 멈춘다.
+          for (const [c, sn] of DEFLECT) {
+            const tx = (dx * c - dz * sn) * c, tz = (dx * sn + dz * c) * c;
+            if (!this.free(e, e.x + tx, e.z + tz)) continue;
+            e.x += tx;
+            e.z += tz;
+            break;
+          }
+        }
+      }
+      this.pushOut(e);
+      if (e.grounded) this.slip(e);
+
+      // ---- 위아래로
+      const fl = this.floor(e.x, e.z);
+      if (e.grounded) {
+        // 비탈과 낮은 턱은 발이 바닥을 따라간다. 그보다 높은 턱에서 내려서면 떨어진다.
+        if (e.y - fl > MAX_STEP) {
+          e.grounded = false;
+          e.vy = 0;
+          e.peak = e.y;
+          e.airRun = e.input.run;
+        } else e.y = fl;
+      }
+      if (!e.grounded) {
+        e.vy -= GRAVITY * DT;
+        e.y += e.vy * DT;
+        if (e.y > e.peak) e.peak = e.y;
+        if (e.y <= fl) {
+          const drop = e.peak - fl;
+          e.y = fl;
+          e.vy = 0;
+          e.grounded = true;
+          this.events.push({ kind: "land", tick: this.tick, by: e.id, x: e.x, y: e.y, z: e.z, drop, hard: drop > HARD_LANDING, wet: waterDepth(this.map, e.x, e.z) > 0.04 });
+        }
+      }
+
+      // 떨어지다가 물건의 옆면보다 낮아졌으면 곧바로 빼낸다
+      if (!e.grounded) this.pushOut(e);
+
+      // ---- 화면에 알릴 상태
       e.speed = Math.hypot(e.x - ox, e.z - oz) / DT;
-      e.facing = (Math.abs(mx) > Math.abs(mz) + 0.01 ? (mx > 0 ? 2 : 3) : mz > 0 ? 0 : 1) as Facing;
+      if (rolling) {
+        e.act = "roll";
+        e.actT = 1 - e.roll / ROLL_TICKS;
+      } else if (!e.grounded) {
+        e.act = "jump";
+        e.actT = e.vy > 0 ? 0 : 1;
+      } else {
+        e.act = "none";
+        e.actT = 0;
+      }
+      e.safe = e.roll > ROLL_TICKS - ROLL_SAFE_TICKS;
+      // 물건 위에 올라섰으면, 그 물건의 그림보다 앞에 그려지도록 앞으로 당길 거리를 알린다
+      e.front = 0;
+      const list = this.blocks(e.x, e.z);
+      if (list) for (const b of list) if (b.topY < 1e8 && e.y >= b.topY - LIP && solidDist(b, e.x, e.z) < b.r + BODY_RADIUS) e.front = Math.max(e.front, b.z + b.r - e.z + 0.05);
     }
   }
 
   snapshot(): Snapshot {
     const entities: EntityState[] = [];
-    for (const e of this.ents.values()) entities.push({ id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, speed: e.speed, mode: e.mode });
+    for (const e of this.ents.values())
+      entities.push({ id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, safe: e.safe, front: e.front });
     const events = this.events;
     this.events = [];
     return { tick: this.tick, entities, events };
