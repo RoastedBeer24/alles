@@ -32,17 +32,22 @@ interface Baked {
 export async function bake(gltf: string): Promise<Baked> {
   const m = await loadModel(gltf), body: THREE.BufferGeometry[] = [], hull: THREE.BufferGeometry[] = [];
   m.scene.updateMatrixWorld(true);
-  const fix = (g: THREE.BufferGeometry, at: THREE.Matrix4) => {
+  let n = 0;
+  const fix = (g: THREE.BufferGeometry, at: THREE.Matrix4, clump: number[]) => {
     const out = new THREE.BufferGeometry();
     for (const k of ["position", "normal", "uv"]) out.setAttribute(k, g.getAttribute(k).clone());
     out.setIndex(g.getIndex()!.clone());
+    // 어느 블록에 딸린 꼭짓점인지 적어 둔다. 바람이 블록 단위로 흔든다 (wind.ts).
+    out.setAttribute("clump", new THREE.Float32BufferAttribute(Array.from({ length: g.getAttribute("position").count }, () => clump).flat(), 4));
     return out.applyMatrix4(at);
   };
   m.scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    body.push(fix(mesh.geometry, mesh.matrixWorld));
-    hull.push(fix(m.hulls.get(mesh.geometry)!, mesh.matrixWorld));
+    mesh.geometry.computeBoundingBox();
+    const c = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld), clump = [c.x, c.y, c.z, /^(trunk|root)/.test(mesh.name) ? -1 : (n++ * 0.618) % 1];
+    body.push(fix(mesh.geometry, mesh.matrixWorld, clump));
+    hull.push(fix(m.hulls.get(mesh.geometry)!, mesh.matrixWorld, clump));
   });
   return { body: mergeGeometries(body), hull: mergeGeometries(hull), map: m.map, depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: 0.5 }) };
 }

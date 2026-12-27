@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
-import { heightAt, solidTop, waterDepth, type GameMap } from "../sim/map";
+import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import type { EntityState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
@@ -11,6 +11,8 @@ import { ActorModel } from "./hero-model";
 import { PropModels } from "./prop-models";
 import { NatureModels } from "./nature-models";
 import { PropLayer } from "./sprites";
+import { fallingLeaves } from "./leaves";
+import { windTime } from "./wind";
 import { buildTerrain, WATER, type Terrain } from "./terrain";
 import { FOV, PITCH } from "./view";
 
@@ -20,6 +22,8 @@ interface Actor {
   curr: EntityState;
   /** 물속을 걸을 때 다음 물둘레가 퍼질 때까지 남은 시간. */
   wade: number;
+  /** 덤불을 헤칠 때 다음 부스럭거림까지 남은 시간. */
+  rustle: number;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -34,6 +38,7 @@ export class GameView {
   private props: PropLayer;
   readonly propModels: PropModels;
   readonly nature: NatureModels;
+  private bushes: Solid[] = [];
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
@@ -94,7 +99,8 @@ export class GameView {
     this.propModels = new PropModels(map);
     this.scene.add(this.propModels.group);
     this.nature = new NatureModels(map);
-    this.scene.add(this.nature.group);
+    this.scene.add(this.nature.group, fallingLeaves(map));
+    this.bushes = map.props.flatMap((p) => (p.solid?.shape.soft ? [p.solid] : []));
 
     const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
     this.fx = new FxLayer(glowing + 2);
@@ -164,7 +170,7 @@ export class GameView {
       } else {
         const sprite = new ActorModel(this.waterCol, this.foamCol);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0 });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0 });
       }
     }
     for (const [id, a] of this.actors)
@@ -175,6 +181,8 @@ export class GameView {
     for (const ev of s.events) {
       if (ev.kind === "cast") {
         if (hasFx(ev.fx)) this.fx.spawn(ev.fx, ev.x, ev.y, ev.z, { glow: 1 });
+        // 마법이 터진 둘레의 나무와 덤불이 흔들린다
+        this.nature.shake(ev.x, ev.z, 4.5, 0.12);
         continue;
       }
       // 발밑의 먼지와 물보라. 물에서는 수면 높이에 띄운다.
@@ -197,7 +205,7 @@ export class GameView {
   /** 시간을 흘린다: 보간, 카메라, 이펙트. */
   update(dt: number, alpha: number, focusId: number): void {
     this.time += dt;
-    this.props.time.value = this.time;
+    windTime.value = this.time;
     this.terrain.waterTime.value = this.time;
 
     let fx = 0, fy = 0, fz = 0, found = false;
@@ -213,6 +221,16 @@ export class GameView {
           this.fx.spawn("alles/ripple", x, wl! + 0.02, z, { seed: Math.floor(this.time * 10) });
         }
       } else a.wade = 0;
+      // 덤불을 헤치면 부스럭거리며 흔들리고 잎이 튄다. 간격은 흔들림의 한 주기라서 이어 흔들어도 튀지 않는다.
+      a.rustle -= dt;
+      if (a.rustle <= 0 && a.curr.speed > 0.5) {
+        const b = this.bushes.find((s) => Math.hypot(s.x - x, s.z - z) < s.shape.reach * s.scale * 0.85);
+        if (b && y < heightAt(this.map, b.x, b.z) + 0.3) {
+          a.rustle = (Math.PI * 2) / 18;
+          this.nature.shake(b.x - (a.curr.x - a.prev.x) * 0.1, b.z - (a.curr.z - a.prev.z) * 0.1, 0.2, 0.1, "bush");
+          this.fx.spawn("alles/leaves", x, y + 0.1, z + 0.25, { seed: Math.floor(this.time * 10) });
+        }
+      }
       if (id === focusId) this.bodyRing.position.set(x, y, z);
       if (id === focusId) {
         fx = x;

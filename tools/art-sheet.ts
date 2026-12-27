@@ -5,7 +5,7 @@ import * as P from "../src/art/props";
 import { paintCliff, paintGround } from "../src/art/ground";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { clearFrame, composite, createFrame, createFx, hex, type FxModule } from "pixelfx";
-import * as wreckFire from "../src/art/fx/wreck-fire";
+import * as leafBurst from "../src/art/fx/leaf-burst";
 import { makePix } from "../src/art/pix";
 import { sheet, writePNG } from "./png";
 
@@ -36,7 +36,7 @@ const sheets: Record<string, () => ReturnType<typeof sheet>> = {
     ),
   ground: () => paintGround(createAmbushSite()),
   cliff: () => sheet([{ pix: paintCliff() }], { zoom: 6, cols: 1 }),
-  "fx-wreck-fire": () => sheet(fxFrames(wreckFire as unknown as FxModule, [0.1, 0.5, 0.9, 1.4, 2.0, 2.6]), { zoom: 3, cols: 3, bg: [10, 10, 16] }),
+  "fx-leaves": () => sheet(fxFrames(leafBurst as unknown as FxModule, [0.05, 0.15, 0.3, 0.45, 0.6, 0.7]), { zoom: 4, cols: 3, bg: [30, 50, 34] }),
 };
 
 for (const [name, make] of Object.entries(sheets)) {

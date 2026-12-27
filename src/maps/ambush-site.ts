@@ -291,15 +291,7 @@ export function createAmbushSite(): GameMap {
   put("stump", CAMP.x + 0.2, CAMP.z - 1.2, 0);
   put("sack", CAMP.x - 0.7, CAMP.z - 0.9, 0);
 
-  /** 마차 모델의 한가운데. */
-  const WX = WAGON.x + 0.4, WZ = wz - 0.64;
   const ambient: FxSpot[] = [
-    // 마차의 짐칸 안 여러 자리에서 불이 타오른다. 깊이가 서로 달라서 마차의 벽과 포장이 불을 앞뒤로 가른다.
-    // 자리는 마차 모델(src/art/model/props.ts)의 짐칸에 맞춘 값이다: 앞(동쪽)으로 기울었으므로 앞쪽 불이 더 낮다.
-    { fx: "alles/wreck-fire-main", x: WX + 0.4, z: WZ, lift: 0.64, glow: 1.1 },
-    { fx: "alles/wreck-fire-mid", x: WX - 0.42, z: WZ - 0.14, lift: 0.78 },
-    { fx: "alles/wreck-fire-mid", x: WX + 0.05, z: WZ + 0.22, lift: 0.7 },
-    { fx: "alles/wreck-fire-small", x: WX + 1.1, z: WZ + 0.05, lift: 0.52 },
     { fx: "fire/campfire", x: CAMP.x, z: CAMP.z, glow: 0.7 },
   ];
   map.ambient = ambient;

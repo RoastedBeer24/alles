@@ -5,6 +5,7 @@ import type { PropDef } from "../art/catalog";
 import { blit, makePix, type Sprite } from "../art/pix";
 import { heightAt, type GameMap } from "../sim/map";
 import { pixTexture, PX, STAND } from "./view";
+import { GUST, windTime } from "./wind";
 
 /** 세워진 그림이 받는 빛의 방향. 살짝 위를 보게 해서 햇빛과 불빛을 고르게 받는다. */
 const NORMAL = new THREE.Vector3(0, 0.5, 0.866);
@@ -27,7 +28,6 @@ export const ORDER = { ghost: 1, actor: 2, lowProps: 3 };
 export class PropLayer {
   /** [키 큰 소품, 낮은 소품]. 같은 아틀라스와 재질을 쓴다. */
   readonly meshes: THREE.Mesh[];
-  readonly time = { value: 0 };
   readonly count: number;
 
   constructor(map: GameMap, catalog: Record<string, PropDef>) {
@@ -81,13 +81,13 @@ export class PropLayer {
 
     const mat = spriteMaterial(tex);
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = this.time;
+      sh.uniforms.uTime = windTime;
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec2 sway;\nuniform float uTime;")
+        .replace("#include <common>", `#include <common>\n${GUST}\nattribute vec2 sway;`)
         .replace(
           "#include <begin_vertex>",
           // 바람: 꼭대기만 좌우로, 한 픽셀 단위로 움직인다
-          "#include <begin_vertex>\ntransformed.x += floor(sway.x * (sin(uTime * 1.3 + sway.y) + 0.6 * sin(uTime * 2.9 + sway.y * 1.7)) * 32.0 + 0.5) / 32.0;",
+          "#include <begin_vertex>\ntransformed.x += floor(sway.x * (sin(uTime * 1.3 + sway.y) + 0.6 * sin(uTime * 2.9 + sway.y * 1.7) + 1.6 * gustAt(transformed.xz)) * 32.0 + 0.5) / 32.0;",
         );
     };
     const depthMat = shadowMaterial(tex);

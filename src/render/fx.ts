@@ -11,17 +11,13 @@ import * as frostNova from "pixelfx/fx/ice/frost-nova";
 import * as lightningStrike from "pixelfx/fx/lightning/lightning-strike";
 import * as healingBloom from "pixelfx/fx/nature/healing-bloom";
 import * as dustPuff from "../art/fx/dust-puff";
+import * as leafBurst from "../art/fx/leaf-burst";
 import { ripple, splash } from "../art/fx/splash";
-import * as wreckFire from "../art/fx/wreck-fire";
 import { PITCH, PX, STAND } from "./view";
 
 const REGISTRY: Record<string, FxModule> = {
   "fire/campfire": campfire,
-  "alles/wreck-fire": wreckFire as unknown as FxModule,
-  // 마차 짐칸에 나눠 놓는 불: 큰 불 하나와 그 앞뒤의 작은 불들
-  "alles/wreck-fire-main": wreckFire.sized(17, 34) as unknown as FxModule,
-  "alles/wreck-fire-mid": wreckFire.sized(12, 22, 0.5, 0.4) as unknown as FxModule,
-  "alles/wreck-fire-small": wreckFire.sized(7, 14, 0.4, 0.3) as unknown as FxModule,
+  "alles/leaves": leafBurst as unknown as FxModule,
   "alles/dust": dustPuff as unknown as FxModule,
   "alles/dust-big": { ...dustPuff, meta: { ...dustPuff.meta, options: { seed: 1, power: 2 } } } as unknown as FxModule,
   "alles/splash": splash as unknown as FxModule,
