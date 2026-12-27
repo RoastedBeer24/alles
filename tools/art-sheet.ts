@@ -3,7 +3,7 @@
 //   npm run art -- props   이름에 props가 들어간 시트만
 import * as P from "../src/art/props";
 import { actorSheet } from "../src/art/actor";
-import { paintBank, paintCliff, paintGround } from "../src/art/ground";
+import { paintCliff, paintGround } from "../src/art/ground";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { clearFrame, composite, createFrame, createFx, hex, type FxModule } from "pixelfx";
 import * as wreckFire from "../src/art/fx/wreck-fire";
@@ -37,7 +37,7 @@ const sheets: Record<string, () => ReturnType<typeof sheet>> = {
       { zoom: 6, cols: 7 },
     ),
   ground: () => paintGround(createAmbushSite()),
-  cliff: () => sheet([{ pix: paintCliff() }, { pix: paintBank() }], { zoom: 6, cols: 1 }),
+  cliff: () => sheet([{ pix: paintCliff() }], { zoom: 6, cols: 1 }),
   "fx-wreck-fire": () => sheet(fxFrames(wreckFire as unknown as FxModule, [0.1, 0.5, 0.9, 1.4, 2.0, 2.6]), { zoom: 3, cols: 3, bg: [10, 10, 16] }),
   actor: () => sheet([{ pix: actorSheet() }], { zoom: 4, cols: 1 }),
   "props-wagon": () => sheet([P.wagon(1), P.wagon(2)].map((s) => ({ pix: s.pix })), { zoom: 5, cols: 2 }),

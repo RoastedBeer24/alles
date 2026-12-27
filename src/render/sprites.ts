@@ -18,8 +18,16 @@ function shadowMaterial(map: THREE.Texture): THREE.MeshDepthMaterial {
   return new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
 }
 
+/**
+ * 그리는 순서. 캐릭터가 가려진 부분을 비쳐 보이게 하려면 순서가 중요하다:
+ * 땅과 키 큰 소품 → 캐릭터 → 가려진 캐릭터의 비침 → 낮은 소품(풀포기 따위).
+ * 낮은 소품을 맨 뒤에 그리므로, 발목을 덮는 풀 때문에 캐릭터가 비쳐 보이지는 않는다.
+ */
+export const ORDER = { actor: 1, ghost: 2, lowProps: 3 };
+
 export class PropLayer {
-  readonly mesh: THREE.Mesh;
+  /** [키 큰 소품, 낮은 소품]. 같은 아틀라스와 재질을 쓴다. */
+  readonly meshes: THREE.Mesh[];
   readonly time = { value: 0 };
   readonly count: number;
 
@@ -48,12 +56,13 @@ export class PropLayer {
     }
     const tex = pixTexture(atlas);
 
-    // 2) 메시: 소품마다 네모 하나
-    const pos: number[] = [], uv: number[] = [], nor: number[] = [], sway: number[] = [], idx: number[] = [];
-    let n = 0;
+    // 2) 메시: 소품마다 네모 하나. 키 큰 것과 낮은 것을 따로 묶는다.
+    const mkBuf = () => ({ pos: [] as number[], uv: [] as number[], nor: [] as number[], sway: [] as number[], idx: [] as number[], n: 0 });
+    const bufs = [mkBuf(), mkBuf()];
     for (const p of map.props) {
       const def = catalog[p.kind];
       if (!def) continue;
+      const B = bufs[def.low ? 1 : 0];
       const it = where.get(`${p.kind}:${p.variant % def.variants.length}`)!, s = it.s, w = s.pix.w, h = s.pix.h;
       const ax = p.flip ? w - s.ax : s.ax, gy = heightAt(map, p.x, p.z);
       // 그림의 픽셀이 바닥 텍스처의 픽셀과 어긋나지 않게 격자에 맞춘다
@@ -62,20 +71,14 @@ export class PropLayer {
       let u0 = it.x / AW, u1 = (it.x + w) / AW;
       if (p.flip) [u0, u1] = [u1, u0];
       const v0 = it.y / AH, v1 = (it.y + h) / AH;
-      pos.push(x0, yBot, p.z, x1, yBot, p.z, x1, yTop, p.z, x0, yTop, p.z);
-      uv.push(u0, v1, u1, v1, u1, v0, u0, v0);
-      for (let k = 0; k < 4; k++) nor.push(NORMAL.x, NORMAL.y, NORMAL.z);
+      B.pos.push(x0, yBot, p.z, x1, yBot, p.z, x1, yTop, p.z, x0, yTop, p.z);
+      B.uv.push(u0, v1, u1, v1, u1, v0, u0, v0);
+      for (let k = 0; k < 4; k++) B.nor.push(NORMAL.x, NORMAL.y, NORMAL.z);
       const amp = def.sway * PX, phase = p.x * 1.3 + p.z * 2.1;
-      sway.push(0, phase, 0, phase, amp, phase, amp, phase);
-      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-      n += 4;
+      B.sway.push(0, phase, 0, phase, amp, phase, amp, phase);
+      B.idx.push(B.n, B.n + 1, B.n + 2, B.n, B.n + 2, B.n + 3);
+      B.n += 4;
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute("sway", new THREE.Float32BufferAttribute(sway, 2));
-    g.setIndex(idx);
 
     const mat = spriteMaterial(tex);
     mat.onBeforeCompile = (sh) => {
@@ -88,16 +91,29 @@ export class PropLayer {
           "#include <begin_vertex>\ntransformed.x += floor(sway.x * (sin(uTime * 1.3 + sway.y) + 0.6 * sin(uTime * 2.9 + sway.y * 1.7)) * 32.0 + 0.5) / 32.0;",
         );
     };
-    this.mesh = new THREE.Mesh(g, mat);
-    this.mesh.customDepthMaterial = shadowMaterial(tex);
-    this.mesh.castShadow = true;
-    this.mesh.matrixAutoUpdate = false;
-    this.mesh.frustumCulled = false;
-    this.count = n / 4;
+    const depthMat = shadowMaterial(tex);
+    this.meshes = bufs.map((B, low) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(B.pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(B.uv, 2));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute(B.nor, 3));
+      g.setAttribute("sway", new THREE.Float32BufferAttribute(B.sway, 2));
+      g.setIndex(B.idx);
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.customDepthMaterial = depthMat;
+      mesh.castShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      if (low) mesh.renderOrder = ORDER.lowProps;
+      return mesh;
+    });
+    this.count = (bufs[0].n + bufs[1].n) / 4;
   }
 }
 
 let sheetTex: THREE.DataTexture | null = null;
+/** 가려진 캐릭터가 비쳐 보이는 정도. */
+const GHOST_OPACITY = 0.5;
 
 /** 캐릭터 한 명. 방향과 걸음에 따라 시트의 칸을 바꿔 보여 준다. */
 export class ActorSprite {
@@ -118,6 +134,28 @@ export class ActorSprite {
     this.mesh = new THREE.Mesh(g, spriteMaterial(sheetTex));
     this.mesh.customDepthMaterial = shadowMaterial(sheetTex);
     this.mesh.castShadow = true;
+    this.mesh.renderOrder = ORDER.actor;
+    // 가려진 부분: 같은 그림을 한 번 더, 이번에는 무언가의 뒤에 있는 픽셀만 반투명하게 그린다.
+    // 투명 재질로 두면 낮은 소품보다 늦게 그려지므로, 불투명 차례에 두고 섞기만 켠다.
+    const ghost = new THREE.Mesh(
+      g,
+      new THREE.MeshLambertMaterial({
+        map: sheetTex,
+        alphaTest: 0.2,
+        opacity: GHOST_OPACITY,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.SrcAlphaFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        depthFunc: THREE.GreaterDepth,
+        depthWrite: false,
+        // 그늘 속에서도 알아볼 수 있게 스스로 조금 빛난다
+        emissive: 0xffffff,
+        emissiveMap: sheetTex,
+        emissiveIntensity: 0.3,
+      }),
+    );
+    ghost.renderOrder = ORDER.ghost;
+    this.mesh.add(ghost);
     this.frame(0, 0);
   }
 

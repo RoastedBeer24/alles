@@ -24,10 +24,14 @@ const SHOTS = [
   { name: "cast-smite", frames: 26, cast: ["holy/smite", 24, 26] },
   { name: "cast-bloom", frames: 50, cast: ["nature/healing-bloom", 21.5, 25.5] },
   { name: "cast-explosion", frames: 16, cast: ["explosions/small-explosion", 24.5, 26.5] },
-  { name: "hill", at: [21, 14.2], frames: 30 },
-  { name: "ramp", at: [20.6, 18.4], frames: 30, input: { mx: 0, mz: -1, run: false }, walk: 14 },
-  { name: "stream", at: [44.5, 27.2], frames: 30 },
+  { name: "hill", at: [25, 15.2], frames: 30 },
+  { name: "ramp", at: [20.3, 19.8], frames: 30, input: { mx: 0.1, mz: -1, run: false }, walk: 26 },
+  { name: "stream", at: [45.5, 27.4], frames: 30 },
+  { name: "wade", at: [47.2, 29.0], frames: 30 },
   { name: "camp", at: [18.3, 30.3], frames: 30 },
+  { name: "knoll", at: [34.2, 28.75], frames: 30 },
+  { name: "behind-tree", behind: "broadleaf|autumn", frames: 30 },
+  { name: "behind-pine", behind: "pine", frames: 30 },
   { name: "wide-720", frames: 30, viewport: [1280, 720] },
 ];
 
@@ -60,6 +64,12 @@ try {
       const g = window.__game;
       if (s.set) g.set(s.set);
       if (s.at) g.teleport(s.at[0], s.at[1]);
+      if (s.behind) {
+        // 시작 지점에서 가장 가까운 그 종류의 나무 바로 뒤(북쪽)에 선다
+        const re = new RegExp(s.behind), sp = g.map.spawn;
+        const t = g.map.props.filter((p) => re.test(p.kind) && p.r > 0).sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z))[0];
+        g.teleport(t.x + 0.15, t.z - 0.75);
+      }
       g.step(2);
       if (s.input) {
         g.input(s.input);

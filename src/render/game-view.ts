@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
-import type { GameMap } from "../sim/map";
+import { heightAt, type GameMap } from "../sim/map";
 import type { EntityState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
@@ -71,24 +71,18 @@ export class GameView {
     this.terrain = buildTerrain(map, this.renderer.capabilities.getMaxAnisotropy());
     this.scene.add(this.terrain.group);
     this.props = new PropLayer(map, buildCatalog());
-    this.scene.add(this.props.mesh);
+    this.scene.add(...this.props.meshes);
 
     const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
     this.fx = new FxLayer(glowing + 2);
     this.scene.add(this.fx.group);
     map.ambient.forEach((a, i) => {
-      // 불탄 마차의 불길은 마차 그림 바로 뒤에서 올라온다
-      const y = this.heightOf(a.x, a.z);
+      const y = heightAt(map, a.x, a.z);
       this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1 });
     });
 
     this.post = new Post(this.renderer, 4, 4);
     this.resize();
-  }
-
-  private heightOf(x: number, z: number): number {
-    const tx = clamp(Math.floor(x), 0, this.map.w - 1), tz = clamp(Math.floor(z), 0, this.map.h - 1);
-    return this.map.level[tz * this.map.w + tx];
   }
 
   resize(): void {

@@ -1,9 +1,11 @@
-// 지형 메시: 칸마다 윗면 하나, 높이가 다른 이웃과의 사이에는 벽을 세운다. 개울에는 물결치는 수면을 덮는다.
+// 지형 메시. 반 칸 간격의 격자로 땅을 덮되, 절벽선이 지나는 칸은 그 선을 따라 잘라 윗단과 아랫단으로 나누고
+// 잘린 자리에 벽을 세운다. 그래서 절벽이 격자가 아니라 곡선을 따라 선다. 개울에는 물결치는 수면을 덮는다.
 
 import * as THREE from "three";
-import { paintBank, paintCliff, paintGround } from "../art/ground";
-import { corners, type GameMap } from "../sim/map";
-import { pixTexture } from "./view";
+import { paintCliff, paintGround } from "../art/ground";
+import { STEP } from "../sim/field";
+import { heightAt, wallHeight, type GameMap } from "../sim/map";
+import { PITCH, pixTexture } from "./view";
 
 export interface Terrain {
   group: THREE.Group;
@@ -13,15 +15,16 @@ export interface Terrain {
   waterTime: { value: number };
 }
 
-class Quads {
+class Tris {
   pos: number[] = [];
   uv: number[] = [];
   nor: number[] = [];
-  tri(a: number[], b: number[], c: number[], n: number[]) {
+  /** 꼭짓점 하나: [x, y, z, u, v, nx, ny, nz]. */
+  tri(a: number[], b: number[], c: number[]) {
     for (const v of [a, b, c]) {
       this.pos.push(v[0], v[1], v[2]);
       this.uv.push(v[3], v[4]);
-      this.nor.push(n[0], n[1], n[2]);
+      this.nor.push(v[5], v[6], v[7]);
     }
   }
   geometry(): THREE.BufferGeometry {
@@ -33,63 +36,133 @@ class Quads {
   }
 }
 
-export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
-  const { w: W, h: H } = map;
-  const top = new Quads(), cliff = new Quads(), bank = new Quads(), water = new Quads();
-  const A = [0, 0, 0, 0], B = [0, 0, 0, 0];
+interface P2 {
+  x: number;
+  z: number;
+}
+interface Poly {
+  pts: P2[];
+  /** 절벽마다 이 조각이 어느 쪽 땅인가 (1: 윗단, -1: 아랫단, 0: 벽이 없는 자리). */
+  side: Int8Array;
+}
+/** 벽을 세울 선분. 절벽선을 칸마다 자른 토막이다. */
+interface Seg {
+  a: P2;
+  b: P2;
+}
 
-  /** 높이가 다른 두 칸 사이의 벽. (x0,z0)-(x1,z1)은 모서리, a는 이쪽 칸의 높이 둘, b는 저쪽 칸의 높이 둘. */
-  const wall = (x0: number, z0: number, x1: number, z1: number, a0: number, a1: number, b0: number, b1: number, nx: number, nz: number) => {
-    if (a0 === b0 && a1 === b1) return;
-    const t0 = Math.max(a0, b0), t1 = Math.max(a1, b1), l0 = Math.min(a0, b0), l1 = Math.min(a1, b1);
-    // 이쪽이 낮으면 벽은 이쪽을 바라본다
-    const flip = a0 + a1 < b0 + b1, n = flip ? [-nx, 0, -nz] : [nx, 0, nz];
-    const low = Math.max(t0 - l0, t1 - l1) <= 0.3, q = low ? bank : cliff;
-    const u0 = (nz !== 0 ? x0 : z0) / 4, u1 = (nz !== 0 ? x1 : z1) / 4, vk = low ? 4 : 0.5;
-    const p0t = [x0, t0, z0, u0, 0], p1t = [x1, t1, z1, u1, 0], p0b = [x0, l0, z0, u0, (t0 - l0) * vk], p1b = [x1, l1, z1, u1, (t1 - l1) * vk];
-    if (flip) {
-      q.tri(p1b, p0b, p0t, n);
-      q.tri(p1b, p0t, p1t, n);
-    } else {
-      q.tri(p0b, p1b, p1t, n);
-      q.tri(p0b, p1t, p0t, n);
-    }
+/** 절벽 벽이 아래로 갈수록 바깥으로 벌어지는 정도. 깎아지른 벽보다 자연스럽고, 위에서도 벽면이 보인다. */
+const BATTER = 0.16;
+
+export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
+  const { w: W, h: H } = map, K = map.cliffs.length;
+  const cols = Math.round(W / STEP), rows = Math.round(H / STEP);
+  const top = new Tris(), cliff = new Tris(), water = new Tris();
+  const segs: Seg[][] = map.cliffs.map(() => []);
+
+  /** 윗면의 꼭짓점: 높이와, 주변 기울기에서 구한 면의 방향. */
+  const E = 0.3;
+  const vert = (p: P2, side: ArrayLike<number>): number[] => {
+    const y = heightAt(map, p.x, p.z, side);
+    const gx = (heightAt(map, p.x + E, p.z, side) - heightAt(map, p.x - E, p.z, side)) / (2 * E);
+    const gz = (heightAt(map, p.x, p.z + E, side) - heightAt(map, p.x, p.z - E, side)) / (2 * E);
+    const l = Math.hypot(gx, 1, gz);
+    return [p.x, y, p.z, p.x / W, p.z / H, -gx / l, 1 / l, -gz / l];
   };
 
-  for (let tz = 0; tz < H; tz++)
-    for (let tx = 0; tx < W; tx++) {
-      corners(map, tx, tz, A);
-      const [nw, ne, sw, se] = A;
-      const u0 = tx / W, u1 = (tx + 1) / W, v0 = tz / H, v1 = (tz + 1) / H;
-      const slope = nw - sw, len = Math.hypot(slope, 1), n = [0, 1 / len, slope / len];
-      const pnw = [tx, nw, tz, u0, v0], pne = [tx + 1, ne, tz, u1, v0], psw = [tx, sw, tz + 1, u0, v1], pse = [tx + 1, se, tz + 1, u1, v1];
-      top.tri(pnw, psw, pse, n);
-      top.tri(pnw, pse, pne, n);
-      if (map.level[tz * W + tx] < 0) {
-        const y = -0.07, k = 1;
-        water.tri([tx, y, tz, 0, 0], [tx, y, tz + k, 0, 0], [tx + k, y, tz + k, 0, 0], [0, 1, 0]);
-        water.tri([tx, y, tz, 0, 0], [tx + k, y, tz + k, 0, 0], [tx + k, y, tz, 0, 0], [0, 1, 0]);
+  const WL = map.waterLevel;
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const x0 = i * STEP, z0 = j * STEP, x1 = x0 + STEP, z1 = z0 + STEP;
+      // 위에서 볼 때 반시계: 북서, 남서, 남동, 북동
+      let polys: Poly[] = [{ pts: [{ x: x0, z: z0 }, { x: x0, z: z1 }, { x: x1, z: z1 }, { x: x1, z: z0 }], side: new Int8Array(K) }];
+      for (let k = 0; k < K; k++) {
+        const c = map.cliffs[k];
+        if (Math.max(wallHeight(c, x0, z0), wallHeight(c, x1, z0), wallHeight(c, x0, z1), wallHeight(c, x1, z1)) < 0.02) continue;
+        const next: Poly[] = [];
+        for (const poly of polys) {
+          const hi: P2[] = [], lo: P2[] = [], cut: P2[] = [], n = poly.pts.length;
+          for (let e = 0; e < n; e++) {
+            const a = poly.pts[e], b = poly.pts[(e + 1) % n], fa = c.f.at(a.x, a.z), fb = c.f.at(b.x, b.z);
+            (fa > 0 ? hi : lo).push(a);
+            if (fa > 0 !== fb > 0) {
+              const t = fa / (fa - fb), q = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+              hi.push(q);
+              lo.push(q);
+              cut.push(q);
+            }
+          }
+          const mk = (pts: P2[], s: number) => {
+            const side = poly.side.slice();
+            side[k] = s;
+            next.push({ pts, side });
+          };
+          if (hi.length >= 3) mk(hi, 1);
+          if (lo.length >= 3) mk(lo, -1);
+          if (cut.length === 2 && hi.length >= 3 && lo.length >= 3) segs[k].push({ a: cut[0], b: cut[1] });
+        }
+        polys = next;
       }
-      // 남쪽 이웃과의 벽 (남쪽을 보는 면이 기본)
-      if (tz + 1 < H) {
-        corners(map, tx, tz + 1, B);
-        wall(tx, tz + 1, tx + 1, tz + 1, sw, se, B[0], B[1], 0, 1);
+      for (const poly of polys) {
+        const v = poly.pts.map((p) => vert(p, poly.side));
+        for (let e = 1; e + 1 < v.length; e++) top.tri(v[0], v[e], v[e + 1]);
       }
-      // 동쪽 이웃과의 벽 (동쪽을 보는 면이 기본). 보는 쪽에서 반시계가 되도록 남쪽 끝에서 시작한다.
-      if (tx + 1 < W) {
-        corners(map, tx + 1, tz, B);
-        wall(tx + 1, tz + 1, tx + 1, tz, se, ne, B[2], B[0], 1, 0);
+      if (WL !== null && Math.min(map.base.at(x0, z0), map.base.at(x1, z0), map.base.at(x0, z1), map.base.at(x1, z1)) < WL + 0.03) {
+        const n = [0, 1, 0], q = (x: number, z: number) => [x, WL, z, 0, 0, ...n];
+        water.tri(q(x0, z0), q(x0, z1), q(x1, z1));
+        water.tri(q(x0, z0), q(x1, z1), q(x1, z0));
       }
     }
+
+  // ---- 벽: 토막들을 이어 긴 선으로 만들고, 선을 따라 무늬가 끊기지 않게 세운다
+  const side = new Int8Array(K);
+  for (let k = 0; k < K; k++) {
+    const c = map.cliffs[k];
+    for (const line of chain(segs[k])) {
+      // 높은 쪽이 왼쪽에 오도록 방향을 맞춘다
+      const mid = Math.floor(line.length / 2) - (line.length > 1 ? 1 : 0), dx = line[mid + 1].x - line[mid].x, dz = line[mid + 1].z - line[mid].z;
+      const l0 = Math.hypot(dx, dz) || 1;
+      if (c.f.at((line[mid].x + line[mid + 1].x) / 2 + (dz / l0) * 0.2, (line[mid].z + line[mid + 1].z) / 2 - (dx / l0) * 0.2) < 0) line.reverse();
+      const n = line.length, closed = Math.hypot(line[0].x - line[n - 1].x, line[0].z - line[n - 1].z) < 1e-4;
+      let total = 0;
+      const along = line.map((p, i) => (i === 0 ? 0 : (total += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z))));
+      // 닫힌 선은 무늬가 한 바퀴 돌아 딱 맞게 이어지도록 늘이거나 줄인다
+      const uScale = closed ? Math.max(1, Math.round(total / 4)) / (total / 4) : 1;
+      const ring = line.map((p, i) => {
+        // 그 자리에서 높은 쪽을 가리키는 방향: 앞뒤 토막의 평균
+        const a = line[i > 0 ? i - 1 : closed ? n - 2 : 0], b = line[i < n - 1 ? i + 1 : closed ? 1 : n - 1];
+        const tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1, nx = tz / tl, nz = -tx / tl;
+        side.fill(0);
+        side[k] = 1;
+        const yTop = heightAt(map, p.x, p.z, side);
+        side[k] = -1;
+        const tall = yTop - heightAt(map, p.x, p.z, side), fx = p.x - nx * tall * BATTER, fz = p.z - nz * tall * BATTER;
+        const yFoot = heightAt(map, fx, fz, side) - 0.08, u = (along[i] * uScale) / 4;
+        // 벽면은 위로 갈수록 안쪽으로 기울었으므로 살짝 하늘을 본다
+        const nl = Math.hypot(1, BATTER);
+        const vK = 0.5 * Math.cos(PITCH);
+        return {
+          tall,
+          t: [p.x, yTop, p.z, u, 0, -nx / nl, BATTER / nl, -nz / nl],
+          f: [fx, yFoot, fz, u, (yTop - yFoot) * vK, -nx / nl, BATTER / nl, -nz / nl],
+        };
+      });
+      for (let i = 0; i + 1 < n; i++) {
+        const a = ring[i], b = ring[i + 1];
+        if (Math.max(a.tall, b.tall) < 0.015) continue;
+        cliff.tri(a.f, b.f, b.t);
+        cliff.tri(a.f, b.t, a.t);
+      }
+    }
+  }
 
   const texGround = pixTexture(paintGround(map), { mip: true });
   texGround.anisotropy = Math.min(8, maxAniso);
   const texCliff = pixTexture(paintCliff(), { repeat: true });
-  const texBank = pixTexture(paintBank(), { repeat: true });
 
   const group = new THREE.Group();
-  const mk = (q: Quads, map: THREE.Texture) => {
-    const m = new THREE.Mesh(q.geometry(), new THREE.MeshLambertMaterial({ map, shadowSide: THREE.DoubleSide }));
+  const mk = (q: Tris, tex: THREE.Texture) => {
+    const m = new THREE.Mesh(q.geometry(), new THREE.MeshLambertMaterial({ map: tex, shadowSide: THREE.DoubleSide }));
     m.receiveShadow = true;
     m.castShadow = true;
     m.matrixAutoUpdate = false;
@@ -98,7 +171,6 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
   };
   const topMesh = mk(top, texGround);
   mk(cliff, texCliff);
-  mk(bank, texBank);
 
   const waterTime = { value: 0 };
   const waterMat = new THREE.ShaderMaterial({
@@ -134,17 +206,23 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
       void main() {
         // 게임 픽셀 격자에 맞춰 계단지게 한다. 시간도 뚝뚝 끊어 프레임 애니메이션처럼 보이게 한다.
         vec2 p = floor(vW * 32.0) / 32.0;
-        // 바닥 그림에 물로 표시된 픽셀만 덮는다 (알파 255가 물, 254가 땅)
-        if (texture2D(tGround, (p + 0.5 / 32.0) / uMap).a < 0.9985) discard;
+        // 바닥 그림의 알파에 물의 깊이가 적혀 있다 (255는 땅, 250은 물가, 50은 깊은 곳)
+        float mark = textureLod(tGround, (p + 0.5 / 32.0) / uMap, 0.0).a * 255.0;
+        if (mark > 252.0) discard;
+        float depth = (250.0 - mark) / 200.0;
         float t = floor(uTime * 8.0) / 8.0;
         vec2 flow = vec2(-0.55, 0.3) * t;
         float n = noise((p + flow) * vec2(2.2, 5.0)) * 0.6 + noise((p + flow * 1.7) * vec2(5.0, 11.0)) * 0.4;
         float band = floor(n * 5.0) / 5.0;
         vec3 col = mix(uDeep, uMid, band);
-        float a = 0.62;
+        // 얕은 곳은 바닥의 자갈이 비친다
+        float a = mix(0.34, 0.72, smoothstep(0.0, 0.55, depth));
         float spark = noise((p + flow * 2.3) * vec2(7.0, 19.0));
-        if (spark > 0.84) { col = mix(uMid, uFoam, 0.6); a = 0.85; }
-        if (spark > 0.93) { col = uGlint * 1.25; a = 1.0; }
+        if (depth > 0.12 && spark > 0.84) { col = mix(uMid, uFoam, 0.6); a = 0.85; }
+        if (depth > 0.2 && spark > 0.93) { col = uGlint * 1.25; a = 1.0; }
+        // 물가에서 들고 나는 잔물결
+        float lap = 0.05 + 0.035 * sin(t * 1.7 + p.x * 1.9 + p.y * 2.7) + (noise(p * 6.0) - 0.5) * 0.05;
+        if (depth < lap) { col = mix(uMid, uFoam, 0.75); a = 0.6; }
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }`,
@@ -155,4 +233,42 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
   group.add(waterMesh);
 
   return { group, top: topMesh, waterTime };
+}
+
+/** 끝이 맞닿는 토막들을 이어 긴 선들로 만든다. */
+function chain(segs: Seg[]): P2[][] {
+  const key = (p: P2) => `${Math.round(p.x * 2e4)},${Math.round(p.z * 2e4)}`;
+  const ends = new Map<string, number[]>();
+  segs.forEach((s, i) => {
+    for (const p of [s.a, s.b]) {
+      const k = key(p), l = ends.get(k);
+      if (l) l.push(i);
+      else ends.set(k, [i]);
+    }
+  });
+  const used = new Uint8Array(segs.length), out: P2[][] = [];
+  const grow = (start: number): P2[] => {
+    used[start] = 1;
+    const line = [segs[start].a, segs[start].b];
+    // 뒤로, 그다음 앞으로 이어 나간다
+    for (const front of [false, true]) {
+      for (;;) {
+        const tip = front ? line[0] : line[line.length - 1], cand = (ends.get(key(tip)) ?? []).find((i) => !used[i]);
+        if (cand === undefined) break;
+        used[cand] = 1;
+        const s = segs[cand], other = key(s.a) === key(tip) ? s.b : s.a;
+        if (front) line.unshift(other);
+        else line.push(other);
+      }
+    }
+    return line;
+  };
+  // 끝이 열린 선부터 잡아야 한 줄로 이어진다
+  for (let i = 0; i < segs.length; i++) {
+    if (used[i]) continue;
+    const open = (ends.get(key(segs[i].a)) ?? []).length === 1 || (ends.get(key(segs[i].b)) ?? []).length === 1;
+    if (open) out.push(grow(i));
+  }
+  for (let i = 0; i < segs.length; i++) if (!used[i]) out.push(grow(i));
+  return out;
 }

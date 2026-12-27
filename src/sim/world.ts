@@ -1,13 +1,17 @@
 // 월드: 입력을 받아 한 틱씩 나아간다. 순수 로직이며 같은 입력에는 같은 결과가 나온다.
 
-import { heightAt, isSolid, type GameMap, type PropInst } from "./map";
+import { heightAt, inBounds, type GameMap, type PropInst } from "./map";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type SimEvent, type Snapshot } from "./types";
 
 export const WALK_SPEED = 3.2;
 export const RUN_SPEED = 5.6;
 export const BODY_RADIUS = 0.3;
-/** 한 번에 오르내릴 수 있는 높이. 경사로는 넘고 절벽은 못 넘는다. */
-const MAX_STEP = 0.4;
+/** 한 걸음에 오르내릴 수 있는 높이. 비탈은 넘고 절벽은 못 넘는다. */
+const MAX_STEP = 0.25;
+/** 막혔을 때 비켜 가 볼 각도들. 가까운 각도부터 본다. 절벽이나 바위의 굽은 면을 타고 미끄러지게 된다. */
+const DEFLECT = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2].map((a) => [Math.cos(a), Math.sin(a)]);
+/** 소품을 나눠 담는 칸 번호를 만들 때 쓰는 폭. 맵보다 넉넉하면 된다. */
+const GRID_W = 4096;
 const NO_INPUT: InputCmd = { mx: 0, mz: 0, run: false };
 
 interface Ent extends EntityState {
@@ -29,7 +33,7 @@ export class World {
       const z0 = Math.floor(p.z - p.r - BODY_RADIUS), z1 = Math.floor(p.z + p.r + BODY_RADIUS);
       for (let tz = z0; tz <= z1; tz++)
         for (let tx = x0; tx <= x1; tx++) {
-          const k = tz * map.w + tx, list = this.grid.get(k);
+          const k = tz * GRID_W + tx, list = this.grid.get(k);
           if (list) list.push(p);
           else this.grid.set(k, [p]);
         }
@@ -74,16 +78,16 @@ export class World {
     e.y = heightAt(this.map, x, z);
   }
 
-  /** 그 자리에 설 수 있는가. from에서 한 걸음에 갈 수 있는 높이인지도 본다. */
+  /** 그 자리에 설 수 있는가. fromY에서 한 걸음에 갈 수 있는 높이인지도 본다. */
   private free(x: number, z: number, fromY: number): boolean {
     const m = this.map, r = BODY_RADIUS;
-    if (isSolid(m, x - r, z) || isSolid(m, x + r, z) || isSolid(m, x, z - r) || isSolid(m, x, z + r)) return false;
-    if (Math.abs(heightAt(m, x, z) - fromY) > MAX_STEP) return false;
-    // 몸의 가장자리가 절벽 위나 아래로 걸치지 않게 한다
+    if (!inBounds(m, x - r, z) || !inBounds(m, x + r, z) || !inBounds(m, x, z - r) || !inBounds(m, x, z + r)) return false;
     const y = heightAt(m, x, z);
+    if (Math.abs(y - fromY) > MAX_STEP) return false;
+    // 몸의 가장자리가 절벽 위나 아래로 걸치지 않게 한다
     if (Math.abs(heightAt(m, x - r, z) - y) > MAX_STEP || Math.abs(heightAt(m, x + r, z) - y) > MAX_STEP) return false;
     if (Math.abs(heightAt(m, x, z - r) - y) > MAX_STEP || Math.abs(heightAt(m, x, z + r) - y) > MAX_STEP) return false;
-    const list = this.grid.get(Math.floor(z) * m.w + Math.floor(x));
+    const list = this.grid.get(Math.floor(z) * GRID_W + Math.floor(x));
     if (list)
       for (const p of list) {
         const dx = x - p.x, dz = z - p.z, rr = p.r + r;
@@ -107,12 +111,19 @@ export class World {
       }
       const sp = e.input.run ? RUN_SPEED : WALK_SPEED, dx = mx * sp * DT, dz = mz * sp * DT;
       const ox = e.x, oz = e.z;
-      // 막히면 한 축씩 따로 시도해 벽을 타고 미끄러진다
       if (this.free(e.x + dx, e.z + dz, e.y)) {
         e.x += dx;
         e.z += dz;
-      } else if (dx !== 0 && this.free(e.x + dx, e.z, e.y)) e.x += dx;
-      else if (dz !== 0 && this.free(e.x, e.z + dz, e.y)) e.z += dz;
+      } else {
+        // 막히면 가려던 방향에서 조금씩 틀어 본다. 많이 틀수록 느려지고, 정면으로 부딪히면 멈춘다.
+        for (const [c, sn] of DEFLECT) {
+          const tx = (dx * c - dz * sn) * c, tz = (dx * sn + dz * c) * c;
+          if (!this.free(e.x + tx, e.z + tz, e.y)) continue;
+          e.x += tx;
+          e.z += tz;
+          break;
+        }
+      }
       e.y = heightAt(this.map, e.x, e.z);
       e.speed = Math.hypot(e.x - ox, e.z - oz) / DT;
       e.facing = (Math.abs(mx) > Math.abs(mz) + 0.01 ? (mx > 0 ? 2 : 3) : mz > 0 ? 0 : 1) as Facing;
