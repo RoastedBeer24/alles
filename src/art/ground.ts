@@ -98,12 +98,12 @@ export function paintGround(map: GameMap): Pix {
           const wd = WL - val[0], forest = val[3];
 
           // 암벽: 벽 위쪽 끝까지의 거리와, 밑동까지의 거리 (밑동은 벽 높이에 비례해 앞으로 나와 있다)
-          let top = 9, foot = 9, wall = 0;
+          let top = 9, foot = 9;
           for (let k = 0; k < K; k++) {
             const f = val[CF + k * 2], rise = val[CF + k * 2 + 1];
             if (rise < 0.14) continue;
             if (f > 0) top = Math.min(top, f);
-            else if (-f - BATTER * rise < foot) (foot = -f - BATTER * rise), (wall = rise);
+            else foot = Math.min(foot, -f - BATTER * rise);
           }
           // 비탈: 가파른 정도와, 해를 받는 정도 (해는 남서쪽에 낮게 떠 있다)
           const gx = val[6], gz = val[7], steep = Math.hypot(gx, gz);
@@ -111,8 +111,8 @@ export function paintGround(map: GameMap): Pix {
 
           let m: M = M.Grass, t = 0;
           const p = val[1] + wob * 0.26 + (cm - 0.5) * 0.14; // 길의 안쪽인 정도
-          // 바위가 드러나는 자리: 맵이 정한 곳과 암벽 밑
-          const rocky = Math.max(val[4] > 0.05 ? val[4] + pa * 0.3 : 0, foot < 0.5 ? 0.95 - foot * 1.6 + wob * 0.2 : 0);
+          // 바위가 드러나는 자리는 맵이 정한 곳뿐이다. 암벽 밑에 돌바닥을 칠하면 벽과 땅 사이에 파인 띠가 생겨 보이므로, 풀이 벽까지 닿는다.
+          const rocky = val[4] > 0.05 ? val[4] + pa * 0.3 : 0;
           depth[i] = wd;
           if (wd > 0) {
             // 물속 바닥. 얕은 곳은 모래와 자갈이 밝게 비치고, 깊어질수록 푸르게 가라앉는다. 물결은 렌더러가 위에 덮는다.
@@ -150,7 +150,6 @@ export function paintGround(map: GameMap): Pix {
             else if (edge < 0.16) t += 0.12;
             if (speck > 0.93 - (edge < 0.12 ? 0.3 : 0) && pa > -0.2) (m = M.Moss), (t = 0.4 + rand(px, py, 2) * 0.4);
             else if (cm > 0.8 && rocky < 0.9) (m = M.Grass), (t = 0.36 + pa * 0.3); // 바위 사이로 올라온 풀
-            else if (foot < 0.5 && speck < 0.12) (m = M.Dirt), (t = 0.3 + rand(px, py, 2) * 0.2); // 암벽 밑은 흙과 돌이 섞인다
           } else {
             // 풀. 숲으로 갈수록 어둡고, 길 가까이는 밟혀서 누렇다.
             m = M.Grass;
@@ -164,9 +163,8 @@ export function paintGround(map: GameMap): Pix {
           }
           // 비탈의 명암: 해를 받는 비탈은 밝고 등진 비탈은 어둡다. 이게 있어야 땅의 높낮이가 눈에 읽힌다.
           if (m !== M.Bed) t += lit;
-          // 암벽 밑동의 그늘. 벽이 높을수록 넓게 진다.
-          const ao = 0.34 + wall * 0.22;
-          if (foot < ao && m !== M.Bed) t -= (1 - Math.max(0, foot) / ao) ** 1.5 * 0.34;
+          // 암벽 밑동의 그늘. 벽에 바짝 붙은 좁은 자리에만 점점이 흩어진다.
+          if (foot < 0.2 && m !== M.Bed) t -= (1 - Math.max(0, foot) / 0.2) * (0.06 + speck * 0.16);
           tone[i] = t;
           mat[i] = m;
         }
@@ -297,7 +295,7 @@ export function paintSkirt(): Pix {
   const { w: W, h: H } = SKIRT, pix = makePix(W, H);
   // 풀: 포기를 이루어 낮게 깔린다
   for (let x = 0; x < W; x++) {
-    const k = tileNoise(x / 16, 0, 16, 0, 101) * 0.5 + 0.5, tall = k < 0.42 ? 0 : Math.round((k - 0.42) * 9 + rand(x, 102) * 3);
+    const k = tileNoise(x / 16, 0, 16, 0, 101) * 0.5 + 0.5, tall = Math.round(1 + k * 5 + rand(x, 102) * 3);
     for (let j = 0; j < tall && j < H; j++) set(pix, ((H - 1 - j) * W + x) * 4, at(C.grass, cl(0.26 + (j / Math.max(1, tall - 1)) * 0.36 + (rand(x, 103) - 0.5) * 0.18)));
   }
   // 돌: 위는 밝고 아래와 오른쪽은 어둡다. 가로로 한 바퀴 돌아 이어진다.

@@ -43,7 +43,7 @@ export class Hud {
     });
 
     const help = el("div", "panel help");
-    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "고른 이펙트 시전"], ["P", "후처리 켜고 끄기"], ["C", "충돌 범위 보기"], ["N", "자연물 3D ↔ 2D (다섯 단계)"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
+    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "고른 이펙트 시전"], ["P", "후처리 켜고 끄기"], ["C", "충돌 범위 보기"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
       const row = el("div", "row");
       row.append(el("kbd", "", k), el("span", "", v));
       help.append(row);

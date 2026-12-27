@@ -1,4 +1,4 @@
-// 세워진 그림들(나무, 덤불, 풀, 바위 따위). 한 장의 아틀라스와 한 덩어리의 메시로 묶어 한 번에 그린다.
+// 세워진 그림들(풀, 꽃, 부들, 자루 따위). 한 장의 아틀라스와 한 덩어리의 메시로 묶어 한 번에 그린다.
 
 import * as THREE from "three";
 import type { PropDef } from "../art/catalog";
@@ -25,12 +25,12 @@ function shadowMaterial(map: THREE.Texture): THREE.MeshDepthMaterial {
 export const ORDER = { ghost: 1, actor: 2, lowProps: 3 };
 
 export class PropLayer {
-  /** [키 큰 소품, 낮은 소품, 따로 켜고 끄는 종류들…]. 같은 아틀라스와 재질을 쓴다. */
+  /** [키 큰 소품, 낮은 소품]. 같은 아틀라스와 재질을 쓴다. */
   readonly meshes: THREE.Mesh[];
   readonly time = { value: 0 };
   readonly count: number;
 
-  constructor(map: GameMap, catalog: Record<string, PropDef>, private apart: string[] = []) {
+  constructor(map: GameMap, catalog: Record<string, PropDef>) {
     // 1) 아틀라스: 키 큰 것부터 선반에 줄지어 놓는다
     const all: { key: string; s: Sprite; x: number; y: number }[] = [];
     for (const [kind, def] of Object.entries(catalog)) def.variants.forEach((s, i) => all.push({ key: `${kind}:${i}`, s, x: 0, y: 0 }));
@@ -57,11 +57,11 @@ export class PropLayer {
 
     // 2) 메시: 소품마다 네모 하나. 키 큰 것과 낮은 것을 따로 묶는다.
     const mkBuf = () => ({ pos: [] as number[], uv: [] as number[], nor: [] as number[], sway: [] as number[], idx: [] as number[], n: 0 });
-    const bufs = [mkBuf(), mkBuf(), ...apart.map(mkBuf)];
+    const bufs = [mkBuf(), mkBuf()];
     for (const p of map.props) {
       const def = catalog[p.kind];
       if (!def) continue;
-      const own = apart.indexOf(p.kind), B = bufs[own >= 0 ? own + 2 : def.low ? 1 : 0];
+      const B = bufs[def.low ? 1 : 0];
       const it = where.get(`${p.kind}:${p.variant % def.variants.length}`)!, s = it.s, w = s.pix.w, h = s.pix.h;
       const ax = p.flip ? w - s.ax : s.ax, gy = heightAt(map, p.x, p.z);
       // 그림의 픽셀이 바닥 텍스처의 픽셀과 어긋나지 않게 격자에 맞춘다
@@ -107,9 +107,5 @@ export class PropLayer {
       return mesh;
     });
     this.count = bufs.reduce((n, b) => n + b.n, 0) / 4;
-  }
-
-  show(kind: string, on: boolean): void {
-    this.meshes[this.apart.indexOf(kind) + 2].visible = on;
   }
 }

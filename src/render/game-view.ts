@@ -9,7 +9,7 @@ import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
 import { ActorModel } from "./hero-model";
 import { PropModels } from "./prop-models";
-import { NATURE, NatureModels } from "./nature-models";
+import { NatureModels } from "./nature-models";
 import { PropLayer } from "./sprites";
 import { buildTerrain, WATER, type Terrain } from "./terrain";
 import { FOV, PITCH } from "./view";
@@ -34,7 +34,6 @@ export class GameView {
   private props: PropLayer;
   readonly propModels: PropModels;
   readonly nature: NatureModels;
-  private solidNature: string[] = [];
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
@@ -90,13 +89,12 @@ export class GameView {
 
     this.terrain = buildTerrain(map, this.renderer.capabilities.getMaxAnisotropy());
     this.scene.add(this.terrain.group);
-    this.props = new PropLayer(map, buildCatalog(), NATURE);
+    this.props = new PropLayer(map, buildCatalog());
     this.scene.add(...this.props.meshes);
     this.propModels = new PropModels(map);
     this.scene.add(this.propModels.group);
     this.nature = new NatureModels(map);
     this.scene.add(this.nature.group);
-    this.nature3d = NATURE;
 
     const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
     this.fx = new FxLayer(glowing + 2);
@@ -149,19 +147,6 @@ export class GameView {
     this.camera.updateProjectionMatrix();
     // 세로 360 게임 픽셀이 보이도록 정수 배율을 고른다
     this.zoom = Math.max(1, Math.round(h / 360));
-  }
-
-  /** 자연물 가운데 블록형 3D로 세울 종류들. 나머지는 납작한 그림이다. 견주어 보려고 둔다. */
-  get nature3d(): string[] {
-    return this.solidNature;
-  }
-  set nature3d(kinds: string[]) {
-    this.solidNature = kinds;
-    for (const k of NATURE) {
-      const on = kinds.includes(k);
-      this.nature.show(k, on);
-      this.props.show(k, !on);
-    }
   }
 
   get size(): { w: number; h: number } {
@@ -266,6 +251,6 @@ export class GameView {
 
   stats(): { calls: number; triangles: number; fx: number; props: number } {
     const r = this.renderer.info.render;
-    return { calls: r.calls, triangles: r.triangles, fx: this.fx.count, props: this.props.count + this.propModels.count };
+    return { calls: r.calls, triangles: r.triangles, fx: this.fx.count, props: this.props.count + this.propModels.count + this.nature.count };
   }
 }

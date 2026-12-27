@@ -1,5 +1,5 @@
 // 자연물(바위, 덤불, 나무)의 블록형 3D 모델. 수가 많으므로 모델마다 한 번에 몰아 그린다 (인스턴싱).
-// 납작한 그림과 견주어 보는 중이라, 종류마다 켜고 끌 수 있다. 모델은 src/art/model/nature.ts에 적는다.
+// 모델은 src/art/model/nature.ts에 적는다.
 
 import * as THREE from "three";
 import autumn0 from "../art/model/autumn-0.gltf?raw";
@@ -28,7 +28,6 @@ const MODELS: Record<string, { gltf: string[]; turn: number }> = {
   broadleaf: { gltf: [leaf0, leaf1], turn: Math.PI },
   autumn: { gltf: [autumn0, autumn1], turn: Math.PI },
 };
-export const NATURE = Object.keys(MODELS);
 
 const hash = (a: number, b: number) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -38,23 +37,21 @@ const hash = (a: number, b: number) => {
 export class NatureModels {
   readonly group = new THREE.Group();
   readonly ready: Promise<unknown>;
-  private kinds = new Map<string, THREE.Group>();
+  readonly count: number;
 
   constructor(map: GameMap) {
     const jobs: Promise<void>[] = [];
     for (const [kind, { gltf, turn }] of Object.entries(MODELS)) {
-      const g = new THREE.Group();
-      this.kinds.set(kind, g);
-      this.group.add(g);
       gltf.forEach((src, v) => {
         const list = map.props.filter((p) => p.kind === kind && p.variant % gltf.length === v);
-        if (list.length) jobs.push(this.place(map, g, src, list, turn));
+        if (list.length) jobs.push(this.place(map, src, list, turn));
       });
     }
+    this.count = map.props.filter((p) => MODELS[p.kind]).length;
     this.ready = Promise.all(jobs);
   }
 
-  private async place(map: GameMap, group: THREE.Group, src: string, list: PropInst[], turn: number): Promise<void> {
+  private async place(map: GameMap, src: string, list: PropInst[], turn: number): Promise<void> {
     const b = await bake(src);
     // 같은 모델끼리는 번호를 함께 쓰므로, 서로 겹친 자리의 외곽선은 생략된다
     const id = nextId();
@@ -73,10 +70,6 @@ export class NatureModels {
     mesh.customDepthMaterial = b.depth;
     mesh.castShadow = mesh.receiveShadow = true;
     hull.renderOrder = 0.5;
-    group.add(mesh, hull);
-  }
-
-  show(kind: string, on: boolean): void {
-    this.kinds.get(kind)!.visible = on;
+    this.group.add(mesh, hull);
   }
 }

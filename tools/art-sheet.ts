@@ -29,10 +29,9 @@ function fxFrames(mod: FxModule, times: number[]) {
 
 const only = process.argv[2];
 const sheets: Record<string, () => ReturnType<typeof sheet>> = {
-  "props-trees": () => sheet([P.broadleaf(1), P.broadleaf(2), P.broadleaf(3, true), P.broadleaf(4, true), P.pine(1), P.pine(2), P.pine(3)].map((s) => ({ pix: s.pix })), { zoom: 4, cols: 7 }),
   "props-small": () =>
     sheet(
-      [P.bush(1), P.bush(2, true), P.tuft(1, 0), P.tuft(2, 0), P.tuft(3, 1), P.tuft(4, 2), P.rock(1, 22), P.rock(2, 30, true), P.rock(3, 40), P.rock(4, 16), P.sack(1), P.arrow(1), P.arrow(2), P.debris(1)].map((s) => ({ pix: s.pix })),
+      [P.tuft(1, 0), P.tuft(2, 0), P.tuft(3, 1), P.tuft(4, 2), P.sack(1), P.arrow(1), P.arrow(2), P.debris(1)].map((s) => ({ pix: s.pix })),
       { zoom: 6, cols: 7 },
     ),
   ground: () => paintGround(createAmbushSite()),
