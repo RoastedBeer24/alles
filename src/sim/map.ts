@@ -1,6 +1,7 @@
 // 맵 데이터와 지형 질의. 길이 1은 D&D의 5피트이고 좌표는 x가 동쪽, z가 남쪽(화면 아래), y가 높이다.
 // 지형은 칸이 아니라 연속인 높이로 나타낸다: 완만한 바탕 높이에, 곡선을 따라 솟는 절벽을 더한다.
 
+import { shapeTop, type Shape } from "./shape";
 import { Field } from "./field";
 
 export const enum Ground {
@@ -30,15 +31,16 @@ export interface Cliff {
   reach: number;
 }
 
-/** 부딪히는 모양: 동서로 누운 알약꼴. hw가 0이면 원이다. */
-export interface Solid {
+/** 부딪히는 물건: 모양과, 그것이 놓인 자리. 3D 모델도 같은 값으로 놓는다. */
+export interface Place {
   x: number;
   z: number;
-  /** 가운데 선분의 절반 길이. */
-  hw: number;
-  r: number;
-  /** 윗면의 높이. 뛰어서 넘거나 올라설 수 있다. 0이면 넘을 수 없는 키 큰 것이다. */
-  top: number;
+  /** 위에서 보아 시계 반대쪽으로 돌린 각 (라디안). */
+  yaw: number;
+  scale: number;
+}
+export interface Solid extends Place {
+  shape: Shape;
 }
 
 export interface PropInst {
@@ -47,6 +49,8 @@ export interface PropInst {
   x: number;
   z: number;
   flip?: boolean;
+  /** 모델이 놓이는 자리. 납작한 그림은 (x, z)에 선다. */
+  place?: Place;
   /** 없으면 지나갈 수 있다. */
   solid?: Solid;
 }
@@ -123,10 +127,10 @@ export function wallHeight(c: Cliff, x: number, z: number): number {
   return rise > 0 ? rise : 0;
 }
 
-/** 알약꼴까지의 거리 (가운데 선분 기준). */
-export function solidDist(s: Solid, x: number, z: number): number {
-  const dx = Math.abs(x - s.x) - s.hw;
-  return Math.hypot(dx > 0 ? dx : 0, z - s.z);
+/** 물건의 바닥에서 잰, (x, z)에서의 윗면 높이. 물건이 없는 자리면 아주 낮다. */
+export function solidTop(s: Solid, x: number, z: number): number {
+  const dx = (x - s.x) / s.scale, dz = (z - s.z) / s.scale, c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+  return shapeTop(s.shape, dx * c - dz * n, dx * n + dz * c) * s.scale;
 }
 
 /** 물의 깊이. 물 밖이면 음수. */

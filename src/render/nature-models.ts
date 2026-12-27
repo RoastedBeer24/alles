@@ -20,18 +20,13 @@ import { heightAt, type GameMap, type PropInst } from "../sim/map";
 import { evenLight, bodyStencil, lineStencil, nextId, OUTLINE_COLOR } from "./models";
 import { bake } from "./prop-models";
 
-/** 종류마다의 모델과, 놓일 때마다 다르게 돌리는 폭(라디안). 바위는 막는 범위가 옆으로 길쭉하므로 조금만 돌린다. */
-const MODELS: Record<string, { gltf: string[]; turn: number }> = {
-  rock: { gltf: [rock0, rock1, rock2, rock3, rock4], turn: 0.3 },
-  bush: { gltf: [bush0, bush1, bush2], turn: 0.5 },
-  pine: { gltf: [pine0, pine1], turn: Math.PI },
-  broadleaf: { gltf: [leaf0, leaf1], turn: Math.PI },
-  autumn: { gltf: [autumn0, autumn1], turn: Math.PI },
-};
-
-const hash = (a: number, b: number) => {
-  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return s - Math.floor(s);
+/** 종류와 변형마다의 모델. 놓는 자리와 각도, 크기는 src/maps/solids.ts가 정한다. */
+const GLTF: Record<string, string[]> = {
+  rock: [rock0, rock1, rock2, rock3, rock4],
+  bush: [bush0, bush1, bush2],
+  pine: [pine0, pine1],
+  broadleaf: [leaf0, leaf1],
+  autumn: [autumn0, autumn1],
 };
 
 export class NatureModels {
@@ -41,17 +36,17 @@ export class NatureModels {
 
   constructor(map: GameMap) {
     const jobs: Promise<void>[] = [];
-    for (const [kind, { gltf, turn }] of Object.entries(MODELS)) {
+    for (const [kind, gltf] of Object.entries(GLTF)) {
       gltf.forEach((src, v) => {
         const list = map.props.filter((p) => p.kind === kind && p.variant % gltf.length === v);
-        if (list.length) jobs.push(this.place(map, src, list, turn));
+        if (list.length) jobs.push(this.place(map, src, list));
       });
     }
-    this.count = map.props.filter((p) => MODELS[p.kind]).length;
+    this.count = map.props.filter((p) => GLTF[p.kind]).length;
     this.ready = Promise.all(jobs);
   }
 
-  private async place(map: GameMap, src: string, list: PropInst[], turn: number): Promise<void> {
+  private async place(map: GameMap, src: string, list: PropInst[]): Promise<void> {
     const b = await bake(src);
     // 같은 모델끼리는 번호를 함께 쓰므로, 서로 겹친 자리의 외곽선은 생략된다
     const id = nextId();
@@ -62,8 +57,8 @@ export class NatureModels {
     const mesh = new THREE.InstancedMesh(b.body, body, list.length), hull = new THREE.InstancedMesh(b.hull, line, list.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
     list.forEach((p, i) => {
-      const x = p.solid?.x ?? p.x, z = p.solid?.z ?? p.z, k = turn > 1 ? 0.92 + hash(p.z, p.x) * 0.2 : 1;
-      m.compose(at.set(x, heightAt(map, x, z), z), q.setFromAxisAngle(up, (p.flip ? Math.PI : 0) + (hash(p.x, p.z) - 0.5) * 2 * turn), size.set(k, k, k));
+      const { x, z, yaw, scale: k } = p.place!;
+      m.compose(at.set(x, heightAt(map, x, z), z), q.setFromAxisAngle(up, yaw), size.set(k, k, k));
       mesh.setMatrixAt(i, m);
       hull.setMatrixAt(i, m);
     });

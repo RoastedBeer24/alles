@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 // playwright는 프로젝트 밖(전역)에 깔려 있을 수 있어서 require로 찾는다
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-const PORT = 4173, OUT = "records/shots";
+const PORT = Number(process.env.SHOT_PORT ?? 4173), OUT = "records/shots";
 const only = process.argv[2];
 
 /** 장면: 어디에 서서, 무엇을 하고, 몇 프레임 뒤에 찍을지. */
@@ -34,6 +34,7 @@ const SHOTS = [
   { name: "jump", frames: 5, act: "jump", input: { mx: 1, mz: 0, run: false }, walk: 4 },
   { name: "roll", frames: 5, act: "roll", input: { mx: 1, mz: 0, run: true }, walk: 4 },
   { name: "on-crate", on: "crate", frames: 20 },
+  { name: "on-rock", on: "rock", frames: 20, crop: [560, 400], set: { post: false, solids: true } },
   { name: "solids", frames: 20, set: { post: false, solids: true } },
   { name: "solids-camp", at: [18.3, 30.3], frames: 20, set: { post: false, solids: true } },
   { name: "solids-hill", at: [25, 15.2], frames: 20, set: { post: false, solids: true } },
@@ -61,9 +62,14 @@ const SHOTS = [
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:";
 
 if (!process.env.SHOT_SKIP_BUILD) execSync("npx vite build", { stdio: "inherit" });
-const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
 const stop = () => server.kill();
 process.on("exit", stop);
+// 서버가 대답할 때까지 기다린다
+for (let i = 0; i < 100; i++) {
+  if (await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)) break;
+  await new Promise((r) => setTimeout(r, 100));
+}
 
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 mkdirSync(OUT, { recursive: true });

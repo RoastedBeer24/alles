@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { HostSession } from "../src/net/session";
 import { Field } from "../src/sim/field";
-import { heightAt, inBounds, solidDist, wallHeight, waterDepth, type GameMap, type PropInst } from "../src/sim/map";
+import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type PropInst, type Solid } from "../src/sim/map";
+import { makeShape, uprightBox } from "../src/sim/shape";
 import { DT, type SimEvent, type Snapshot } from "../src/sim/types";
-import { BODY_RADIUS, JUMP_HEIGHT, ROLL_COOLDOWN_TICKS, ROLL_DIST, ROLL_TICKS, RUN_SPEED, WALK_SPEED, World } from "../src/sim/world";
+import { BODY_RADIUS, FOOT_RADIUS, JUMP_HEIGHT, MAX_STEP, PROP_RADIUS, ROLL_COOLDOWN_TICKS, ROLL_DIST, ROLL_TICKS, RUN_SPEED, WALK_SPEED, World } from "../src/sim/world";
 
 const map = createAmbushSite();
 
@@ -20,8 +21,16 @@ function flat(props: PropInst[] = [], ledge = 0): GameMap {
     props, spawn: { x: 2, z: 2 }, ambient: [], paint: { path: zero, road: zero, forest: zero, rock: zero, scorch: [] }, view: { x0: 0, x1: w, z0: 0, z1: h },
   };
 }
-/** 소품 하나. top이 0이면 넘을 수 없고, 양수면 그 높이의 낮은 물건이다. */
-const prop = (x: number, z: number, r: number, top = 0, hw = 0): PropInst => ({ kind: "rock", variant: 0, x, z, solid: { x, z, hw, r, top } });
+/** 네모난 소품 하나. top이 0이면 넘을 수 없고, 양수면 그 높이의 낮은 물건이다. */
+const prop = (x: number, z: number, hx: number, top = 0, hz = hx): PropInst => ({
+  kind: "crate", variant: 0, x, z, solid: { x, z, yaw: 0, scale: 1, shape: makeShape([uprightBox(hx, top || 2, hz)], { tall: !top }) },
+});
+/** (x, z) 둘레 r 안에서 물건이 가장 높은 곳. */
+const highest = (s: Solid, x: number, z: number, r: number) => {
+  let t = solidTop(s, x, z);
+  for (let k = 1; k <= 3; k++) for (let i = 0; i < 24; i++) t = Math.max(t, solidTop(s, x + (Math.cos((i / 24) * Math.PI * 2) * r * k) / 3, z + (Math.sin((i / 24) * Math.PI * 2) * r * k) / 3));
+  return t;
+};
 const me = (w: World, id: number) => w.snapshot().entities.find((e) => e.id === id)!;
 /** n틱을 돌리고 그동안 일어난 일을 모은다. */
 const run = (w: World, n: number) => {
@@ -134,7 +143,7 @@ describe("이동", () => {
     w.setInput(id, { mx: 1, mz: 0, run: true });
     for (let i = 0; i < 90; i++) {
       w.step();
-      expect(solidDist(tree.solid!, me(w, id).x, me(w, id).z)).toBeGreaterThanOrEqual(0.5 + BODY_RADIUS - 1e-6);
+      expect(me(w, id).x).toBeLessThanOrEqual(6 - 0.5 - PROP_RADIUS + 1e-6);
     }
     // 정면으로 달려들면 그 앞에서 막힌다. 뛰어도 넘지 못한다.
     expect(me(w, id).x).toBeGreaterThan(4.9);
@@ -145,13 +154,13 @@ describe("이동", () => {
 
   it("길쭉한 소품은 길쭉한 대로 막는다", () => {
     // 동서로 누운 통나무: 가운데뿐 아니라 양 끝 쪽에서도 막힌다
-    const log = prop(6, 6, 0.2, 0, 1.2);
+    const log = prop(6, 6, 1.4, 0, 0.2);
     for (const x of [5, 6, 7]) {
       const w = new World(flat([log])), id = w.addPlayer();
       w.teleport(id, x, 4);
       w.setInput(id, { mx: 0, mz: 1, run: false });
       run(w, 60);
-      expect(me(w, id).z).toBeLessThan(6 - 0.2 - BODY_RADIUS + 0.01);
+      expect(me(w, id).z).toBeLessThan(6 - 0.2 - PROP_RADIUS + 0.01);
     }
     // 끝을 벗어나면 지나간다
     const w = new World(flat([log])), id = w.addPlayer();
@@ -167,7 +176,7 @@ describe("이동", () => {
     w.teleport(id, 4.6, 6);
     w.setInput(id, { mx: 1, mz: 0, run: false });
     run(w, 40);
-    expect(me(w, id).x).toBeLessThan(6 - 0.45 - BODY_RADIUS + 0.01);
+    expect(me(w, id).x).toBeLessThan(6 - 0.45 - PROP_RADIUS + 0.01);
     expect(me(w, id).y).toBeCloseTo(0, 5);
     // 뛰어서 위에 내려선다
     w.act(id, { kind: "jump" });
@@ -175,16 +184,12 @@ describe("이동", () => {
     w.setInput(id, { mx: 0, mz: 0, run: false });
     run(w, 30);
     const e = me(w, id);
-    expect(solidDist(crate.solid!, e.x, e.z)).toBeLessThan(0.45 + BODY_RADIUS * 0.4 + 1e-6);
     expect(e.y).toBeCloseTo(0.5, 5);
     expect(e.act).toBe("none");
-    // 물건 위에 선 동안에는 그 그림보다 앞에 그려지도록 당길 거리가 나온다
-    expect(e.front).toBeGreaterThan(0);
     // 걸어서 내려온다
     w.setInput(id, { mx: 1, mz: 0, run: false });
     run(w, 40);
     expect(me(w, id).y).toBeCloseTo(0, 5);
-    expect(me(w, id).front).toBe(0);
   });
 
   it("사람 키만 한 벽은 뛰어도 못 오르고, 낮은 턱은 뛰어서 오른다", () => {
@@ -321,30 +326,67 @@ describe("이동", () => {
     expect(me(w, id).x).toBeLessThan(11);
   });
 
-  it("습격 현장을 헤집고 다녀도 어떤 소품과도 겹치지 않는다", () => {
-    const w = new World(map), id = w.addPlayer();
-    const wagon = map.props.find((p) => p.kind === "wagon")!;
-    w.teleport(id, wagon.x - 4, wagon.z - 2.2);
-    for (let i = 0; i < 900; i++) {
-      w.setInput(id, { mx: Math.cos(i * 0.021), mz: Math.sin(i * 0.034) + 0.2, run: i % 50 < 25 });
-      if (i % 37 === 0) w.act(id, { kind: i % 2 ? "jump" : "roll" });
-      w.step();
-      const e = me(w, id);
-      for (const p of map.props) {
-        const s = p.solid;
-        if (!s) continue;
-        const top = s.top > 0 ? heightAt(map, s.x, s.z) + s.top : Infinity;
-        // 그 물건의 윗면보다 발이 낮으면 옆에서 막혀 있어야 한다
-        if (e.y < top - 0.1) expect(solidDist(s, e.x, e.z)).toBeGreaterThanOrEqual(s.r + BODY_RADIUS - 1e-6);
+  it("낮은 물건 위에서는 발밑에 늘 윗면이 닿아 있다", () => {
+    // 어느 쪽 가장자리로 걸어 나가도, 공중에 뜬 채 서 있는 자리가 없다
+    const crate = prop(6, 6, 0.3, 0.5);
+    for (let k = 0; k < 16; k++) {
+      const w = new World(flat([crate])), id = w.addPlayer(), a = (k / 16) * Math.PI * 2;
+      w.teleport(id, 6, 6);
+      expect(me(w, id).y).toBeCloseTo(0.5, 5);
+      w.setInput(id, { mx: Math.cos(a) * 0.2, mz: Math.sin(a) * 0.2, run: false });
+      for (let i = 0; i < 60; i++) {
+        w.step();
+        const e = me(w, id);
+        if (e.act === "none" && e.y > 0.01) expect(highest(crate.solid!, e.x, e.z, FOOT_RADIUS + 0.01)).toBeCloseTo(e.y, 5);
       }
+      expect(me(w, id).y).toBeCloseTo(0, 5);
     }
+  });
+
+  it("바위와 상자 위에 서면 모델의 윗면을 딛는다", () => {
+    for (const kind of ["rock", "crate", "barrel", "barrelDown", "log", "stump", "bush"]) {
+      const s = map.props.find((p) => p.kind === kind && p.solid && inBounds(map, p.x, p.z))!.solid!, w = new World(map), id = w.addPlayer();
+      const base = heightAt(map, s.x, s.z), top = highest(s, s.x, s.z, s.shape.reach);
+      expect(top).toBeGreaterThan(0.1);
+      expect(top).toBeLessThan(0.9);
+      w.teleport(id, s.x, s.z);
+      const y = me(w, id).y;
+      run(w, 10);
+      expect(me(w, id).y).toBeCloseTo(y, 5);
+      expect(y - base).toBeLessThanOrEqual(top + 1e-6);
+      expect(y - base).toBeGreaterThan(top * 0.5);
+    }
+  });
+
+  it("습격 현장을 헤집고 다녀도 소품에 파묻히거나 공중에 서지 않는다", () => {
+    const wagon = map.props.find((p) => p.kind === "wagon")!, knoll = map.props.filter((p) => p.kind === "rock" && Math.hypot(p.x - 34, p.z - 29) < 5)[0];
+    let onProp = 0;
+    for (const [sx, sz] of [[wagon.x - 4, wagon.z - 2.2], [knoll.x + 1, knoll.z + 1.5]]) {
+      const w = new World(map), id = w.addPlayer();
+      w.teleport(id, sx, sz);
+      let sunk = 0;
+      for (let i = 0; i < 900; i++) {
+        w.setInput(id, { mx: Math.cos(i * 0.021), mz: Math.sin(i * 0.034) + 0.1, run: i % 50 < 25 });
+        if (i % 31 === 0) w.act(id, { kind: i % 4 ? "jump" : "roll" });
+        w.step();
+        const e = me(w, id), near = map.props.filter((p) => p.solid && Math.hypot(p.solid.x - e.x, p.solid.z - e.z) < p.solid.shape.reach * p.solid.scale + 0.3);
+        // 몸의 한가운데가 물건 속에 들어가 있으면 안 된다
+        if (near.some((p) => heightAt(map, p.solid!.x, p.solid!.z) + solidTop(p.solid!, e.x, e.z) > e.y + MAX_STEP + 0.01)) sunk++;
+        if (e.act !== "none") continue;
+        const ground = Math.max(heightAt(map, e.x, e.z), ...near.map((p) => heightAt(map, p.solid!.x, p.solid!.z) + highest(p.solid!, e.x, e.z, FOOT_RADIUS + 0.01)));
+        expect(e.y - ground).toBeLessThan(0.02);
+        if (e.y > heightAt(map, e.x, e.z) + 0.05) onProp++;
+      }
+      expect(sunk).toBe(0);
+    }
+    expect(onProp).toBeGreaterThan(0);
   });
 
   it("개울은 걸어서 건널 수 있고, 물속에서는 느려진다", () => {
     const w = new World(map), id = w.addPlayer();
     // 나무나 바위가 없는 자리에서 출발한다
     let sx = 44;
-    while (map.props.some((p) => p.solid && solidDist(p.solid, sx, 26) < p.solid.r + 0.6)) sx += 0.5;
+    while (map.props.some((p) => p.solid && Math.hypot(p.solid.x - sx, p.solid.z - 26) < p.solid.shape.reach + 0.6)) sx += 0.5;
     w.teleport(id, sx, 26);
     w.setInput(id, { mx: 0, mz: 1, run: false });
     let wet = false, slow = false;

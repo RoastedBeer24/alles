@@ -1,11 +1,12 @@
 // 월드: 입력을 받아 한 틱씩 나아간다. 순수 로직이며 같은 입력에는 같은 결과가 나온다.
 //
 // 몸은 원이고, 세상에는 세 가지가 있다.
-//  - 바닥: 땅의 높이, 그리고 그 위에 놓인 낮은 물건(상자, 바위)의 윗면. 발밑의 바닥이 몸을 받친다.
+//  - 바닥: 땅의 높이, 그리고 그 위에 놓인 낮은 물건(상자, 바위)의 윗면. 물건의 모양은 3D 모델의 블록 그대로다.
 //  - 턱: 걸어서는 MAX_STEP까지만 오르고 DROP_MAX까지만 내려선다. 그보다 높으면 뛰어야 한다.
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
-import { heightAt, inBounds, solidDist, waterDepth, type GameMap, type Solid } from "./map";
+import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
+import { TALL } from "./shape";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type SimEvent, type Snapshot } from "./types";
 
 export const WALK_SPEED = 3.2;
@@ -60,14 +61,26 @@ interface Ent extends EntityState {
   airRun: boolean;
 }
 
-/** 낮은 물건 위에서 가운데가 가장자리 밖으로 이만큼 넘어가면 미끄러져 내려온다. */
-const PERCH = BODY_RADIUS * 0.4;
-/** 미끄러지는 빠르기 (틱당). */
-const SLIP = 0.07;
+/** 물건의 옆면에 부딪히는 몸의 반지름. 캐릭터 모델의 어깨 너비에 맞춘 값으로, 암벽을 피하는 BODY_RADIUS보다 작다. */
+export const PROP_RADIUS = 0.22;
+/** 발바닥의 반지름. 이 안에 물건의 윗면이 닿아야 딛고 선다. 넓히면 가장자리에서 떠 보인다. */
+export const FOOT_RADIUS = 0.07;
+/** 물건과 겹쳤을 때 한 번에 밀려나는 거리. */
+const PUSH = 0.05;
+
+/** 몸 둘레를 훑는 점들: 가운데, 안쪽 고리, 바깥 고리. */
+const DISC = [[0, 0], ...[0.5, 1].flatMap((k) => Array.from({ length: k * 16 }, (_, i) => [Math.cos((i / (k * 16)) * Math.PI * 2) * k, Math.sin((i / (k * 16)) * Math.PI * 2) * k]))];
+const SOLE = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2), Math.sin((i / 8) * Math.PI * 2)])];
 
 interface Block extends Solid {
-  /** 윗면의 실제 높이. 넘을 수 없는 것은 아주 높다. */
-  topY: number;
+  /** 놓인 바닥의 높이. */
+  baseY: number;
+}
+
+/** (x, z)에서 물건의 윗면. 넘을 수 없는 물건은 턱보다 높은 곳이 모두 아주 높다. */
+function topAt(b: Block, x: number, z: number): number {
+  const t = solidTop(b, x, z);
+  return b.shape.tall && t > MAX_STEP ? TALL : b.baseY + t;
 }
 
 export class World {
@@ -84,9 +97,8 @@ export class World {
     for (const p of map.props) {
       const s = p.solid;
       if (!s) continue;
-      const b: Block = { ...s, topY: s.top > 0 ? heightAt(map, s.x, s.z) + s.top : 1e9 };
-      const pad = s.r + BODY_RADIUS;
-      const x0 = Math.floor(s.x - s.hw - pad), x1 = Math.floor(s.x + s.hw + pad), z0 = Math.floor(s.z - pad), z1 = Math.floor(s.z + pad);
+      const b: Block = { ...s, baseY: heightAt(map, s.x, s.z) }, pad = s.shape.reach * s.scale + PROP_RADIUS;
+      const x0 = Math.floor(s.x - pad), x1 = Math.floor(s.x + pad), z0 = Math.floor(s.z - pad), z1 = Math.floor(s.z + pad);
       for (let tz = z0; tz <= z1; tz++)
         for (let tx = x0; tx <= x1; tx++) {
           const k = tz * GRID_W + tx, list = this.grid.get(k);
@@ -165,15 +177,44 @@ export class World {
     return this.grid.get(Math.floor(z) * GRID_W + Math.floor(x));
   }
 
-  /**
-   * 발밑의 바닥: 땅, 또는 몸이 조금이라도 걸친 낮은 물건의 윗면.
-   * 옆면에 막히는 범위와 올라서는 범위가 같아서, 물건 옆에 끼인 채 떨어지는 일이 없다.
-   */
+  /** 발밑의 바닥: 땅, 또는 발바닥에 닿는 물건의 윗면. */
   floor(x: number, z: number): number {
     let y = heightAt(this.map, x, z);
     const list = this.blocks(x, z);
-    if (list) for (const b of list) if (b.topY < 1e8 && b.topY > y && solidDist(b, x, z) < b.r + BODY_RADIUS) y = b.topY;
+    if (list)
+      for (const b of list) {
+        if (Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
+        for (const [dx, dz] of SOLE) {
+          const t = topAt(b, x + dx * FOOT_RADIUS, z + dz * FOOT_RADIUS);
+          if (t < TALL && t > y) y = t;
+        }
+      }
     return y;
+  }
+
+  /**
+   * 물건 b의 옆면이 발 높이 y인 몸에 걸리는가. 걸리면 out에 빠져나갈 방향을 적는다.
+   * 걸어서 오를 만한 턱은 걸리지 않는다. 기운 면을 타고 오르거나 윗면의 굴곡을 넘을 수 있다.
+   */
+  private hits(b: Block, x: number, z: number, y: number, out?: number[]): boolean {
+    const r = PROP_RADIUS - (b.shape.give ?? 0);
+    if (Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + r) return false;
+    let hit = false, ox = 0, oz = 0;
+    for (const [dx, dz] of DISC) {
+      if (topAt(b, x + dx * r, z + dz * r) <= y + MAX_STEP) continue;
+      if (!out) return true;
+      hit = true;
+      ox -= dx;
+      oz -= dz;
+    }
+    if (hit && out) {
+      // 온몸이 파묻혀 방향이 없으면 물건의 한가운데에서 멀어진다
+      if (Math.hypot(ox, oz) < 0.01) (ox = x - b.x), (oz = z - b.z + 1e-4);
+      const l = Math.hypot(ox, oz);
+      out[0] = ox / l;
+      out[1] = oz / l;
+    }
+    return hit;
   }
 
   /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. */
@@ -191,7 +232,7 @@ export class World {
       if (y < heightAt(m, x, z, this.side) - LIP) return false;
     }
     const list = this.blocks(x, z);
-    if (list) for (const b of list) if (y < b.topY - LIP && solidDist(b, x, z) < b.r + r) return false;
+    if (list) for (const b of list) if (this.hits(b, x, z, y)) return false;
     return true;
   }
 
@@ -222,35 +263,12 @@ export class World {
       const d = Math.min(pen, MAX), nx = e.x - (gx / gl) * d, nz = e.z - (gz / gl) * d;
       if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
     }
-    const list = this.blocks(e.x, e.z);
-    if (list)
-      for (const b of list) {
-        if (e.y >= b.topY - LIP) continue;
-        const d = solidDist(b, e.x, e.z), pen = b.r + r - d;
-        if (pen <= 0) continue;
-        // 가운데 선분에서 가장 가까운 점으로부터 바깥쪽
-        const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, e.x));
-        let ox = e.x - cx, oz = e.z - b.z;
-        const ol = Math.hypot(ox, oz);
-        if (ol < 1e-6) (ox = 0), (oz = 1);
-        else (ox /= ol), (oz /= ol);
-        const step = Math.min(pen, MAX), nx = e.x + ox * step, nz = e.z + oz * step;
-        if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
-      }
-  }
-
-  /** 낮은 물건의 가장자리에 걸쳐 섰으면 바깥으로 미끄러져 내려온다. 발 디딜 데 없이 떠 보이지 않게 한다. */
-  private slip(e: Ent): void {
-    const list = this.blocks(e.x, e.z);
-    if (!list) return;
-    for (const b of list) {
-      if (Math.abs(e.y - b.topY) > 1e-6) continue;
-      const d = solidDist(b, e.x, e.z);
-      if (d <= b.r + PERCH || d >= b.r + BODY_RADIUS) continue;
-      const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, e.x)), ox = e.x - cx, oz = e.z - b.z, ol = Math.hypot(ox, oz) || 1;
-      const nx = e.x + (ox / ol) * SLIP, nz = e.z + (oz / ol) * SLIP;
-      if (this.free(e, nx, nz)) (e.x = nx), (e.z = nz);
-      return;
+    const dir = [0, 0];
+    for (let i = 0; i < 3; i++) {
+      const b = this.blocks(e.x, e.z)?.find((q) => this.hits(q, e.x, e.z, e.y, dir));
+      if (!b) break;
+      const nx = e.x + dir[0] * PUSH, nz = e.z + dir[1] * PUSH;
+      if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
     }
   }
 
@@ -299,7 +317,6 @@ export class World {
         }
       }
       this.pushOut(e);
-      if (e.grounded) this.slip(e);
 
       // ---- 위아래로
       const fl = this.floor(e.x, e.z);
@@ -341,10 +358,9 @@ export class World {
         e.actT = 0;
       }
       e.safe = e.roll > ROLL_TICKS - ROLL_SAFE_TICKS;
-      // 물건 위에 올라섰으면, 그 물건의 그림보다 앞에 그려지도록 앞으로 당길 거리를 알린다
+      // 납작한 그림 위에 올라섰으면, 그 그림보다 앞에 그려지도록 앞으로 당길 거리를 알린다. 3D 모델은 앞뒤가 저절로 맞는다.
       e.front = 0;
-      const list = this.blocks(e.x, e.z);
-      if (list) for (const b of list) if (b.topY < 1e8 && e.y >= b.topY - LIP && solidDist(b, e.x, e.z) < b.r + BODY_RADIUS) e.front = Math.max(e.front, b.z + b.r - e.z + 0.05);
+      for (const b of this.blocks(e.x, e.z) ?? []) if (b.shape.flat && e.y > b.baseY + 0.1 && Math.hypot(e.x - b.x, e.z - b.z) < b.shape.reach + FOOT_RADIUS) e.front = Math.max(e.front, b.z + b.shape.reach - e.z + 0.05);
     }
   }
 

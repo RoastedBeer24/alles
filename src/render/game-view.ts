@@ -2,8 +2,8 @@
 
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
-import { heightAt, waterDepth, type GameMap } from "../sim/map";
-import { BODY_RADIUS } from "../sim/world";
+import { heightAt, solidTop, waterDepth, type GameMap } from "../sim/map";
+import { PROP_RADIUS } from "../sim/world";
 import type { EntityState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
@@ -104,20 +104,20 @@ export class GameView {
       this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1 });
     });
 
-    // 충돌 범위: 소품마다 바닥에 닿는 테두리. 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강.
+    // 충돌 범위: 물건의 높이를 촘촘히 재어, 걸어서 못 넘는 자리의 테두리를 그 높이에 그린다.
+    // 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강.
     const pts: number[] = [], cols: number[] = [];
-    for (const p of map.props) {
-      const s = p.solid;
+    for (const { solid: s } of map.props) {
       if (!s) continue;
-      const y = heightAt(map, s.x, s.z) + 0.04, N = 20, c = s.top > 0 ? [1, 0.85, 0.2] : [1, 0.25, 0.2];
-      const at = (i: number) => {
-        const a = (i / N) * Math.PI * 2, cx = Math.cos(a);
-        return [s.x + (cx >= 0 ? s.hw : -s.hw) + cx * s.r, y, s.z + Math.sin(a) * s.r];
-      };
-      for (let i = 0; i < N; i++) {
-        pts.push(...at(i), ...at(i + 1));
-        cols.push(...c, ...c);
-      }
+      const y = heightAt(map, s.x, s.z), c = s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], R = s.shape.reach * s.scale, N = 72;
+      const ring = Array.from({ length: N }, (_, i) => {
+        const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+        let d = R;
+        while (d > 0 && solidTop(s, s.x + dx * d, s.z + dz * d) < 0.12) d -= 0.01;
+        const x = s.x + dx * d, z = s.z + dz * d;
+        return [x, y + Math.min(1, Math.max(0, solidTop(s, x, z))), z];
+      });
+      ring.forEach((p, i) => (pts.push(...p, ...ring[(i + 1) % N]), cols.push(...c, ...c)));
     }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
@@ -127,7 +127,7 @@ export class GameView {
     this.solids.renderOrder = 10;
     this.solids.frustumCulled = false;
     const ring = new THREE.BufferGeometry();
-    ring.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * Math.PI * 2) * BODY_RADIUS, 0.04, Math.sin((i / 20) * Math.PI * 2) * BODY_RADIUS]).flat(), 3));
+    ring.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * Math.PI * 2) * PROP_RADIUS, 0.04, Math.sin((i / 20) * Math.PI * 2) * PROP_RADIUS]).flat(), 3));
     this.bodyRing = new THREE.LineLoop(ring, new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false }));
     this.bodyRing.renderOrder = 10;
     this.scene.add(this.solids, this.bodyRing);

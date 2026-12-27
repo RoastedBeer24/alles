@@ -18,8 +18,9 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
   호스트의 브라우저가 서버 역할을 하므로, 같은 입력에는 같은 결과가 나와야 한다.
 - 지형은 사각형 칸으로 만들지 않는다. 높이는 연속이고 절벽, 길, 물길은 곡선이다 (`docs/design.md` 10장).
   맵은 `src/maps/`에서 곡선으로 적고, 보이는 모양(`src/render/terrain.ts`)과 막히는 모양(`src/sim/`)은 같은 값을 읽는다.
-- 소품이 막는 범위는 `src/maps/solids.ts`에 그림에 맞춰 적는다. 소품 그림을 고치면 `npm run shot -- solids`로 선을 띄워 대조한다.
-  3D 모델은 원점을 막는 범위의 가운데에 두고 만든다.
+- 소품의 충돌은 3D 모델의 블록에서 저절로 나온다 (`src/maps/solids.ts`, 계산은 `src/sim/shape.ts`). 막는 범위를 따로 적지 않는다.
+  놓는 각도와 크기도 `solids.ts`에서 한 번만 정하고, 그림과 충돌이 같은 값을 읽는다. 고친 뒤에는 `npm run shot -- solids`로 선을 띄워 대조한다.
+- 모델에 뚫린 픽셀을 두지 않는다 (구멍 난 것처럼 보인다). 타서 뚫린 마차 포장만 예외다.
 
 ## 블록형 3D 모델
 
@@ -30,7 +31,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 - Blockbench는 처음 한 번 소스에서 빌드한다 (`.cache/blockbench`, 저장소에는 올리지 않는다).
 - 뽑은 뒤에는 `records/model/*.png`(Blockbench 화면)와 `npm run shot -- props`, `npm run shot -- hero`로 게임 안에서 본다.
 - 단위: Blockbench 1단위 = 텍스처 1픽셀 = 게임의 1/32칸. 캐릭터는 -Z를 보고, 소품은 +Z(카메라 쪽)가 앞면이다.
-- 소품을 새로 3D로 만들면 `src/render/prop-models.ts`의 목록에 넣고 `src/art/catalog.ts`(납작한 그림 목록)에서는 뺀다.
+- 소품을 새로 3D로 만들면 `src/render/prop-models.ts`와 `src/maps/solids.ts`의 목록에 넣고 `src/art/catalog.ts`(납작한 그림 목록)에서는 뺀다.
 
 ## Pixelfx
 

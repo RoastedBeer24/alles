@@ -7,7 +7,7 @@ import { Field } from "../sim/field";
 import { Ground, groundAt, heightAt, inBounds, wallHeight, waterDepth, type Cliff, type FxSpot, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { curve, dist, nearest, signedDist, smooth, walk, type Pt } from "./shape";
-import { solidFor } from "./solids";
+import { placeFor, solidFor } from "./solids";
 
 const W = 60, H = 40;
 
@@ -162,7 +162,9 @@ export function createAmbushSite(): GameMap {
   const props = map.props;
   /** solid가 false면 부딪히지 않는 장식으로 둔다. */
   const put = (kind: string, x: number, z: number, variant = 0, flip = false, solid = true) => {
-    if (x > 0.5 && z > 0.5 && x < W - 0.5 && z < H - 0.5) props.push({ kind, x, z, variant, flip, solid: solid ? solidFor(kind, variant, x, z, flip) : undefined });
+    if (!(x > 0.5 && z > 0.5 && x < W - 0.5 && z < H - 0.5)) return;
+    const place = placeFor(kind, variant, x, z, flip);
+    props.push({ kind, x, z, variant, flip, place, solid: solid ? solidFor(kind, variant, x, z, place) : undefined });
   };
   /** 가장 가까운 암벽까지의 거리. 벽 위쪽이면 양수, 밑동 쪽이면 벽이 앞으로 나온 만큼을 뺀다. */
   const cliffGap = (x: number, z: number) =>

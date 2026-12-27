@@ -1,44 +1,108 @@
-// 소품이 부딪히는 모양. 그림(src/art/props.ts)의 밑동이나 3D 모델(src/art/model/props.ts)의 크기에 맞춘 값이다.
-// 맵에 적는 자리는 밑동의 맨 앞(카메라 쪽)이므로, 부딪히는 모양의 가운데는 그보다 조금 뒤(북쪽)에 둔다.
+// 소품이 놓이는 자리와 부딪히는 모양.
+// 3D 모델인 소품은 모델의 블록(src/art/model/)을 그대로 부딪히는 모양으로 쓴다. 모델을 고치면 충돌도 따라 바뀐다.
+// 그림과 충돌이 같은 각도와 크기를 쓰도록, 돌리고 키우는 값도 여기서 한 번만 정한다.
 // 고치면 `npm run shot -- solid`로 겹쳐 그려서 확인한다.
 
-import type { Solid } from "../sim/map";
+import { nature } from "../art/model/nature";
+import { props } from "../art/model/props";
+import type { ModelDef, V3 } from "../art/model/types";
+import type { Place, Solid } from "../sim/map";
+import { makeShape, uprightBox, type Box, type Shape } from "../sim/shape";
 
-/** [가운데 선분의 절반 길이, 반지름, 윗면 높이(0이면 넘을 수 없다), 뒤로 물리는 거리, 옆으로 치우친 거리] */
-type Row = [hw: number, r: number, top: number, back: number, dx?: number];
+/** 모델의 1단위 = 1/32칸. */
+const PX = 1 / 32;
 
-/** 바위는 변형마다 크기가 다르다 (그림의 너비 30, 38, 26, 18, 12픽셀). 맨 끝의 조약돌은 밟고 지나간다. */
-const ROCKS: (Row | null)[] = [
-  [0.19, 0.28, 0.4, 0.25],
-  [0.24, 0.35, 0.5, 0.31],
-  [0.16, 0.25, 0.34, 0.22],
-  [0.11, 0.17, 0.24, 0.15],
-  null,
-];
+interface Kind {
+  /** 변형마다의 모델. */
+  models: string[];
+  /** 돌려 놓는 각 (라디안)과, 놓일 때마다 조금씩 다르게 돌리는 폭. */
+  yaw?: number;
+  turn?: number;
+  /** 놓일 때마다 달라지는 크기의 폭. */
+  grow?: number;
+  /** 맵에 적는 자리는 밑동의 맨 앞(카메라 쪽)이다. 모델의 가운데는 그보다 이만큼 뒤(북쪽)에 있다. 변형마다 다르면 여럿. */
+  back?: number | number[];
+  dx?: number;
+  /** 옆으로 눕힌다: [축에서 바닥까지의 높이, 눕힌 뒤 가운데로 되돌리는 거리] (칸). */
+  lie?: [number, number];
+  tall?: boolean;
+  give?: number;
+}
 
-/** 변형마다 크기가 다르면 줄을 여러 개 적는다. */
-const TABLE: Record<string, Row | Row[]> = {
-  broadleaf: [0, 0.2, 0, 0.14],
-  autumn: [0, 0.2, 0, 0.14],
-  pine: [0, 0.17, 0, 0.12],
-  sack: [0, 0.2, 0.35, 0.15],
-  // 아래는 3D 모델이다. 모델의 가운데가 곧 부딪히는 모양의 가운데다.
-  stump: [0, 0.21, 0.31, 0.17],
-  log: [0.4, 0.15, 0.28, 0.13],
-  crate: [
-    [0.03, 0.23, 0.5, 0.16],
-    [0.1, 0.21, 0.375, 0.16],
-  ],
-  barrel: [0, 0.2, 0.625, 0.17],
-  barrelDown: [0.12, 0.2, 0.4, 0.15],
-  signpost: [0, 0.1, 0, 0.05],
-  wagon: [0.75, 0.55, 0, 0.64, 0.4],
+export const MODELS: Record<string, Kind> = {
+  crate: { models: ["crate", "crate-wide"], turn: 0.2, back: 0.16 },
+  barrel: { models: ["barrel"], turn: Math.PI, back: 0.17 },
+  barrelDown: { models: ["barrel"], yaw: -0.55, turn: 0.15, back: 0.15, lie: [6.3 * PX, 8.5 * PX] },
+  log: { models: ["log"], turn: 0.1, back: 0.13 },
+  stump: { models: ["stump"], turn: Math.PI, back: 0.17 },
+  signpost: { models: ["signpost"], back: 0.05, tall: true },
+  wagon: { models: ["wagon"], back: 0.64, dx: 0.4, tall: true },
+  rock: { models: ["rock-0", "rock-1", "rock-2", "rock-3", "rock-4"], turn: 0.3, back: [0.25, 0.31, 0.22, 0.15, 0] },
+  bush: { models: ["bush-0", "bush-1", "bush-2"], turn: 0.5, give: 0.1 },
+  pine: { models: ["pine-0", "pine-1"], turn: Math.PI, grow: 0.2, back: 0.12, tall: true, give: 0.2 },
+  broadleaf: { models: ["leaf-0", "leaf-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
+  autumn: { models: ["autumn-0", "autumn-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
 };
 
-export function solidFor(kind: string, variant: number, x: number, z: number, flip: boolean): Solid | undefined {
-  const rows = kind === "rock" ? ROCKS : TABLE[kind];
-  const row = rows && Array.isArray(rows[0]) ? (rows as (Row | null)[])[variant % rows.length] : (rows as Row | undefined);
-  if (!row) return undefined;
-  const [hw, r, top, back, dx = 0] = row;
-  return { x: x + (flip ? -dx : dx), z: z - back, hw, r, top };
+// ---- 모델의 블록 → 부딪히는 상자
+
+type M3 = number[];
+const mul = (a: M3, b: M3): M3 => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]));
+const app = (a: M3, v: number[]) => [0, 1, 2].map((i) => a[i * 3] * v[0] + a[i * 3 + 1] * v[1] + a[i * 3 + 2] * v[2]);
+/** 회전 행렬 (도). x, y, z 차례로 돌린다. */
+function rotation(r: V3 = [0, 0, 0]): M3 {
+  const [x, y, z] = r.map((d) => (d * Math.PI) / 180), c = Math.cos, s = Math.sin;
+  return mul([c(z), -s(z), 0, s(z), c(z), 0, 0, 0, 1], mul([c(y), 0, s(y), 0, 1, 0, -s(y), 0, c(y)], [1, 0, 0, 0, c(x), -s(x), 0, s(x), c(x)]));
+}
+/** 점 p를 축 q를 중심으로 돌린다. */
+const about = (R: M3, p: number[], q: number[]) => app(R, p.map((v, i) => v - q[i])).map((v, i) => v + q[i]);
+
+function shapeOf(def: ModelDef, k: Kind): Shape {
+  const boxes = def.boxes.map((b): Box => {
+    const mid = b.from.map((v, i) => (v + b.to[i]) / 2);
+    let R = rotation(b.rot), c = b.pivot ? about(R, mid, b.pivot) : mid;
+    for (let bone = def.bones.find((q) => q.name === b.bone); bone; bone = def.bones.find((q) => q.name === bone!.parent)) {
+      const B = rotation(bone.rot);
+      c = about(B, c, bone.pivot);
+      R = mul(B, R);
+    }
+    c = c.map((v) => v * PX);
+    if (k.lie) {
+      const L = rotation([0, 0, 90]);
+      c = app(L, c);
+      c = [c[0] + k.lie[1], c[1] + k.lie[0], c[2]];
+      R = mul(L, R);
+    }
+    // 모양에서 상자로 옮기는 행렬은 회전을 뒤집은 것이다
+    return { m: [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], c, h: b.from.map((v, i) => ((b.to[i] - v) / 2 + (b.inflate ?? 0)) * PX) };
+  });
+  return makeShape(boxes, { tall: k.tall, give: k.give });
+}
+
+const DEFS = new Map([...props, ...nature].map((d) => [d.name, d]));
+const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
+/** 자루는 납작한 그림이라 모델이 없다. */
+const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });
+
+const hash = (a: number, b: number) => {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+export function placeFor(kind: string, variant: number, x: number, z: number, flip: boolean): Place | undefined {
+  const k = MODELS[kind];
+  if (!k) return undefined;
+  const back = Array.isArray(k.back) ? k.back[variant % k.back.length] : (k.back ?? 0);
+  return {
+    x: x + (flip ? -1 : 1) * (k.dx ?? 0),
+    z: z - back,
+    yaw: (k.yaw ?? 0) + (flip ? Math.PI : 0) + (hash(x, z) - 0.5) * 2 * (k.turn ?? 0),
+    scale: k.grow ? 1 + (hash(z, x) - 0.4) * k.grow : 1,
+  };
+}
+
+export function solidFor(kind: string, variant: number, x: number, z: number, place?: Place): Solid | undefined {
+  if (kind === "sack") return { x, z: z - 0.15, yaw: 0, scale: 1, shape: SACK };
+  const list = SHAPES[kind];
+  return list && place ? { ...place, shape: list[variant % list.length] } : undefined;
 }

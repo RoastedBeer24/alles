@@ -86,6 +86,7 @@ function start(): void {
       teleport(x: number, z: number) {
         session.world.teleport(session.playerId, x, z);
       },
+      floor: (x: number, z: number) => session.world.floor(x, z),
       cast(fx: string, x: number, z: number) {
         session.sendAction({ kind: "cast", fx, x, z });
       },

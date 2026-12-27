@@ -1,12 +1,10 @@
 // 자연물의 블록형 3D 모델: 바위, 덤불, 소나무, 활엽수.
-// 둥글고 자잘한 것을 블록으로 만들면 투박해지므로 두 가지로 누그러뜨린다:
-//  - 블록을 제각각 돌려 겹쳐서 윤곽이 반듯한 상자로 읽히지 않게 한다.
-//  - 잎 덩어리는 모서리의 픽셀을 군데군데 뚫어 윤곽을 들쭉날쭉하게 만든다.
+// 블록을 제각각 돌려 겹쳐서 윤곽을 만든다. 잎에도 뚫린 픽셀을 두지 않는다 (구멍이 난 것처럼 보인다).
 // 약속은 props.ts와 같다: 원점은 밑동의 한가운데, +Z가 화면의 앞면.
 
 import { clamp, noise2, rand } from "pixelfx";
 import { C } from "../palette";
-import { around, model, NONE, prism, SINK, tone } from "./props";
+import { around, model, prism, SINK, tone } from "./props";
 import type { BoxDef, ModelDef, RGBA, Texel, V3 } from "./types";
 
 type Paint = (t: Texel) => RGBA;
@@ -25,15 +23,9 @@ function rim(t: Texel) {
   }
   return { d: best, edge, along, axis, top: axis === 1 && f[1] > 0.5 };
 }
-/** 잎 덩어리의 모서리를 두 픽셀짜리 이빨로 군데군데 뚫는다. */
-const ragged = (t: Texel, seed: number, rate = 0.5): boolean => {
-  const r = rim(t);
-  return r.d < 1 && rand(fl(r.along / 2), r.edge + seed * 13, 7) < rate;
-};
-
 // ---- 바위
 
-/** 각진 바위. w, d는 바닥에 닿는 너비와 깊이, h는 올라설 수 있는 윗면의 높이 (부딪히는 모양과 같다). */
+/** 각진 바위. w, d는 바닥에 닿는 너비와 깊이, h는 높이. */
 function rock(name: string, w: number, d: number, h: number, seed: number, mossy: boolean): ModelDef {
   const paint: Paint = (t) => {
     const r = rim(t), id = t.box.name.charCodeAt(t.box.name.length - 1);
@@ -67,7 +59,6 @@ function rock(name: string, w: number, d: number, h: number, seed: number, mossy
 
 /** 잎 덩어리의 칠. lo..hi는 수관의 아래와 위 높이: 위가 밝고 아래와 안쪽이 어둡다. */
 const leafy = (ramp: number[], seed: number, lo: number, hi: number, berries = false): Paint => (t) => {
-  if (ragged(t, seed)) return NONE;
   const up = clamp((t.y - lo) / (hi - lo));
   let l = 0.24 + up * 0.34 - t.x * 0.004 + noise2(t.x * 0.17 + seed, t.y * 0.21 + t.z * 0.15, seed) * 0.2;
   if (t.ny > 0.5) l += 0.1;
@@ -120,7 +111,6 @@ function broadleaf(name: string, seed: number, autumn: boolean): ModelDef {
 function pine(name: string, seed: number): ModelDef {
   const TIERS = 5, Y0 = 20, RISE = 19, HW = [20, 16.5, 13, 9.5, 6].map((v, i) => v + (rand(seed, i, 81) - 0.5) * 2.4), TOP = Y0 + TIERS * RISE;
   const needles: Paint = (t) => {
-    if (ragged(t, seed, 0.55)) return NONE;
     const k = clamp(fl((t.y - Y0) / RISE), 0, TIERS - 1) | 0, inTier = (t.y - Y0 - k * RISE) / RISE, rad = Math.hypot(t.x, t.z);
     let l = 0.34 + (k / TIERS) * 0.12 + noise2(t.x * 0.3 + seed, t.z * 0.3 + t.y * 0.2, seed + k) * 0.14 - t.x * 0.005;
     if (t.ny > 0.5) {
@@ -148,7 +138,6 @@ function pine(name: string, seed: number): ModelDef {
 }
 
 export const nature: ModelDef[] = [
-  // 바위: 크기는 부딪히는 모양(src/maps/solids.ts)과 같다
   rock("rock-0", 30, 18, 13, 1, true),
   rock("rock-1", 38, 22, 16, 2, false),
   rock("rock-2", 26, 16, 11, 3, true),
