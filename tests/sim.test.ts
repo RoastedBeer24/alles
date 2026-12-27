@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAmbushSite, TRAIL_POINTS } from "../src/maps/ambush-site";
+import { createAmbushSite } from "../src/maps/ambush-site";
 import { HostSession } from "../src/net/session";
 import { Field } from "../src/sim/field";
 import { heightAt, inBounds, solidDist, wallHeight, waterDepth, type GameMap, type PropInst } from "../src/sim/map";
@@ -16,7 +16,7 @@ function flat(props: PropInst[] = [], ledge = 0): GameMap {
   const w = 12, h = 12, zero = Field.constant(w, h, 0);
   return {
     name: "시험", w, h, base: zero, bounds: Field.from(w, h, (x, z) => Math.min(x - 1, w - 1 - x, z - 1, h - 1 - z)), waterLevel: null,
-    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => 6 - z), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge)}] : [],
+    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => 6 - z), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 30 }] : [],
     props, spawn: { x: 2, z: 2 }, ambient: [], paint: { path: zero, road: zero, forest: zero, rock: zero, scorch: [] }, view: { x0: 0, x1: w, z0: 0, z1: h },
   };
 }
@@ -67,9 +67,9 @@ describe("맵", () => {
     }
   });
 
-  it("단은 오르막에서 끊긴다", () => {
-    // 암벽은 사람 키를 넘고, 오르막에서는 벽이 없어 걸어 오른다
-    for (const k of [0, 1]) {
+  it("암벽은 양 끝에서 땅에 묻힌다", () => {
+    // 길가의 암벽들은 가운데가 사람 키를 넘고, 끝에서는 벽이 없어 걸어 돌아갈 수 있다
+    for (const k of [0, 1, 2, 3, 4]) {
       const c = map.cliffs[k];
       let tall = 0, none = 0;
       for (let x = 0; x < map.w; x += 0.25)
@@ -296,13 +296,13 @@ describe("이동", () => {
     const y0 = me(w, id).y;
     w.setInput(id, { mx: 0, mz: -1, run: true });
     run(w, 120);
-    expect(map.cliffs[0].f.at(me(w, id).x, me(w, id).z)).toBeLessThan(0);
+    expect(map.cliffs[1].f.at(me(w, id).x, me(w, id).z)).toBeLessThan(0);
     expect(me(w, id).y - y0).toBeLessThan(1);
     // 오솔길을 따라가면 암벽 사이의 골로 꼭대기까지 간다. 길은 고르게 오른다.
     w.teleport(id, 20.6, 22.6);
     const low = me(w, id).y;
     let prev = low, steepest = 0;
-    for (const p of TRAIL_POINTS.slice(1)) {
+    for (const p of [[20.3, 20.6], [21.0, 18.2], [21.3, 16.0], [22.8, 14.7], [26.2, 14.3], [29.2, 13.8], [30.3, 11.7], [30.0, 9.6], [27.6, 8.7], [24.6, 8.9]]) {
       walkTo(w, id, [p]);
       expect(Math.hypot(me(w, id).x - p[0], me(w, id).z - p[1])).toBeLessThan(0.3);
       steepest = Math.max(steepest, me(w, id).y - prev);

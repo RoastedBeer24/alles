@@ -1,5 +1,5 @@
 // 맵 데이터와 지형 질의. 길이 1은 D&D의 5피트이고 좌표는 x가 동쪽, z가 남쪽(화면 아래), y가 높이다.
-// 지형은 칸이 아니라 연속인 높이로 나타낸다: 완만한 바탕 높이에, 곡선을 따라 선 암벽이 가르는 단을 더한다.
+// 지형은 칸이 아니라 연속인 높이로 나타낸다: 완만한 바탕 높이에, 곡선을 따라 솟는 절벽을 더한다.
 
 import { Field } from "./field";
 
@@ -14,17 +14,20 @@ export const enum Ground {
 }
 
 /**
- * 암벽 하나. 언덕은 단을 이루며 오르고, 암벽은 그 단의 앞면이다 (곡선 f = 0 을 따라 서고, f > 0 인 쪽이 윗단).
- * 윗단의 땅은 그 높이에서 그대로 이어진다. 단이 끊기는 자리(오르막)에서는 벽 대신 비탈이 두 단을 잇는다:
- * 거기서는 윗선이 내려오며 벽이 낮아지다 없어진다.
+ * 암벽 하나. 곡선 f = 0 을 따라 땅이 한 단 돋아 있고(bench), 그 앞면이 rise만큼 벽으로 끊어져 있다 (f > 0 인 쪽이 높다).
+ * 맵 전체의 높이는 바탕(base)이 정하고, 암벽은 그 비탈에 얹힌 둔덕일 뿐이다: 선에서 reach만큼 멀어지면 다시 바탕 높이로 돌아간다.
+ * 벽의 양 끝에서는 rise가 0으로 줄어든다. 윗선은 그대로 두고 앞의 땅이 올라와 벽을 묻는 모양이라,
+ * 끝에서는 풀 비탈을 걸어 단 위로 오른다.
  */
 export interface Cliff {
   /** 암벽선까지의 거리. 높은 쪽이 양수. */
   f: Field;
-  /** 윗단 쪽의 땅이 바탕보다 돋은 높이. 벽이 없는 자리에서는 선의 양쪽이 모두 이 높이를 따른다. */
+  /** 선 위쪽 땅이 바탕보다 돋은 높이. */
   bench: Field;
-  /** 벽의 높이 (bench 이하). 아랫단은 윗단보다 이만큼 낮다. 0 이하면 그 자리에는 벽이 없고 땅이 이어진다. */
+  /** 벽의 높이 (bench 이하). 0 이하면 그 자리에는 벽이 없고 땅이 이어진다. */
   rise: Field;
+  /** 돋은 땅이 바탕 높이로 되돌아가는 거리. */
+  reach: number;
 }
 
 /** 부딪히는 모양: 동서로 누운 알약꼴. hw가 0이면 원이다. */
@@ -92,6 +95,12 @@ export interface GameMap {
   view: { x0: number; x1: number; z0: number; z1: number };
 }
 
+/** 암벽선에서 d만큼 떨어진 곳에 꺾임이 남아 있는 정도 (1 → 0). */
+const fade = (d: number, reach: number) => {
+  const t = d / reach;
+  return t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
+};
+
 /**
  * 임의 지점의 땅 높이.
  * side를 주면 암벽마다 어느 쪽 땅으로 볼지 정한다 (1: 높은 쪽, -1: 낮은 쪽, 0: 그 자리의 실제 쪽).
@@ -100,8 +109,10 @@ export interface GameMap {
 export function heightAt(m: GameMap, x: number, z: number, side?: ArrayLike<number>): number {
   let y = m.base.at(x, z);
   for (let k = 0; k < m.cliffs.length; k++) {
-    const c = m.cliffs[k], s = side ? side[k] : 0, rise = c.rise.at(x, z);
-    y += c.bench.at(x, z) - (rise <= 0 || s > 0 || (s === 0 && c.f.at(x, z) > 0) ? 0 : rise);
+    const c = m.cliffs[k], f = c.f.at(x, z), d = Math.abs(f);
+    if (d >= c.reach) continue;
+    const s = side ? side[k] : 0, up = s > 0 || (s === 0 && f > 0), rise = c.rise.at(x, z);
+    y += fade(d, c.reach) * (c.bench.at(x, z) - (up || rise <= 0 ? 0 : rise));
   }
   return y;
 }
