@@ -126,7 +126,12 @@ export function createAmbushSite(): GameMap {
 
   // ---- 바닥 그림을 정하는 값
   const road = F((x, z) => dist(ROAD, x, z));
-  const path = F((x, z) => Math.max(1.3 - dist(ROAD, x, z), 0.5 - dist(TRAIL, x, z), 1.15 - Math.hypot(x - CAMP.x, (z - CAMP.z) * 1.25)));
+  const path = F((x, z) => {
+    const t = nearest(TRAIL, x, z);
+    // 오솔길은 폭이 들쭉날쭉하고, 큰길과 만나는 어귀에서 넓게 벌어진다. 큰길도 가장자리가 반듯하지 않다.
+    const trail = 0.5 + 0.14 * noise2(t.along * 0.6, 0, 81) + 0.55 * (1 - smooth(0, 2.4, t.along)) - t.d;
+    return Math.max(1.22 + 0.22 * noise2(x * 0.3, z * 0.3, 82) - dist(ROAD, x, z), trail, 1.15 - Math.hypot(x - CAMP.x, (z - CAMP.z) * 1.25));
+  });
   const forest = F((x, z) => {
     const n = nearest(TOE, x, z), up = smooth(5, 13, n.d * n.side) * 0.6;
     const edge = 1 - (bounds.at(x, z) + 1.4) / 3, back = smooth(-1, 1, cliffs[5].f.at(x, z));
@@ -258,7 +263,7 @@ export function createAmbushSite(): GameMap {
       for (let k = 0; k < 2; k++) {
         if (rand(tx, tz, 41 + k) > (g === Ground.Forest ? 0.3 : 0.5)) continue;
         const fx = tx + 0.08 + rand(tx, tz, 43 + k) * 0.84, fz = tz + 0.08 + rand(tx, tz, 45 + k) * 0.84;
-        if (groundAt(map, fx, fz) !== g || cliffGap(fx, fz) < 0.25 || path.at(fx, fz) > -0.15 || waterDepth(map, fx, fz) > -0.18) continue;
+        if (groundAt(map, fx, fz) !== g || cliffGap(fx, fz) < 0.25 || path.at(fx, fz) > 0.02 || waterDepth(map, fx, fz) > -0.18) continue;
         const v = rand(tx, tz, 47 + k);
         put("tuft", fx, fz, v < 0.62 ? Math.floor(v * 6.4) : v < 0.88 ? 4 + (Math.floor(v * 97) % 2) : 6 + (Math.floor(v * 97) % 2), rand(tx, tz, 49 + k) < 0.5);
       }

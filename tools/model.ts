@@ -13,12 +13,13 @@ import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import type { BoxDef, ModelDef, RGBA } from "../src/art/model/types";
 import { hero } from "../src/art/model/hero";
+import { nature } from "../src/art/model/nature";
 import { props } from "../src/art/model/props";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BB_DIR = process.env.BLOCKBENCH_DIR ?? join(ROOT, ".cache/blockbench");
 const BB_TAG = "v5.2.4";
-const MODELS: Record<string, ModelDef> = { hero, ...Object.fromEntries(props.map((m) => [m.name, m])) };
+const MODELS: Record<string, ModelDef> = { hero, ...Object.fromEntries([...props, ...nature].map((m) => [m.name, m])) };
 /** 내보낼 때의 축척: Blockbench 32단위가 게임의 한 칸. */
 const EXPORT_SCALE = 32;
 

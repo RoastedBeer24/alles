@@ -11,16 +11,16 @@ import { C } from "../palette";
 import { paint as draw } from "../pix";
 import type { BoneDef, BoxDef, ModelDef, RGBA, Texel, V3 } from "./types";
 
-const NONE: RGBA = [0, 0, 0, 0];
+export const NONE: RGBA = [0, 0, 0, 0];
 /** 팔레트의 색 띠에서 밝기 t(0..1)의 색. */
-const tone = (ramp: number[], t: number): RGBA => {
+export const tone = (ramp: number[], t: number): RGBA => {
   const n = at(ramp, clamp(t));
   return [n & 255, (n >> 8) & 255, (n >> 16) & 255, 255];
 };
 const ROOT: BoneDef[] = [{ name: "root", pivot: [0, 0, 0] }];
-const model = (name: string, boxes: BoxDef[], bones: BoneDef[] = ROOT): ModelDef => ({ name, bones, boxes, anims: [] });
+export const model = (name: string, boxes: BoxDef[], bones: BoneDef[] = ROOT): ModelDef => ({ name, bones, boxes, anims: [] });
 /** 바닥 아래로 묻히는 깊이. */
-const SINK = 3;
+export const SINK = 3;
 const TAN = Math.tan(Math.PI / 8);
 
 type Paint = (t: Texel) => RGBA;
@@ -30,7 +30,7 @@ type Paint = (t: Texel) => RGBA;
  * axis는 기둥의 축(0: x, 1: y, 2: z), c는 한가운데, r은 반지름(면까지), len은 길이.
  * 양 끝의 면이 겹쳐 깜빡이지 않게, 돌린 블록은 끝을 조금씩 들여 넣는다.
  */
-function prism(name: string, bone: string, axis: 0 | 1 | 2, c: V3, r: number, len: number, paint: Paint): BoxDef[] {
+export function prism(name: string, bone: string, axis: 0 | 1 | 2, c: V3, r: number, len: number, paint: Paint): BoxDef[] {
   const u = (axis + 1) % 3, v = (axis + 2) % 3, b = r * TAN;
   const mk = (tag: string, hu: number, hv: number, inset: number, deg = 0): BoxDef => {
     const from: V3 = [0, 0, 0], to: V3 = [0, 0, 0], rot: V3 = [0, 0, 0];
@@ -46,7 +46,7 @@ function prism(name: string, bone: string, axis: 0 | 1 | 2, c: V3, r: number, le
   return [mk("a", r, b, 0), mk("b", b, r, 0.03), mk("c", r, b, 0.06, 45), mk("d", r, b, 0.06, -45)];
 }
 /** 기둥의 축에서 본 자리: 축까지의 거리, 둘레의 각, 끝면인지. */
-function around(t: Texel, axis: 0 | 1 | 2, c: V3) {
+export function around(t: Texel, axis: 0 | 1 | 2, c: V3) {
   const p = [t.x - c[0], t.y - c[1], t.z - c[2]], n = [t.nx, t.ny, t.nz];
   const pu = p[(axis + 1) % 3], pv = p[(axis + 2) % 3];
   return { rad: Math.hypot(pu, pv), ang: Math.atan2(pv, pu), along: p[axis], cap: Math.abs(n[axis]) > 0.5, pu, pv };

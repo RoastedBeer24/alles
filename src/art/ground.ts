@@ -130,10 +130,11 @@ export function paintGround(map: GameMap): Pix {
             m = M.Dirt;
             t = 0.56 + pb * 0.3 + (speck < 0.05 ? -0.16 : 0);
             if (speck > 0.86) (m = M.Pebble), (t = 0.3 + rand(px, py, 2) * 0.36);
-          } else if (p > 0.2 || (p > -0.32 && cm < (p + 0.32) / 0.52 - 0.06)) {
+          } else if (val[2] > 1.7 ? p > 0.22 || (p > -0.42 && cm < (p + 0.42) / 0.64 - 0.05) : p > 0.2 || (p > -0.36 && cm < (p + 0.36) / 0.56 - 0.06)) {
+            // (오솔길은 가운데만 닳았고, 넓은 가장자리에는 풀이 덩어리째 파고든다)
             // 흙길. 가장자리에서는 덩어리째 풀과 섞인다.
             m = M.Dirt;
-            t = 0.46 + pb * 0.32 + (p < 0.2 ? -0.07 : 0);
+            t = 0.44 + pb * 0.32 + (p > 0.3 ? Math.min(0.07, (p - 0.3) * 0.2) : 0);
             // 바퀴 자국 두 줄
             if (val[2] < 1.2 && Math.abs(val[2] - 0.6) < 0.06 + sample(crack, px, py) * 0.035) t -= 0.2;
             if (speck < 0.03) t -= 0.16;
@@ -160,13 +161,13 @@ export function paintGround(map: GameMap): Pix {
           } else {
             // 풀. 숲으로 갈수록 어둡고, 길 가까이는 밟혀서 누렇다.
             m = M.Grass;
-            t = 0.42 - forest * 0.22 + pa * 0.3 - (p > -0.7 ? (p + 0.7) * 0.12 : 0);
+            t = 0.42 - forest * 0.22 + pa * 0.3;
             // 풀잎: 세로로 두 픽셀짜리 밝은 줄과 어두운 줄
             if (blade < 0.035) t += 0.16;
             else if (blade < 0.07) t -= 0.14;
             if (top < 0.12) t += 0.14; // 벼랑 끝의 풀은 볕을 받는다
             if (speck > 0.995 - forest * 0.012) (m = M.Litter), (t = 0.3 + rand(px, py, 2) * 0.4); // 낙엽
-            else if (p > -0.5 && speck < 0.012) (m = M.Dirt), (t = 0.4); // 길가에 드러난 흙
+            else if (p > -0.9 && speck < 0.01 + (p + 0.9) * 0.09) (m = M.Dirt), (t = 0.4 + rand(px, py, 2) * 0.12); // 길가로 갈수록 풀이 성기고 흙이 드러난다
           }
           // 비탈의 명암: 해를 받는 비탈은 밝고 등진 비탈은 어둡다. 이게 있어야 땅의 높낮이가 눈에 읽힌다.
           if (m !== M.Bed && m !== M.Wood) t += lit;
