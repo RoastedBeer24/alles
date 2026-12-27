@@ -12,7 +12,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 - 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차)은 블록형 3D 모델이다 (`src/art/model/props.ts`).
   나무, 덤불, 바위도 블록형 3D다 (`src/art/model/nature.ts`). 각진 네모 느낌이 의도한 화풍이므로 둥글게 다듬지 않는다.
   풀포기, 꽃, 부들, 자루, 화살만 납작한 그림이다 (`src/art/props.ts`).
-- 캐릭터는 블록형 3D 모델이다 (`src/art/model/hero.ts`). 2D 도트 캐릭터는 쓰지 않는다.
+- 캐릭터는 블록형 3D 모델이다 (`src/art/model/hero.ts`, 고블린은 `goblin.ts`, 전투 동작은 `moves.ts`). 2D 도트 캐릭터는 쓰지 않는다.
   코드로는 품질이 모자란 복잡한 그림만 사용자가 별도의 Gemini 세션에서 받아 전달한다.
 - 게임은 아티팩트 페이지에서도 돌아야 한다. 거기서는 제 파일 말고는 `fetch`가 막힌다 (`data:`, `blob:` 주소도).
   그래서 모델은 `src/render/models.ts`가 직접 읽는다. `npm run shot`은 같은 제한을 걸고 찍으므로, 고친 뒤에는 찍어서 확인한다.
@@ -59,7 +59,7 @@ npm test         # 로직 테스트
 ## 구조
 
 ```
-src/sim/      게임 로직 (맵, 이동, 충돌, 틱)
+src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts)
 src/net/      세션. 지금은 한 브라우저 안의 호스트뿐이고, 나중에 WebRTC가 같은 인터페이스로 붙는다
 src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)

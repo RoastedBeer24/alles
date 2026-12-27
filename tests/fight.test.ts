@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+import { createAmbushSite } from "../src/maps/ambush-site";
+import { Field } from "../src/sim/field";
+import type { GameMap, PropInst } from "../src/sim/map";
+import { Nav } from "../src/sim/nav";
+import { qualityOf, ROUND_TICKS, STATS, SURPRISE_TICKS } from "../src/sim/rules";
+import { makeShape, uprightBox } from "../src/sim/shape";
+import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
+import { World } from "../src/sim/world";
+
+type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number };
+/** 24 x 24 평지. 플레이어는 (12, 12)에서 시작한다. */
+function field(foes: Foe[], props: PropInst[] = [], ledge = 0): GameMap {
+  const w = 24, h = 24, zero = Field.constant(w, h, 0);
+  return {
+    name: "시험", w, h, base: zero, bounds: Field.from(w, h, (x, z) => Math.min(x - 1, w - 1 - x, z - 1, h - 1 - z)), waterLevel: null,
+    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => 9 - z), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 60 }] : [],
+    props, spawn: { x: 12, z: 12 }, ambient: [], foes, paint: { path: zero, road: zero, forest: zero, rock: zero, scorch: [] }, view: { x0: 0, x1: w, z0: 0, z1: h },
+  };
+}
+const wall = (x: number, z: number, hx: number, hz: number): PropInst => ({ kind: "crate", variant: 0, x, z, solid: { x, z, yaw: 0, scale: 1, shape: makeShape([uprightBox(hx, 2, hz)], { tall: true }) } });
+/** yaw 0은 북쪽(-z)을 본다. */
+const NORTH = 0, SOUTH = Math.PI;
+const foe = (x: number, z: number, yaw = SOUTH, kind: Kind = "goblin", group = 0): Foe => ({ kind, x, z, yaw, group });
+
+function play(map: GameMap, seed = 1) {
+  const w = new World(map, seed), id = w.addPlayer(), log: SimEvent[] = [];
+  let input: Partial<InputCmd> = {};
+  const me = () => w.ents.get(id)!;
+  return {
+    w, id, me, log,
+    foes: () => [...w.ents.values()].filter((e) => e.mind),
+    hold: (i: Partial<InputCmd>) => (input = i),
+    run(n: number, until?: () => boolean) {
+      for (let i = 0; i < n && !until?.(); i++) {
+        w.setInput(id, { mx: 0, mz: 0, run: false, ...input });
+        w.step();
+        log.push(...w.snapshot().events);
+      }
+    },
+    of: <K extends SimEvent["kind"]>(k: K) => log.filter((e): e is Extract<SimEvent, { kind: K }> => e.kind === k),
+  };
+}
+
+describe("타격의 질", () => {
+  it("방어도를 못 넘으면 스치고, 20이면 치명타다", () => {
+    expect(qualityOf(9, 5, 15)).toBe("graze");
+    expect(qualityOf(10, 5, 15)).toBe("hit");
+    expect(qualityOf(20, 5, 30)).toBe("crit");
+  });
+
+  it("닿으면 반드시 피해가 들어가고, 스침은 온전한 피해보다 약하다", () => {
+    const sum = { graze: [0, 0], hit: [0, 0], crit: [0, 0] };
+    for (let seed = 1; seed <= 120; seed++) {
+      const g = play(field([foe(12, 11, NORTH)]), seed);
+      g.hold({ attack: true, ax: 12, az: 11 });
+      g.run(8);
+      const h = g.of("hit")[0];
+      expect(h.dmg).toBeGreaterThan(0);
+      sum[h.quality][0] += h.dmg;
+      sum[h.quality][1]++;
+    }
+    const avg = (k: keyof typeof sum) => sum[k][0] / sum[k][1];
+    expect(avg("graze")).toBeLessThan(avg("hit"));
+    expect(avg("hit")).toBeLessThan(avg("crit"));
+  });
+});
+
+describe("기본 공격", () => {
+  it("겨눈 쪽의 가까운 적 하나만 맞는다", () => {
+    const g = play(field([foe(12, 11, NORTH), foe(12.3, 10.9, NORTH), foe(12, 13, SOUTH, "goblin", 1)]));
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(8);
+    expect(g.of("hit")).toHaveLength(1);
+    expect(g.foes()[2].hp).toBe(STATS.goblin.hp);
+  });
+
+  it("모험 상태에서는 빈 땅을 눌러도 휘두르지 않고, 무기를 뽑으면 휘두른다", () => {
+    const g = play(field([]));
+    g.hold({ attack: true, ax: 15, az: 12 });
+    g.run(20);
+    expect(g.of("windup")).toHaveLength(0);
+    g.w.act(g.id, { kind: "draw" });
+    g.run(2);
+    expect(g.me().mode).toBe("combat");
+    g.run(60);
+    // 누르고 있으면 셋째까지 이어지고 다시 처음부터
+    expect(g.of("windup").slice(0, 4).map((e) => e.blow)).toEqual([0, 1, 2, 0]);
+  });
+
+  it("구르기는 휘두르던 것을 끊는다", () => {
+    const g = play(field([]));
+    g.w.act(g.id, { kind: "draw" });
+    g.run(2);
+    g.hold({ attack: true, ax: 15, az: 12 });
+    g.run(3);
+    expect(g.me().act).toBe("attack");
+    g.w.act(g.id, { kind: "roll" });
+    g.hold({});
+    g.run(1);
+    expect(g.me().act).toBe("roll");
+    expect(g.of("swing")).toHaveLength(0);
+  });
+});
+
+describe("모험 상태와 전투 상태", () => {
+  it("앞에 있으면 들키고, 등 뒤에 가만히 있으면 들키지 않는다", () => {
+    const front = play(field([foe(12, 8, SOUTH)])), behind = play(field([foe(12, 10, NORTH)]));
+    front.run(60);
+    expect(front.me().mode).toBe("combat");
+    expect(front.of("initiative")[0].surprise).toBe(false);
+    behind.run(40);
+    expect(behind.me().mode).toBe("adventure");
+  });
+
+  it("벽 뒤에 있으면 보이지 않는다", () => {
+    const g = play(field([foe(12, 8, SOUTH)], [wall(12, 10, 3, 0.4)]));
+    g.run(60);
+    expect(g.me().mode).toBe("adventure");
+  });
+
+  it("먼저 덮치면 기습이 되어 적이 잠시 움직이지 못한다", () => {
+    const g = play(field([foe(12, 11, NORTH), foe(14, 9, NORTH)]));
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(8);
+    expect(g.of("initiative")[0]).toMatchObject({ surprise: true, first: true });
+    g.hold({});
+    const other = g.foes()[1], x = other.x, z = other.z;
+    g.run(SURPRISE_TICKS - 10);
+    expect(other.stunned).toBe(true);
+    expect(Math.hypot(other.x - x, other.z - z)).toBeLessThan(0.05);
+    g.run(40);
+    expect(other.stunned).toBe(false);
+  });
+
+  it("같은 무리는 함께 덤비고, 다른 무리는 그대로 있다", () => {
+    const g = play(field([foe(12, 8, SOUTH), foe(10, 3, NORTH), foe(3, 21, NORTH, "goblin", 1)]));
+    g.run(40);
+    expect(g.foes().map((e) => e.mode)).toEqual(["combat", "combat", "adventure"]);
+  });
+
+  it("모두 쓰러뜨리면 경험치를 받고 모험 상태로 돌아온다", () => {
+    const g = play(field([foe(12, 11, NORTH)]));
+    g.me().hp = g.me().maxHp = 200;
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(300, () => g.of("end").length > 0);
+    expect(g.of("end")[0]).toMatchObject({ won: true, xp: STATS.goblin.xp });
+    expect(g.me().xp).toBe(STATS.goblin.xp);
+    g.hold({});
+    g.run(40);
+    expect(g.me().mode).toBe("adventure");
+  });
+
+  it("보이지 않는 곳에 숨어 버티면 적이 포기하고 제자리로 돌아간다", () => {
+    // 오른쪽 아래 구석을 벽으로 막아 두고 그 안으로 옮겨 놓는다
+    const g = play(field([foe(12, 8, SOUTH)], [wall(19, 17, 4, 0.4), wall(15, 20, 0.4, 3.4)]));
+    g.run(40);
+    expect(g.me().mode).toBe("combat");
+    g.w.teleport(g.id, 20, 21);
+    g.run(600, () => g.of("end").length > 0);
+    expect(g.of("end")[0]).toMatchObject({ won: false, xp: 0 });
+    g.run(300);
+    expect(g.me().mode).toBe("adventure");
+    expect(Math.hypot(g.foes()[0].x - 12, g.foes()[0].z - 8)).toBeLessThan(0.7);
+  });
+});
+
+describe("적의 공격", () => {
+  it("다가와 때린다. 구르는 순간에는 맞지 않는다", () => {
+    const g = play(field([foe(12, 9, SOUTH)]));
+    g.run(400, () => g.of("hit").length > 0);
+    expect(g.of("hit")[0].to).toBe(g.id);
+    const d = play(field([foe(12, 9, SOUTH)]));
+    d.run(400, () => d.foes()[0].swing?.t === STATS.goblin.blows[0].hit - 3);
+    d.w.act(d.id, { kind: "roll" });
+    d.run(5);
+    expect(d.of("hit")).toHaveLength(0);
+  });
+
+  it("제대로 맞은 적은 하던 공격이 끊긴다", () => {
+    let cut = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const g = play(field([foe(12, 10.6, SOUTH)]), seed);
+      g.run(300, () => !!g.foes()[0].swing);
+      const f = g.foes()[0];
+      f.hp = 100;
+      g.hold({ attack: true, ax: f.x, az: f.z });
+      g.run(6);
+      const h = g.of("hit").find((e) => e.to === f.id);
+      if (!h) continue;
+      expect(!!f.swing).toBe(h.quality === "graze");
+      if (h.quality !== "graze") cut++;
+    }
+    expect(cut).toBeGreaterThan(5);
+  });
+
+  it("궁수는 떨어져서 쏘고, 화살은 벽에 막힌다", () => {
+    const g = play(field([foe(12, 6.5, SOUTH, "archer")]));
+    g.run(300, () => g.of("hit").length > 0);
+    expect(g.of("hit").length).toBeGreaterThan(0);
+    expect(Math.hypot(g.foes()[0].x - g.me().x, g.foes()[0].z - g.me().z)).toBeGreaterThan(3);
+  });
+
+  it("벽을 돌아서 쫓아온다", () => {
+    const m = field([foe(12, 8, SOUTH)], [wall(12, 10, 3, 0.4)]), g = play(m);
+    g.me().hp = g.me().maxHp = 500;
+    // 옆으로 나와 들킨 다음 벽 뒤로 숨는다
+    g.w.teleport(g.id, 16.5, 9);
+    g.run(90, () => g.me().mode === "combat");
+    expect(g.me().mode).toBe("combat");
+    g.w.teleport(g.id, 12, 11.4);
+    g.run(260, () => g.of("hit").length > 0);
+    expect(g.of("hit").length).toBeGreaterThan(0);
+  });
+});
+
+describe("쓰러짐과 회복", () => {
+  it("쓰러지면 한 라운드마다 죽음 내성을 굴려 일어나거나 죽는다", () => {
+    const ends = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const g = play(field([]), seed);
+      g.me().hp = 0;
+      g.run(ROUND_TICKS * 6);
+      const last = g.of("save").at(-1)!;
+      ends.add(last.result);
+      expect(g.me().hp).toBe(last.result === "up" ? 1 : 0);
+    }
+    expect([...ends].sort()).toEqual(["dead", "up"]);
+  });
+
+  it("물약은 체력을 채우고, 6초가 지나야 또 마신다", () => {
+    const g = play(field([]));
+    g.me().hp = 1;
+    g.w.act(g.id, { kind: "potion" });
+    expect(g.me().hp).toBeGreaterThanOrEqual(5);
+    g.me().hp = 1;
+    g.w.act(g.id, { kind: "potion" });
+    expect(g.me().hp).toBe(1);
+    g.run(ROUND_TICKS);
+    g.w.act(g.id, { kind: "potion" });
+    expect(g.me()).toMatchObject({ potions: 0 });
+  });
+
+  it("다시 시작하면 적이 되살아난다. 싸우는 중에는 안 된다", () => {
+    const g = play(field([foe(12, 8, SOUTH)]));
+    g.run(40);
+    g.w.act(g.id, { kind: "reset" });
+    expect(g.of("reset")).toHaveLength(0);
+    g.me().hp = 0;
+    g.w.act(g.id, { kind: "reset" });
+    expect(g.me().hp).toBe(STATS.player.hp);
+    expect(g.foes()).toHaveLength(1);
+    expect(g.foes()[0].mode).toBe("adventure");
+  });
+
+  it("높은 데서 떨어지면 다친다", () => {
+    const g = play(field([], [], 2.4));
+    g.w.teleport(g.id, 12, 8.3);
+    g.hold({ mz: 1, run: true });
+    g.run(3);
+    g.w.act(g.id, { kind: "jump" });
+    g.run(40);
+    expect(g.of("fallDamage")).toHaveLength(1);
+    expect(g.me().hp).toBeLessThan(STATS.player.hp);
+  });
+});
+
+describe("습격 현장의 적", () => {
+  const map = createAmbushSite();
+  it("온전한 자리에 서 있고, 시작 지점까지 걸어올 수 있다", () => {
+    const w = new World(map), nav = new Nav(w);
+    for (const f of map.foes!) {
+      expect(w.clear(f.x, f.z, w.floor(f.x, f.z)), `${f.kind} ${f.x},${f.z}`).toBe(true);
+      expect(nav.toward(-1, f.x, f.z, map.spawn.x, map.spawn.z), `${f.kind} ${f.x},${f.z}`).not.toBeNull();
+    }
+  });
+  it("시작하자마자 들키지는 않는다", () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const g = play(map, seed);
+      g.run(900);
+      expect(g.me().mode, `씨앗 ${seed}`).toBe("adventure");
+    }
+  });
+});

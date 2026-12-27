@@ -3,6 +3,7 @@
 
 import { shapeTop, type Shape } from "./shape";
 import { Field } from "./field";
+import type { Kind } from "./types";
 
 export const enum Ground {
   Grass = 0,
@@ -78,6 +79,8 @@ export interface GameMap {
   waterLevel: number | null;
   props: PropInst[];
   spawn: { x: number; z: number };
+  /** 적이 서 있는 자리. 같은 group끼리 한꺼번에 싸움에 뛰어든다. yaw는 보는 각도. */
+  foes?: { kind: Kind; x: number; z: number; yaw: number; group: number }[];
   /** 항상 켜져 있는 이펙트. */
   ambient: FxSpot[];
   /** 바닥 그림을 정하는 값들. */

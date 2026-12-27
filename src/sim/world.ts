@@ -7,7 +7,8 @@
 
 import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
 import { TALL } from "./shape";
-import { DT, type Action, type EntityState, type Facing, type InputCmd, type SimEvent, type Snapshot } from "./types";
+import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
+import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
 
 export const WALK_SPEED = 3.2;
 export const RUN_SPEED = 5.6;
@@ -44,9 +45,12 @@ const DEFLECT = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2].map((a) => [Math.co
 /** 물건을 나눠 담는 칸 번호를 만들 때 쓰는 폭. 맵보다 넉넉하면 된다. */
 const GRID_W = 4096;
 const NO_INPUT: InputCmd = { mx: 0, mz: 0, run: false };
-const FACE_DIR = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+/** 무기를 휘두르는 동안의 걸음. */
+const SWING_SLOW = 0.3;
+const faceOf = (dx: number, dz: number) => (Math.abs(dx) > Math.abs(dz) + 0.01 ? (dx > 0 ? 2 : 3) : dz > 0 ? 0 : 1) as Facing;
+export const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
-interface Ent extends EntityState {
+export interface Ent extends EntityState, Body {
   input: InputCmd;
   /** 위로 가는 속도. 땅에 있으면 0. */
   vy: number;
@@ -74,13 +78,13 @@ const PUSH = 0.05;
 const DISC = [[0, 0], ...[0.5, 1].flatMap((k) => Array.from({ length: k * 16 }, (_, i) => [Math.cos((i / (k * 16)) * Math.PI * 2) * k, Math.sin((i / (k * 16)) * Math.PI * 2) * k]))];
 const SOLE = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2), Math.sin((i / 8) * Math.PI * 2)])];
 
-interface Block extends Solid {
+export interface Block extends Solid {
   /** 놓인 바닥의 높이. */
   baseY: number;
 }
 
 /** (x, z)에서 물건의 윗면. 넘을 수 없는 물건은 턱보다 높은 곳이 모두 아주 높다. */
-function topAt(b: Block, x: number, z: number): number {
+export function topAt(b: Block, x: number, z: number): number {
   const t = solidTop(b, x, z);
   return b.shape.tall && t > MAX_STEP ? TALL : b.baseY + t;
 }
@@ -88,13 +92,14 @@ function topAt(b: Block, x: number, z: number): number {
 export class World {
   tick = 0;
   private nextId = 1;
-  private ents = new Map<number, Ent>();
-  private events: SimEvent[] = [];
+  readonly ents = new Map<number, Ent>();
+  events: SimEvent[] = [];
+  readonly fight: Fight;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
   private grid = new Map<number, Block[]>();
   private side: Int8Array;
 
-  constructor(readonly map: GameMap) {
+  constructor(readonly map: GameMap, seed = 1) {
     this.side = new Int8Array(map.cliffs.length);
     for (const p of map.props) {
       const s = p.solid;
@@ -108,17 +113,28 @@ export class World {
           else this.grid.set(k, [b]);
         }
     }
+    this.fight = new Fight(this, seed);
   }
 
   addPlayer(): number {
-    const id = this.nextId++, n = this.ents.size;
+    const id = this.nextId++, n = [...this.ents.values()].filter((e) => e.kind === "player").length;
     // 일행은 시작 지점 둘레에 조금씩 떨어져 선다
     const x = this.map.spawn.x + (n % 2) * 0.9 - (n > 1 ? 0.45 : 0), z = this.map.spawn.z + Math.floor(n / 2) * 0.9;
-    this.ents.set(id, {
-      id, kind: "player", x, z, y: this.floor(x, z), facing: 0, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false,
-    });
+    this.ents.set(id, this.newEnt(id, "player", x, z, Math.PI));
     return id;
+  }
+
+  private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number): Ent {
+    return {
+      id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, ...freshBody(kind),
+    };
+  }
+
+  addFoe(kind: Kind, x: number, z: number, yaw: number): Ent {
+    const e = this.newEnt(this.nextId++, kind, x, z, yaw);
+    this.ents.set(e.id, e);
+    return e;
   }
 
   removePlayer(id: number): void {
@@ -130,12 +146,17 @@ export class World {
     if (!e) return;
     const mx = Number.isFinite(cmd.mx) ? Math.max(-1, Math.min(1, cmd.mx)) : 0;
     const mz = Number.isFinite(cmd.mz) ? Math.max(-1, Math.min(1, cmd.mz)) : 0;
-    e.input = { mx, mz, run: !!cmd.run };
+    e.input = { mx, mz, run: !!cmd.run, attack: !!cmd.attack };
+    if (Number.isFinite(cmd.ax) && Number.isFinite(cmd.az)) (e.input.ax = cmd.ax), (e.input.az = cmd.az);
   }
 
   act(id: number, a: Action): void {
     const e = this.ents.get(id);
     if (!e) return;
+    if (a.kind === "reset") return this.fight.reset(e);
+    if (e.hp <= 0) return;
+    if (a.kind === "draw") return this.fight.draw(e);
+    if (a.kind === "potion") return this.fight.potion(e);
     if (a.kind === "cast") {
       if (!Number.isFinite(a.x) || !Number.isFinite(a.z)) return;
       const x = Math.max(0, Math.min(this.map.w - 0.001, a.x)), z = Math.max(0, Math.min(this.map.h - 0.001, a.z));
@@ -143,6 +164,7 @@ export class World {
     } else if (a.kind === "jump") {
       // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
       if (!e.grounded || e.roll > 0) return;
+      e.swing = null;
       e.vy = JUMP_SPEED;
       e.grounded = false;
       e.peak = e.y;
@@ -153,15 +175,28 @@ export class World {
       // 누르고 있는 방향으로, 없으면 보는 방향으로 구른다
       let dx = e.input.mx, dz = e.input.mz;
       const len = Math.hypot(dx, dz);
-      if (len < 0.05) [dx, dz] = FACE_DIR[e.facing];
+      if (len < 0.05) (dx = -Math.sin(e.yaw)), (dz = -Math.cos(e.yaw));
       else (dx /= len), (dz /= len);
+      // 구르기는 휘두르던 것을 끊고 언제든 나간다
+      e.swing = null;
       e.roll = ROLL_TICKS;
+      e.yaw = yawOf(dx, dz);
       e.rollX = dx;
       e.rollZ = dz;
       e.cool = ROLL_COOLDOWN_TICKS;
-      e.facing = (Math.abs(dx) > Math.abs(dz) + 0.01 ? (dx > 0 ? 2 : 3) : dz > 0 ? 0 : 1) as Facing;
+      e.facing = faceOf(dx, dz);
       this.events.push({ kind: "roll", tick: this.tick, by: id, x: e.x, y: e.y, z: e.z });
     }
+  }
+
+  /** 뒤로 낮고 짧게 뛴다. */
+  hop(e: Ent, dx: number, dz: number): void {
+    e.vy = 3.4;
+    e.grounded = false;
+    e.peak = e.y;
+    e.kx += dx * 0.4;
+    e.kz += dz * 0.4;
+    this.events.push({ kind: "jump", tick: this.tick, by: e.id, x: e.x, y: e.y, z: e.z });
   }
 
   teleport(id: number, x: number, z: number): void {
@@ -175,7 +210,7 @@ export class World {
     e.roll = 0;
   }
 
-  private blocks(x: number, z: number): Block[] | undefined {
+  blocks(x: number, z: number): Block[] | undefined {
     return this.grid.get(Math.floor(z) * GRID_W + Math.floor(x));
   }
 
@@ -195,7 +230,7 @@ export class World {
   }
 
   /** 덤불 속에 있는가. 덤불의 윗면보다 발이 높으면 뛰어넘는 중이다. */
-  private inBush(x: number, z: number, y: number): boolean {
+  inBush(x: number, z: number, y: number): boolean {
     return !!this.blocks(x, z)?.some((b) => b.shape.soft && Math.hypot(x - b.x, z - b.z) < b.shape.reach * b.scale && topAt(b, x, z) > y + 0.1);
   }
 
@@ -226,7 +261,7 @@ export class World {
   }
 
   /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. */
-  private clear(x: number, z: number, y: number): boolean {
+  clear(x: number, z: number, y: number): boolean {
     const m = this.map, r = BODY_RADIUS;
     if (!inBounds(m, x - r, z) || !inBounds(m, x + r, z) || !inBounds(m, x, z - r) || !inBounds(m, x, z + r)) return false;
     // 암벽의 아래쪽: 밑동이 앞으로 나와 있으므로 그만큼 떨어져야 한다
@@ -245,7 +280,7 @@ export class World {
   }
 
   /** e가 (x, z)로 옮겨 갈 수 있는가. */
-  private free(e: Ent, x: number, z: number): boolean {
+  free(e: Ent, x: number, z: number): boolean {
     if (!this.clear(x, z, e.y)) return false;
     const fl = this.floor(x, z);
     // 떠 있으면 발보다 낮은 바닥 위로는 어디든 지나간다
@@ -282,6 +317,7 @@ export class World {
 
   step(): void {
     this.tick++;
+    this.fight.think();
     for (const e of this.ents.values()) {
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
@@ -298,15 +334,25 @@ export class World {
       } else {
         let { mx, mz } = e.input;
         const len = Math.hypot(mx, mz);
-        if (len >= 0.05) {
+        if (len >= 0.05 && e.hp > 0 && e.hurt <= 0) {
           if (len > 1) (mx /= len), (mz /= len);
-          let sp = (e.grounded ? e.input.run : e.airRun) ? RUN_SPEED : WALK_SPEED;
+          let sp = ((e.grounded ? e.input.run : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace;
+          if (e.swing) sp *= SWING_SLOW;
           if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
           dx = mx * sp * DT;
           dz = mz * sp * DT;
-          e.facing = (Math.abs(mx) > Math.abs(mz) + 0.01 ? (mx > 0 ? 2 : 3) : mz > 0 ? 0 : 1) as Facing;
+          e.facing = faceOf(mx, mz);
+          if (!e.swing && !e.eyes) e.yaw = yawOf(mx, mz);
         }
+      }
+      // 얻어맞거나 내디디며 밀리는 힘
+      if (e.kx !== 0 || e.kz !== 0) {
+        dx += e.kx;
+        dz += e.kz;
+        e.kx *= 0.7;
+        e.kz *= 0.7;
+        if (Math.hypot(e.kx, e.kz) < 0.004) e.kx = e.kz = 0;
       }
 
       // ---- 옆으로
@@ -348,6 +394,7 @@ export class World {
           e.vy = 0;
           e.grounded = true;
           this.events.push({ kind: "land", tick: this.tick, by: e.id, x: e.x, y: e.y, z: e.z, drop, hard: drop > HARD_LANDING, wet: waterDepth(this.map, e.x, e.z) > 0.04 });
+          this.fight.landed(e, drop);
         }
       }
 
@@ -356,12 +403,22 @@ export class World {
 
       // ---- 화면에 알릴 상태
       e.speed = Math.hypot(e.x - ox, e.z - oz) / DT;
-      if (rolling) {
+      if (e.hp <= 0) {
+        e.act = "down";
+        e.actT = Math.min(1, e.downFor / 14);
+      } else if (rolling) {
         e.act = "roll";
         e.actT = 1 - e.roll / ROLL_TICKS;
       } else if (!e.grounded) {
         e.act = "jump";
         e.actT = e.vy > 0 ? 0 : 1;
+      } else if (e.swing) {
+        e.act = "attack";
+        e.actT = e.swing.t / e.swing.len;
+        e.blow = e.swing.n;
+      } else if (e.hurt > 0) {
+        e.act = "hurt";
+        e.actT = 1 - e.hurt / HURT_TICKS;
       } else {
         e.act = "none";
         e.actT = 0;
@@ -371,14 +428,18 @@ export class World {
       e.front = 0;
       for (const b of this.blocks(e.x, e.z) ?? []) if (b.shape.flat && e.y > b.baseY + 0.1 && Math.hypot(e.x - b.x, e.z - b.z) < b.shape.reach + FOOT_RADIUS) e.front = Math.max(e.front, b.z + b.shape.reach - e.z + 0.05);
     }
+    this.fight.settle();
   }
 
   snapshot(): Snapshot {
     const entities: EntityState[] = [];
     for (const e of this.ents.values())
-      entities.push({ id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, safe: e.safe, front: e.front });
+      entities.push({
+        id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
+        hp: e.hp, maxHp: e.maxHp, wary: e.wary, stunned: e.stunned, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]],
+      });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), events };
   }
 }

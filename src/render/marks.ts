@@ -1,0 +1,183 @@
+// 전투 그림: 베기의 궤적, 적이 노리는 범위, 날아가는 화살. 픽셀 크기는 바닥과 같게(한 칸에 32) 맞춘다.
+
+import * as THREE from "three";
+import { heightAt, type GameMap } from "../sim/map";
+import type { ShotState } from "../sim/types";
+
+const VERT = /* glsl */ `
+varying vec2 vP;
+void main() {
+  vP = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+// vP는 휘두르는 사람을 원점으로, 앞을 +y로 본 자리(칸)다
+const SLASH = /* glsl */ `
+varying vec2 vP;
+uniform float uT, uDir, uR, uArc;
+uniform vec3 uHot, uMid, uCold;
+void main() {
+  vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
+  float r = length(p) / uR, a = atan(p.x, p.y) * uDir;
+  // 앞머리는 빠르게 지나가고 꼬리가 뒤따라 걷힌다
+  float head = mix(-uArc, uArc, 1.0 - pow(1.0 - clamp(uT / 0.4, 0.0, 1.0), 2.0)), tail = mix(-uArc, uArc, pow(clamp((uT - 0.15) / 0.85, 0.0, 1.0), 1.5));
+  float k = (a - tail) / max(0.001, head - tail);
+  if (a > head || a < tail) discard;
+  // 초승달: 가운데가 두껍고 양 끝이 가늘다
+  float thick = 0.36 * sin(3.14159 * clamp(k * 0.92 + 0.04, 0.0, 1.0)) * (1.0 - 0.5 * uT);
+  if (r > 1.0 || r < 1.0 - thick) discard;
+  float edge = (1.0 - r) / thick, heat = k * (1.0 - uT) * 1.5 - edge * 0.35;
+  gl_FragColor = vec4(heat > 0.5 ? uHot : heat > 0.12 ? uMid : uCold, 0.95);
+  #include <colorspace_fragment>
+}`;
+
+const DANGER = /* glsl */ `
+varying vec2 vP;
+uniform float uT, uR, uArc, uLine;
+void main() {
+  vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
+  float r, side;
+  if (uLine > 0.5) {
+    if (abs(p.x) > 0.11 || p.y < 0.45 || p.y > uR) discard;
+    r = p.y / uR;
+    side = 0.11 - abs(p.x);
+  } else {
+    float a = abs(atan(p.x, p.y));
+    r = length(p) / uR;
+    if (r > 1.0 || a > uArc || r < 0.2) discard;
+    side = min((1.0 - r) * uR, (uArc - a) * r * uR);
+  }
+  float fill = step(r, uT), rim = step(side, 0.045), dots = mod(floor(p.x * 32.0) + floor(p.y * 32.0), 2.0);
+  gl_FragColor = vec4(mix(vec3(0.75, 0.1, 0.06), vec3(1.0, 0.45, 0.2), rim), rim > 0.5 ? 0.75 : fill > 0.5 ? 0.5 : 0.16 + 0.1 * dots);
+  #include <colorspace_fragment>
+}`;
+
+/** (x, z)에서 yaw 쪽을 앞으로 하는 네모 판. height가 자리마다의 높이를 정한다. */
+function sheet(half: number, front: number, back: number, n: number, yaw: number, height: (dx: number, dz: number) => number): THREE.BufferGeometry {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [], fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  for (let j = 0; j <= n; j++)
+    for (let i = 0; i <= n; i++) {
+      // 오른쪽은 앞을 시계 방향으로 90도 돌린 쪽
+      const s = -half + (2 * half * i) / n, f = -back + ((front + back) * j) / n, dx = fx * f - fz * s, dz = fz * f + fx * s;
+      pos.push(dx, height(dx, dz), dz);
+      uv.push(s, f);
+      if (i < n && j < n) {
+        const a = j * (n + 1) + i;
+        idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1);
+      }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+const flat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
+  new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+
+interface Mark {
+  mesh: THREE.Mesh;
+  t: { value: number };
+  /** 궤적이 남은 시간. 범위 표시는 임자의 동작을 따른다. */
+  life: number;
+  by: number;
+}
+
+const HERO_TINT = ["#ffffff", "#a8dcf4", "#4a7fc0"], HEAVY_TINT = ["#ffffff", "#ffe08a", "#e08a34"], FOE_TINT = ["#fff2d8", "#f0a060", "#a83a2c"];
+
+export class Marks {
+  readonly group = new THREE.Group();
+  private slashes: Mark[] = [];
+  private dangers = new Map<number, Mark>();
+  private arrows = new Map<number, THREE.Object3D>();
+  private arrowGeo: THREE.BufferGeometry[];
+  private arrowMat: THREE.Material[];
+
+  constructor(private map: GameMap) {
+    const box = (r: number, l: number, at: number) => new THREE.BoxGeometry(r / 32, r / 32, l / 32).translate(0, 0, at / 32);
+    this.arrowGeo = [box(1.2, 14, 0), box(2.4, 3, -7.5), box(2.8, 3.5, 6.5)];
+    this.arrowMat = ["#9a6a3c", "#e6ecee", "#c9563c"].map((color) => new THREE.MeshLambertMaterial({ color }));
+  }
+
+  slash(x: number, y: number, z: number, yaw: number, blow: number, reach: number, foe: boolean): void {
+    const [hot, mid, cold] = (foe ? FOE_TINT : blow === 2 ? HEAVY_TINT : HERO_TINT).map((c) => ({ value: new THREE.Color(c) }));
+    const t = { value: 0 }, R = reach + 0.12, chop = foe || blow === 2;
+    // 옆으로 벤 자국은 살짝 기울고, 내려친 자국은 세로로 선다
+    const tilt = chop ? 1.05 : blow === 0 ? 0.16 : -0.16, rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const mesh = new THREE.Mesh(sheet(R, R, R, 1, yaw, (dx, dz) => (dx * rx + dz * rz) * tilt), flat(SLASH, { uT: t, uDir: { value: blow === 1 ? 1 : -1 }, uR: { value: R }, uArc: { value: chop ? 1.15 : 1.5 }, uHot: hot, uMid: mid, uCold: cold }));
+    mesh.position.set(x, y + (foe ? 0.42 : 0.55), z);
+    mesh.renderOrder = 3;
+    this.group.add(mesh);
+    this.slashes.push({ mesh, t, life: 0.24, by: 0 });
+  }
+
+  /** 적이 노리는 범위를 바닥에 깐다. 땅의 굴곡을 따라간다. */
+  danger(by: number, x: number, z: number, yaw: number, reach: number, arc: number, ranged: boolean): void {
+    this.endDanger(by);
+    const t = { value: 0 }, y = heightAt(this.map, x, z), len = reach + 0.1;
+    const mesh = new THREE.Mesh(
+      sheet(ranged ? 0.2 : len, len, 0, ranged ? 24 : 8, yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.05),
+      flat(DANGER, { uT: t, uR: { value: len }, uArc: { value: arc }, uLine: { value: ranged ? 1 : 0 } }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.renderOrder = 1;
+    this.group.add(mesh);
+    this.dangers.set(by, { mesh, t, life: 0, by });
+  }
+
+  setDanger(by: number, t: number): void {
+    const m = this.dangers.get(by);
+    if (m) m.t.value = t;
+  }
+
+  endDanger(by: number): void {
+    const m = this.dangers.get(by);
+    if (!m) return;
+    this.drop(m.mesh);
+    this.dangers.delete(by);
+  }
+
+  private drop(m: THREE.Mesh): void {
+    this.group.remove(m);
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
+  }
+
+  /** 화살을 스냅샷에 맞춘다. alpha만큼 다음 자리로 나아가 그린다. */
+  shots(list: ShotState[], alpha: number): void {
+    const seen = new Set<number>();
+    for (const s of list) {
+      seen.add(s.id);
+      let o = this.arrows.get(s.id);
+      if (!o) {
+        o = new THREE.Group();
+        for (let i = 0; i < 3; i++) {
+          const m = new THREE.Mesh(this.arrowGeo[i], this.arrowMat[i]);
+          m.castShadow = true;
+          o.add(m);
+        }
+        o.rotation.order = "YXZ";
+        o.rotation.set(Math.atan2(s.dy, Math.hypot(s.dx, s.dz)), Math.atan2(-s.dx, -s.dz), 0);
+        this.group.add(o);
+        this.arrows.set(s.id, o);
+      }
+      const k = s.stuck ? 0 : alpha - 1;
+      o.position.set(s.x + s.dx * k, s.y + s.dy * k, s.z + s.dz * k);
+    }
+    for (const [id, o] of this.arrows)
+      if (!seen.has(id)) {
+        this.group.remove(o);
+        this.arrows.delete(id);
+      }
+  }
+
+  update(dt: number): void {
+    this.slashes = this.slashes.filter((m) => {
+      m.t.value += dt / m.life;
+      if (m.t.value < 1) return true;
+      this.drop(m.mesh);
+      return false;
+    });
+  }
+}

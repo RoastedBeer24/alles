@@ -2,9 +2,10 @@ import { heroReady } from "./render/hero-model";
 import { createAmbushSite } from "./maps/ambush-site";
 import { HostSession } from "./net/session";
 import { GameView } from "./render/game-view";
-import { DT, type InputCmd } from "./sim/types";
+import { DT, type EntityState, type InputCmd } from "./sim/types";
 import { Hud } from "./ui/hud";
 import { Keys } from "./ui/input";
+import { Overlay } from "./ui/overlay";
 import { SLOTS } from "./ui/spells";
 
 function start(): void {
@@ -14,24 +15,35 @@ function start(): void {
   const view = new GameView(canvas, map);
   const hud = new Hud(document.getElementById("hud")!, map.name);
   const keys = new Keys();
-  let slot = 0;
+  const overlay = new Overlay(document.getElementById("marks")!, view);
+  /** 마우스가 있는 자리와, 공격 단추를 누르고 있는지. */
+  const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false };
+  let clicked = false, ticks = 0;
+  let me: EntityState | null = null;
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;
 
-  session.onSnapshot = (s) => view.pushSnapshot(s);
+  session.onSnapshot = (s) => {
+    ticks++;
+    view.pushSnapshot(s);
+    me = s.entities.find((e) => e.id === session.playerId) ?? null;
+    for (const ev of s.events) {
+      hud.event(ev, session.playerId);
+      overlay.event(ev, session.playerId);
+    }
+  };
   session.advance(DT);
 
-  const select = (i: number) => {
-    slot = i;
-    hud.select(i);
-  };
-  hud.onSelect = select;
   const SCALES = [0.5, 0.67, 0.75, 1];
   keys.onPress = (code) => {
     if (code.startsWith("Digit")) {
-      const i = Number(code.slice(5)) - 1;
-      if (i >= 0 && i < SLOTS.length) select(i);
+      // 이펙트 시험: 가리키는 자리에 바로 터뜨린다
+      const i = Number(code.slice(5)) - 1, p = SLOTS[i] && view.pick(mouse.x, mouse.y);
+      if (p) session.sendAction({ kind: "cast", fx: SLOTS[i].fx, x: p.x, z: p.z });
     } else if (code === "Space") session.sendAction({ kind: "jump" });
+    else if (code === "KeyX") session.sendAction({ kind: "draw" });
+    else if (code === "KeyQ") session.sendAction({ kind: "potion" });
+    else if (code === "KeyR") session.sendAction({ kind: "reset" });
     else if (code === "KeyP") view.postOn = !view.postOn;
     else if (code === "KeyC") view.showSolids = !view.showSolids;
     else if (code === "BracketLeft" || code === "BracketRight") {
@@ -43,15 +55,25 @@ function start(): void {
   keys.onTapRun = () => session.sendAction({ kind: "roll" });
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    const p = view.pick(e.clientX, e.clientY);
-    if (p) session.sendAction({ kind: "cast", fx: SLOTS[slot].fx, x: p.x, z: p.z });
+    (mouse.x = e.clientX), (mouse.y = e.clientY);
+    mouse.down = clicked = true;
   });
+  window.addEventListener("pointermove", (e) => ((mouse.x = e.clientX), (mouse.y = e.clientY)));
+  window.addEventListener("pointerup", () => (mouse.down = false));
+  window.addEventListener("blur", () => (mouse.down = false));
   window.addEventListener("resize", () => view.resize());
 
   const frame = (dt: number) => {
-    session.sendInput(forced ?? keys.cmd());
+    // 겨눈 자리는 캐릭터의 몸통 높이에서 잰다. 그래야 커서로 적의 몸을 가리킨 대로 맞는다.
+    const at = view.aim(mouse.x, mouse.y, (me?.y ?? 0) + 0.4);
+    session.sendInput(forced ?? { ...keys.cmd(), attack: mouse.down || clicked, ...(at ? { ax: at.x, az: at.z } : {}) });
+    const before = ticks;
     session.advance(dt);
+    // 짧게 눌렀다 뗀 클릭도 적어도 한 틱은 전한다
+    if (ticks !== before) clicked = false;
     view.update(dt, session.alpha, session.playerId);
+    overlay.update(dt, session.playerId);
+    if (me) hud.update(dt, me);
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다
@@ -80,6 +102,8 @@ function start(): void {
         hud.setStats({ fps: 1000 / ms, ms, w: size.w, h: size.h, zoom: view.zoom, scale: view.scale, post: view.postOn, calls: s.calls, fx: s.fx, props: s.props });
         return { ms, ...s };
       },
+      /** 그리지 않고 한 틱만 나아간다. */
+      tick: () => frame(DT),
       input(cmd: InputCmd | null) {
         forced = cmd;
       },
@@ -90,7 +114,10 @@ function start(): void {
       cast(fx: string, x: number, z: number) {
         session.sendAction({ kind: "cast", fx, x, z });
       },
-      act(kind: "jump" | "roll") {
+      /** 적을 치운다 (전투와 상관없는 장면을 찍을 때). */
+      peace: () => session.world.fight.clearFoes(),
+      world: session.world,
+      act(kind: "jump" | "roll" | "draw" | "potion" | "reset") {
         session.sendAction({ kind });
       },
       set(o: { post?: boolean; scale?: number; solids?: boolean }) {
@@ -103,7 +130,6 @@ function start(): void {
       },
       /** 3D 모델을 다 읽으면 끝나는 약속. 찍기 전에 기다린다. */
       ready: Promise.all([heroReady(), view.propModels.ready, view.nature.ready]),
-      select,
       map,
       view,
     };

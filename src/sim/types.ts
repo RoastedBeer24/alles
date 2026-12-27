@@ -1,12 +1,17 @@
 // 시뮬레이션이 주고받는 데이터. 나중에 네트워크로 그대로 보낼 수 있게 평범한 객체만 쓴다.
 
+import type { Quality } from "./rules";
+
 export const TICK_HZ = 30;
 export const DT = 1 / TICK_HZ;
 
 /** 아래(카메라 쪽), 위, 오른쪽, 왼쪽. */
 export type Facing = 0 | 1 | 2 | 3;
 
-/** 캐릭터마다 따로 갖는 상태. 전투 전환은 2단계에서 붙인다. */
+/** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
+export type Kind = "player" | "goblin" | "archer";
+
+/** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";
 
 /** 플레이어가 매 틱 보내는 조작. 점프와 구르기는 누르는 순간의 행동(Action)으로 따로 보낸다.
@@ -15,40 +20,92 @@ export interface InputCmd {
   mx: number;
   mz: number;
   run: boolean;
+  /** 마우스가 가리키는 자리. */
+  ax?: number;
+  az?: number;
+  /** 공격 단추를 누르고 있는가. */
+  attack?: boolean;
 }
 
 /** 한 번 일어나는 행동. */
-export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind: "jump" } | { kind: "roll" };
+export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind: "jump" } | { kind: "roll" }
+  /** 무기를 뽑거나 넣는다. */
+  | { kind: "draw" }
+  | { kind: "potion" }
+  /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
+  | { kind: "reset" };
 
 export interface EntityState {
   id: number;
-  kind: "player";
+  kind: Kind;
   x: number;
   y: number;
   z: number;
   facing: Facing;
+  /** 몸이 보는 각도. 앞은 (-sin, -cos)이다. */
+  yaw: number;
   /** 초당 이동한 칸 수. 0이면 서 있다. */
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll";
-  /** 동작의 진행. roll은 0..1, jump는 오르는 중 0, 내려오는 중 1. */
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down";
+  /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
-  /** 구르는 동안 공격을 피하는 순간. 전투 단계에서 쓴다. */
+  /** 몇 번째 연속 공격인가. */
+  blow: number;
+  /** 구르는 동안 공격을 피하는 순간. */
   safe: boolean;
   /** 물건 위에 올라서 있을 때, 그 물건의 그림보다 앞에 그려지려면 카메라 쪽으로 당겨야 하는 거리. */
   front: number;
+  hp: number;
+  maxHp: number;
+  /** 적: 낌새를 챈 정도 (0..1). 1이면 들켰다. */
+  wary: number;
+  /** 적: 기습당하거나 머뭇거리느라 움직이지 못한다. */
+  stunned: boolean;
+  /** 다시 쓸 수 있을 때까지 남은 시간 (초). */
+  rollWait: number;
+  bonusWait: number;
+  potions: number;
+  xp: number;
+  /** 쓰러진 뒤의 죽음 내성: [성공, 실패]. 실패 셋이면 죽는다. */
+  saves: [number, number];
+}
+
+/** 날아가거나 꽂혀 있는 화살. */
+export interface ShotState {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  stuck: boolean;
 }
 
 export type SimEvent =
   | { kind: "cast"; tick: number; by: number; fx: string; x: number; y: number; z: number }
   | { kind: "jump" | "roll"; tick: number; by: number; x: number; y: number; z: number }
   /** drop은 떨어진 높이. hard면 다칠 만큼 높았다. wet이면 물에 떨어졌다. */
-  | { kind: "land"; tick: number; by: number; x: number; y: number; z: number; drop: number; hard: boolean; wet: boolean };
+  | { kind: "land"; tick: number; by: number; x: number; y: number; z: number; drop: number; hard: boolean; wet: boolean }
+  /** 휘두르거나 겨누기 시작했다. */
+  | { kind: "windup"; tick: number; by: number; blow: number }
+  /** 무기가 지나가는 순간. */
+  | { kind: "swing"; tick: number; by: number; blow: number; x: number; y: number; z: number; yaw: number }
+  /** die는 d20의 눈. x, y, z는 맞은 자리. */
+  | { kind: "hit"; tick: number; by: number; to: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
+  | { kind: "dodge" | "fallDamage" | "heal"; tick: number; by: number; dmg: number; x: number; y: number; z: number }
+  /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
+  | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean }
+  | { kind: "end"; tick: number; by: number; won: boolean; xp: number }
+  | { kind: "save"; tick: number; by: number; die: number; ok: boolean; result: "" | "up" | "dead" }
+  | { kind: "reset"; tick: number; by: number };
 
 export interface Snapshot {
   tick: number;
   entities: EntityState[];
+  shots: ShotState[];
   /** 이 틱에 일어난 일. */
   events: SimEvent[];
 }

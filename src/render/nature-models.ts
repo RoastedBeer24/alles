@@ -31,7 +31,7 @@ const GLTF: Record<string, string[]> = {
 };
 
 /** 바람에 꼭대기가 밀리는 거리와 꼭대기의 높이 (칸). 바위는 움직이지 않는다. */
-const SWAY: Record<string, [number, number]> = { bush: [0.05, 0.4], pine: [0.13, 3.6], broadleaf: [0.12, 2.6], autumn: [0.12, 2.6] };
+const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6] };
 
 interface Plant {
   x: number;

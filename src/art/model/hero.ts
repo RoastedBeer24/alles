@@ -2,6 +2,7 @@
 // 생김새는 여기서 고치고 `npm run model -- hero`로 다시 뽑는다. Blockbench에서 hero.bbmodel을 열어 손볼 수도 있다.
 // 모델은 -Z를 본다. 모델의 오른쪽은 +X이므로, 앞에서 보면 화면 왼쪽이 모델의 오른쪽이다.
 
+import { fightMoves } from "./moves";
 import type { AnimDef, BoneDef, BoxDef, Key, ModelDef, RGBA, Texel } from "./types";
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
@@ -134,6 +135,9 @@ const pouch = (t: Texel): RGBA => {
   return mul(C.leather, facing(t));
 };
 
+/** 칼날: 등은 어둡고 날은 밝다. */
+const steel = (t: Texel): RGBA => mul(t.z < t.box.from[2] + 1 ? C.eyeLight : t.fy < 0.5 ? hex("#e6edf2") : hex("#9fb0be"), t.ny > 0 ? 1 : 0.94);
+
 const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] },
   // 구를 때 몸 한가운데를 축으로 돈다
@@ -143,6 +147,9 @@ const bones: BoneDef[] = [
   { name: "armR", parent: "body", pivot: [5.75, NECK - 1, 0] },
   { name: "armL", parent: "body", pivot: [-5.75, NECK - 1, 0] },
   { name: "scarfTail", parent: "body", pivot: [-2.5, NECK - 1, 3.1] },
+  // 칼: 손에 쥔 것(blade)과 등에 멘 것(hilt)은 상태에 따라 하나만 보인다 (hero-model.ts)
+  { name: "blade", parent: "armR", pivot: [5.75, HIP + 0.8, 0] },
+  { name: "hilt", parent: "body", pivot: [3, NECK, 5] },
   { name: "legR", parent: "tumble", pivot: [2, HIP, 0] },
   { name: "legL", parent: "tumble", pivot: [-2, HIP, 0] },
 ];
@@ -185,6 +192,12 @@ const boxes: BoxDef[] = [
 
   { name: "arm_r", bone: "armR", from: [4.25, HIP, -1.5], to: [7.25, N, 1.5], paint: arm },
   { name: "arm_l", bone: "armL", from: [-7.25, HIP, -1.5], to: [-4.25, N, 1.5], paint: arm },
+  { name: "blade_steel", bone: "blade", from: [5.25, HIP - 0.2, -18], to: [6.25, HIP + 1.8, -2.5], paint: steel },
+  { name: "blade_guard", bone: "blade", from: [4.9, HIP - 1.6, -2.7], to: [6.6, HIP + 3.2, -1.7], paint: () => C.gold },
+  { name: "blade_grip", bone: "blade", from: [5.2, HIP + 0.1, -1.8], to: [6.3, HIP + 1.5, 3], paint: (t) => mul(t.z > 2 ? C.gold : C.leatherDark, facing(t)) },
+  { name: "sheath", bone: "body", from: [-1.1, NECK - 14, 4.9], to: [1.1, NECK + 0.5, 6.1], rot: [0, 0, -38], pivot: [0, NECK - 6, 5.5], paint: (t) => mul(t.y < NECK - 13 || t.y > NECK - 0.6 ? C.gold : C.leather, facing(t)) },
+  { name: "hilt_guard", bone: "hilt", from: [-2.2, NECK + 0.5, 4.9], to: [2.2, NECK + 1.5, 6.1], rot: [0, 0, -38], pivot: [0, NECK - 6, 5.5], paint: () => C.gold },
+  { name: "hilt_grip", bone: "hilt", from: [-0.6, NECK + 1.5, 5], to: [0.6, NECK + 5, 6], rot: [0, 0, -38], pivot: [0, NECK - 6, 5.5], paint: (t) => mul(t.y > NECK + 4 ? C.gold : C.leatherDark, facing(t)) },
   { name: "leg_r", bone: "legR", from: [0.1, 0, -2], to: [3.9, HIP, 2], paint: leg },
   { name: "leg_l", bone: "legL", from: [-3.9, 0, -2], to: [-0.1, HIP, 2], paint: leg },
   { name: "boot_r", bone: "legR", from: [0, 0, -3], to: [4, 3, 2], inflate: 0.35, paint: boot },
@@ -275,4 +288,7 @@ const roll: AnimDef = {
   },
 };
 
-export const hero: ModelDef = { name: "hero", bones, boxes, anims: [idle, walk, run, jump, fall, roll] };
+/** 모든 두 발 캐릭터가 함께 쓰는 동작. */
+export const baseMoves: AnimDef[] = [idle, walk, run, jump, fall];
+
+export const hero: ModelDef = { name: "hero", bones, boxes, anims: [...baseMoves, roll, ...fightMoves({ weapon: "sword", lie: 12.5 })] };

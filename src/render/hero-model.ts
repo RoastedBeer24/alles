@@ -1,9 +1,11 @@
-// 블록형 3D 캐릭터. Blockbench에서 뽑은 모델(src/art/model/hero.gltf)을 읽어 세우고, 상태에 맞는 동작을 섞어 튼다.
-// 2D 그림과 달리 가는 방향으로 몸을 돌린다.
+// 블록형 3D 캐릭터(주인공과 적). Blockbench에서 뽑은 모델을 읽어 세우고, 상태에 맞는 동작을 섞어 튼다.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import archerGltf from "../art/model/archer.gltf?raw";
+import goblinGltf from "../art/model/goblin.gltf?raw";
 import heroGltf from "../art/model/hero.gltf?raw";
-import type { EntityState } from "../sim/types";
+import type { EntityState, Kind } from "../sim/types";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, SEEN } from "./models";
 import { ORDER } from "./sprites";
 import { PITCH, PX } from "./view";
@@ -15,11 +17,34 @@ const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
 
-let template: Promise<Model> | null = null;
-const load = (): Promise<Model> => (template ??= loadModel(heroGltf));
+const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf };
+const templates = new Map<Kind, Promise<Model>>();
+function load(kind: Kind): Promise<Model> {
+  let t = templates.get(kind);
+  if (!t) templates.set(kind, (t = loadModel(SOURCE[kind]).then(merge)));
+  return t;
+}
 
-/** 모델을 다 읽으면 끝난다. */
-export const heroReady = (): Promise<unknown> => load();
+/** 같은 뼈에 딸린 블록들을 하나로 합친다. 여럿이 한 화면에서 싸우면 블록마다 따로 그리는 값이 크다. */
+function merge(m: Model): Model {
+  const hulls: Model["hulls"] = new Map(), byBone = new Map<THREE.Object3D, THREE.Mesh[]>();
+  m.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh, bone = o.parent;
+    if (mesh.isMesh && bone && !mesh.children.length) byBone.set(bone, [...(byBone.get(bone) ?? []), mesh]);
+  });
+  for (const [bone, list] of byBone) {
+    const join = (pick: (q: THREE.Mesh) => THREE.BufferGeometry) =>
+      mergeGeometries(list.map((q) => (q.updateMatrix(), pick(q).clone().applyMatrix4(q.matrix))));
+    const body = join((q) => q.geometry);
+    hulls.set(body, join((q) => m.hulls.get(q.geometry)!));
+    bone.remove(...list);
+    bone.add(new THREE.Mesh(body, list[0].material));
+  }
+  return { ...m, hulls };
+}
+
+/** 캐릭터 모델을 다 읽으면 끝난다. */
+export const heroReady = (): Promise<unknown> => Promise.all((Object.keys(SOURCE) as Kind[]).map(load));
 
 /** 수면 아래를 물빛에 잠기게 하는 셰이더 조각을 재질에 끼운다. */
 function sink(mat: THREE.Material, water: { value: number }, waterColor: THREE.Color, foamColor: THREE.Color): void {
@@ -42,7 +67,12 @@ function sink(mat: THREE.Material, water: { value: number }, waterColor: THREE.C
   };
 }
 
-type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll";
+type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3";
+/** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
+const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "hurt", "down"]);
+const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
+/** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
+const DRAW_TIME = 0.4;
 
 export class ActorModel {
   /** 장면에 올리는 것. 모델은 다 읽힌 뒤에 이 안에 들어온다. */
@@ -55,11 +85,18 @@ export class ActorModel {
   /** 몸이 보는 방향. 처음에는 카메라 쪽을 본다. */
   private yaw = Math.PI;
   private water = { value: -1e6 };
+  private ghosts: THREE.Mesh[] = [];
+  private inHand: THREE.Object3D[] = [];
+  private onBack: THREE.Object3D[] = [];
+  private armed = false;
+  private drawing = 0;
+  private body: THREE.MeshLambertMaterial | null = null;
+  private glow = 0;
 
-  constructor(waterColor: THREE.Color, foamColor: THREE.Color) {
+  constructor(readonly kind: Kind, waterColor: THREE.Color, foamColor: THREE.Color) {
     this.pivot.rotation.y = this.yaw;
     this.mesh.add(this.pivot);
-    void load().then((t) => {
+    void load(kind).then((t) => {
       const id = nextId();
       const body = new THREE.MeshLambertMaterial({ map: t.map, ...bodyStencil(id) });
       const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) });
@@ -83,6 +120,7 @@ export class ActorModel {
         stencilFunc: THREE.NotEqualStencilFunc,
         stencilZPass: THREE.ReplaceStencilOp,
       });
+      this.body = body;
       sink(body, this.water, waterColor, foamColor);
       sink(line, this.water, waterColor, foamColor);
       const root = t.scene.clone(true), blocks: THREE.Mesh[] = [];
@@ -97,12 +135,19 @@ export class ActorModel {
         const g = new THREE.Mesh(m.geometry, ghost);
         g.renderOrder = ORDER.ghost;
         m.add(hull, g);
+        this.ghosts.push(g);
       }
+      // 주인공은 칼을 등에 메고 다니다가 전투 상태에서 손에 쥔다. 고블린은 늘 들고 있다.
+      if (kind === "player")
+        root.traverse((o) => {
+          if (/^blade_\d+$/.test(o.name)) this.inHand.push(o);
+          if (/^hilt_\d+$/.test(o.name)) this.onBack.push(o);
+        });
       this.pivot.add(root);
       this.mixer = new THREE.AnimationMixer(root);
       for (const clip of t.clips) {
         const name = clip.name as Clip, a = this.mixer.clipAction(clip);
-        if (name === "jump" || name === "fall" || name === "roll") {
+        if (ONCE.has(name)) {
           a.setLoop(THREE.LoopOnce, 1);
           a.clampWhenFinished = true;
         }
@@ -114,32 +159,60 @@ export class ActorModel {
     });
   }
 
-  /** waterY는 그 자리의 수면 높이(물이 없으면 null), (vx, vz)는 가는 방향. */
-  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null, vx: number, vz: number): void {
+  /** 얻어맞아 하얗게 번쩍인다. */
+  flash(power = 1): void {
+    this.glow = power;
+  }
+
+  /** waterY는 그 자리의 수면 높이(물이 없으면 null). ghost면 가려진 몸이 비쳐 보인다. */
+  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null, ghost: boolean): void {
     // 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다 (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다)
     this.mesh.position.set(x, y + e.front * TAN_PITCH, z + e.front);
     this.water.value = waterY !== null && e.act !== "jump" ? waterY : -1e6;
 
-    // 가는 쪽으로 몸을 돌린다. 모델의 앞은 -Z다.
-    if (e.speed > 0.2 && Math.hypot(vx, vz) > 1e-5) {
-      const want = Math.atan2(-vx, -vz);
-      let d = want - this.yaw;
-      d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-      this.yaw += d * Math.min(1, dt * (e.act === "roll" ? 40 : 14));
-      this.pivot.rotation.y = this.yaw;
+    // 모델의 앞은 -Z다
+    let d = e.yaw - this.yaw;
+    d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+    if (e.act !== "down") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" ? 40 : 14));
+    this.pivot.rotation.y = this.yaw;
+    for (const g of this.ghosts) g.visible = ghost;
+    if (this.body) {
+      this.glow = Math.max(0, this.glow - dt * 7);
+      this.body.emissive.setScalar(this.glow);
     }
     if (!this.mixer) return;
 
-    const next: Clip = e.act === "roll" ? "roll" : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall") : e.speed > 4.5 ? "run" : e.speed > 0.2 ? "walk" : "idle";
+    const armed = e.mode === "combat" || e.act === "attack";
+    if (armed !== this.armed) {
+      this.armed = armed;
+      this.drawing = e.act === "attack" ? 0 : DRAW_TIME;
+      if (this.kind === "player") this.actions.get("draw")?.reset().play();
+    }
+    if (this.drawing > 0) this.drawing -= dt;
+    const held = this.drawing > DRAW_TIME / 2 ? !armed : armed;
+    for (const o of this.inHand) o.visible = held || e.act === "down";
+    for (const o of this.onBack) o.visible = !held && e.act !== "down";
+
+    const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : armed && this.actions.has("guard") ? "guard" : "idle";
+    const next: Clip =
+      e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
+      : e.act === "hurt" || e.act === "down" || e.act === "roll" ? e.act
+      : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
+      : e.speed > 4.5 ? "run" : e.speed > 0.2 ? "walk" : still;
     if (next !== this.now) {
       // 한 번만 트는 동작은 처음부터 다시 튼다
-      if (next === "jump" || next === "fall" || next === "roll") this.actions.get(next)?.reset().play();
+      if (ONCE.has(next) && next !== "draw") this.actions.get(next)?.reset().play();
       this.now = next;
     }
     this.actions.get("walk")!.timeScale = Math.max(0.6, e.speed / PACE.walk);
     this.actions.get("run")!.timeScale = Math.max(0.6, e.speed / PACE.run);
     // 동작 사이는 짧게 섞어 넘어간다. 구르기는 곧바로 들어간다.
-    const k = Math.min(1, dt / (next === "roll" || this.weight.get("roll")! > 0.5 ? 0.04 : 0.11));
+    const k = Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" ? 0.04 : 0.11));
+    if (DRIVEN.has(next)) {
+      const a = this.actions.get(next)!;
+      a.paused = true;
+      a.time = Math.min(1, e.actT) * a.getClip().duration;
+    }
     for (const [name, a] of this.actions) {
       const w = this.weight.get(name)! + ((name === next ? 1 : 0) - this.weight.get(name)!) * k;
       this.weight.set(name, w);

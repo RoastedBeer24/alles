@@ -54,6 +54,14 @@ const SHOTS = [
   { name: "hero-wade", at: [44.9, 30.6], frames: 2, crop: [420, 320, 270, 50], set: { post: false }, input: { mx: -0.6, mz: 0.6, run: false }, walk: 14, keep: true },
   { name: "hero-crate", on: "crate", frames: 20, crop: [420, 320], set: { post: false } },
   { name: "hero-behind", behind: "broadleaf|autumn", frames: 30, crop: [420, 320], set: { post: false } },
+  // 전투. foes: 적을 치우지 않는다. fight: 무엇을 볼 때까지 싸울지 (tools/shot.mjs의 FIGHT)
+  { name: "fight-calm", foes: true, at: [18.6, 25.4], frames: 2 },
+  { name: "fight-start", foes: true, at: [17.4, 31.9], fight: "start", frames: 8 },
+  { name: "fight-slash", foes: true, at: [17.4, 32.2], fight: "swing", frames: 3, crop: [900, 600] },
+  { name: "fight-danger", foes: true, at: [17.4, 32.2], fight: "danger", frames: 1, crop: [900, 600] },
+  { name: "fight-arrow", foes: true, at: [17.4, 32.2], fight: "arrow", frames: 1, crop: [900, 600] },
+  { name: "fight-after", foes: true, at: [17.4, 32.2], fight: "won", frames: 20 },
+  { name: "fight-down", foes: true, at: [17.4, 32.2], fight: "down", frames: 40 },
   { name: "props-wagon", at: [27.2, 25.2], frames: 30, crop: [900, 520], set: { post: false } },
   { name: "props-camp", at: [18.3, 30.3], frames: 30, crop: [700, 480], set: { post: false } },
   { name: "props-sign", at: [18.4, 23.6], frames: 30, crop: [640, 420, -300, -80], set: { post: false } },
@@ -101,6 +109,7 @@ try {
     const result = await page.evaluate((s) => {
       const g = window.__game;
       if (s.set) g.set(s.set);
+      if (!s.foes) g.peace();
       if (s.at) g.teleport(s.at[0], s.at[1]);
       if (s.behind) {
         // 시작 지점에서 가장 가까운 그 종류의 나무 바로 뒤(북쪽)에 선다
@@ -120,6 +129,27 @@ try {
         // keep: 걷는 채로 찍는다
         if (!s.keep) g.input(null);
       }
+      if (s.fight) {
+        // 가장 가까운 적에게 달려들어 싸우다가, 보려는 순간에 멈춘다
+        const w = g.world, me = [...w.ents.values()].find((e) => !e.mind), foes = () => [...w.ents.values()].filter((e) => e.mind && e.hp > 0 && e.mode === "combat");
+        const near = (e) => Math.hypot(e.x - me.x, e.z - me.z);
+        const seen = {
+          start: () => me.mode === "combat",
+          swing: () => me.swing && me.swing.t === 5 && foes().some((e) => near(e) < 1.3),
+          danger: () => foes().filter((e) => e.swing && e.swing.t > 8 && e.swing.t < 14).length >= 2,
+          arrow: () => w.fight.shotStates().some((q) => !q.stuck),
+          won: () => foes().length === 0,
+          down: () => me.hp <= 0,
+        }[s.fight];
+        for (let i = 0; i < 900 && !(i > 30 && seen()) && !(s.fight === "start" && seen()); i++) {
+          const t = foes().sort((a, b) => near(a) - near(b))[0];
+          if (s.fight !== "down" && me.hp < 4) me.hp = 8;
+          const d = t ? near(t) : 1;
+          g.input(t && s.fight !== "danger" && s.fight !== "down" ? { mx: d > 1 ? (t.x - me.x) / d : 0, mz: d > 1 ? (t.z - me.z) / d : 0, run: false, attack: d < 1.4, ax: t.x, az: t.z } : { mx: 0, mz: 0, run: false });
+          g.tick();
+        }
+        g.input(null);
+      }
       if (s.cast) g.cast(...s.cast);
       if (s.act) {
         g.input(s.input);
@@ -127,6 +157,8 @@ try {
       }
       return g.step(s.frames);
     }, s);
+    // 체력 막대와 전투 칸이 제자리로 미끄러져 들어올 때까지 기다린다
+    if (s.foes) await page.waitForTimeout(700);
     // crop: 화면 한가운데(캐릭터 둘레)만 잘라 찍는다. [너비, 높이, 오른쪽으로, 아래로]
     const clip = s.crop ? { x: (w - s.crop[0]) / 2 + (s.crop[2] ?? 0), y: (h - s.crop[1]) / 2 + 20 + (s.crop[3] ?? 0), width: s.crop[0], height: s.crop[1] } : undefined;
     await page.screenshot({ path: `${OUT}/${s.name}.png`, clip });

@@ -1,0 +1,112 @@
+// 장면 위에 떠 있는 표시: 적의 체력, 낌새(?)와 발각(!), 튀어 오르는 피해 숫자.
+
+import type { GameView } from "../render/game-view";
+import type { SimEvent } from "../sim/types";
+
+interface Pop {
+  el: HTMLElement;
+  x: number;
+  y: number;
+  z: number;
+  t: number;
+  drift: number;
+}
+interface Plate {
+  bar: HTMLElement;
+  fill: HTMLElement;
+  sign: HTMLElement;
+}
+const POP_LIFE = 0.95;
+const WORD = { graze: "스침 ", hit: "", crit: "치명타 " };
+
+export class Overlay {
+  private pops: Pop[] = [];
+  private plates = new Map<number, Plate>();
+  /** 막 들킨 적에게 느낌표를 띄우고 있는 남은 시간. */
+  private found = new Map<number, number>();
+  private wasFighting = new Set<number>();
+
+  constructor(private root: HTMLElement, private view: GameView) {}
+
+  private pop(cls: string, text: string, sub: string, x: number, y: number, z: number): void {
+    const el = document.createElement("div");
+    el.className = `num-pop ${cls}`;
+    el.textContent = text;
+    if (sub) {
+      const s = document.createElement("small");
+      s.textContent = sub;
+      el.append(s);
+    }
+    this.root.append(el);
+    // 숫자가 잇달아 나와도 겹치지 않게 좌우로 번갈아 띄운다
+    this.pops.push({ el, x, y, z, t: 0, drift: (this.pops.length % 3) - 1 });
+  }
+
+  event(ev: SimEvent, me: number): void {
+    if (ev.kind === "hit") {
+      const mine = ev.to === me;
+      this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}`, ev.x, ev.y + 0.5, ev.z);
+    } else if (ev.kind === "dodge") this.pop("dodge", "피함", "", ev.x, ev.y + 0.5, ev.z);
+    else if (ev.kind === "heal") this.pop("heal", `+${ev.dmg}`, "", ev.x, ev.y + 1.1, ev.z);
+    else if (ev.kind === "fallDamage") this.pop("mine", `낙하 ${ev.dmg}`, "", ev.x, ev.y + 0.5, ev.z);
+  }
+
+  private plate(id: number): Plate {
+    let p = this.plates.get(id);
+    if (!p) {
+      p = { bar: document.createElement("div"), fill: document.createElement("i"), sign: document.createElement("div") };
+      p.bar.className = "hpbar";
+      p.bar.append(p.fill);
+      p.sign.className = "sign";
+      this.root.append(p.bar, p.sign);
+      this.plates.set(id, p);
+    }
+    return p;
+  }
+
+  update(dt: number, me: number): void {
+    const put = (el: HTMLElement, x: number, y: number, z: number, dx = 0, dy = 0): boolean => {
+      const p = this.view.project(x, y, z);
+      el.style.display = p ? "" : "none";
+      if (p) el.style.transform = `translate(${Math.round(p.x + dx)}px, ${Math.round(p.y + dy)}px)`;
+      return !!p;
+    };
+    const seen = new Set<number>();
+    for (const { e, x, y, z } of this.view.shown()) {
+      if (e.id === me || e.kind === "player") continue;
+      seen.add(e.id);
+      const p = this.plate(e.id), fighting = e.mode === "combat" && e.hp > 0;
+      if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);
+      fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
+      const left = (this.found.get(e.id) ?? 0) - dt;
+      this.found.set(e.id, left);
+      if (fighting) {
+        put(p.bar, x, y + 1.06, z);
+        p.fill.style.width = `${(100 * e.hp) / e.maxHp}%`;
+      } else p.bar.style.display = "none";
+      const sign = e.hp <= 0 ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
+      p.sign.textContent = sign;
+      p.sign.classList.toggle("found", sign === "!");
+      if (sign) {
+        put(p.sign, x, y + 1.2, z, 0, -24);
+        p.sign.style.opacity = sign === "?" ? String(0.35 + 0.65 * e.wary) : "1";
+      } else p.sign.style.display = "none";
+    }
+    for (const [id, p] of this.plates)
+      if (!seen.has(id)) {
+        p.bar.remove();
+        p.sign.remove();
+        this.plates.delete(id);
+        this.wasFighting.delete(id);
+        this.found.delete(id);
+      }
+    this.pops = this.pops.filter((p) => {
+      p.t += dt / POP_LIFE;
+      if (p.t >= 1) return p.el.remove(), false;
+      // 톡 튀어 올랐다가 천천히 떠오르며 사라진다
+      put(p.el, p.x, p.y, p.z, p.drift * 26 * Math.min(1, p.t * 4), -46 * (1 - (1 - p.t) ** 3) - 14);
+      p.el.style.opacity = String(Math.min(1, (1 - p.t) * 3));
+      return true;
+    });
+  }
+}

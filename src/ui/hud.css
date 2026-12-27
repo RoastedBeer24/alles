@@ -97,6 +97,13 @@ body {
   font-size: 12px;
   color: var(--dim);
 }
+/* 싸우는 동안에는 화면을 가리지 않게 물러난다 */
+.help {
+  transition: opacity 0.4s;
+}
+.combat .help {
+  opacity: 0;
+}
 .help .row {
   display: flex;
   gap: 10px;
@@ -114,18 +121,65 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 2px;
 }
-.bar {
+.dock {
   position: absolute;
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.life {
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+  transform: translateY(80px);
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.combat .life {
+  transform: none;
+}
+.track {
+  position: relative;
+  width: 236px;
+  height: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.track .fill {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  max-width: calc(100% - 4px);
+  background: linear-gradient(#c8463a 50%, #9c2f2a 50%);
+  transition: width 0.2s;
+}
+.life.low .fill {
+  background: linear-gradient(#f0705a 50%, #c03a2c 50%);
+}
+.track .num {
+  position: relative;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 16px;
+}
+.life .info {
+  font-size: 11px;
+  color: var(--dim);
+}
+.bar {
+  opacity: 0;
+  transform: translateY(90px);
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s;
   display: flex;
   gap: 6px;
   padding: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 3px;
-  pointer-events: auto;
+}
+.combat .bar {
+  opacity: 1;
+  transform: none;
 }
 .slot {
   position: relative;
@@ -142,10 +196,23 @@ kbd {
   background: rgba(226, 214, 184, 0.05);
   border: 1px solid var(--line);
   border-radius: 2px;
-  cursor: pointer;
+  color: var(--text);
+  overflow: hidden;
 }
-.slot:hover {
-  background: rgba(226, 214, 184, 0.1);
+.slot.empty {
+  opacity: 0.4;
+}
+.slot .count {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  font-weight: 700;
+}
+.slot .shade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 0;
+  background: rgba(8, 6, 12, 0.72);
 }
 .slot .key {
   position: absolute;
@@ -160,15 +227,143 @@ kbd {
   background: var(--tint);
   transform: rotate(45deg);
   box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 60%, transparent);
-  opacity: 0.55;
 }
-.slot.on {
-  color: var(--text);
-  border-color: var(--gold);
-  background: rgba(240, 180, 36, 0.1);
+.toast {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+  text-shadow: 0 2px 0 #000, 0 0 12px #000;
 }
-.slot.on .gem {
+.toast.on {
   opacity: 1;
+  transform: translate(-50%, 0);
+}
+.toast .big,
+.fallen .big {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.toast .small,
+.fallen .small {
+  font-size: 14px;
+}
+.toast.good .big {
+  color: #ffd766;
+}
+.toast.bad .big {
+  color: #ff7a60;
+}
+.fallen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding-bottom: 42vh;
+  background: radial-gradient(transparent 20%, rgba(60, 6, 6, 0.55));
+  opacity: 0;
+  transition: opacity 0.6s;
+  text-shadow: 0 2px 0 #000, 0 0 12px #000;
+}
+.fallen.on {
+  opacity: 1;
+}
+.saves {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.pips i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 5px;
+  border: 1px solid var(--text);
+  transform: rotate(45deg);
+}
+.pips.ok i.on {
+  background: #9ad06a;
+}
+.pips.bad i.on {
+  background: #f0503c;
+}
+#marks {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+#marks > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.hpbar {
+  width: 44px;
+  height: 6px;
+  margin: -3px 0 0 -22px;
+  background: #1a0f14;
+  border: 1px solid #000;
+}
+.hpbar i {
+  display: block;
+  height: 100%;
+  background: #d8503e;
+}
+.sign {
+  width: 40px;
+  margin-left: -20px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffe08a;
+  text-shadow: 0 0 2px #000, 0 2px 0 #000;
+}
+.sign.found {
+  color: #ff5a40;
+}
+.num-pop {
+  width: 160px;
+  margin-left: -80px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 0 2px #000, 0 2px 0 #000, 0 0 6px rgba(0, 0, 0, 0.6);
+}
+.num-pop small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #cfc4a8;
+}
+.num-pop.graze {
+  font-size: 16px;
+  color: #c8c0b4;
+}
+.num-pop.crit {
+  font-size: 32px;
+  color: #ffd23e;
+}
+.num-pop.mine {
+  color: #ff6a52;
+}
+.num-pop.heal {
+  color: #96e070;
+}
+.num-pop.dodge {
+  font-size: 15px;
+  color: #a8dcf4;
 }
 @media (max-width: 760px) {
   .help {
