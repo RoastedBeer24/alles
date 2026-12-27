@@ -105,11 +105,11 @@ export class GameView {
     });
 
     // 충돌 범위: 물건의 높이를 촘촘히 재어, 걸어서 못 넘는 자리의 테두리를 그 높이에 그린다.
-    // 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강.
+    // 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강, 헤치고 가는 덤불은 초록.
     const pts: number[] = [], cols: number[] = [];
     for (const { solid: s } of map.props) {
       if (!s) continue;
-      const y = heightAt(map, s.x, s.z), c = s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], R = s.shape.reach * s.scale, N = 72;
+      const y = heightAt(map, s.x, s.z), c = s.shape.soft ? [0.4, 1, 0.4] : s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], R = s.shape.reach * s.scale, N = 72;
       const ring = Array.from({ length: N }, (_, i) => {
         const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
         let d = R;

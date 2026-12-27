@@ -27,6 +27,7 @@ interface Kind {
   lie?: [number, number];
   tall?: boolean;
   give?: number;
+  soft?: boolean;
 }
 
 export const MODELS: Record<string, Kind> = {
@@ -38,7 +39,7 @@ export const MODELS: Record<string, Kind> = {
   signpost: { models: ["signpost"], back: 0.05, tall: true },
   wagon: { models: ["wagon"], back: 0.64, dx: 0.4, tall: true },
   rock: { models: ["rock-0", "rock-1", "rock-2", "rock-3", "rock-4"], turn: 0.3, back: [0.25, 0.31, 0.22, 0.15, 0] },
-  bush: { models: ["bush-0", "bush-1", "bush-2"], turn: 0.5, give: 0.1 },
+  bush: { models: ["bush-0", "bush-1", "bush-2"], turn: 0.5, soft: true },
   pine: { models: ["pine-0", "pine-1"], turn: Math.PI, grow: 0.2, back: 0.12, tall: true, give: 0.2 },
   broadleaf: { models: ["leaf-0", "leaf-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
   autumn: { models: ["autumn-0", "autumn-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
@@ -76,7 +77,7 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
     // 모양에서 상자로 옮기는 행렬은 회전을 뒤집은 것이다
     return { m: [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], c, h: b.from.map((v, i) => ((b.to[i] - v) / 2 + (b.inflate ?? 0)) * PX) };
   });
-  return makeShape(boxes, { tall: k.tall, give: k.give });
+  return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
 const DEFS = new Map([...props, ...nature].map((d) => [d.name, d]));

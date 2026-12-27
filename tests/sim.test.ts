@@ -5,7 +5,7 @@ import { Field } from "../src/sim/field";
 import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type PropInst, type Solid } from "../src/sim/map";
 import { makeShape, uprightBox } from "../src/sim/shape";
 import { DT, type SimEvent, type Snapshot } from "../src/sim/types";
-import { BODY_RADIUS, FOOT_RADIUS, JUMP_HEIGHT, MAX_STEP, PROP_RADIUS, ROLL_COOLDOWN_TICKS, ROLL_DIST, ROLL_TICKS, RUN_SPEED, WALK_SPEED, World } from "../src/sim/world";
+import { BODY_RADIUS, BUSH_SLOW, FOOT_RADIUS, JUMP_HEIGHT, MAX_STEP, PROP_RADIUS, ROLL_COOLDOWN_TICKS, ROLL_DIST, ROLL_TICKS, RUN_SPEED, WALK_SPEED, World } from "../src/sim/world";
 
 const map = createAmbushSite();
 
@@ -343,8 +343,27 @@ describe("이동", () => {
     }
   });
 
+  it("덤불은 헤치고 지나가되 느려진다", () => {
+    const bush = prop(6, 6, 0.4, 0.45);
+    bush.solid!.shape.soft = true;
+    const w = new World(flat([bush])), id = w.addPlayer();
+    w.teleport(id, 4.5, 6);
+    w.setInput(id, { mx: 1, mz: 0, run: true });
+    let slowest = 99;
+    for (let i = 0; i < 25; i++) {
+      w.step();
+      expect(me(w, id).y).toBeCloseTo(0, 5);
+      slowest = Math.min(slowest, me(w, id).speed);
+    }
+    expect(slowest).toBeCloseTo(RUN_SPEED * BUSH_SLOW, 3);
+    expect(me(w, id).x).toBeGreaterThan(7);
+    expect(me(w, id).speed).toBeCloseTo(RUN_SPEED, 3);
+    // 맵의 덤불도 모두 그렇다
+    expect(map.props.filter((p) => p.kind === "bush" && p.solid).every((p) => p.solid!.shape.soft)).toBe(true);
+  });
+
   it("바위와 상자 위에 서면 모델의 윗면을 딛는다", () => {
-    for (const kind of ["rock", "crate", "barrel", "barrelDown", "log", "stump", "bush"]) {
+    for (const kind of ["rock", "crate", "barrel", "barrelDown", "log", "stump"]) {
       const s = map.props.find((p) => p.kind === kind && p.solid && inBounds(map, p.x, p.z))!.solid!, w = new World(map), id = w.addPlayer();
       const base = heightAt(map, s.x, s.z), top = highest(s, s.x, s.z, s.shape.reach);
       expect(top).toBeGreaterThan(0.1);
@@ -369,7 +388,7 @@ describe("이동", () => {
         w.setInput(id, { mx: Math.cos(i * 0.021), mz: Math.sin(i * 0.034) + 0.1, run: i % 50 < 25 });
         if (i % 31 === 0) w.act(id, { kind: i % 4 ? "jump" : "roll" });
         w.step();
-        const e = me(w, id), near = map.props.filter((p) => p.solid && Math.hypot(p.solid.x - e.x, p.solid.z - e.z) < p.solid.shape.reach * p.solid.scale + 0.3);
+        const e = me(w, id), near = map.props.filter((p) => p.solid && !p.solid.shape.soft && Math.hypot(p.solid.x - e.x, p.solid.z - e.z) < p.solid.shape.reach * p.solid.scale + 0.3);
         // 몸의 한가운데가 물건 속에 들어가 있으면 안 된다
         if (near.some((p) => heightAt(map, p.solid!.x, p.solid!.z) + solidTop(p.solid!, e.x, e.z) > e.y + MAX_STEP + 0.01)) sunk++;
         if (e.act !== "none") continue;

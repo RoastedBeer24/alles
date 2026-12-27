@@ -34,6 +34,8 @@ export const ROLL_COOLDOWN_TICKS = 30;
 /** 물이 이보다 깊으면 걸음이 느려진다. */
 const WADE_DEPTH = 0.12;
 const WADE_SLOW = 0.75;
+/** 덤불을 헤치고 갈 때의 빠르기. */
+export const BUSH_SLOW = 0.45;
 /** 이보다 높은 데서 떨어지면 세게 착지한 것으로 알린다. */
 const HARD_LANDING = 1.2;
 
@@ -183,7 +185,7 @@ export class World {
     const list = this.blocks(x, z);
     if (list)
       for (const b of list) {
-        if (Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
+        if (b.shape.soft || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
         for (const [dx, dz] of SOLE) {
           const t = topAt(b, x + dx * FOOT_RADIUS, z + dz * FOOT_RADIUS);
           if (t < TALL && t > y) y = t;
@@ -192,11 +194,17 @@ export class World {
     return y;
   }
 
+  /** 덤불 속에 있는가. 덤불의 윗면보다 발이 높으면 뛰어넘는 중이다. */
+  private inBush(x: number, z: number, y: number): boolean {
+    return !!this.blocks(x, z)?.some((b) => b.shape.soft && Math.hypot(x - b.x, z - b.z) < b.shape.reach * b.scale && topAt(b, x, z) > y + 0.1);
+  }
+
   /**
    * 물건 b의 옆면이 발 높이 y인 몸에 걸리는가. 걸리면 out에 빠져나갈 방향을 적는다.
    * 걸어서 오를 만한 턱은 걸리지 않는다. 기운 면을 타고 오르거나 윗면의 굴곡을 넘을 수 있다.
    */
   private hits(b: Block, x: number, z: number, y: number, out?: number[]): boolean {
+    if (b.shape.soft) return false;
     const r = PROP_RADIUS - (b.shape.give ?? 0);
     if (Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + r) return false;
     let hit = false, ox = 0, oz = 0;
@@ -294,6 +302,7 @@ export class World {
           if (len > 1) (mx /= len), (mz /= len);
           let sp = (e.grounded ? e.input.run : e.airRun) ? RUN_SPEED : WALK_SPEED;
           if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
+          if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
           dx = mx * sp * DT;
           dz = mz * sp * DT;
           e.facing = (Math.abs(mx) > Math.abs(mz) + 0.01 ? (mx > 0 ? 2 : 3) : mz > 0 ? 0 : 1) as Facing;
