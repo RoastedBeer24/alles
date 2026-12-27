@@ -140,13 +140,6 @@ export function paintGround(map: GameMap): Pix {
             if (speck < 0.03) t -= 0.16;
             if (speck > 0.988) (m = M.Pebble), (t = 0.5 + rand(px, py, 2) * 0.35);
             else if (speck > 0.976 && rand(px - 1, py, 1) > 0.5) t += 0.22;
-            // 비탈길에는 통나무를 가로질러 박아 디딤을 만들었다. 같은 높이를 따라 놓이므로 등고선처럼 휜다.
-            // 정말 가파른 토막에만 놓는다.
-            if (steep > 0.34 && p > 0.12 && val[2] > 1.6) {
-              const st = val[5] / 0.36, fr = st - Math.floor(st);
-              if (fr > 0.9) (m = M.Wood), (t = 0.74 + (rand(px >> 2, Math.floor(st), 7) - 0.5) * 0.2 - (fr > 0.95 ? 0 : 0.3));
-              else if (fr > 0.84) t -= 0.26; // 통나무 밑의 그늘
-            }
           } else if (rocky > 0.62 || (rocky > 0.42 && cm < (rocky - 0.42) / 0.2)) {
             // 드러난 암반: 가로로 누운 결을 따라 층이 지고, 틈마다 이끼와 풀이 낀다
             m = M.Rock;
@@ -170,7 +163,7 @@ export function paintGround(map: GameMap): Pix {
             else if (p > -0.9 && speck < 0.01 + (p + 0.9) * 0.09) (m = M.Dirt), (t = 0.4 + rand(px, py, 2) * 0.12); // 길가로 갈수록 풀이 성기고 흙이 드러난다
           }
           // 비탈의 명암: 해를 받는 비탈은 밝고 등진 비탈은 어둡다. 이게 있어야 땅의 높낮이가 눈에 읽힌다.
-          if (m !== M.Bed && m !== M.Wood) t += lit;
+          if (m !== M.Bed) t += lit;
           // 암벽 밑동의 그늘. 벽이 높을수록 넓게 진다.
           const ao = 0.34 + wall * 0.22;
           if (foot < ao && m !== M.Bed) t -= (1 - Math.max(0, foot) / ao) ** 1.5 * 0.34;
@@ -291,6 +284,41 @@ export function paintFringe(): Pix {
       const y = H - 1 - k, tip = k / Math.max(1, tall - 1);
       set(pix, (y * W + x) * 4, at(C.grass, cl(0.4 + tip * 0.36 + (rand(x, 93) - 0.5) * 0.2)));
     }
+  }
+  return pix;
+}
+
+export const SKIRT = { w: 256, h: 14 };
+/**
+ * 암벽 밑동에 쌓인 돌무더기와 그 사이로 자란 풀. 벽 앞에 세워서, 벽과 땅이 만나는 반듯한 선을 덮는다.
+ * 돌은 크기가 제각각인 둥근 덩어리이고, 사이사이가 비어 벽이 들여다보인다.
+ */
+export function paintSkirt(): Pix {
+  const { w: W, h: H } = SKIRT, pix = makePix(W, H);
+  // 풀: 포기를 이루어 낮게 깔린다
+  for (let x = 0; x < W; x++) {
+    const k = tileNoise(x / 16, 0, 16, 0, 101) * 0.5 + 0.5, tall = k < 0.42 ? 0 : Math.round((k - 0.42) * 9 + rand(x, 102) * 3);
+    for (let j = 0; j < tall && j < H; j++) set(pix, ((H - 1 - j) * W + x) * 4, at(C.grass, cl(0.26 + (j / Math.max(1, tall - 1)) * 0.36 + (rand(x, 103) - 0.5) * 0.18)));
+  }
+  // 돌: 위는 밝고 아래와 오른쪽은 어둡다. 가로로 한 바퀴 돌아 이어진다.
+  for (let n = 0, x0 = 3; x0 < W - 4; n++) {
+    const r = rand(n, 104), rw = r < 0.2 ? 9 + Math.floor(rand(n, 105) * 5) : 3 + Math.floor(rand(n, 105) * 5), rh = Math.min(H - 1, Math.max(2, Math.round(rw * (0.55 + rand(n, 106) * 0.3))));
+    const mossy = rand(n, 107) < 0.3;
+    for (let j = 0; j < rh; j++) {
+      // 위로 갈수록 좁아지는 둥근 윤곽
+      const v = j / rh, half = (rw / 2) * Math.sqrt(1 - v * v * 0.85), skew = (rand(n, 108) - 0.5) * 2 * v;
+      for (let i = Math.round(-half + skew); i <= Math.round(half + skew); i++) {
+        const x = x0 + (rw >> 1) + i, y = H - 1 - j;
+        if (x < 0 || x >= W) continue;
+        const edge = Math.abs(i - skew) > half - 1 || j === rh - 1;
+        let t = 0.3 + v * 0.3 - (i / rw) * 0.16 + (rand(x, y, 109) - 0.5) * 0.08;
+        if (j === 0) t -= 0.16;
+        let c = at(C.rock, cl(edge && i > 0 ? t - 0.14 : t));
+        if (mossy && v > 0.6 && rand(x, y, 110) < 0.7) c = at(C.moss, 0.35 + rand(x, y, 111) * 0.35);
+        set(pix, (y * W + x) * 4, c);
+      }
+    }
+    x0 += rw + 1 + Math.floor(rand(n, 112) ** 2 * 26);
   }
   return pix;
 }

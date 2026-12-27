@@ -23,10 +23,9 @@ const STREAM = curve([[63, 26.6], [55, 27.9], [49.5, 28.3], [45.6, 30.0], [43.0,
 const TOE = curve([[-3, 20.2], [8, 19.6], [16, 19.9], [24, 20.7], [32, 20.9], [40, 19.6], [50, 19.2], [63, 19.8]]);
 /**
  * 암벽들. 선의 북쪽이 높다. peak는 단의 높이이자 가운데 벽의 높이, reach는 단이 비탈로 되돌아가는 거리.
- * taper가 있으면 양 끝 그만큼의 길이에 걸쳐 앞의 땅이 올라와 벽을 묻는다. 그 풀 비탈로 단 위에 걸어 오른다.
- * dig가 있으면 단을 돋우는 대신 그 비율만큼 벽 앞의 땅을 판다.
+ * taper가 있으면 양 끝 그만큼의 길이에 걸쳐 단이 낮아져 윗선이 땅에 닿는다. 끝을 돌아 단 위에 걸어 오른다.
  */
-const CRAGS: { line: Pt[]; peak: number; reach: number; taper: number; dig?: number }[] = [
+const CRAGS: { line: Pt[]; peak: number; reach: number; taper: number }[] = [
   { line: curve([[7.2, 17.7], [11, 16.9], [15, 17.3], [18.4, 16.6]]), peak: 1.7, reach: 5, taper: 3.2 },
   { line: curve([[24.2, 18.0], [27.4, 18.4], [31, 17.6], [35, 18.0], [39.6, 16.9]]), peak: 2.5, reach: 6.5, taper: 3.8 },
   { line: curve([[43.6, 16.5], [47, 17.4], [51.6, 16.7]]), peak: 1.6, reach: 5, taper: 2.8 },
@@ -35,7 +34,7 @@ const CRAGS: { line: Pt[]; peak: number; reach: number; taper: number; dig?: num
   // 맨 뒤의 벽. 맵을 가로질러 막는다.
   { line: curve([[-3, 6.6], [8, 6.0], [18, 6.9], [28, 6.2], [38, 7.0], [48, 6.1], [63, 6.6]]), peak: 3.2, reach: 8, taper: 0 },
   // 길 남쪽 둔덕의 남쪽 낭떠러지. 나머지 쪽은 비탈이라 걸어 올라간다.
-  { line: curve([[31.3, 32.7], [32.7, 33.7], [34.4, 34.1], [36.1, 33.7], [37.3, 32.8]]), peak: 1.5, reach: 2.4, taper: 1.6, dig: 0.55 },
+  { line: curve([[31.3, 32.7], [32.7, 33.7], [34.4, 34.1], [36.1, 33.7], [37.3, 32.8]]), peak: 1.4, reach: 2.4, taper: 2.2 },
 ];
 const KNOLL_K = CRAGS.length - 1;
 const KNOLL = { x: 34.2, z: 31.7 };
@@ -79,7 +78,7 @@ export function createAmbushSite(): GameMap {
     return WATER_LEVEL + (land - WATER_LEVEL) * smooth(0, 2.4, n.d - hw);
   });
 
-  const cliffs: Cliff[] = CRAGS.map(({ line, peak, reach, taper, dig }, k) => {
+  const cliffs: Cliff[] = CRAGS.map(({ line, peak, reach, taper }, k) => {
     const len = lineLength(line);
     const tall = (x: number, z: number) => peak * (1 + 0.16 * noise2(x * 0.22, z * 0.22, 30 + k));
     const ends = (along: number) => (taper ? smooth(0, taper, along) * smooth(0, taper, len - along) : 1);
@@ -88,11 +87,8 @@ export function createAmbushSite(): GameMap {
       f: F((x, z) => signedDist(line, x, z).f + 0.3 * noise2(x * 0.55, z * 0.55, 60 + k) + 0.13 * noise2(x * 1.25, z * 1.25, 70 + k)),
       // 벽은 끝으로 갈수록 낮아지다 땅에 묻힌다. 0보다 조금 아래까지 내려야 깔끔하게 끊긴다.
       rise: F((x, z) => tall(x, z) * ends(nearest(line, x, z).along) - (taper ? 0.06 : 0)),
-      // 단은 벽의 끝을 지나서도 조금 더 이어지다 둥글게 잦아든다
-      bench: F((x, z) => {
-        const n = signedDist(line, x, z);
-        return tall(x, z) * (dig ? ends(n.along) * (1 - dig) : 1 - smooth(0, reach * 0.75, n.beyond));
-      }),
+      // 단은 벽과 함께 양 끝으로 낮아진다: 윗선이 내려와 땅에 닿고, 벽 앞의 땅은 그대로다
+      bench: F((x, z) => tall(x, z) * ends(nearest(line, x, z).along)),
       reach,
     };
   });
