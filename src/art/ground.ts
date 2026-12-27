@@ -107,7 +107,7 @@ export function paintGround(map: GameMap): Pix {
           }
           // 비탈: 가파른 정도와, 해를 받는 정도 (해는 남서쪽에 낮게 떠 있다)
           const gx = val[6], gz = val[7], steep = Math.hypot(gx, gz);
-          const lit = top < 0.3 || foot < 0.3 ? 0 : cl2((gx * 0.83 - gz * 0.55) * 0.3 + (cm - 0.5) * 0.05 + (speck - 0.5) * 0.06, 0.13);
+          const lit = top < 0.3 || foot < 0.3 ? 0 : cl2((gx * 0.83 - gz * 0.55) * 0.22 + (cm - 0.5) * 0.08, 0.1) + (rand(px, py, 9) - 0.5) * 0.12;
 
           let m: M = M.Grass, t = 0;
           const p = val[1] + wob * 0.26 + (cm - 0.5) * 0.14; // 길의 안쪽인 정도

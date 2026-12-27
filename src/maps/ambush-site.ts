@@ -110,10 +110,10 @@ export function createAmbushSite(): GameMap {
   };
   const base = F((x, z) => {
     const n = nearest(TRAIL, x, z);
-    let w = 1 - smooth(0.7, 2.3, n.d);
+    let w = 1 - smooth(0.6, 3.0, n.d);
     if (w <= 0) return rough.at(x, z);
     // 벽 바로 앞뒤는 건드리지 않는다. 벽의 높이는 암벽이 정한다.
-    for (const c of cliffs) if (c.rise.at(x, z) > 0.05) w *= smooth(0.3, 1.4, Math.abs(c.f.at(x, z)));
+    for (const c of cliffs) w *= 1 - smooth(0, 0.6, c.rise.at(x, z)) * (1 - smooth(0.3, 1.4, Math.abs(c.f.at(x, z))));
     return rough.at(x, z) + w * (gradeAt(n.along) - heightAt(unpaved, x, z));
   });
 

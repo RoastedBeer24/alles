@@ -27,6 +27,8 @@ const SHOTS = [
   { name: "hill", at: [25, 15.2], frames: 30 },
   { name: "tip", at: [18.6, 18.4], frames: 30, set: { post: false } },
   { name: "trail", at: [21.2, 19.6], frames: 30, input: { mx: 0.1, mz: -1, run: false }, walk: 26 },
+  { name: "nature-2d", at: [21.2, 19.6], frames: 30, set: { nature: [] } },
+  { name: "nature-3d", at: [21.2, 19.6], frames: 30 },
   { name: "stream", at: [45.5, 27.4], frames: 30 },
   { name: "wade", at: [44.9, 30.6], frames: 6, input: { mx: -0.6, mz: 0.6, run: false }, walk: 14 },
   { name: "camp", at: [18.3, 30.3], frames: 30 },

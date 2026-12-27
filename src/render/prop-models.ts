@@ -46,7 +46,7 @@ interface Baked {
 }
 
 /** 블록들을 한 덩어리의 도형으로 굳힌다. 소품은 움직이지 않으므로 한 번에 그린다. */
-async function bake(gltf: string): Promise<Baked> {
+export async function bake(gltf: string): Promise<Baked> {
   const m = await loadModel(gltf), body: THREE.BufferGeometry[] = [], hull: THREE.BufferGeometry[] = [];
   m.scene.updateMatrixWorld(true);
   const fix = (g: THREE.BufferGeometry, at: THREE.Matrix4) => {

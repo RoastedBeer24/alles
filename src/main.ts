@@ -1,3 +1,4 @@
+import { NATURE } from "./render/nature-models";
 import { heroReady } from "./render/hero-model";
 import { createAmbushSite } from "./maps/ambush-site";
 import { HostSession } from "./net/session";
@@ -26,6 +27,9 @@ function start(): void {
     hud.select(i);
   };
   hud.onSelect = select;
+  // 자연물의 2D와 3D를 견주어 보는 순서: 모두 3D → 바위만 → 바위와 덤불 → 활엽수만 2D → 모두 2D
+  const NATURE_STEPS = [NATURE, ["rock"], ["rock", "bush"], ["rock", "bush", "pine"], []];
+  let natureStep = 0;
   const SCALES = [0.5, 0.67, 0.75, 1];
   keys.onPress = (code) => {
     if (code.startsWith("Digit")) {
@@ -33,6 +37,7 @@ function start(): void {
       if (i >= 0 && i < SLOTS.length) select(i);
     } else if (code === "Space") session.sendAction({ kind: "jump" });
     else if (code === "KeyP") view.postOn = !view.postOn;
+    else if (code === "KeyN") natureStep = (natureStep + 1) % NATURE_STEPS.length, (view.nature3d = NATURE_STEPS[natureStep]);
     else if (code === "KeyC") view.showSolids = !view.showSolids;
     else if (code === "BracketLeft" || code === "BracketRight") {
       const i = SCALES.indexOf(view.scale) + (code === "BracketLeft" ? -1 : 1);
@@ -92,7 +97,8 @@ function start(): void {
       act(kind: "jump" | "roll") {
         session.sendAction({ kind });
       },
-      set(o: { post?: boolean; scale?: number; solids?: boolean }) {
+      set(o: { post?: boolean; scale?: number; solids?: boolean; nature?: string[] }) {
+        if (o.nature) view.nature3d = o.nature;
         if (o.post !== undefined) view.postOn = o.post;
         if (o.solids !== undefined) view.showSolids = o.solids;
         if (o.scale !== undefined) {
@@ -101,7 +107,7 @@ function start(): void {
         }
       },
       /** 3D 모델을 다 읽으면 끝나는 약속. 찍기 전에 기다린다. */
-      ready: Promise.all([heroReady(), view.propModels.ready]),
+      ready: Promise.all([heroReady(), view.propModels.ready, view.nature.ready]),
       select,
       map,
       view,

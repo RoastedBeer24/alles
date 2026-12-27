@@ -38,7 +38,7 @@ function rock(name: string, w: number, d: number, h: number, seed: number, mossy
   const paint: Paint = (t) => {
     const r = rim(t), id = t.box.name.charCodeAt(t.box.name.length - 1);
     // 덩어리마다, 면마다 밝기가 다르다. 윗면은 밝고 밑동은 어둡다.
-    let l = 0.4 + (rand(id, r.axis, seed) - 0.5) * 0.14 + noise2(t.x * 0.5 + seed, t.y * 0.5 + t.z * 0.37, seed) * 0.07;
+    let l = 0.52 + (rand(id, r.axis, seed) - 0.5) * 0.2 + noise2(t.x * 0.5 + seed, t.y * 0.5 + t.z * 0.37, seed) * 0.07;
     if (t.ny > 0.5) l += 0.14;
     else if (t.y < 1.5) l -= 0.14;
     // 모서리: 위쪽 모서리는 빛나고, 금이 간 자리는 어둡다
@@ -52,17 +52,15 @@ function rock(name: string, w: number, d: number, h: number, seed: number, mossy
   };
   const R = (i: number) => rand(seed, i, 51), a = (i: number, span: number) => (R(i) - 0.5) * 2 * span;
   const b = (tag: string, from: V3, to: V3, rot: V3): BoxDef => ({ name: `${name}_${tag}`, bone: "root", from, to, rot, paint });
+  // 위로 갈수록 좁아지는 덩어리들을 저마다 다른 쪽으로 기울여 겹친다. 기운 면들이 만나 깎인 바위의 면처럼 보인다.
   const boxes = [
-    // 몸통: 조금 돌아앉았다
-    b("a", [-w * 0.42, -SINK, -d * 0.42], [w * 0.36, h * 0.86, d * 0.4], [0, 12 + a(1, 16), 0]),
-    // 어깨: 한쪽으로 기운 낮은 덩어리
-    b("b", [w * 0.02, -SINK, -d * 0.3], [w * 0.5, h * 0.58, d * 0.46], [0, 0, -9 + a(2, 6)]),
-    // 앞으로 떨어져 나온 조각
-    b("c", [-w * 0.5, -SINK, d * 0.02], [-w * 0.02, h * 0.46, d * 0.5], [0, -24 + a(3, 14), 0]),
+    b("a", [-w * 0.36, -SINK, -d * 0.4], [w * 0.34, h * 0.7, d * 0.4], [0, a(1, 12), 0]),
+    b("b", [-w * 0.3, -SINK, -d * 0.34], [w * 0.22, h * 0.86, d * 0.3], [0, 0, 13 + a(2, 5)]),
+    b("c", [-w * 0.14, -SINK, -d * 0.36], [w * 0.36, h * 0.66, d * 0.34], [0, 0, -20 + a(3, 5)]),
+    b("d", [-w * 0.26, -SINK, -d * 0.1], [w * 0.24, h * 0.62, d * 0.42], [20 + a(4, 6), 0, 0]),
+    b("e", [-w * 0.2, h * 0.2, -d * 0.24], [w * 0.12, h, d * 0.2], [0, 38 + a(5, 14), 0]),
   ];
-  // 큰 바위에는 꼭대기 덩어리가 얹힌다
-  if (w > 14) boxes.push(b("d", [-w * 0.3, h * 0.5, -d * 0.3], [w * 0.16, h, d * 0.24], [a(4, 8), 0, 0]));
-  return model(name, w > 14 ? boxes : boxes.slice(0, 2));
+  return model(name, w > 14 ? boxes : boxes.slice(0, 3));
 }
 
 // ---- 잎
@@ -86,35 +84,35 @@ const bark = (seed: number): Paint => (t) => {
   return tone(C.bark, 0.5 + noise2(q.ang * 2.6 + seed, t.y * 0.14, seed) * 0.22 - (t.x > 0 ? 0.08 : 0) - (t.y < 2 ? 0.12 : 0));
 };
 
-function bush(name: string, seed: number, berries = false): ModelDef {
-  const paint = leafy(C.leaf, seed, 0, 15, berries), j = (i: number, s: number) => (rand(seed, i, 61) - 0.5) * 2 * s;
-  const b = (tag: string, from: V3, to: V3, deg: number): BoxDef => ({ name: `${name}_${tag}`, bone: "root", from, to, rot: [0, deg, 0], paint });
-  return model(name, [
-    b("a", [-8 + j(1, 2), -SINK, -6], [6 + j(2, 2), 12 + j(3, 1.5), 6], 15 + j(4, 20)),
-    b("b", [-13, -SINK, -3 + j(5, 2)], [-3, 8 + j(6, 1.5), 5], -20 + j(7, 15)),
-    b("c", [2, -SINK, -5], [13 + j(8, 1.5), 9 + j(9, 2), 4 + j(10, 2)], 30 + j(11, 15)),
-    b("d", [-5 + j(12, 3), 8, -4], [5 + j(12, 3), 15 + j(13, 1.5), 4], 40 + j(14, 25)),
-  ]);
+/**
+ * 잎 덩어리의 무리. 타원체의 겉을 따라 작은 블록들을 고르게 흩어 놓고 저마다 다른 축으로 돌려서, 둥근 뭉치로 보이게 한다.
+ * c는 한가운데, r은 반지름, n은 덩어리 수, size는 덩어리의 반폭.
+ */
+function clumps(name: string, c: V3, r: V3, n: number, size: number, seed: number, paint: Paint): BoxDef[] {
+  const out: BoxDef[] = [{ name: `${name}_core`, bone: "root", from: [c[0] - r[0] * 0.72, c[1] - r[1] * 0.7, c[2] - r[2] * 0.72], to: [c[0] + r[0] * 0.72, c[1] + r[1] * 0.7, c[2] + r[2] * 0.72], rot: [0, 45, 0], paint }];
+  for (let i = 0; i < n; i++) {
+    // 황금각으로 겉면에 고르게 흩는다. 맨 아래는 줄기 자리라 비운다.
+    const v = 1 - ((i + 0.5) / n) * 1.72, a = i * 2.39996 + seed, q = Math.sqrt(Math.max(0, 1 - v * v)), k = 0.74 + rand(seed, i, 91) * 0.16;
+    const hs = size * (0.82 + rand(seed, i, 92) * 0.4), p: V3 = [c[0] + Math.cos(a) * q * r[0] * k, c[1] + v * r[1] * k, c[2] + Math.sin(a) * q * r[2] * k];
+    const rot: V3 = [0, 0, 0];
+    rot[i % 3] = (rand(seed, i, 93) < 0.5 ? -1 : 1) * (22 + rand(seed, i, 94) * 23);
+    out.push({ name: `${name}_${i}`, bone: "root", from: [p[0] - hs, p[1] - hs * 0.86, p[2] - hs], to: [p[0] + hs, p[1] + hs * 0.86, p[2] + hs], rot, paint });
+  }
+  return out;
 }
 
-/** 활엽수. 줄기 위에 잎 덩어리 일곱 개가 제각각 돌아앉아 수관을 이룬다. */
+function bush(name: string, seed: number, berries = false): ModelDef {
+  return model(name, clumps(name, [0, 5, 0], [14, 9.5, 9], 11, 4.6, seed, leafy(C.leaf, seed, -2, 15, berries)));
+}
+
+/** 활엽수. 줄기 위에 잎 덩어리들이 둥근 수관을 이룬다. */
 function broadleaf(name: string, seed: number, autumn: boolean): ModelDef {
-  const TRUNK = 54, lo = 50, hi = 95, paint = leafy(autumn ? C.autumn : C.leaf, seed, lo, hi), j = (i: number, s: number) => Math.round((rand(seed, i, 71) - 0.5) * 2 * s);
-  const b = (tag: string, from: V3, to: V3, rot: V3): BoxDef => {
-    const dx = j(tag.charCodeAt(0), 3), dy = j(tag.charCodeAt(0) + 20, 2), dz = j(tag.charCodeAt(0) + 40, 3);
-    return { name: `${name}_${tag}`, bone: "root", from: [from[0] + dx, from[1] + dy, from[2] + dz], to: [to[0] + dx, to[1] + dy, to[2] + dz], rot, paint };
-  };
+  const TRUNK = 58, paint = leafy(autumn ? C.autumn : C.leaf, seed, 50, 100);
   const root: Paint = (t) => tone(C.bark, 0.4 + (t.ny > 0.5 ? 0.12 : 0) + noise2(t.x * 0.6, t.z * 0.6, seed) * 0.1);
   return model(name, [
     ...prism("trunk", "root", 1, [0, (TRUNK - SINK) / 2, 0], 3.2, TRUNK + SINK, bark(seed)),
     ...[40, 165, 250, 320].map((deg, i): BoxDef => ({ name: `root_${i}`, bone: "root", from: [-1.3, -SINK, 2.4], to: [1.3, 2.6 - (i % 2), 5.6], rot: [0, deg, 0], pivot: [0, 0, 0], paint: root })),
-    b("a", [-15, 56, -12], [15, 84, 13], [0, 8, 0]),
-    b("b", [-27, 58, -8], [-9, 76, 8], [0, 25, 0]),
-    b("c", [9, 60, -9], [27, 79, 8], [0, -20, 0]),
-    b("d", [-10, 80, -9], [9, 94, 8], [0, 40, 0]),
-    b("e", [-12, 49, 6], [6, 66, 21], [0, 15, 0]),
-    b("f", [0, 54, -20], [16, 72, -6], [0, 30, 0]),
-    b("g", [-21, 73, -6], [-4, 88, 10], [0, 0, 12]),
+    ...clumps(name, [0, 74, 0], [27, 23, 25], 22, 8.4, seed, paint),
   ]);
 }
 
