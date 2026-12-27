@@ -12,6 +12,7 @@ MIT License. Copyright (c) 2026 Patch. Copyright (c) 2026 Hugo Duprez.
   (https://www.spritefusion.com/pixel-art-vfx)를 바탕으로 한다. Copyright (c) 2026 Hugo Duprez, MIT License.
 - `src/core/act.js`는 Hollow Crown(https://github.com/rehan-remade/hollow-crown)의 방식을 바탕으로 한다.
   Copyright (c) 2026 rehan-remade, MIT License.
+- `src/art/fx/wreck-fire.ts`(불타는 마차의 불길)는 pixelfx의 모닥불 이펙트(`src/fx/fire/campfire.js`)를 고쳐 만들었다.
 - pixelfx 저장소의 Patch Pixel 글꼴은 MIT 라이선스 대상이 아니므로 이 프로젝트에서 쓰지 않는다.
 
 라이선스 전문은 `node_modules/pixelfx/LICENSE`와 `node_modules/pixelfx/NOTICE.md`에 있다.

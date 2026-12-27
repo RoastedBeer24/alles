@@ -1,0 +1,55 @@
+// 세션: 화면 쪽이 월드와 이야기하는 유일한 창구.
+// 지금은 같은 브라우저 안에서 월드를 직접 돌리는 호스트뿐이다. 멀티를 열 때는 손님용 세션이
+// 같은 인터페이스로 입력을 WebRTC로 보내고 스냅샷을 받아 오면 된다.
+
+import type { GameMap } from "../sim/map";
+import { DT, type Action, type InputCmd, type Snapshot } from "../sim/types";
+import { World } from "../sim/world";
+
+export interface Session {
+  readonly map: GameMap;
+  /** 이 브라우저가 조종하는 캐릭터. */
+  readonly playerId: number;
+  sendInput(cmd: InputCmd): void;
+  sendAction(a: Action): void;
+  /** 실제 시간을 흘려보낸다. 틱이 돌 때마다 onSnapshot이 불린다. */
+  advance(seconds: number): void;
+  /** 마지막 스냅샷에서 다음 틱까지 얼마나 왔는지 (0..1). 화면 보간에 쓴다. */
+  readonly alpha: number;
+  onSnapshot: (s: Snapshot) => void;
+}
+
+/** 호스트: 이 브라우저가 월드를 돌린다. */
+export class HostSession implements Session {
+  readonly world: World;
+  readonly playerId: number;
+  onSnapshot: (s: Snapshot) => void = () => {};
+  private acc = 0;
+
+  constructor(readonly map: GameMap) {
+    this.world = new World(map);
+    this.playerId = this.world.addPlayer();
+  }
+
+  sendInput(cmd: InputCmd): void {
+    this.world.setInput(this.playerId, cmd);
+  }
+
+  sendAction(a: Action): void {
+    this.world.act(this.playerId, a);
+  }
+
+  advance(seconds: number): void {
+    // 탭이 멈췄다 돌아와도 한꺼번에 몰아서 돌리지 않는다
+    this.acc = Math.min(this.acc + seconds, DT * 5);
+    while (this.acc >= DT) {
+      this.acc -= DT;
+      this.world.step();
+      this.onSnapshot(this.world.snapshot());
+    }
+  }
+
+  get alpha(): number {
+    return this.acc / DT;
+  }
+}
