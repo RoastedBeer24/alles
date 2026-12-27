@@ -2,7 +2,7 @@
 // 잘린 자리에 벽을 세운다. 그래서 절벽이 격자가 아니라 곡선을 따라 선다. 개울에는 물결치는 수면을 덮는다.
 
 import * as THREE from "three";
-import { CLIFF, FRINGE, paintCliff, paintFringe, paintGround } from "../art/ground";
+import { CLIFF, FRINGE, paintCliff, paintFringe, paintGround, paintSkirt, SKIRT } from "../art/ground";
 import { STEP } from "../sim/field";
 import { heightAt, wallHeight, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
@@ -62,7 +62,7 @@ const WALL_U = 32 / CLIFF.w, WALL_V = (32 * Math.cos(PITCH)) / CLIFF.h;
 export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
   const { w: W, h: H } = map, K = map.cliffs.length;
   const cols = Math.round(W / STEP), rows = Math.round(H / STEP);
-  const top = new Tris(), cliff = new Tris(), water = new Tris(), fringe = new Tris();
+  const top = new Tris(), cliff = new Tris(), water = new Tris(), fringe = new Tris(), skirt = new Tris();
   const segs: Seg[][] = map.cliffs.map(() => []);
 
   /** 윗면의 꼭짓점: 높이와, 주변 기울기에서 구한 면의 방향. */
@@ -134,7 +134,7 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
       const along = line.map((p, i) => (i === 0 ? 0 : (total += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z))));
       // 닫힌 선은 무늬가 한 바퀴 돌아 딱 맞게 이어지도록 늘이거나 줄인다
       const lap = 1 / WALL_U, uScale = closed ? Math.max(1, Math.round(total / lap)) / (total / lap) : 1;
-      const nl = Math.hypot(1, BATTER), FH = FRINGE.h * PX * STAND;
+      const nl = Math.hypot(1, BATTER), FH = FRINGE.h * PX * STAND, SH = SKIRT.h * PX * STAND;
       const ring = line.map((p, i) => {
         // 그 자리에서 높은 쪽을 가리키는 방향: 앞뒤 토막의 평균
         const a = line[i > 0 ? i - 1 : closed ? n - 2 : 0], b = line[i < n - 1 ? i + 1 : closed ? 1 : n - 1];
@@ -150,7 +150,14 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
         const N = [-nx / nl, BATTER / nl, -nz / nl];
         // 풀은 벼랑 끝에서 조금 안쪽에 선다. 바위가 드러난 곳에는 세우지 않는다.
         const gx = p.x + nx * 0.03, gz = p.z + nz * 0.03, gu = (along[i] * 32) / FRINGE.w;
+        // 벽면의 굴곡: 허리께가 군데군데 불룩 나오거나 들어가서, 벽이 판자처럼 반듯하지 않다
+        const bulge = 0.5 * BATTER * tall + Math.min(tall * 0.3, 0.13) * Math.sin(along[i] * 2.1 + k * 1.7) * Math.sin(along[i] * 0.83 + k), yMid = yTop - tall * 0.5;
+        // 밑동의 돌무더기와 풀은 벽 앞의 땅 위에 선다
+        const sx = fx - nx * 0.07, sz = fz - nz * 0.07, sy = heightAt(map, sx, sz, side) - 0.03, su = (along[i] * 32) / SKIRT.w;
         return {
+          m: [p.x - nx * bulge, yMid, p.z - nz * bulge, u, (yTop - yMid) * WALL_V, ...N],
+          s0: [sx, sy, sz, su, 1, 0, 0.8, 0.6],
+          s1: [sx, sy + SH, sz, su, 0, 0, 0.8, 0.6],
           tall,
           grassy: map.paint.rock.at(p.x + nx * 0.3, p.z + nz * 0.3) < 0.5,
           t: [p.x, yTop, p.z, u, 0, ...N],
@@ -162,8 +169,14 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
       for (let i = 0; i + 1 < n; i++) {
         const a = ring[i], b = ring[i + 1];
         if (Math.max(a.tall, b.tall) < 0.015) continue;
-        cliff.tri(a.f, b.f, b.t);
-        cliff.tri(a.f, b.t, a.t);
+        cliff.tri(a.f, b.f, b.m);
+        cliff.tri(a.f, b.m, a.m);
+        cliff.tri(a.m, b.m, b.t);
+        cliff.tri(a.m, b.t, a.t);
+        if (Math.min(a.tall, b.tall) > 0.3) {
+          skirt.tri(a.s0, b.s0, b.s1);
+          skirt.tri(a.s0, b.s1, a.s1);
+        }
         if (a.grassy && b.grassy && Math.min(a.tall, b.tall) > 0.12) {
           fringe.tri(a.g0, b.g0, b.g1);
           fringe.tri(a.g0, b.g1, a.g1);
@@ -191,6 +204,10 @@ export function buildTerrain(map: GameMap, maxAniso: number): Terrain {
   fringeMesh.receiveShadow = true;
   fringeMesh.matrixAutoUpdate = false;
   group.add(fringeMesh);
+  const skirtMesh = new THREE.Mesh(skirt.geometry(), new THREE.MeshLambertMaterial({ map: pixTexture(paintSkirt(), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }));
+  skirtMesh.receiveShadow = true;
+  skirtMesh.matrixAutoUpdate = false;
+  group.add(skirtMesh);
 
   // 물길을 따라 잰 좌표(흐르는 방향으로 along, 가로질러 across)를 텍스처로 올린다. 물결이 물길의 굽이를 따라 흐른다.
   const flow = map.paint.flow, fc = flow ? flow.along.cols : 1, fr = flow ? flow.along.rows : 1, flowData = new Uint16Array(fc * fr * 2);

@@ -15,29 +15,31 @@ const W = 60, H = 40;
 
 /** 큰길: 서쪽에서 동쪽으로 느슨하게 굽는다. */
 const ROAD = curve([[-3, 24.4], [6, 22.8], [14, 22.5], [22, 23.4], [30, 24.6], [38, 24.2], [46, 22.8], [54, 22.9], [63, 23.8]]);
-/** 길에서 언덕 위로 올라가는 오솔길. 암벽 사이의 골을 따라 굽이굽이 오른다. */
-const TRAIL = curve([[20.6, 23.2], [20.3, 20.6], [21.0, 18.2], [21.3, 16.0], [22.8, 14.7], [26.2, 14.3], [29.2, 13.8], [30.3, 11.7], [30.0, 9.6], [27.6, 8.7], [24.4, 8.9]]);
+/** 길에서 언덕 위로 올라가는 오솔길. 단이 끊긴 오르막 두 곳을 비스듬히 타고 오른다. */
+export const TRAIL_POINTS: Pt[] = [[20.6, 23.2], [20.5, 20.8], [20.8, 18.8], [21.4, 16.8], [22.7, 15.2], [25.4, 14.5], [28.0, 14.4], [29.9, 13.5], [30.6, 11.8], [30.0, 10.0], [28.2, 8.9], [25.0, 8.7]];
+const TRAIL = curve(TRAIL_POINTS);
 /** 개울: 동쪽에서 흘러와 남쪽으로 꺾여 나간다. */
 const STREAM = curve([[63, 26.6], [55, 27.9], [49.5, 28.3], [45.6, 30.0], [43.0, 33.2], [41.4, 37.2], [40.8, 43]]);
 /** 언덕 비탈의 밑자락. 이 선의 북쪽으로 땅이 올라간다. */
 const TOE = curve([[-3, 20.2], [8, 19.6], [16, 19.9], [24, 20.7], [32, 20.9], [40, 19.6], [50, 19.2], [63, 19.8]]);
 /**
- * 암벽들. 선의 북쪽이 높다. peak는 단의 높이이자 가운데 벽의 높이, reach는 단이 비탈로 되돌아가는 거리.
- * taper가 있으면 양 끝 그만큼의 길이에 걸쳐 앞의 땅이 올라와 벽을 묻는다. 그 풀 비탈로 단 위에 걸어 오른다.
- * dig가 있으면 단을 돋우는 대신 그 비율만큼 벽 앞의 땅을 판다.
+ * 단. 언덕은 완만한 비탈에 단이 쌓여 높아지고, 단의 앞면이 암벽이다. 선은 맵을 가로지르고 북쪽이 높다.
+ * step은 단의 높이이자 벽의 높이. gaps는 단이 끊기는 오르막: [선 위의 x, 반폭].
+ * 오르막에서는 벽의 윗선이 내려와 벽이 없어지고, 선의 앞 front부터 뒤 back까지 풀 비탈이 두 단을 잇는다.
  */
-const CRAGS: { line: Pt[]; peak: number; reach: number; taper: number; dig?: number }[] = [
-  { line: curve([[7.2, 17.7], [11, 16.9], [15, 17.3], [18.4, 16.6]]), peak: 1.7, reach: 5, taper: 3.2 },
-  { line: curve([[24.2, 18.0], [27.4, 18.4], [31, 17.6], [35, 18.0], [39.6, 16.9]]), peak: 2.5, reach: 6.5, taper: 3.8 },
-  { line: curve([[43.6, 16.5], [47, 17.4], [51.6, 16.7]]), peak: 1.6, reach: 5, taper: 2.8 },
-  { line: curve([[10.8, 12.3], [15, 11.4], [19.5, 11.9], [24.2, 11.2], [27.0, 11.6]]), peak: 2.2, reach: 6, taper: 3.4 },
-  { line: curve([[33.2, 11.2], [36.4, 12.0], [40, 11.4], [45, 12.2], [49.2, 11.5]]), peak: 2.6, reach: 6.5, taper: 3.8 },
+const TIERS: { line: Pt[]; step: number; gaps: [number, number][]; front: number; back: number }[] = [
+  {
+    line: curve([[-3, 17.9], [7.2, 17.7], [11, 16.9], [15, 17.3], [18.4, 16.9], [21.3, 17.5], [24.2, 18.0], [27.4, 18.4], [31, 17.6], [35, 18.0], [39.6, 17.0], [41.8, 16.7], [44, 16.7], [47, 17.4], [51.6, 16.7], [63, 17.2]]),
+    step: 1.85, gaps: [[21.2, 1.7], [41.8, 1.4]], front: 1.5, back: 5.4,
+  },
+  {
+    line: curve([[-3, 12.6], [10.8, 12.3], [15, 11.4], [19.5, 11.9], [24.2, 11.3], [27.0, 11.6], [30.1, 11.9], [33.2, 11.4], [36.4, 12.0], [40, 11.4], [45, 12.2], [49.2, 11.5], [63, 11.9]]),
+    step: 1.55, gaps: [[30.1, 1.6]], front: 1.6, back: 4.5,
+  },
   // 맨 뒤의 벽. 맵을 가로질러 막는다.
-  { line: curve([[-3, 6.6], [8, 6.0], [18, 6.9], [28, 6.2], [38, 7.0], [48, 6.1], [63, 6.6]]), peak: 3.2, reach: 8, taper: 0 },
-  // 길 남쪽 둔덕의 남쪽 낭떠러지. 나머지 쪽은 비탈이라 걸어 올라간다.
-  { line: curve([[31.3, 32.7], [32.7, 33.7], [34.4, 34.1], [36.1, 33.7], [37.3, 32.8]]), peak: 1.5, reach: 2.4, taper: 1.6, dig: 0.55 },
+  { line: curve([[-3, 6.6], [8, 6.0], [18, 6.9], [28, 6.2], [38, 7.0], [48, 6.1], [63, 6.6]]), step: 3.2, gaps: [], front: 1, back: 1 },
 ];
-const KNOLL_K = CRAGS.length - 1;
+const BACK_K = TIERS.length - 1;
 const KNOLL = { x: 34.2, z: 31.7 };
 
 const WATER_LEVEL = -0.12;
@@ -52,8 +54,6 @@ function roadZ(x: number): number {
 }
 const WAGON = { x: 27, z: roadZ(27) - 0.15 };
 
-const lineLength = (line: Pt[]) => line.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0);
-
 export function createAmbushSite(): GameMap {
   const F = (fn: (x: number, z: number) => number) => Field.from(W, H, fn);
 
@@ -63,10 +63,10 @@ export function createAmbushSite(): GameMap {
   const streamHalf = (x: number, z: number, along: number) => 0.62 + 0.2 * Math.sin(along * 0.5) + 0.12 * noise2(along * 0.4, 0, 9) + 0.95 * pool(x, z);
   /** 골짜기 바닥: 물가보다 넉넉히 높은 데서 완만하게 굽이친다. */
   const valley = (x: number, z: number) => 0.45 + 0.3 * fbm(x * 0.06, z * 0.06, 5) + 0.06 * noise2(x * 0.23, z * 0.23, 6);
-  /** 북쪽 언덕: 밑자락에서 멀어질수록 높아진다. 군데군데 등성이와 골이 져서 비탈이 밋밋하지 않다. */
+  /** 북쪽 언덕의 바탕: 밑자락에서 멀어질수록 완만하게 높아진다. 높이의 대부분은 단이 쌓여서 생긴다. */
   const hill = (x: number, z: number) => {
     const n = nearest(TOE, x, z), d = n.d * n.side;
-    return 6.0 * smooth(-1, 19, d) * (1 + 0.16 * fbm(x * 0.07, z * 0.05, 17)) + 0.12 * smooth(0, 3, d) * noise2(x * 0.3, z * 0.3, 18);
+    return 1.7 * smooth(-1, 19, d) * (1 + 0.16 * fbm(x * 0.07, z * 0.05, 17)) + 0.12 * smooth(0, 3, d) * noise2(x * 0.3, z * 0.3, 18);
   };
   /** 둔덕: 길 남쪽에 불룩 솟았다. */
   const knoll = (x: number, z: number) => 1.15 * (1 - smooth(0.4, 4.0, Math.hypot(x - KNOLL.x, (z - KNOLL.z) * 1.1) + 0.5 * noise2(x * 0.5, z * 0.5, 44)));
@@ -79,33 +79,42 @@ export function createAmbushSite(): GameMap {
     return WATER_LEVEL + (land - WATER_LEVEL) * smooth(0, 2.4, n.d - hw);
   });
 
-  const cliffs: Cliff[] = CRAGS.map(({ line, peak, reach, taper, dig }, k) => {
-    const len = lineLength(line);
-    const tall = (x: number, z: number) => peak * (1 + 0.16 * noise2(x * 0.22, z * 0.22, 30 + k));
-    const ends = (along: number) => (taper ? smooth(0, taper, along) * smooth(0, taper, len - along) : 1);
+  const cliffs: Cliff[] = TIERS.map(({ line, step, gaps, front, back }, k) => {
+    const tall = (x: number, z: number) => step * (1 + 0.14 * noise2(x * 0.22, z * 0.22, 30 + k));
+    const at = gaps.map(([gx, half]) => ({ along: nearest(line, gx, line.reduce((b, p) => (Math.abs(p[0] - gx) < Math.abs(b[0] - gx) ? p : b))[1]).along, half }));
+    /** 오르막인 정도 (0: 벽, 1: 오르막 한가운데). 벽에서 뒤로 물러날수록 넓게 번져서, 오르막의 옆구리가 완만한 풀 비탈이 된다. */
+    const open = (along: number, f: number) => at.reduce((q, g) => Math.max(q, 1 - smooth(g.half, g.half + 1.7 + 0.5 * Math.max(0, f), Math.abs(along - g.along))), 0);
+    /** 오르막의 비탈: 선의 앞에서 뒤로 가며 아랫단에서 윗단까지 오른다. */
+    const ramp = (f: number) => {
+      const t = Math.max(0, Math.min(1, (f + front) / (front + back)));
+      return 0.5 * (t + t * t * (3 - 2 * t));
+    };
+    const part = (x: number, z: number) => {
+      const n = signedDist(line, x, z), q = open(n.along, n.f);
+      return { q, r: ramp(n.f), s: tall(x, z) };
+    };
     return {
       // 선을 조금 울퉁불퉁하게 흔들어서, 매끈한 호가 아니라 들쭉날쭉한 바위 턱이 되게 한다
       f: F((x, z) => signedDist(line, x, z).f + 0.3 * noise2(x * 0.55, z * 0.55, 60 + k) + 0.13 * noise2(x * 1.25, z * 1.25, 70 + k)),
-      // 벽은 끝으로 갈수록 낮아지다 땅에 묻힌다. 0보다 조금 아래까지 내려야 깔끔하게 끊긴다.
-      rise: F((x, z) => tall(x, z) * ends(nearest(line, x, z).along) - (taper ? 0.06 : 0)),
-      // 단은 벽의 끝을 지나서도 조금 더 이어지다 둥글게 잦아든다
-      bench: F((x, z) => {
-        const n = signedDist(line, x, z);
-        return tall(x, z) * (dig ? ends(n.along) * (1 - dig) : 1 - smooth(0, reach * 0.75, n.beyond));
+      rise: F((x, z) => {
+        const p = part(x, z);
+        return p.s * (1 - p.q);
       }),
-      reach,
+      bench: F((x, z) => {
+        const p = part(x, z);
+        return p.s * (1 - p.q + p.q * p.r);
+      }),
     };
   });
 
-  // ---- 오솔길 고르기: 길이 지나는 자리는 둔덕을 깎고 골을 메워, 길을 따라 고르게 오르도록 한다
+  // ---- 오솔길 고르기: 길이 지나는 자리는 잔 굴곡만 눌러 준다. 오르내림은 지형을 그대로 따른다.
   const unpaved = { base: rough, cliffs } as GameMap;
   const grade: number[] = [], run: number[] = [];
   TRAIL.forEach((p, i) => {
     run.push(i ? run[i - 1] + Math.hypot(p[0] - TRAIL[i - 1][0], p[1] - TRAIL[i - 1][1]) : 0);
     grade.push(heightAt(unpaved, p[0], p[1]));
   });
-  // 양 끝은 그대로 두고 사이를 여러 번 고른다
-  for (let pass = 0; pass < 1500; pass++) for (let i = 1; i + 1 < grade.length; i++) grade[i] += 0.5 * ((grade[i - 1] + grade[i + 1]) / 2 - grade[i]);
+  for (let pass = 0; pass < 30; pass++) for (let i = 1; i + 1 < grade.length; i++) grade[i] += 0.5 * ((grade[i - 1] + grade[i + 1]) / 2 - grade[i]);
   const gradeAt = (along: number) => {
     let i = 1;
     while (i < run.length - 1 && run[i] < along) i++;
@@ -114,7 +123,7 @@ export function createAmbushSite(): GameMap {
   };
   const base = F((x, z) => {
     const n = nearest(TRAIL, x, z);
-    let w = 1 - smooth(0.7, 2.3, n.d);
+    let w = 0.7 * (1 - smooth(0.35, 1.5, n.d));
     if (w <= 0) return rough.at(x, z);
     // 벽 바로 앞뒤는 건드리지 않는다. 벽의 높이는 암벽이 정한다.
     for (const c of cliffs) if (c.rise.at(x, z) > 0.05) w *= smooth(0.3, 1.4, Math.abs(c.f.at(x, z)));
@@ -126,10 +135,15 @@ export function createAmbushSite(): GameMap {
 
   // ---- 바닥 그림을 정하는 값
   const road = F((x, z) => dist(ROAD, x, z));
-  const path = F((x, z) => Math.max(1.3 - dist(ROAD, x, z), 0.5 - dist(TRAIL, x, z), 1.15 - Math.hypot(x - CAMP.x, (z - CAMP.z) * 1.25)));
+  const path = F((x, z) => {
+    const t = nearest(TRAIL, x, z);
+    // 오솔길은 폭이 들쭉날쭉하고, 큰길과 만나는 어귀에서 넓게 벌어진다. 큰길도 가장자리가 반듯하지 않다.
+    const trail = 0.52 + 0.13 * noise2(t.along * 0.6, 0, 81) + 0.55 * (1 - smooth(0, 2.4, t.along)) - t.d;
+    return Math.max(1.22 + 0.22 * noise2(x * 0.3, z * 0.3, 82) - dist(ROAD, x, z), trail, 1.15 - Math.hypot(x - CAMP.x, (z - CAMP.z) * 1.25));
+  });
   const forest = F((x, z) => {
     const n = nearest(TOE, x, z), up = smooth(5, 13, n.d * n.side) * 0.6;
-    const edge = 1 - (bounds.at(x, z) + 1.4) / 3, back = smooth(-1, 1, cliffs[5].f.at(x, z));
+    const edge = 1 - (bounds.at(x, z) + 1.4) / 3, back = smooth(-1, 1, cliffs[BACK_K].f.at(x, z));
     return Math.max(0, Math.min(1, Math.max(edge, up, back)));
   });
   // 바위는 땅에 칠하지 않고 소품으로 놓는다. 땅에는 암벽 밑의 돌부스러기만 그린다.
@@ -197,7 +211,7 @@ export function createAmbushSite(): GameMap {
 
   // 암벽 밑에 굴러떨어진 바위. 벽의 밑동에 바짝 붙는다.
   cliffs.forEach((c, k) => {
-    walk(CRAGS[k].line, 1.1, (x, z, nx, nz, i) => {
+    walk(TIERS[k].line, 1.1, (x, z, nx, nz, i) => {
       const wall = wallHeight(c, x, z);
       if (wall < 0.6 || rand(i, k, 33) > 0.34) return;
       // 선의 왼쪽(북쪽)이 높으므로 반대쪽으로 내려놓는다
@@ -209,8 +223,8 @@ export function createAmbushSite(): GameMap {
   });
   // 벽이 땅에 묻히는 양 끝에는 바위나 덤불이 놓여, 뾰족하게 끝나는 자리를 가린다
   cliffs.forEach((c, k) => {
-    const { line, taper } = CRAGS[k];
-    if (!taper) return;
+    const { line, gaps } = TIERS[k];
+    if (!gaps.length) return;
     let last = 0;
     walk(line, 0.25, (x, z, nx, nz, i) => {
       const wall = wallHeight(c, x, z), edge = last < 0.3 !== wall < 0.3;
