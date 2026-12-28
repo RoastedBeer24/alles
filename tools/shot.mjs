@@ -62,6 +62,9 @@ const SHOTS = [
   { name: "fight-arrow", foes: true, at: [17.4, 32.2], fight: "arrow", frames: 1, crop: [900, 600] },
   { name: "fight-after", foes: true, at: [17.4, 32.2], fight: "won", frames: 20 },
   { name: "fight-down", foes: true, at: [17.4, 32.2], fight: "down", frames: 40 },
+  // 시험용 터치 조작 (src/ui/touch.ts). 폰을 가로로, 세로로 든 크기
+  { name: "touch-wide", foes: true, at: [17.4, 31.9], fight: "start", frames: 8, viewport: [844, 390], touch: true },
+  { name: "touch-tall", foes: true, at: [17.4, 31.9], fight: "start", frames: 8, viewport: [390, 780], touch: true },
   { name: "props-wagon", at: [27.2, 25.2], frames: 30, crop: [900, 520], set: { post: false } },
   { name: "props-camp", at: [18.3, 30.3], frames: 30, crop: [700, 480], set: { post: false } },
   { name: "props-sign", at: [18.4, 23.6], frames: 30, crop: [640, 420, -300, -80], set: { post: false } },
@@ -85,7 +88,7 @@ try {
   for (const s of SHOTS) {
     if (only && !s.name.includes(only)) continue;
     const [w, h] = s.viewport ?? [1920, 1080];
-    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: s.touch ? 2 : 1, isMobile: !!s.touch, hasTouch: !!s.touch });
     const errors = [];
     // 아티팩트 페이지와 같은 제한을 건다: 제 파일 말고는 fetch가 막히고(data:, blob: 포함) 그림만 data:와 blob:이 된다.
     // 이 제한에 걸리면 브라우저가 조용히 막으므로, 여기서 같은 조건으로 찍어야 놓치지 않는다.
@@ -131,7 +134,7 @@ try {
       }
       if (s.fight) {
         // 가장 가까운 적에게 달려들어 싸우다가, 보려는 순간에 멈춘다
-        const w = g.world, me = [...w.ents.values()].find((e) => !e.mind), foes = () => [...w.ents.values()].filter((e) => e.mind && e.hp > 0 && e.mode === "combat");
+        const w = g.world, me = [...w.ents.values()].find((e) => !e.mind && !e.npc && !e.bot), foes = () => [...w.ents.values()].filter((e) => e.mind && e.hp > 0 && e.mode === "combat");
         const near = (e) => Math.hypot(e.x - me.x, e.z - me.z);
         const seen = {
           start: () => me.mode === "combat",

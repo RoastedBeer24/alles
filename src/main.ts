@@ -12,10 +12,11 @@ import { Keys } from "./ui/input";
 import { Menu } from "./ui/menu";
 import { Overlay } from "./ui/overlay";
 import { PartyPanel } from "./ui/party";
-import { settings } from "./ui/settings";
+import { settings, TOUCH } from "./ui/settings";
 import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
+import { Touch } from "./ui/touch";
 import { orders, pies, Wheel } from "./ui/wheel";
 
 /** 메인 화면에서 캐릭터가 서 있는 자리: 야영지의 모닥불 곁. */
@@ -42,6 +43,18 @@ function start(): void {
   const sound = new Sound();
   const overlay = new Overlay(document.getElementById("marks")!, view);
   const mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+  /** 시험용 터치 조작. PC에서는 없다. */
+  const touch = TOUCH
+    ? new Touch(document.getElementById("hud")!, {
+        press: (act, x, y) => ((mouse.x = x), (mouse.y = y), keys.onAct(act)),
+        release: (act) => keys.onUp(act),
+        cancel: () => (aim.cancel(), wheel.close(), command.close()),
+        click: () => (sound.wake(), (keys.clicked = true)),
+        point: (x, y) => ((mouse.x = x), (mouse.y = y)),
+      }, () => bag.toggle(), () => menu.toggle(true), () => session.sendAction({ kind: "reset" }))
+    : null;
+  // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
+  if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
   let ticks = 0;
   let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
@@ -72,6 +85,7 @@ function start(): void {
     aim.cancel();
     bag.toggle(false);
     keys.clear();
+    touch?.clear();
     session.sendAction({ kind: "friendly", on: settings.opt.friendly });
   };
   const gate = () => (keys.enabled = !menu.open && !title.open);
@@ -169,16 +183,17 @@ function start(): void {
     if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : bag.open ? bag.toggle(false) : menu.toggle(true);
   };
   window.addEventListener("keydown", (e) => e.code === "Escape" && title.open && !menu.open && title.back());
-  for (const kind of ["pointermove", "pointerdown"] as const) window.addEventListener(kind, (e) => ((mouse.x = e.clientX), (mouse.y = e.clientY)), true);
+  for (const kind of ["pointermove", "pointerdown"] as const) window.addEventListener(kind, (e) => touch || ((mouse.x = e.clientX), (mouse.y = e.clientY)), true);
   window.addEventListener("resize", () => view.resize());
 
   const frame = (dt: number) => {
     // 겨눈 자리는 캐릭터의 몸통 높이에서 잰다. 그래야 커서로 적의 몸을 가리킨 대로 맞는다.
-    const held = [wheel, command].find((w) => w.from && w.open), to = held?.from ?? mouse, at = view.aim(to.x, to.y, (me?.y ?? 0) + 0.4), cmd = keys.cmd();
+    const held = [wheel, command].find((w) => w.from && w.open), to = held?.from ?? mouse, at = touch ? me && touch.point(me, foes, aim.skill) : view.aim(to.x, to.y, (me?.y ?? 0) + 0.4), cmd = touch ? touch.cmd(keys.clicked) : keys.cmd();
     if (held || aim.open) cmd.attack = false;
     if (forced) view.aimAt = forced.ax === undefined ? null : { x: forced.ax, z: forced.az! };
-    else view.aimAt = me && !title.open ? view.aim(to.x, to.y, me.y) : null;
+    else view.aimAt = me && !title.open ? (touch ? at : view.aim(to.x, to.y, me.y)) : null;
     session.sendInput(forced ?? { ...cmd, ...(at ? { ax: at.x, az: at.z } : {}) });
+    touch?.flush(keys.clicked);
     const before = ticks;
     session.advance(dt);
     // 짧게 눌렀다 뗀 클릭도 적어도 한 틱은 전한다
@@ -188,6 +203,7 @@ function start(): void {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
       aim.update(me, foes, spot, forced ?? cmd, mouse);
     }
+    if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : aim.plan;
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
     const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? [...session.world.ents.values()].find((e) => e.who === line.by) : null;

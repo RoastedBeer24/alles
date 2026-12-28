@@ -5,7 +5,7 @@ import { BUFFS, CLASSES, SKILLS } from "../sim/classes";
 import { ITEMS, levelHp, LEVEL_XP, sheetOf } from "../sim/items";
 import { SAVE_ROLL_TICKS, STAMINA } from "../sim/rules";
 import { el } from "./dom";
-import { type Act, settings } from "./settings";
+import { type Act, settings, TOUCH } from "./settings";
 import { DT, type EntityState, type SimEvent } from "../sim/types";
 
 export interface HudStats {
@@ -84,7 +84,7 @@ export class Hud {
     gear.addEventListener("click", () => (gear.blur(), this.onMenu()));
     title.append(gear);
 
-    const basic = el("div", "group"), kit = el("div", "group");
+    const basic = el("div", "group basic"), kit = el("div", "group kit");
     this.slots = {
       attack: this.slot(basic, "attack", "공격", icon("longsword", 2)), roll: this.slot(basic, "roll", "구르기", glyph("dash", "#9ad06a")), parry: this.slot(basic, "parry", "받아치기", glyph("shield", "#e8d08a")),
       flask: this.slot(kit, "flask", "화염병", icon("flask", 2)), potion: this.slot(kit, "potion", "물약", icon("potion", 2)),
@@ -111,6 +111,7 @@ export class Hud {
   private slot(to: HTMLElement, act: Act, name: string, pic: HTMLElement): Slot {
     const r = el("div", "slot"), shade = el("div", "shade"), key = el("span", "key"), count = el("span", "count");
     r.append(key, pic, el("span", "name", name), shade, count);
+    r.dataset.tap = act;
     to.append(r);
     return { root: r, shade, count, key, act };
   }
@@ -247,7 +248,7 @@ export class Hud {
         };
         const row = el("div", "saves");
         row.append(el("span", "", "성공"), pips(me.saves[0], "ok"), el("span", "", "실패"), pips(me.saves[1], "bad"));
-        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", pals ? `${settings.key("swap")} 키로 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}` : dead ? `${settings.key("restart")} 키를 누르면 처음부터 다시 시작한다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.key("restart")} 키로 바로 다시 시작`));
+        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", pals ? `${settings.by("swap")} 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}` : dead ? `${settings.by("restart")} 처음부터 다시 시작한다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.by("restart")} 바로 다시 시작`));
       }
     }
   }
@@ -286,11 +287,11 @@ export class Hud {
     if (ev.kind === "refuse" && ev.by === me) {
       const s = ev.why === "flask" ? this.slots.flask : [...this.artSlots, ...Object.values(this.slots)].find((q) => q.act === this.tried);
       this.shake(s);
-      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", wait: "" }[ev.why], "small", 1.2);
+      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", wait: "" }[ev.why], "small", 1.2);
       return;
     }
     if (ev.kind === "cutoff" && ev.by === me) return this.say("대화가 끊겼다", "싸움이 벌어졌다", "bad", 1.8);
-    if (ev.kind === "join") return this.say(`${this.nameOf(ev.to)} 합류`, `${settings.key("order")} 지시 · ${settings.key("swap")} 조종 바꾸기`, "good", 3.6);
+    if (ev.kind === "join") return this.say(`${this.nameOf(ev.to)} 합류`, TOUCH ? "초상화를 누르면 그 동료를 조종한다" : `${settings.key("order")} 지시 · ${settings.key("swap")} 조종 바꾸기`, "good", 3.6);
     if (ev.kind === "control" && ev.to === me) return this.say(this.nameOf(me), "", "small", 0.9);
     if (ev.kind === "raised" && ev.to === me) return this.say("다시 일어섰다", ev.by ? `${this.nameOf(ev.by)}의 손을 잡았다` : "싸움이 끝났다", "good", 2);
     if (ev.kind === "broke" && ev.by === me) return this.say("집중이 깨졌다", `건강 내성 ${ev.die}+${ev.bonus}`, "bad", 1.8);
@@ -337,7 +338,7 @@ export class Hud {
         d.addEventListener("animationend", () => d.remove());
         this.finds.append(d);
       };
-      for (const i of ev.items) add(i, `${ITEMS[i].name} · ${settings.key("bag")} 키로 바꿔 찬다`, true);
+      for (const i of ev.items) add(i, `${ITEMS[i].name} · ${settings.by("bag")} 바꿔 찬다`, true);
       if (ev.potions) add("potion", `회복 물약 +${ev.potions}`);
       if (ev.flasks) add("flask", `화염병 +${ev.flasks}`);
       if (ev.gold) add("gold", `금화 +${ev.gold}`);

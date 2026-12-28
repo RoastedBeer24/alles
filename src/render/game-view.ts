@@ -117,6 +117,10 @@ export class GameView {
   }
   /** 후처리(흐림, 빛 번짐)를 쓸지. */
   postOn = true;
+  /** 그림자 그림의 크기. 처음 그리기 전에 정한다. */
+  set shadowSize(n: number) {
+    this.sun.shadow.mapSize.set(n, n);
+  }
   /** 렌더 해상도 배율. 1이면 모니터 해상도 그대로. */
   scale = 1;
   /** 한 게임 픽셀이 화면에서 차지하는 픽셀 수(초점 거리 기준). */
@@ -235,7 +239,8 @@ export class GameView {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     // 세로 360 게임 픽셀이 보이도록 정수 배율을 고른다
-    this.zoom = Math.max(1, Math.round(h / 360));
+    // 폰: 낮은 화면에서는 덜 보이는 대신 크게, 세로로 들면 너비를 기준으로 삼는다
+    this.zoom = Math.max(1, Math.round(Math.min(h / (this.canvas.clientHeight < 500 ? 270 : 360), w / 260)));
   }
 
   /** 얼굴 그림. 모델을 읽는 중이면 null. */

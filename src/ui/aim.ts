@@ -4,7 +4,7 @@ import { aimNote, type AimPlan, instant, planAim } from "../sim/aim";
 import { SKILLS, type SkillId } from "../sim/classes";
 import type { Action, EntityState } from "../sim/types";
 import { el } from "./dom";
-import { type Act, settings } from "./settings";
+import { type Act, settings, TOUCH } from "./settings";
 
 /** 이보다 길게 누르면 범위가 보인다 (밀리초). */
 const HOLD = 160;
@@ -27,6 +27,10 @@ export class Aim {
     this.act(act === "bonus" ? { kind: "bonus" } : { kind: "skill", n: Number(act.slice(5)) - 1 });
   }
 
+  /** 누르고 있는 기술. */
+  get skill(): SkillId | null {
+    return this.on && this.of(this.on.act);
+  }
   /** 겨누는 중인가 (범위가 보이고 있는가). */
   get open(): boolean {
     return !!this.plan;
@@ -70,7 +74,7 @@ export class Aim {
     const [name, note, tip] = [...this.root.children] as HTMLElement[];
     name.textContent = d.name;
     note.textContent = aimNote(me, id);
-    tip.textContent = bad || `떼면 쓴다 · ${settings.short(settings.key("parry"))}으로 그만두기`;
+    tip.textContent = bad || (TOUCH ? "끌어서 겨누고, 떼면 쓴다" : `떼면 쓴다 · ${settings.short(settings.key("parry"))}으로 그만두기`);
     this.root.classList.add("on");
     this.root.classList.toggle("bad", !!bad);
     this.root.style.transform = `translate(${Math.min(innerWidth - 210, mouse.x + 22)}px, ${Math.min(innerHeight - 80, mouse.y + 14)}px)`;

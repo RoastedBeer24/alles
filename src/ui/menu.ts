@@ -1,6 +1,7 @@
 // 설정 창(Esc): 조작 배정, 소리, 화면. 혼자 할 때는 열어 둔 동안 게임이 멈춘다.
 
-import { ACTS, type Act, codeOf, type Options, settings } from "./settings";
+import { ACTS, type Act, codeOf, type Options, settings, TOUCH } from "./settings";
+import { TOUCH_GUIDE } from "./touch";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -108,7 +109,7 @@ export class Menu {
         this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
         this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
         this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
-        this.check("조작 안내 보이기", "help"),
+        ...(TOUCH ? [] : [this.check("조작 안내 보이기", "help")]),
         this.check("속도 표시 보이기", "fps"),
         this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),
       );
@@ -161,7 +162,22 @@ export class Menu {
     return r;
   }
 
+  /** 터치에서는 키 배정 대신 단추의 설명을 보여 준다. */
+  private guide(body: HTMLElement): void {
+    const list = el("dl", "guide");
+    for (const [k, v] of TOUCH_GUIDE) list.append(el("dt", "", k), el("dd", "", v));
+    body.append(el("div", "hint", "폰에서 해 볼 수 있게 붙인 시험용 조작이다. 가로로 눕히면 더 넓게 보인다. 느리면 화면 탭에서 해상도를 낮춘다"), list);
+    if (!document.fullscreenEnabled) return;
+    const b = el("button", "reset", document.fullscreenElement ? "전체 화면 끝내기" : "전체 화면으로");
+    b.addEventListener("click", () => {
+      void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+      this.toggle(false);
+    });
+    body.append(b);
+  }
+
   private keys(body: HTMLElement): void {
+    if (TOUCH) return this.guide(body);
     const cols = el("div", "keys");
     for (const g of ["이동", "전투", "모험"] as const) {
       const c = el("div", "");

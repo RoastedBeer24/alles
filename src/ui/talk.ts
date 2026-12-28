@@ -7,6 +7,7 @@ import { TALK } from "../sim/rules";
 import { type Action, DT, type EntityState, type TalkState } from "../sim/types";
 import { btn, el, signed } from "./dom";
 import { D20 } from "./hud";
+import { TOUCH } from "./settings";
 
 /** 1초에 나타나는 글자 수. */
 const SPEED = 48;
@@ -35,7 +36,7 @@ export class TalkBox {
     this.root.setAttribute("aria-label", "대화");
     side.append(this.face);
     main.append(this.name, this.text, this.opts, this.more);
-    box.append(side, main, btn("leave", "자리를 뜬다 Esc", () => this.act({ kind: "leave" })));
+    box.append(side, main, btn("leave", TOUCH ? "자리를 뜬다" : "자리를 뜬다 Esc", () => this.act({ kind: "leave" })));
     main.addEventListener("click", (e) => (e.target as HTMLElement).closest("button") || this.next());
     this.root.append(this.stage, box);
   }

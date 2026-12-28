@@ -1,0 +1,407 @@
+/* 시험용 터치 조작. 모두 .touch 아래에만 걸려서 PC 화면은 바뀌지 않는다. */
+.touch, .touch body {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.touch .front, .touch .card-panel, .touch .scroll, .touch .bag .body, .touch .menu .sheet, .touch .talk .main {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.touch #hud {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.touch-zone {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+}
+.stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+.stick.on {
+  opacity: 1;
+}
+.stick::before, .stick i {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(226, 214, 184, 0.5);
+}
+.stick::before {
+  inset: -54px;
+  width: 108px;
+  height: 108px;
+  background: rgba(14, 11, 20, 0.3);
+}
+.stick.run::before {
+  border-color: var(--gold);
+}
+.stick i {
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  background: rgba(226, 214, 184, 0.35);
+}
+
+/* 오른손 단추: 전투 칸의 공격, 구르기, 받아치기를 그대로 옮겨 쓴다 */
+.touch .dock, .touch .bar {
+  display: contents;
+}
+.touch [data-tap] {
+  pointer-events: auto;
+}
+.touch .basic .slot, .touch .tap.jump, .touch .tap.interact {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  font-size: 11px;
+  background: rgba(14, 11, 20, 0.6);
+  border: 1px solid rgba(226, 214, 184, 0.4);
+  border-radius: 50%;
+}
+.touch .basic .slot[data-tap="attack"] {
+  right: 14px;
+  bottom: 14px;
+  width: 84px;
+  height: 84px;
+}
+.touch .basic .slot[data-tap="roll"] {
+  right: 108px;
+  bottom: 10px;
+}
+.touch .basic .slot[data-tap="parry"] {
+  right: 98px;
+  bottom: 76px;
+}
+.touch .tap.jump {
+  right: 32px;
+  bottom: 108px;
+}
+.touch .tap.interact {
+  right: 98px;
+  bottom: 142px;
+}
+.touch .tap.jump, .touch .tap.interact {
+  font-size: 13px;
+  font-weight: 700;
+}
+.touch .held, .touch .basic .slot.held {
+  background: rgba(196, 142, 28, 0.6);
+  border-color: #ffe08a;
+}
+.touch .slot .key, .touch .help, .touch .title, .touch .party .order, .touch .wheel .pic small, .touch .bag .skill kbd {
+  display: none;
+}
+.touch .arts, .touch .kit {
+  position: absolute;
+  right: 176px;
+  bottom: 10px;
+  padding: 0;
+  border: 0;
+}
+.touch .kit {
+  bottom: 66px;
+}
+.touch .arts .slot, .touch .kit .slot {
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  font-size: 9px;
+  background: rgba(14, 11, 20, 0.6);
+}
+.touch .arts .slot .name, .touch .kit .slot .name {
+  letter-spacing: -0.08em;
+}
+.touch .slot.empty {
+  opacity: 0.6;
+}
+
+/* 위쪽: 일행은 왼쪽, 체력은 가운데, 가방과 설정은 오른쪽 */
+.touch .life {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.touch .life .info {
+  display: none;
+}
+.touch .track, .touch .wind {
+  width: 180px;
+}
+.touch .dock > .pool, .touch .dock > .buffs, .touch .eye {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  transform: none;
+}
+.touch .dock > .pool {
+  top: 38px;
+  white-space: nowrap;
+}
+.touch .dock > .buffs {
+  top: 60px;
+  width: 300px;
+}
+.touch .eye {
+  top: 88px;
+}
+.touch-top {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+.touch-top > *, .touch-again {
+  min-width: 48px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 600;
+  line-height: 38px;
+  text-align: center;
+  color: var(--text);
+  background: rgba(14, 11, 20, 0.6);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  pointer-events: auto;
+}
+.touch .stats {
+  top: 54px;
+  right: 8px;
+  min-width: 0;
+  padding: 1px 8px;
+  text-align: right;
+  font-size: 10px;
+}
+.touch .stats > :nth-child(n + 3) {
+  display: none;
+}
+.touch .stats .fps {
+  font-size: 15px;
+}
+.touch .party {
+  left: 8px;
+  top: 8px;
+  width: 136px;
+}
+.touch .party canvas {
+  width: 34px;
+  height: 34px;
+}
+.touch .party .card {
+  gap: 6px;
+  padding: 2px 6px 2px 2px;
+}
+.touch .party .t small {
+  display: none;
+}
+.touch .finds {
+  left: 8px;
+  top: 150px;
+}
+.touch .toast .big, .touch .fallen .big {
+  font-size: 22px;
+}
+.touch .fallen {
+  padding-bottom: 20vh;
+}
+.touch-again {
+  position: absolute;
+  left: 50%;
+  bottom: 76px;
+  translate: -50% 0;
+}
+.touch-quit {
+  position: absolute;
+  top: 72px;
+  right: 14px;
+  display: none;
+  padding: 14px 16px;
+  color: #ffd2c4;
+  background: rgba(90, 30, 24, 0.85);
+  border: 1px solid #ff9a80;
+  border-radius: 3px;
+}
+.aiming .touch-quit {
+  display: block;
+}
+.touch [hidden] {
+  display: none !important;
+}
+
+/* 겨누기 설명과 휠은 손가락에 가리지 않는 곳에 */
+.touch .aim {
+  right: 176px;
+  bottom: 124px;
+  text-align: right;
+  transform: none !important;
+}
+.touch .wheel {
+  left: 50% !important;
+  top: 45% !important;
+}
+
+/* 창이 열려 있거나 이야기하는 동안에는 물러난다 */
+.idle :is(.touch-zone, .touch-top, .tap, .basic, .arts, .kit), .titled :is(.touch-top, .touch-again, .touch-zone, .tap, .life, .arts, .basic, .kit), .talking .life {
+  display: none !important;
+}
+
+/* 낮은 화면에 창을 맞춘다 */
+.touch .front {
+  padding: 20px 24px 14px;
+}
+.touch .logo h1 {
+  font-size: 46px;
+}
+.touch .logo p {
+  margin: 4px 0 14px 2px;
+  font-size: 13px;
+}
+.touch .front .fine {
+  padding-top: 12px;
+}
+.touch .title-screen button.main {
+  font-size: 14px;
+  word-break: keep-all;
+}
+.touch .bag .head {
+  gap: 8px;
+}
+.touch .bag .who {
+  white-space: nowrap;
+}
+.touch .bag .detail {
+  min-height: 0;
+}
+.touch .talk .box {
+  bottom: calc(5vh + 6px);
+  gap: 12px;
+  max-height: 74vh;
+  padding: 10px 12px;
+}
+.touch .talk::before, .touch .talk::after {
+  height: 5vh;
+}
+.touch .talk .face {
+  width: 92px;
+  height: 92px;
+}
+.touch .talk .main {
+  min-height: 92px;
+}
+.touch .talk .text {
+  min-height: 0;
+  font-size: 15px;
+}
+.touch .talk .opts button {
+  padding: 8px 9px;
+}
+.touch .check .dice {
+  height: 130px;
+}
+.touch .check .die {
+  width: 116px;
+  height: 116px;
+}
+.touch .check .what {
+  font-size: 19px;
+}
+.touch .guide {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 14px;
+  margin: 6px 0 12px;
+}
+.touch .guide dt {
+  font-weight: 700;
+  color: var(--gold);
+}
+.touch .guide dd {
+  margin: 0;
+}
+
+@media (orientation: landscape) {
+  .touch .bag .body {
+    grid-template-columns: 210px 1fr;
+  }
+  .touch .card-panel {
+    top: 6px;
+    bottom: 6px;
+    padding: 9px;
+  }
+  .touch .card-panel.left {
+    left: 6px;
+    right: auto;
+    width: 46vw;
+  }
+  .touch .card-panel.right {
+    right: 6px;
+    width: 26vw;
+  }
+}
+@media (orientation: portrait) {
+  .touch .bag .head {
+    flex-wrap: wrap;
+  }
+  .touch .bag .who {
+    flex-basis: 60%;
+  }
+  .touch .bag .close {
+    order: 1;
+  }
+  .touch .bag .tabs {
+    order: 2;
+  }
+  .touch .arts {
+    right: 10px;
+    bottom: 214px;
+    flex-direction: row-reverse;
+  }
+  .touch .kit {
+    right: 176px;
+    bottom: 10px;
+  }
+  .touch .life {
+    top: 58px;
+  }
+  .touch .dock > .pool {
+    top: 88px;
+  }
+  .touch .dock > .buffs {
+    top: 110px;
+  }
+  .touch .eye {
+    top: 138px;
+  }
+  .touch .aim {
+    right: 10px;
+    bottom: 274px;
+  }
+  .touch .toast {
+    top: 32%;
+    width: 92vw;
+  }
+  .touch .party {
+    top: 100px;
+  }
+  .touch .finds {
+    top: 250px;
+  }
+}

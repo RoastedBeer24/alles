@@ -176,7 +176,7 @@ export class Bag {
         b.disabled = me.potions <= 0 || me.hp >= me.maxHp || me.bonusWait > 0;
         b.dataset.f = "do";
         box.append(b);
-      } else if (id === "flask") box.append(el("small", "", `${key("flask")} 키로 꺼내 들고, ${key("attack")}으로 던진다`));
+      } else if (id === "flask") box.append(el("small", "", `${settings.by("flask")} 꺼내 들고, ${key("attack")}으로 던진다`));
       return box;
     }
     const it = ITEMS[id as ItemId], worn = me.gear![it.slot] === id, can = canUse(me.hero!, id as ItemId);

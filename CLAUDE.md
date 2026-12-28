@@ -67,6 +67,6 @@ src/net/      세션. 지금은 한 브라우저 안의 호스트뿐이고, 나�
 src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리)
-src/ui/       화면 위 UI와 효과음
+src/ui/       화면 위 UI와 효과음 (touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
 tools/        렌더, 스크린샷, 모델 조립 도구
 ```
