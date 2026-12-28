@@ -18,7 +18,7 @@ const TEXT = [
   ["c1", 1, 3.6, "트라이보어 길에서 상단이 사라졌다."],
   ["c2", 5.8, 3.6, "살아남은 사람은 몇 되지 않는다."],
   ["c3", 10.8, 3.6, "사라진 짐을 찾아, 다시 길을 나선다."],
-  ["c4", 22.7, 4.6, "열 종족, 열두 클래스"],
+  ["c4", 22.7, 4.6, "열 종족<br>열두 클래스"],
   ["logo", 57.6, 5.6, null],
 ];
 const clip = Object.fromEntries(CUT.map(([n]) => [n, JSON.parse(readFileSync(`${dir}/${n}.json`, "utf8"))]));
@@ -36,10 +36,10 @@ await page.evaluate(`${synth}; window.Synth = SOUND.Synth;`);
 await page.evaluate(readFileSync(new URL("music.js", import.meta.url), "utf8"));
 const pcm = Buffer.from(await page.evaluate(([t, s, m]) => window.MIX(t, s, m), [TOTAL, sfx, marks]), "base64");
 writeFileSync(`${dir}/mix.pcm`, pcm);
-// 작은 데와 큰 데의 차이는 그대로 두고, 전체의 크기만 -15 LUFS에 맞춘다
+// 작은 데와 큰 데의 차이는 그대로 두고, 전체의 크기만 -13 LUFS에 맞춘다
 const raw = ["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", `${dir}/mix.pcm`];
 const loud = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(spawnSync("ffmpeg", ["-hide_banner", ...raw, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" }).stderr.split("Summary")[1])[1]);
-ff(...raw, "-af", `volume=${(-15 - loud).toFixed(2)}dB,alimiter=limit=0.84:attack=3:release=80:level=false,afade=t=out:st=${TOTAL - 1.6}:d=1.6`, "-ar", "48000", `${dir}/mix.wav`);
+ff(...raw, "-af", `volume=${(-13 - loud).toFixed(2)}dB,alimiter=limit=0.84:attack=3:release=80:level=false,afade=t=out:st=${TOTAL - 1.6}:d=1.6`, "-ar", "48000", `${dir}/mix.wav`);
 if (process.argv.includes("--sound")) { await browser.close(); process.exit(0); }
 
 const font = (n, w) => `data:font/woff2;base64,${readFileSync(`.cache/font/fontsource-nanum-myeongjo-6.0.0/package/files/nanum-myeongjo-${n}-${w}-normal.woff2`).toString("base64")}`;
@@ -48,11 +48,12 @@ for (const [name, , , text] of TEXT) {
   await card.setContent(`<style>@font-face{font-family:M;src:url(${font("korean", 700)});unicode-range:U+20,U+AC00-D7A3}@font-face{font-family:M;src:url(${font("latin", 700)});unicode-range:U+21-7E}
     body{margin:0;height:1080px;position:relative;font-family:M;color:#f3e7cf;text-align:center}
     .line{position:absolute;left:0;right:0;bottom:158px;font-size:50px;letter-spacing:.05em;text-shadow:0 0 6px #000,0 2px 14px #000,0 0 40px #000c}
+    .c4{left:1240px;bottom:210px;font-size:64px;line-height:1.5;text-align:left}
     .logo{position:absolute;left:0;right:0;top:170px}
     h1{margin:0;font:700 210px/1 "Liberation Serif",Georgia,serif;letter-spacing:.03em;color:#f4e6c0;text-shadow:0 7px 0 #6a3a1c,0 0 80px #ffa03c80,0 0 50px #000a}
     p{margin:34px 0 0;font-size:40px;letter-spacing:.14em;color:#e4d3a6;text-shadow:0 0 6px #000,0 2px 14px #000}
-    small{position:absolute;left:0;right:0;top:790px;font-size:30px;letter-spacing:.4em;color:#cbbb95;text-shadow:0 0 6px #000,0 2px 14px #000}</style>
-    ${text ? `<div class="line">${text}</div>` : `<div class="logo"><h1>alles</h1><p>습격당한 상단의 생존자</p><small>제작 중</small></div>`}`);
+    small{position:absolute;left:0;right:0;top:836px;font-size:30px;letter-spacing:.4em;color:#cbbb95;text-shadow:0 0 6px #000,0 2px 14px #000}</style>
+    ${text ? `<div class="line ${name}">${text}</div>` : `<div class="logo"><h1>alles</h1><p>습격당한 상단의 생존자</p><small>제작 중</small></div>`}`);
   await card.evaluate(() => document.fonts.ready);
   await card.screenshot({ path: `${dir}/${name}.png`, omitBackground: true });
 }
@@ -81,5 +82,5 @@ TEXT.forEach(([n, s, d], i) => {
 });
 inputs.push("-i", `${dir}/mix.wav`);
 mkdirSync("records", { recursive: true });
-ff(...inputs, "-filter_complex", graph.join(";"), "-map", `[t${TEXT.length}]`, "-map", `${CUT.length + TEXT.length}:a`, "-t", String(TOTAL), "-c:v", "libx264", "-preset", "medium", "-crf", arg("crf", "19"), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "224k", "-movflags", "+faststart", to);
+ff(...inputs, "-filter_complex", graph.join(";"), "-map", `[t${TEXT.length}]`, "-map", `${CUT.length + TEXT.length}:a`, "-t", String(TOTAL), "-c:v", "libx264", "-preset", "medium", "-crf", arg("crf", "21"), "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "224k", "-movflags", "+faststart", to);
 console.log(to);

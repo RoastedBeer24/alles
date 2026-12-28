@@ -33,7 +33,7 @@
   const still = (t, R) => R.press({});
 
   window.CLIPS = {
-    fire: { dur: 5, ui: "bare", setup: (R) => { away(R); }, warm: 40, play: still, cam: (t, R) => R.glide(cam(16.3, 0.7, 29.6, 6.4, 0.16, 0.5), cam(16.4, 0.9, 29.5, 8.6, 0.26, 0.15), t, 5, (k) => k) },
+    fire: { dur: 5, ui: "bare", setup: (R) => { R.g.world.ents.delete(R.who("vistra").id); R.g.teleport(22, 37); }, warm: 40, play: still, cam: (t, R) => R.glide(cam(16.3, 0.7, 29.6, 6.4, 0.16, 0.5), cam(16.4, 0.9, 29.5, 8.6, 0.26, 0.15), t, 5, (k) => k) },
     wreck: { dur: 5, ui: "bare", setup: (R) => { R.g.world.fight.clearFoes(); R.g.world.ents.delete(R.who("nib").id); away(R); }, warm: 40, play: still, cam: (t, R) => R.glide(cam(24.2, 0.9, 24.4, 8.4, 0.2, -0.4), cam(26.8, 1, 24.3, 6, 0.28, 0.1), t, 5, (k) => k) },
     trail: { dur: 5, ui: "bare", pad: 1.1, wide: 0.1, setup: (R) => { R.g.peace(); R.g.teleport(21.2, 21.9); }, warm: 26, warmup: (R) => R.press({ mx: 0.01, mz: -0.08 }), play: (t, R) => R.press({ mx: 0.1, mz: -0.8 }), cam: (t, R) => R.glide(cam(21.3, 1, 20.4, 7, 0.3, -0.35), cam(22.8, 2.4, 14.4, 20, 0.42, 0.05), t, 5) },
     talk: { dur: 3.75, ui: "play", setup: (R) => { R.g.world.fight.clearFoes(); const v = R.who("vistra"); R.g.teleport(v.x + 1.1, v.z + 0.35); R.g.tick(); R.g.act("interact"); R.g.tick(); }, warm: 45, play: (t, R) => { R.once("a", true, () => (R.g.act({ kind: "say", n: -1 }), R.g.act({ kind: "say", n: -1 }))); R.once("b", t > 2.35, () => R.answer("바쁘셨던")); }, cam: (t, R) => { const v = R.who("vistra"); return R.glide(cam(v.x + 0.5, v.y - 0.25, v.z, 7.4, 0.3, 0.2), cam(v.x + 0.5, v.y - 0.25, v.z, 6.6, 0.27, 0.05), t, 3.75, (k) => k); } },
