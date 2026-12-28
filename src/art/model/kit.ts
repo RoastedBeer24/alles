@@ -157,6 +157,10 @@ export const flex = (bones: BoneDef[]) => (a: AnimDef): AnimDef => {
     set("braidL", wave(L, [6 * go, 0, 0], [5, 0, 3], 0.4, 2));
     set("hairA", wave(L, [-7 * go, 0, 0], [4, 2, 0], 0.15, 2));
     set("hairB", wave(L, [-7 * go, 0, 0], [6, 0, 2], 0.4, 2));
+    set("locksA", wave(L, [-7 * go, 0, 0], [4, 2, 0], 0.15, 2));
+    set("locksB", wave(L, [-7 * go, 0, 0], [6, 0, 2], 0.4, 2));
+    set("mantleA", wave(L, [-11 * go, 0, 0], [4, 1.5, 0], 0.1, 2));
+    set("mantleB", wave(L, [-10 * go, 0, 0], [7, 0, 0], 0.35, 2));
     set("tail1", wave(L, [-5, 0, 0], [0, 9, 0], 0.1));
     set("tail2", wave(L, [-6, 0, 0], [0, 13, 0], 0.25));
     set("tail3", wave(L, [-6, 0, 0], [0, 17, 0], 0.4));
@@ -171,6 +175,12 @@ export const flex = (bones: BoneDef[]) => (a: AnimDef): AnimDef => {
     set("braidL", wave(L, [0, 0, 0], [1.5 * w, 0, 1.5 * w], 0.3));
     set("hairA", wave(L, [0, 0, 0], [1.2 * w, 0, 0], 0.1));
     set("hairB", wave(L, [-2, 0, 0], [2.4 * w, 0, 1.2 * w], 0.3));
+    set("locksA", wave(L, [0, 0, 0], [1 * w, 0, 0], 0.1));
+    set("locksB", wave(L, [-1, 0, 0], [2 * w, 0, 1 * w], 0.3));
+    set("mantleA", wave(L, [-2, 0, 0], [1.5 * w, 0, 0]));
+    set("mantleB", wave(L, [-2, 0, 0], [2.5 * w, 0, 0], 0.2));
+    // 활을 당길 때: 활을 든 팔은 곧게 펴고, 시위를 당기는 팔은 접었다 놓는다
+    if (a.name === "attack4") set("foreL", held(L, [4, 0, 0])), set("foreR", [[0, 16, 0, 0], [L * 0.2, 50, 0, 0], [L * 0.45, 96, 0, 0], [L * 0.6, 70, 0, 0], [L, 16, 0, 0]]);
     set("tail1", wave(L, [0, 0, 0], [0, 7 * w, 0]));
     set("tail2", wave(L, [0, 0, 0], [0, 11 * w, 0], 0.18));
     set("tail3", wave(L, [0, 0, 0], [3 * w, 15 * w, 0], 0.36));

@@ -92,7 +92,7 @@ function faceSize(b: BoxDef, f: Face, density: number): [number, number] {
 function pack(def: ModelDef): { size: number; rects: Map<string, Rect> } {
   const items = def.boxes.flatMap((b) => FACES.map((f) => ({ key: `${b.name}/${f}`, w: faceSize(b, f, b.density ?? def.density ?? 1)[0], h: faceSize(b, f, b.density ?? def.density ?? 1)[1] })));
   items.sort((a, b) => b.h - a.h || b.w - a.w);
-  for (let size = 32; size <= 1024; size *= 2) {
+  for (let size = 32; size <= 2048; size *= 2) {
     const rects = new Map<string, Rect>();
     let x = 0, y = 0, shelf = 0, ok = true;
     for (const it of items) {
@@ -237,8 +237,10 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
     await snap(`${def.name}-${tag}.png`);
   }
   await page.screenshot({ path: join(shotDir, `${def.name}-blockbench.png`) });
-  if (def.anims.length) await page.evaluate(() => (window as any).Modes.options.animate.select());
-  for (const a of def.anims) {
+  // MODEL_QUICK=1이면 동작은 찍지 않는다. 생김새만 자꾸 고칠 때 빠르다
+  const shown = process.env.MODEL_QUICK ? [] : def.anims;
+  if (shown.length) await page.evaluate(() => (window as any).Modes.options.animate.select());
+  for (const a of shown) {
     for (const k of [0.25, 0.75]) {
       await page.evaluate(
         ([name, time]: [string, number]) => {
@@ -253,15 +255,17 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
       await snap(`${def.name}-anim-${a.name}-${k * 100}.png`);
     }
   }
-  if (def.anims.length) await page.evaluate(() => (window as any).Modes.options.edit.select());
+  if (shown.length) await page.evaluate(() => (window as any).Modes.options.edit.select());
   // 4) 내보낸다
   const out = await page.evaluate(async (scale: number) => {
     const w = window as any;
     return { gltf: await w.Codecs.gltf.compile({ encoding: "ascii", scale, embed_textures: true, armature: false, animations: true }), bb: w.Codecs.project.compile() };
   }, EXPORT_SCALE);
-  writeFileSync(join(outDir, `${def.name}.gltf`), out.gltf);
+  // 줄바꿈과 들여쓰기를 뺀다. 블록이 많으면 그것만으로 수백 KB다
+  const gltf = JSON.stringify(JSON.parse(out.gltf));
+  writeFileSync(join(outDir, `${def.name}.gltf`), gltf);
   writeFileSync(join(outDir, `${def.name}.bbmodel`), out.bb);
-  console.log(`${def.name}: 블록 ${def.boxes.length}개, 텍스처 ${size}x${size}, gltf ${(out.gltf.length / 1024).toFixed(0)} KB`);
+  console.log(`${def.name}: 블록 ${def.boxes.length}개, 텍스처 ${size}x${size}, gltf ${(gltf.length / 1024).toFixed(0)} KB`);
 }
 
 const only = process.argv[2];

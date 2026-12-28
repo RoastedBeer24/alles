@@ -2,10 +2,10 @@
 
 import * as THREE from "three";
 import type { EntityState } from "../sim/types";
-import { ActorModel } from "./hero-model";
+import { ActorModel, PERSONAL } from "./hero-model";
 import { lookKey } from "./looks";
 
-const SIZE = 72;
+const SIZE = 144;
 
 export class Portraits {
   private scene = new THREE.Scene();
@@ -20,12 +20,13 @@ export class Portraits {
     this.scene.add(new THREE.HemisphereLight("#a8b0e8", "#4a3a48", 2.6), sun);
   }
 
-  /** e의 얼굴. 모델을 아직 읽는 중이면 null. */
-  get(e: EntityState): HTMLCanvasElement | null {
-    const key = `${e.kind}${e.kind === "player" ? lookKey(e.hero, e.gear) : ""}`, old = this.made.get(key);
+  /** e의 얼굴. mood는 표정. 모델을 아직 읽는 중이면 null. */
+  get(e: EntityState, mood = "calm"): HTMLCanvasElement | null {
+    const key = `${mood}/${e.who}/${e.kind}${e.kind === "player" ? lookKey(e.hero, e.gear) : ""}`, old = this.made.get(key);
     if (old) return old;
     let m = this.waiting.get(key);
-    if (!m) this.waiting.set(key, (m = new ActorModel(e.kind, new THREE.Color(), new THREE.Color())));
+    if (!m) this.waiting.set(key, (m = new ActorModel(e.kind, new THREE.Color(), new THREE.Color(), (e.who && PERSONAL[e.who]) ?? null)));
+    m.mood = mood;
     if (!m.ready) return null;
     const pose: EntityState = { ...e, x: 0, y: 0, z: 0, yaw: Math.PI + 0.42, hp: 1, act: "none", mode: "adventure", hold: null, sneak: false, speed: 0, front: 0, stunned: false, still: false, surge: 0 };
     for (let i = 0; i < 8; i++) m.update(0.1, 0, 0, 0, pose, null, false);
@@ -38,8 +39,9 @@ export class Portraits {
     m.mesh.traverse((o) => void (!head && /^head(_\d+)?$/.test(o.name) && (head = o)));
     const bone = head as THREE.Object3D | null;
     bone ? bone.getWorldPosition(at) : at.set(0, 0.7, 0);
-    let half = 0.34;
-    at.y += 0.17;
+    // 뿔과 큰 귀, 모자까지 들어오게 넉넉히 잡는다
+    let half = 0.41 * m.mesh.children[0].scale.x;
+    at.y += 0.24 * m.mesh.children[0].scale.x;
     // 사람이 아니면 머리의 크기와 자리가 제각각이라, 머리를 이루는 블록의 한가운데를 본다
     if (bone && e.kind !== "player") {
       const box = new THREE.Box3(), size = new THREE.Vector3();

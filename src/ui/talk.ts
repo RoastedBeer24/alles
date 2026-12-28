@@ -2,6 +2,7 @@
 
 import { paintFace } from "../render/portrait";
 import { PEOPLE } from "../story/cast";
+import type { Mood } from "../story/types";
 import { TALK } from "../sim/rules";
 import { type Action, DT, type EntityState, type TalkState } from "../sim/types";
 import { btn, el, signed } from "./dom";
@@ -21,13 +22,14 @@ export class TalkBox {
   private stage = el("div", "check");
   private key = "";
   private faceKey = "";
+  private mood: Mood = "calm";
   private full = "";
   private shown = 0;
   private state: TalkState | null = null;
   /** 구르고 있는 판정: 굴린 틱과 흐른 시간. */
   private roll = { since: -1, t: 0, done: false };
 
-  constructor(private act: (a: Action) => void, private portrait: (e: EntityState) => HTMLCanvasElement | null) {
+  constructor(private act: (a: Action) => void, private portrait: (e: EntityState, mood?: Mood) => HTMLCanvasElement | null) {
     const box = el("div", "panel box"), side = el("div", "side"), main = el("div", "main");
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-label", "대화");
@@ -64,8 +66,8 @@ export class TalkBox {
     }
     if (!t) return;
     // 얼굴: 말하는 사람. 지문에서는 상대의 얼굴을 흐리게 남긴다
-    const by = t.line?.by === "n" ? t.who : t.line?.by, who = by ? all.find((e) => e.who === by) : me, faceKey = `${by}${t.line?.by === "n"}`;
-    if (faceKey !== this.faceKey && who && paintFace(this.face, this.portrait(who))) this.faceKey = faceKey;
+    const by = t.line?.by === "n" ? t.who : t.line?.by, who = by ? all.find((e) => e.who === by) : me, mood = t.line && t.line.by !== "n" ? (this.mood = t.line.mood) : by && this.faceKey.startsWith(`${by}/`) ? this.mood : "calm", faceKey = `${by}/${mood}/${t.line?.by === "n"}`;
+    if (faceKey !== this.faceKey && who && paintFace(this.face, this.portrait(who, mood))) this.faceKey = faceKey;
     this.root.classList.toggle("telling", t.line?.by === "n" && !!t.who);
     const key = `${t.beat}|${t.line?.text}|${t.opts.map((o) => o.text).join()}|${t.roll?.since}`;
     if (key !== this.key) {

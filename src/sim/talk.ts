@@ -227,7 +227,7 @@ export class Talks {
     const last = t.at >= t.lines.length - 1, r = t.roll;
     return {
       who: t.scene === "wake" ? null : t.scene, to: t.to, beat: t.beat, last,
-      line: t.lines[t.at] ? { by: t.lines[t.at].by, name: t.lines[t.at].by === "n" ? "" : PEOPLE[t.lines[t.at].by as Npc].name, text: t.lines[t.at].text } : null,
+      line: t.lines[t.at] ? { by: t.lines[t.at].by, name: t.lines[t.at].by === "n" ? "" : PEOPLE[t.lines[t.at].by as Npc].name, text: t.lines[t.at].text, mood: t.lines[t.at].mood ?? "calm" } : null,
       opts: last && !r ? t.opts.map(([, o]) => ({ text: o.text, tag: o.tag ?? "", skill: o.check?.skill ?? null, dc: o.check?.dc ?? 0, bonus: o.check ? skillBonus(p.hero!, o.check.skill) : 0, adv: !!o.check?.adv && this.meets(p, o.check.adv) })) : [],
       roll: r && { skill: r.skill, dice: r.dice, die: r.die, bonus: r.bonus, dc: r.dc, ok: r.ok, since: r.tick, luck: this.lucky(p) },
     };

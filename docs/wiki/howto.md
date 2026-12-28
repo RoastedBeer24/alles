@@ -56,7 +56,15 @@ wait
 - 기술은 `src/sim/classes.ts`의 `SKILLS`에 한 줄로 적는다. 꼴(`form`)이 이미 있는 것이면 다른 코드는 고치지 않아도 된다. 새 꼴은 `src/sim/cast.ts`의 `effect`에 넣는다.
 - 기술의 그림(`glyph`)은 `src/art/icons.ts`의 `GLYPHS`, 소리는 `src/ui/sound.ts`의 `VOICE`, 이펙트는 `src/render/game-view.ts`의 `spell`에서 고른다.
 - 장비를 새로 넣으면 `ITEMS`와 아이콘, 손에 쥐는 모양(`weapon.model`)을 함께 넣는다.
-- 색이 바뀔 자리는 `hero.ts` 팔레트의 투명도 251~254로 표시한다 (살, 머리, 윗옷, 목도리).
+- 색이 바뀔 자리는 `src/art/model/dyes.ts`의 `DYED` 색띠로 칠한다. 투명도 240부터가 물감 자리의 표시다 (살, 머리, 머리끝, 옷, 장식, 비늘, 뿔).
+
+## 외형
+
+- 고를 수 있는 것은 `src/sim/appearance.ts`의 목록에 한 줄로 적는다. 목록의 이름이 모델 부품 이름의 뒤쪽이다 (`HAIRS`의 `bob` → `hair_bob`). 부품은 `hero.ts`에 블록으로 그리고 `WORN`에서 관절에 단다. `tests/looks.test.ts`가 빠진 부품을 잡는다.
+- 무엇을 입을지는 `src/render/looks.ts`의 `lookOf`가 정하고, 관절마다 한 덩어리로 굽는 일은 `src/render/wardrobe.ts`가 한다.
+- 종족의 몸은 `looks.ts`의 `FRAMES` 한 줄이다. 길이(leg, torso, arm)와 굵기를 따로 적는다.
+- 대사의 표정은 `s("말", "smile")`처럼 말 뒤에 적는다 (`src/story/ambush.ts`).
+- 생김새만 고칠 때는 `MODEL_QUICK=1 npm run model -- hero`가 빠르다 (동작을 찍지 않아 10초쯤).
 
 ## 시험 도구
 

@@ -1,15 +1,29 @@
 // 메인 화면과 캐릭터 만들기. 뒤에는 야영지의 장면이 그대로 흐르고, 만드는 캐릭터가 그 안에 서 있다.
 
 import { glyph } from "../art/icons";
+import { BANGS, BEARDS, BROWS, BUILDS, CHARMS, DYES, EYE_COLORS, EYES, firstLooks, HAIR_COLORS, HAIRS, HEIGHTS, HORN_COLORS, HORNS, type Looks, MARKS, SCALE_COLORS } from "../sim/appearance";
 import { type ClassId, CLASSES, SKILLS, type SkillId } from "../sim/classes";
-import { type Abil, ABIL_NAME, ABIL_NOTE, ABILS, type Abils, type BackId, BACKS, BUDGET, DEFAULT_HERO, HAIR_COLORS, HAIRS, type Hero, MAX_SCORE, MIN_SCORE, modOf, type RaceId, RACES, type RoleId, ROLES, rollScores, spent } from "../sim/hero";
+import { type Abil, ABIL_NAME, ABIL_NOTE, ABILS, type Abils, type BackId, BACKS, BUDGET, DEFAULT_HERO, type Hero, MAX_SCORE, MIN_SCORE, modOf, type RaceId, RACES, type RoleId, ROLES, rollScores, spent } from "../sim/hero";
 import { gearFor, ITEMS, maxHpOf, sheetOf } from "../sim/items";
 import { Dice } from "../sim/rng";
+import type { Mood } from "../story/types";
 import { btn, el, signed } from "./dom";
 import { MOST, Roster } from "./roster";
 
 const STEPS = ["종족", "클래스", "배경", "능력치", "외형"] as const;
 type Step = (typeof STEPS)[number];
+/** 외형 칸의 갈래. 뿔과 비늘은 그런 종족에게만 있다. */
+const PARTS = ["얼굴", "머리", "뿔과 비늘", "몸", "옷"] as const;
+type Part = (typeof PARTS)[number];
+const FACES: [Mood, string][] = [["calm", "평온"], ["smile", "미소"], ["laugh", "웃음"], ["wink", "윙크"], ["shy", "수줍음"], ["surprise", "놀람"], ["sad", "슬픔"], ["fight", "결의"], ["shout", "외침"], ["hurt", "아픔"]];
+export interface Stand {
+  /** 만들기 화면이다. */
+  making: boolean;
+  armed: boolean;
+  /** 얼굴을 가까이 본다. */
+  near: boolean;
+  mood: Mood | null;
+}
 const NAMES: Partial<Record<RaceId, string[]>> & { any: string[] } = {
   any: ["아렌", "미라", "토빈", "세라", "다린", "엘로웬", "카엘", "리아", "로완나", "베릭"],
   dwarf: ["브루노르", "헬가", "토르딘", "디사"], halfling: ["메리", "코라", "핀", "로지"], gnome: ["님블", "틸리", "보딘", "엘라"],
@@ -44,11 +58,17 @@ export class Title {
   /** 능력치를 손댔으면 클래스를 바꿔도 그대로 둔다. */
   private touched = false;
   private armed = false;
+  private part: Part = "얼굴";
+  private mood = 0;
+  /** 외형을 손댔으면 종족이나 성별을 바꿔도 그대로 둔다. */
+  private dressed = false;
+  /** 이미 만든 캐릭터의 외형만 고치는 중이면 그 캐릭터. */
+  private editing: Hero | null = null;
   private swap: Abil | null = null;
   private asked: Hero | null = null;
   onStart: (h: Hero) => void = () => {};
   /** 보여 줄 캐릭터가 바뀌었다. */
-  onShow: (h: Hero, making: boolean, armed: boolean) => void = () => {};
+  onShow: (h: Hero, how: Stand) => void = () => {};
   onTurn: (by: number) => void = () => {};
   onOptions: () => void = () => {};
 
@@ -91,7 +111,12 @@ export class Title {
     this.draw();
   }
   private tell(): void {
-    this.onShow(this.page === "make" ? finish(this.draft) : (this.roster.list[0] ?? DEFAULT_HERO), this.page === "make", this.armed);
+    const making = this.page === "make", dressing = making && this.step === "외형";
+    this.onShow(making ? this.made() : (this.roster.list[0] ?? DEFAULT_HERO), { making, armed: this.armed, near: dressing && (this.part === "얼굴" || this.part === "머리" || this.part === "뿔과 비늘"), mood: dressing ? FACES[this.mood][0] : null });
+  }
+  /** 지금까지 고른 캐릭터. 고치는 중이면 이름과 외형만 바뀐다. */
+  private made(): Hero {
+    return this.editing ? { ...this.editing, name: this.draft.name.trim() || this.editing.name, looks: this.draft.looks } : finish(this.draft);
   }
 
   private start(h: Hero): void {
@@ -100,10 +125,22 @@ export class Title {
   }
 
   private make(): void {
-    this.draft = draftFor({ ...DEFAULT_HERO, name: "", sex: pickOf(["f", "m"] as const) });
-    this.draft.hair = this.draft.sex === "f" ? "long" : "short";
-    this.touched = this.armed = false;
+    this.draft = draftFor({ ...DEFAULT_HERO, name: "", race: "human", sex: pickOf(["f", "m"] as const) });
+    this.draft.looks = firstLooks(this.draft.race, this.draft.sex);
+    this.touched = this.armed = this.dressed = false;
+    this.editing = null;
+    this.mood = 0;
     this.step = "종족";
+    this.go("make");
+  }
+
+  private edit(h: Hero): void {
+    this.draft = { ...draftFor(h), looks: { ...h.looks } };
+    this.editing = h;
+    this.dressed = true;
+    this.armed = false;
+    this.mood = 0;
+    this.step = "외형";
     this.go("make");
   }
 
@@ -143,7 +180,7 @@ export class Title {
       for (const h of list) {
         const r = el("div", "saved"), go = btn("", "", () => this.start(h)), sure = this.asked === h;
         go.append(el("b", "", h.name), el("small", "", this.who(h)));
-        r.append(go, btn(`drop${sure ? " sure" : ""}`, sure ? "정말 지운다" : "지우기", () => {
+        r.append(go, btn("drop", "외형", () => this.edit(h)), btn(`drop${sure ? " sure" : ""}`, sure ? "정말 지운다" : "지우기", () => {
           if (sure) this.roster.drop(h), this.roster.list.length ? this.go("pick") : this.go("menu");
           else (this.asked = h), this.draw();
         }));
@@ -176,23 +213,23 @@ export class Title {
   }
 
   private maker(): HTMLElement[] {
-    const d = this.draft, left = el("section", "card-panel left"), tabs = el("div", "steps"), body = el("div", "scroll"), i = STEPS.indexOf(this.step);
+    const d = this.draft, old = this.editing, left = el("section", "card-panel left"), tabs = el("div", "steps"), body = el("div", "scroll"), i = STEPS.indexOf(this.step), to = (n: number) => ((this.step = STEPS[n]), this.tell(), this.draw());
     STEPS.forEach((s, n) => {
-      const b = btn(s === this.step ? "on" : "", s, () => ((this.step = s), this.draw()));
+      const b = btn(s === this.step ? "on" : "", s, () => to(n));
       b.dataset.f = `step-${n}`;
       tabs.append(b);
     });
     ({ 종족: () => this.races(body), 클래스: () => this.classes(body), 배경: () => this.pasts(body), 능력치: () => this.scores(body), 외형: () => this.looks(body) })[this.step]();
-    const over = spent(d.raw) > BUDGET && !d.rolled, foot = el("div", "foot"), to = (n: number) => ((this.step = STEPS[n]), this.draw());
-    foot.append(btn("", i ? "이전" : "그만두기", () => (i ? to(i - 1) : this.go("menu"))));
+    const over = spent(d.raw) > BUDGET && !d.rolled, foot = el("div", "foot");
+    foot.append(btn("", i && !old ? "이전" : "그만두기", () => (old ? this.go("pick") : i ? to(i - 1) : this.go("menu"))));
     if (i < STEPS.length - 1) {
       const b = btn("next", "다음", () => to(i + 1));
       b.dataset.f = "next";
       foot.append(b);
     }
-    left.append(tabs, body, foot);
+    left.append(...(old ? [el("h4", "", `${old.name}의 외형`)] : [tabs]), body, foot);
 
-    const right = el("section", "card-panel right"), h = finish(d), c = CLASSES[d.cls], gear = gearFor(h), s = sheetOf("player", 1, gear, h);
+    const right = el("section", "card-panel right"), h = this.made(), c = CLASSES[d.cls], gear = gearFor(h), s = sheetOf("player", 1, gear, h);
     const name = el("input", "name");
     Object.assign(name, { value: d.name, maxLength: 12, placeholder: "이름을 적는다", type: "text" });
     name.dataset.f = "name";
@@ -210,13 +247,15 @@ export class Title {
     const arts = el("div", "arts");
     for (const id of [...s.skills, s.bonus!] as SkillId[]) arts.append(this.skill(id, id === s.bonus));
     right.append(arts);
-    const go = btn("main", "이 캐릭터로 떠난다", () => !over && this.start(finish(this.draft)));
-    go.disabled = over;
+    const go = btn("main", old ? "이 모습으로 바꾼다" : "이 캐릭터로 떠난다", () => (old ? (this.roster.change(old, this.made()), this.go("pick")) : !over && this.start(this.made())));
+    go.disabled = over && !old;
     right.append(go);
 
     const tools = el("div", "tools"), arm = btn(this.armed ? "on" : "", "무기 들기", () => ((this.armed = !this.armed), this.tell(), this.draw()));
     arm.setAttribute("aria-pressed", String(this.armed));
-    tools.append(btn("", "◀ 돌리기", () => this.onTurn(-0.6)), arm, btn("", "돌리기 ▶", () => this.onTurn(0.6)), btn("", "아무렇게나", () => this.shuffle()));
+    tools.append(btn("", "◀ 돌리기", () => this.onTurn(-0.6)), arm, btn("", "돌리기 ▶", () => this.onTurn(0.6)));
+    if (this.step === "외형") tools.append(btn("", `표정: ${FACES[this.mood][1]}`, () => ((this.mood = (this.mood + 1) % FACES.length), this.tell(), this.draw())), btn("", "외형만 아무렇게나", () => ((this.dressed = true), this.set({ looks: this.anyLooks(d.race, d.sex) }))));
+    if (!old) tools.append(btn("", "아무렇게나", () => this.shuffle()));
     return [left, tools, right];
   }
 
@@ -230,15 +269,32 @@ export class Title {
   private shuffle(): void {
     const race = pickOf(Object.keys(RACES) as RaceId[]), cls = pickOf(Object.keys(CLASSES) as ClassId[]), sex = pickOf(["f", "m"] as const);
     this.touched = false;
-    const d = draftFor({ ...DEFAULT_HERO, race, cls, sex, name: pickOf(NAMES[race] ?? NAMES.any), back: pickOf(Object.keys(BACKS) as BackId[]), role: pickOf(Object.keys(ROLES) as RoleId[]), skin: Math.floor(Math.random() * 6), hair: pickOf(HAIRS)[0], hairColor: Math.floor(Math.random() * HAIR_COLORS.length) });
+    const d = draftFor({ ...DEFAULT_HERO, race, cls, sex, name: pickOf(NAMES[race] ?? NAMES.any), back: pickOf(Object.keys(BACKS) as BackId[]), role: pickOf(Object.keys(ROLES) as RoleId[]), looks: this.anyLooks(race, sex) });
+    this.dressed = true;
     this.set(d);
+  }
+
+  private anyLooks(race: RaceId, sex: Hero["sex"]): Looks {
+    const at = (list: readonly unknown[]) => Math.floor(Math.random() * list.length), some = (p: number) => Math.random() < p;
+    return {
+      skin: at(RACES[race].skins), hair: pickOf(some(0.92) ? HAIRS.slice(0, 8) : HAIRS)[0], bangs: pickOf(BANGS)[0], hairColor: at(HAIR_COLORS), tips: some(0.2) ? at(HAIR_COLORS) : -1,
+      eyes: pickOf(EYES)[0], eyeColor: at(EYE_COLORS), eyeOther: some(0.08) ? at(EYE_COLORS) : -1, brow: pickOf(BROWS)[0], mark: some(0.35) ? pickOf(MARKS)[0] : "none",
+      beard: sex === "m" && some(race === "dwarf" ? 0.8 : 0.3) ? pickOf(BEARDS)[0] : "none", charm: some(0.35) ? pickOf(CHARMS)[0] : "none", horn: pickOf(HORNS)[0], hornColor: at(HORN_COLORS), scale: at(SCALE_COLORS),
+      height: at(HEIGHTS), build: pickOf(BUILDS)[0], main: some(0.4) ? at(DYES) : -1, accent: some(0.4) ? at(DYES) : -1,
+    };
+  }
+
+  /** 종족이나 성별을 바꾼다. 외형을 손댄 적이 없으면 그 종족의 첫 모습으로 바뀐다. */
+  private born(p: { race?: RaceId; sex?: Hero["sex"] }): void {
+    const race = p.race ?? this.draft.race, sex = p.sex ?? this.draft.sex;
+    this.set({ race, sex, ...(this.dressed ? {} : { looks: firstLooks(race, sex) }) });
   }
 
   private races(box: HTMLElement): void {
     const d = this.draft, r = RACES[d.race], g = el("div", "choices");
-    for (const id of Object.keys(RACES) as RaceId[]) g.append(this.option(`race-${id}`, id === d.race, RACES[id].name, RACES[id].trait, () => this.set({ race: id })));
+    for (const id of Object.keys(RACES) as RaceId[]) g.append(this.option(`race-${id}`, id === d.race, RACES[id].name, RACES[id].trait, () => this.born({ race: id })));
     const sex = el("div", "pair");
-    sex.append(this.option("sex-f", d.sex === "f", "여성", "", () => this.set({ sex: "f" })), this.option("sex-m", d.sex === "m", "남성", "", () => this.set({ sex: "m" })));
+    sex.append(this.option("sex-f", d.sex === "f", "여성", "", () => this.born({ sex: "f" })), this.option("sex-m", d.sex === "m", "남성", "", () => this.born({ sex: "m" })));
     const about = el("div", "about");
     about.append(el("b", "", r.name), el("p", "", r.note), el("p", "gold", `${r.trait}: ${r.traitNote}`));
     box.append(g, about, el("h4", "", "성별"), sex);
@@ -338,24 +394,63 @@ export class Title {
   }
 
   private looks(box: HTMLElement): void {
-    const d = this.draft, r = RACES[d.race];
-    const chips = (name: string, list: string[], now: number, set: (i: number) => void) => {
-      const g = el("div", "chips");
-      list.forEach((c, i) => {
-        const b = btn(i === now ? "on" : "", "", () => set(i));
-        b.style.background = c;
+    const d = this.draft, l = d.looks, r = RACES[d.race], horned = d.race === "dragonborn" || d.race === "tiefling", parts = PARTS.filter((p) => horned || p !== "뿔과 비늘");
+    if (!parts.includes(this.part)) this.part = "얼굴";
+    const put = (p: Partial<Looks>) => ((this.dressed = true), this.set({ looks: { ...l, ...p } }));
+    const tabs = el("div", "parts");
+    for (const p of parts) {
+      const b = btn(p === this.part ? "on" : "", p, () => ((this.part = p), this.tell(), this.draw(), (this.root.querySelector(".scroll")!.scrollTop = 0)));
+      b.dataset.f = `part-${p}`;
+      b.setAttribute("aria-pressed", String(p === this.part));
+      tabs.append(b);
+    }
+    box.append(tabs);
+    /** 색 고르기. plain을 주면 맨 앞에 색을 따로 고르지 않는 칸을 둔다 (값은 -1). */
+    const chips = (name: string, list: readonly string[], now: number, set: (i: number) => void, plain = "") => {
+      const g = el("div", "chips"), one = (i: number, label: string) => {
+        const b = btn(i === now ? "on" : "", i < 0 ? plain : "", () => set(i));
+        if (i < 0) b.classList.add("plain");
+        else b.style.background = list[i];
         b.dataset.f = `${name}-${i}`;
-        b.setAttribute("aria-label", `${name} ${i + 1}`);
+        b.setAttribute("aria-label", label);
         b.setAttribute("aria-pressed", String(i === now));
         g.append(b);
-      });
-      return g;
+      };
+      if (plain) one(-1, `${name}: ${plain}`);
+      list.forEach((_, i) => one(i, `${name} ${i + 1}`));
+      box.append(el("h4", "", name), g);
     };
-    box.append(el("h4", "", d.race === "dragonborn" ? "비늘 색" : "피부색"), chips("피부색", r.skins, Math.min(d.skin, r.skins.length - 1), (skin) => this.set({ skin })));
-    if (d.race === "dragonborn") return void box.append(el("p", "dim", "드래곤본은 머리카락이 없다. 대신 볏과 뿔이 있다."));
-    const g = el("div", "choices");
-    for (const [id, name] of HAIRS) g.append(this.option(`hair-${id}`, id === d.hair, name, "", () => this.set({ hair: id })));
-    box.append(el("h4", "", "머리 모양"), g);
-    if (d.hair !== "bald" || (d.race === "dwarf" && d.sex === "m")) box.append(el("h4", "", "머리색"), chips("머리색", HAIR_COLORS, d.hairColor, (hairColor) => this.set({ hairColor })));
+    const kinds = <T extends string>(name: string, list: readonly (readonly [T, string])[], now: T, set: (id: T) => void) => {
+      const g = el("div", "choices");
+      for (const [id, label] of list) g.append(this.option(`${name}-${id}`, id === now, label, "", () => set(id)));
+      box.append(el("h4", "", name), g);
+    };
+    if (this.part === "얼굴") {
+      chips("피부색", r.skins, l.skin, (skin) => put({ skin }));
+      kinds("눈매", EYES, l.eyes, (eyes) => put({ eyes }));
+      chips("눈 색", EYE_COLORS, l.eyeColor, (eyeColor) => put({ eyeColor }));
+      chips("왼쪽 눈 색", EYE_COLORS, l.eyeOther, (eyeOther) => put({ eyeOther }), "똑같이");
+      kinds("눈썹", BROWS, l.brow, (brow) => put({ brow }));
+      kinds("얼굴의 흔적", MARKS, l.mark, (mark) => put({ mark }));
+      kinds("수염", BEARDS, l.beard, (beard) => put({ beard }));
+      kinds("장신구", CHARMS, l.charm, (charm) => put({ charm }));
+    } else if (this.part === "머리") {
+      kinds("머리 모양", HAIRS, l.hair, (hair) => put({ hair }));
+      if (l.hair !== "bald" && l.hair !== "crop") kinds("앞머리", BANGS, l.bangs, (bangs) => put({ bangs }));
+      chips("머리색", HAIR_COLORS, l.hairColor, (hairColor) => put({ hairColor }));
+      if (l.hair !== "bald" && l.hair !== "crop") chips("머리끝 색", HAIR_COLORS, l.tips, (tips) => put({ tips }), "똑같이");
+    } else if (this.part === "뿔과 비늘") {
+      kinds("뿔 모양", HORNS, l.horn, (horn) => put({ horn }));
+      chips("뿔 색", HORN_COLORS, l.hornColor, (hornColor) => put({ hornColor }));
+      if (d.race === "dragonborn") chips("비늘 색", SCALE_COLORS, l.scale, (scale) => put({ scale }));
+    } else if (this.part === "몸") {
+      kinds("키", HEIGHTS.map((name, i) => [String(i), name] as const), String(l.height), (i) => put({ height: Number(i) }));
+      box.append(el("p", "dim", `${r.name}의 키에서 얼마나 크거나 작은지다. 힘이나 빠르기는 달라지지 않는다.`));
+      kinds("체형", BUILDS, l.build, (build) => put({ build }));
+    } else {
+      chips("옷 색", DYES, l.main, (main) => put({ main }), CLASSES[d.cls].name);
+      chips("장식 색", DYES, l.accent, (accent) => put({ accent }), CLASSES[d.cls].name);
+      box.append(el("p", "dim", "갑옷을 바꿔 입어도 고른 색은 따라간다. 옷의 모양은 클래스와 입은 갑옷이 정한다."));
+    }
   }
 }

@@ -2,7 +2,7 @@
 // 블록은 각진 채로 두고 비율과 색으로 예쁘게 만든다: 크고 맑은 눈, 갸름한 턱, 결이 흐르는 긴 머리, 잘록한 허리와 퍼지는 치마.
 // 1단위에 3픽셀을 쓰고, 얼굴만 4픽셀이다.
 
-import { hero } from "./hero";
+import { heroAnims } from "./strides";
 import { flex, hex, leather, mat, on, type Paint, pick, R, ramp, scaly, sculpt, silk as cloth, strands } from "./kit";
 import { placeFaces } from "./faces";
 import type { BoneDef, ModelDef, RGBA, V3 } from "./types";
@@ -214,4 +214,4 @@ const bones: BoneDef[] = [
   { name: "shinL", parent: "legL", pivot: [-1.9, HIP - 5.3, 0] },
 ];
 
-export const vistra: ModelDef = { name: "vistra", bones, boxes, anims: hero.anims.map(flex(bones)), density: 3 };
+export const vistra: ModelDef = { name: "vistra", bones, boxes, anims: heroAnims.map(flex(bones)), density: 3 };

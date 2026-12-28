@@ -1,6 +1,7 @@
 // 주인공을 만드는 규칙: 종족, 배경, 상단에서의 역할, 능력치, 외형 (docs/design.md 5장).
 // 클래스는 classes.ts에 있다. 화면과 무관한 숫자와 글만 둔다.
 
+import { firstLooks, type Looks } from "./appearance";
 import type { ClassId } from "./classes";
 import type { Dice } from "./rng";
 
@@ -32,18 +33,18 @@ export interface Race {
   /** 고를 수 있는 피부색 (외형 목록의 색 번호가 아니라 색 그대로). */
   skins: string[];
 }
-const FLESH = ["#f2c9a4", "#e3b088", "#c98e62", "#9c6640", "#6e4429", "#f6dcc4"];
+const FLESH = ["#fbdccb", "#fdeae0", "#f6cba8", "#e8b088", "#cf8f64", "#a96c48", "#7e4c34", "#5a3628"];
 export const RACES: Record<RaceId, Race> = {
   human: { name: "인간", note: "소드 코스트 어디에나 있다. 짧은 삶만큼 서두르고, 무엇이든 해낸다.", trait: "끈기", traitNote: "짧은 휴식을 한 번 더 할 수 있다", size: 1, skins: FLESH },
-  elf: { name: "엘프", note: "숲과 별빛 아래에서 수백 년을 산다. 눈과 귀가 밝다.", trait: "예민한 감각", traitNote: "숨은 적을 찾는 판정에 +2", size: 1, skins: ["#f6dcc4", "#ecd0b0", "#d8b48c", "#c09468", "#a8b890", "#8c6a50"] },
-  drow: { name: "드로우", note: "지하 세계 언더다크에서 올라온 엘프. 어둠이 편하고 햇빛 아래의 눈초리는 불편하다.", trait: "어둠의 핏줄", traitNote: "은신 판정에 +2", size: 1, skins: ["#6c6a86", "#565470", "#82809c", "#474258", "#75708c", "#5c6478"] },
+  elf: { name: "엘프", note: "숲과 별빛 아래에서 수백 년을 산다. 눈과 귀가 밝다.", trait: "예민한 감각", traitNote: "숨은 적을 찾는 판정에 +2", size: 1.05, skins: ["#fbe2d2", "#fdf0e8", "#f0cba6", "#d8a478", "#b8805a", "#8a5c44", "#d2dcb8", "#c4d0e4"] },
+  drow: { name: "드로우", note: "지하 세계 언더다크에서 올라온 엘프. 어둠이 편하고 햇빛 아래의 눈초리는 불편하다.", trait: "어둠의 핏줄", traitNote: "은신 판정에 +2", size: 1, skins: ["#8c86b0", "#a49ec4", "#6e6a94", "#54507a", "#7a7890", "#5e6c8c", "#9a7ca4", "#c0bcd8"] },
   halfelf: { name: "하프엘프", note: "두 세계에 걸쳐 있고 어느 쪽에도 온전히 들지 않는다.", trait: "두 핏줄", traitNote: "은신과 숨은 적 찾기 판정에 +1", size: 1, skins: FLESH },
   dwarf: { name: "드워프", note: "산과 화로의 백성. 고집과 우정이 모두 돌처럼 단단하다.", trait: "드워프의 강인함", traitNote: "레벨마다 최대 체력 +1, 독 피해 절반", size: 0.86, skins: FLESH },
   halfling: { name: "하플링", note: "작고 느긋하고 이상하리만치 운이 좋다.", trait: "행운", traitNote: "d20에서 1이 나오면 한 번 다시 굴린다", size: 0.8, skins: FLESH },
   gnome: { name: "노움", note: "호기심이 두려움보다 크다. 손은 늘 무언가를 만지작거린다.", trait: "작은 체구", traitNote: "은신 판정에 +1", size: 0.8, skins: FLESH },
-  halforc: { name: "하프오크", note: "거친 피와 거친 소문을 함께 짊어지고 산다.", trait: "불굴", traitNote: "쓰러질 피해를 받아도 체력 1로 버틴다. 휴식마다 한 번", size: 1.06, skins: ["#8ea276", "#a0a87e", "#76906a", "#9c9478", "#6c7c5c", "#b0a888"] },
-  tiefling: { name: "티플링", note: "먼 조상이 지옥과 맺은 계약이 뿔과 꼬리로 남았다.", trait: "지옥의 저항", traitNote: "불 피해를 절반만 받는다", size: 1, skins: ["#c05a52", "#a03e48", "#d88878", "#8a4a78", "#6c5a9a", "#e0b4a0"] },
-  dragonborn: { name: "드래곤본", note: "용의 피를 이은 자긍심 높은 전사들. 비늘의 색이 숨결을 말해 준다.", trait: "브레스", traitNote: "휴식마다 한 번, 앞으로 불을 뿜는 기술을 쓴다", size: 1.08, skins: ["#b08a3c", "#a04a38", "#5a7a9a", "#5c8a58", "#8a8e98", "#4a4a58"] },
+  halforc: { name: "하프오크", note: "거친 피와 거친 소문을 함께 짊어지고 산다.", trait: "불굴", traitNote: "쓰러질 피해를 받아도 체력 1로 버틴다. 휴식마다 한 번", size: 1.1, skins: ["#a8c088", "#c2cc9c", "#86a46e", "#6c8a5c", "#b4b088", "#8ca8a0", "#d8c4a4", "#587050"] },
+  tiefling: { name: "티플링", note: "먼 조상이 지옥과 맺은 계약이 뿔과 꼬리로 남았다.", trait: "지옥의 저항", traitNote: "불 피해를 절반만 받는다", size: 1.03, skins: ["#d8645c", "#b84450", "#f0a090", "#9c5490", "#7c68b8", "#5c78b4", "#f4d0c0", "#6a4458"] },
+  dragonborn: { name: "드래곤본", note: "용의 피를 이은 자긍심 높은 전사들. 사람의 얼굴에 뿔과 비늘, 꼬리가 났다.", trait: "브레스", traitNote: "휴식마다 한 번, 앞으로 불을 뿜는 기술을 쓴다", size: 1.1, skins: FLESH },
 };
 
 export type BackId = "soldier" | "criminal" | "acolyte" | "sage" | "noble" | "urchin" | "entertainer" | "artisan" | "hermit" | "folk" | "sailor" | "outlander";
@@ -73,11 +74,6 @@ export const ROLES: Record<RoleId, { name: string; note: string; kit: string; po
   stowaway: { name: "밀항자", note: "짐칸의 천 아래에 숨어 있었다. 그래서 살았다.", kit: "회복 물약 하나 더", potions: 1, flasks: 0, gold: 0 },
 };
 
-/** 머리 모양. 이름은 모델의 뼈 이름 `hair_*`와 같다. */
-export const HAIRS = [["short", "짧은 머리"], ["bob", "단발"], ["long", "긴 머리"], ["tail", "하나로 묶음"], ["bun", "올림머리"], ["crop", "바짝 깎음"], ["bald", "민머리"]] as const;
-export type HairId = (typeof HAIRS)[number][0];
-export const HAIR_COLORS = ["#7a4a2c", "#3a2a24", "#1e1a22", "#b8803c", "#e0c078", "#a8442c", "#8c8c94", "#ece6dc", "#5a6a9a", "#7a4a86"];
-
 export interface Hero {
   name: string;
   race: RaceId;
@@ -87,10 +83,8 @@ export interface Hero {
   role: RoleId;
   /** 종족 보너스까지 더한 능력치. */
   abil: Abils;
-  /** 피부색은 종족의 목록에서 몇 번째인가. */
-  skin: number;
-  hair: HairId;
-  hairColor: number;
+  /** 외형 (appearance.ts). 화면에만 쓰인다. */
+  looks: Looks;
 }
 
 // ---- 점수 배분: 5판의 27점
@@ -110,5 +104,5 @@ export function rollScores(dice: Dice): number[] {
 /** 클래스를 고르기 전의 주인공과 같은 값이다. 시험과 장면 찍기가 이 값을 쓴다. */
 export const DEFAULT_HERO: Hero = {
   name: "여행자", race: "halfelf", cls: "fighter", sex: "m", back: "folk", role: "passenger",
-  abil: { str: 16, dex: 12, con: 14, int: 8, wis: 12, cha: 10 }, skin: 0, hair: "short", hairColor: 0,
+  abil: { str: 16, dex: 12, con: 14, int: 8, wis: 12, cha: 10 }, looks: firstLooks("halfelf", "m"),
 };

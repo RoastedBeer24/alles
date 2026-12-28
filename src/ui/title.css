@@ -100,7 +100,7 @@
 }
 .front .saved .drop {
   flex: none;
-  width: 86px;
+  width: 58px;
   padding: 0;
   font-size: 13px;
   text-align: center;
@@ -449,4 +449,29 @@
   .tools {
     display: none;
   }
+}
+/* 외형 */
+.parts {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding-bottom: 8px;
+  background: #0e0b14;
+}
+.parts button {
+  padding: 5px 0;
+  font-size: 13px;
+}
+.title-screen .parts button.on {
+  background: rgba(196, 142, 28, 0.32);
+  border-color: var(--gold);
+}
+.title-screen .chips .plain {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
 }

@@ -13,8 +13,9 @@ import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState } fro
 import { FxLayer, hasFx } from "./fx";
 import { Debris } from "./debris";
 import { Post } from "./post";
-import { ActorModel } from "./hero-model";
+import { ActorModel, PERSONAL } from "./hero-model";
 import { Portraits } from "./portrait";
+import type { Mood } from "../story/types";
 import type { AimPlan } from "../sim/aim";
 import { GroundLayer } from "./ground";
 import { LooseModels, PropModels } from "./prop-models";
@@ -81,6 +82,8 @@ export class GameView {
   plan: (AimPlan & { tint: string }) | null = null;
   /** 이야기하는 상대. 0이면 혼자만의 장면, null이면 대화하지 않는다. */
   talkTo: number | null = null;
+  /** 말하고 있는 사람과 그 표정. */
+  speaking: { id: number; mood: Mood } | null = null;
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
@@ -236,8 +239,8 @@ export class GameView {
   }
 
   /** 얼굴 그림. 모델을 읽는 중이면 null. */
-  face(e: EntityState): HTMLCanvasElement | null {
-    return this.portraits.get(e);
+  face(e: EntityState, mood?: Mood): HTMLCanvasElement | null {
+    return this.portraits.get(e, mood);
   }
 
   get size(): { w: number; h: number } {
@@ -253,7 +256,7 @@ export class GameView {
         a.prev = a.curr;
         a.curr = e;
       } else {
-        const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol);
+        const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol, (e.who && PERSONAL[e.who]) ?? null);
         this.scene.add(sprite.mesh);
         this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, glint: null, cone: this.sightCone(e.kind) });
       }
@@ -471,7 +474,7 @@ export class GameView {
   private things: ThingState[] = [];
 
   /** 메인 화면과 캐릭터 만들기의 카메라. 조종하는 캐릭터를 이렇게 세워 보여 준다. */
-  stage: { yaw: number; armed: boolean; zoom: number; shift: number; lift: number } | null = null;
+  stage: { yaw: number; armed: boolean; zoom: number; shift: number; lift: number; near?: boolean; mood?: Mood | null } | null = null;
   private zoomed = 1;
 
   /** 새 게임을 시작할 때 앞 판의 캐릭터를 치운다. */
@@ -534,6 +537,7 @@ export class GameView {
       a.cone.position.set(x, y + 0.3, z);
       a.cone.rotation.y = a.curr.yaw;
       const st0 = this.stage, pose = st0 && id === focusId ? { ...a.curr, yaw: st0.yaw, speed: 0, act: "none" as const, mode: st0.armed ? ("combat" as const) : ("adventure" as const) } : a.curr;
+      if (a.sprite instanceof ActorModel) a.sprite.mood = st0 && id === focusId ? (st0.mood ?? null) : this.speaking?.id === id ? this.speaking.mood : null;
       a.sprite.update(dt, x, y, z, pose, inWater ? wl : null,
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
         a.curr.kind === "player" || (fighting && a.curr.hp > 0), seen);
@@ -593,7 +597,7 @@ export class GameView {
     const stage = this.stage, wide = (this.canvas.height / (32 * this.zoom)) * this.camera.aspect;
     this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.52 : 1)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
     if (found) {
-      const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + stage.lift, fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
+      const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + (stage.near ? this.actors.get(focusId)!.sprite.headAt : stage.lift), fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
       const with_ = this.talkTo ? this.actors.get(this.talkTo) : null;
       // 이야기할 때는 두 사람 사이로 다가간다. 아래는 대화 창이 가리므로 조금 위로 둔다
       if (!stage && this.talkTo !== null) goal.set(with_ ? (fx + with_.x) / 2 : fx, fy + 0.2, (with_ ? (fz + with_.z) / 2 : fz) + 1.1);

@@ -3,7 +3,7 @@
 // 비스트라보다 다리가 길고 눈매가 날카롭다. 텍스처는 1단위에 3픽셀, 얼굴만 4픽셀이다.
 
 import { placeFaces } from "./faces";
-import { hero } from "./hero";
+import { heroAnims } from "./strides";
 import { flex, hex, horn, leather, mail, mat, on, type Paint, pick, R, ramp, scaly, sculpt, silk, steel, strands } from "./kit";
 import type { BoneDef, ModelDef, V3 } from "./types";
 
@@ -31,7 +31,7 @@ for (const [w, lo, hi, back] of [[5, 3, 10, 3.8], [4.75, 2, 3, 3], [4, 1, 2, 2.2
 const S = C.scale, scar = hex("#d98a86");
 const before = boxes.length;
 const faces = placeFaces(add, N, -4.3, {
-  skin: C.skin[3], shade: C.skin[2], lash: hex("#1b1a40"), brow: hex("#2b3f8a"), sharp: true, fang: true,
+  skin: C.skin[3], shade: C.skin[2], lash: hex("#1b1a40"), brow: hex("#2b3f8a"), eyes: "drake", fang: true,
   iris: [hex("#8e3f16"), hex("#dc7f1c"), hex("#ffc040"), hex("#fff0a0")],
   // 뺨의 비늘: 눈꼬리 아래로 흩어지는 옅은 조각 몇 개. 왼쪽 뺨에는 옛 흉터
   marks: [
@@ -229,4 +229,4 @@ const bones: BoneDef[] = [
   { name: "shinL", parent: "legL", pivot: [-1.8, HIP - 6, 0] },
 ];
 
-export const surina: ModelDef = { name: "surina", bones, boxes, anims: hero.anims.map(flex(bones)), density: 3 };
+export const surina: ModelDef = { name: "surina", bones, boxes, anims: heroAnims.map(flex(bones)), density: 3 };

@@ -6,7 +6,7 @@ import type { Gear, ItemId } from "./items";
 import type { Order } from "./party";
 import type { Quality } from "./rules";
 import type { SkillName } from "./hero";
-import type { Npc } from "../story/types";
+import type { Mood, Npc } from "../story/types";
 
 export const TICK_HZ = 30;
 export const DT = 1 / TICK_HZ;
@@ -187,7 +187,7 @@ export interface TalkState {
   who: Npc | null;
   to: number;
   beat: string;
-  line: { by: Npc | "n"; name: string; text: string } | null;
+  line: { by: Npc | "n"; name: string; text: string; mood: Mood } | null;
   /** 이 마디의 마지막 줄이다. */
   last: boolean;
   opts: { text: string; tag: string; skill: SkillName | null; dc: number; bonus: number; adv: boolean }[];

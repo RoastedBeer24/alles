@@ -50,7 +50,7 @@ export class PartyPanel {
         this.root.insertBefore(root, this.foot);
         this.cards.set(e.id, (c = { root, face, fill, hp, note, key: "" }));
       }
-      const look = JSON.stringify([e.gear, e.hero?.hair]);
+      const look = JSON.stringify([e.gear, e.hero?.looks]);
       if (c.key !== look && paintFace(c.face, this.portrait(e))) c.key = look;
       c.root.classList.toggle("me", e.id === me.id);
       c.root.classList.toggle("down", e.hp <= 0);

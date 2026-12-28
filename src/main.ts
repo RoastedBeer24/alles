@@ -37,7 +37,7 @@ function start(): void {
     session.sendAction(a);
   };
   const wheel = new Wheel(send, { kind: "interact" }, "행동"), command = new Wheel(send, { kind: "command", order: "focus" }, "지시"), title = new Title();
-  const talk = new TalkBox(send, (e) => view.face(e)), party = new PartyPanel(send, (e) => view.face(e)), aim = new Aim(send);
+  const talk = new TalkBox(send, (e, mood) => view.face(e, mood)), party = new PartyPanel(send, (e) => view.face(e)), aim = new Aim(send);
   document.getElementById("hud")!.append(party.root, wheel.root, command.root, aim.root, talk.root, title.root, menu.root);
   const sound = new Sound();
   const overlay = new Overlay(document.getElementById("marks")!, view);
@@ -124,10 +124,10 @@ function start(): void {
     sound.wake();
     canvas.focus();
   };
-  title.onShow = (hero, making, armed) => {
+  title.onShow = (hero, how) => {
     const e = session.world.ents.get(session.playerId);
     if (e) (e.hero = hero), (e.gear = gearFor(hero));
-    view.stage = making ? { yaw: view.stage?.yaw ?? Math.PI, armed, zoom: 0.36, shift: 0.045, lift: 0.5 } : { yaw: Math.PI + 0.45, armed: false, zoom: 0.45, shift: 0.15, lift: 0.75 };
+    view.stage = how.making ? { yaw: view.stage?.yaw ?? Math.PI, ...how, zoom: how.near ? 0.15 : 0.32, shift: 0.045, lift: 0.5 } : { yaw: Math.PI + 0.45, armed: false, zoom: 0.45, shift: 0.15, lift: 0.75 };
   };
   title.onTurn = (by) => view.stage && (view.stage.yaw += by);
   title.onOptions = () => menu.toggle(true);
@@ -190,6 +190,8 @@ function start(): void {
     }
     view.plan = title.open ? null : aim.plan;
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
+    const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? [...session.world.ents.values()].find((e) => e.who === line.by) : null;
+    view.speaking = line && teller ? { id: teller.id, mood: line.mood } : null;
     view.update(dt, session.alpha, session.playerId);
     if (title.open) return;
     overlay.update(dt, session.playerId);

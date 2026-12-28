@@ -1,7 +1,7 @@
 // 크래그모 고블린: 근접병과 궁수. 키 24픽셀쯤으로 주인공의 어깨에 못 미친다. 큰 머리와 옆으로 뻗은 귀가 윤곽을 정한다.
 // 뼈 이름은 주인공과 같아서 걷기, 달리기 같은 동작을 함께 쓴다.
 
-import { baseMoves } from "./hero";
+import { baseMoves } from "./strides";
 import { fightMoves, merged } from "./moves";
 import type { AnimDef, BoneDef, BoxDef, ModelDef, RGBA, Texel } from "./types";
 

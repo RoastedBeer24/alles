@@ -1,5 +1,6 @@
 // 등장인물. 이름은 모두 가칭이다 (docs/design.md 4장).
 
+import { firstLooks } from "../sim/appearance";
 import type { Hero } from "../sim/hero";
 import type { Npc } from "./types";
 
@@ -13,11 +14,11 @@ export interface Person {
 export const PEOPLE: Record<Npc, Person> = {
   surina: {
     name: "수리나", title: "상단의 호위대장",
-    hero: { name: "수리나", race: "dragonborn", cls: "fighter", sex: "f", back: "soldier", role: "guard", abil: { str: 17, dex: 12, con: 15, int: 10, wis: 12, cha: 10 }, skin: 2, hair: "bald", hairColor: 0 },
+    hero: { name: "수리나", race: "dragonborn", cls: "fighter", sex: "f", back: "soldier", role: "guard", abil: { str: 17, dex: 12, con: 15, int: 10, wis: 12, cha: 10 }, looks: firstLooks("dragonborn", "f") },
   },
   vistra: {
     name: "비스트라", title: "티모라의 사제",
-    hero: { name: "비스트라", race: "dwarf", cls: "cleric", sex: "f", back: "acolyte", role: "passenger", abil: { str: 14, dex: 10, con: 15, int: 8, wis: 16, cha: 13 }, skin: 1, hair: "bun", hairColor: 5 },
+    hero: { name: "비스트라", race: "dwarf", cls: "cleric", sex: "f", back: "acolyte", role: "passenger", abil: { str: 14, dex: 10, con: 15, int: 8, wis: 16, cha: 13 }, looks: firstLooks("dwarf", "f") },
   },
   nib: { name: "니브", title: "다친 고블린", hero: null },
 };

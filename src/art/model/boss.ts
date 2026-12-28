@@ -1,7 +1,7 @@
 // 고블린 우두머리. 졸개보다 머리 하나 크고(30픽셀쯤) 떡 벌어진 어깨에 주워 모은 쇠 갑옷을 걸쳤다.
 // 뿔 달린 투구와 붉은 망토가 멀리서도 눈에 띄게 한다.
 
-import { baseMoves } from "./hero";
+import { baseMoves } from "./strides";
 import { fightMoves, merged } from "./moves";
 import type { BoneDef, BoxDef, ModelDef, RGBA, Texel } from "./types";
 

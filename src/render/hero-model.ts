@@ -7,11 +7,17 @@ import bossGltf from "../art/model/boss.gltf?raw";
 import goblinGltf from "../art/model/goblin.gltf?raw";
 import heroGltf from "../art/model/hero.gltf?raw";
 import wolfGltf from "../art/model/wolf.gltf?raw";
-import { type Look, lookKey, lookOf, PARTS, repaint } from "./looks";
+import surinaGltf from "../art/model/surina.gltf?raw";
+import vistraGltf from "../art/model/vistra.gltf?raw";
+import { type Look, lookKey, lookOf, repaint } from "./looks";
+import { CLASSES } from "../sim/classes";
+import { ITEMS } from "../sim/items";
 import type { EntityState, Kind } from "../sim/types";
+import type { Npc } from "../story/types";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, SEEN } from "./models";
 import { ORDER } from "./sprites";
 import { PITCH, PX } from "./view";
+import { bake, openWardrobe, PaintedFace, plain, pose, type Wardrobe } from "./wardrobe";
 
 const GHOST_OPACITY = 0.5;
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가 (0: 그대로, 1: 세워 둔 그림과 똑같이). */
@@ -21,12 +27,17 @@ const TAN_PITCH = Math.tan(PITCH);
 const PACE = { walk: 2.2, run: 4.2 };
 
 const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf };
-const templates = new Map<Kind, Promise<Model>>();
-function load(kind: Kind): Promise<Model> {
-  let t = templates.get(kind);
-  if (!t) templates.set(kind, (t = loadModel(SOURCE[kind]).then(merge)));
+/** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
+export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf };
+const templates = new Map<string, Promise<Model>>();
+function load(source: string): Promise<Model> {
+  let t = templates.get(source);
+  if (!t) templates.set(source, (t = loadModel(source).then(merge)));
   return t;
 }
+let wardrobe: Promise<Wardrobe> | null = null;
+/** 주인공의 부품. 전용 모델이 다른 무기를 들 때도 여기서 꺼낸다. */
+const openHero = (): Promise<Wardrobe> => (wardrobe ??= load(heroGltf).then(openWardrobe));
 
 /** 같은 뼈에 딸린 블록들을 하나로 합친다. 여럿이 한 화면에서 싸우면 블록마다 따로 그리는 값이 크다. */
 function merge(m: Model): Model {
@@ -47,7 +58,7 @@ function merge(m: Model): Model {
 }
 
 /** 캐릭터 모델을 다 읽으면 끝난다. */
-export const heroReady = (): Promise<unknown> => Promise.all((Object.keys(SOURCE) as Kind[]).map(load));
+export const heroReady = (): Promise<unknown> => Promise.all([openHero(), ...[...Object.values(SOURCE), ...Object.values(PERSONAL)].map(load)]);
 
 /** 수면 아래를 물빛에 잠기게 하는 셰이더 조각을 재질에 끼운다. */
 function sink(mat: THREE.Material, show: { value: number }, water: { value: number }, waterColor: THREE.Color, foamColor: THREE.Color): void {
@@ -79,6 +90,10 @@ const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attac
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
 /** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
 const DRAW_TIME = 0.4;
+/** 모델의 골반 높이와 몸을 굴리는 축의 높이 (src/art/model/hero.ts). */
+const HIPS = 12.4, TUMBLE = 15;
+
+interface Mats { body: THREE.MeshLambertMaterial; ghost: THREE.MeshLambertMaterial }
 
 export class ActorModel {
   /** 장면에 올리는 것. 모델은 다 읽힌 뒤에 이 안에 들어온다. */
@@ -95,9 +110,22 @@ export class ActorModel {
   private show = { value: 0 };
   private blocks: THREE.Mesh[] = [];
   private ghosts: THREE.Mesh[] = [];
-  /** 켜고 끄는 마디 (주인공만). */
-  private parts = new Map<string, THREE.Object3D>();
-  private arms: THREE.Object3D[] = [];
+  /** 주인공과 동료: 관절, 관절의 본래 자리, 옷장. */
+  private joints = new Map<string, THREE.Object3D>();
+  private rest = new Map<string, THREE.Vector3>();
+  private closet: Wardrobe | null = null;
+  /** 입고 있는 것 (다시 입을 때 벗는다). */
+  private worn: THREE.Mesh[] = [];
+  /** 손에 쥔 것과 메고 있는 것. 한쪽만 보인다. */
+  private inHand: THREE.Object3D[] = [];
+  private onBack: THREE.Object3D[] = [];
+  private face: PaintedFace | null = null;
+  private clothes: Mats | null = null;
+  private visage: Mats | null = null;
+  /** 다리가 사람보다 얼마나 긴가. 앉거나 눕는 동작의 높이를 여기에 맞춘다. */
+  private legs = 1;
+  private id = nextId();
+  private line: THREE.MeshBasicMaterial | null = null;
   /** 표정마다의 얼굴판 (전용 모델만). 한 번에 하나만 보인다. */
   private faces = new Map<string, THREE.Object3D>();
   /** 대화처럼 표정을 정해 줄 때 쓴다. null이면 하는 일을 따라 저절로 바뀐다. */
@@ -105,13 +133,12 @@ export class ActorModel {
   private blink = 0;
   private look: Look | null = null;
   private lookAs = "";
-  private ghost: THREE.MeshLambertMaterial | null = null;
-  private base: THREE.Texture | null = null;
   /** 물건을 머리 위로 든 정도. 다리의 동작에 덧댄다. */
   private lift = 0;
   private armed = false;
   private drawing = 0;
-  private body: THREE.MeshLambertMaterial | null = null;
+  /** 번쩍임과 달아오름의 빛. */
+  private heat = new THREE.Color(0);
   private glow = 0;
   private lean = 0;
   private leanX = 0;
@@ -119,63 +146,26 @@ export class ActorModel {
   private shiver = 0;
 
   /** own은 그 인물만의 모델(gltf). 주면 외형 갈아입히기를 하지 않는다. */
-  constructor(readonly kind: Kind, waterColor: THREE.Color, foamColor: THREE.Color, private own: string | null = null) {
+  constructor(readonly kind: Kind, private waterColor: THREE.Color, private foamColor: THREE.Color, private own: string | null = null) {
     this.pivot.rotation.y = this.yaw;
     this.mesh.add(this.pivot);
-    void (own ? loadModel(own).then(merge) : load(kind)).then((t) => {
-      const id = nextId();
-      const body = new THREE.MeshLambertMaterial({ map: t.map, ...bodyStencil(id) });
-      const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) });
-      // 가려진 부분: 무언가의 뒤에 있는 픽셀만 반투명하게 그린다. 몸보다 먼저 그리므로 제 몸에 가린 부분은 비치지 않고,
-      // 스텐실로 한 픽셀에 한 번만 섞어서 팔다리가 겹친 자리가 진해지지 않게 한다.
-      const ghost = new THREE.MeshLambertMaterial({
-        map: t.map,
-        opacity: GHOST_OPACITY,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.SrcAlphaFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
-        depthFunc: THREE.GreaterDepth,
-        depthWrite: false,
-        emissive: 0xffffff,
-        emissiveMap: t.map,
-        emissiveIntensity: 0.3,
-        stencilWrite: true,
-        stencilRef: SEEN,
-        stencilFuncMask: SEEN,
-        stencilWriteMask: SEEN,
-        stencilFunc: THREE.NotEqualStencilFunc,
-        stencilZPass: THREE.ReplaceStencilOp,
-      });
-      this.body = body;
-      sink(body, this.show, this.water, waterColor, foamColor);
-      sink(line, this.show, this.water, waterColor, foamColor);
-      const root = t.scene.clone(true), blocks: THREE.Mesh[] = [];
+    void Promise.all([load(own ?? SOURCE[kind]), kind === "player" ? openHero() : null]).then(([t, closet]) => {
+      this.closet = closet;
+      this.line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(this.id) });
+      sink(this.line, this.show, this.water, waterColor, foamColor);
+      const root = (closet && !own ? closet.bones : t.scene).clone(true), blocks: THREE.Mesh[] = [];
       root.traverse((o) => (o as THREE.Mesh).isMesh && blocks.push(o as THREE.Mesh));
-      for (const m of blocks) {
-        m.material = body;
-        m.castShadow = this.show.value > 0.5;
-        m.receiveShadow = true;
-        m.renderOrder = ORDER.actor;
-        const hull = new THREE.Mesh(t.hulls.get(m.geometry), line);
-        hull.renderOrder = ORDER.actor + 0.5;
-        const g = new THREE.Mesh(m.geometry, ghost);
-        g.renderOrder = ORDER.ghost;
-        m.add(hull, g);
-        this.blocks.push(m);
-        this.ghosts.push(g);
+      if (blocks.length) {
+        const mats = this.materials(t.map);
+        for (const m of blocks) this.fit(m, t.hulls.get(m.geometry)!, mats);
       }
-      // 주인공은 고른 외형과 장비대로 마디를 켜고 끈다. 무기는 메고 다니다가 전투 상태에서 손에 쥔다.
-      if (kind === "player") {
+      if (closet)
         root.traverse((o) => {
-          const n = o.name.replace(/_\d+$/, "");
           if ((o as THREE.Mesh).isMesh) return;
-          if (PARTS.has(n)) this.parts.set(n, o);
+          const n = plain(o);
+          this.joints.set(n, o);
           if (n.startsWith("face_")) this.faces.set(n.slice(5), o);
-          if (n === "armR" || n === "armL") this.arms.push(o);
         });
-        this.base = t.map;
-        this.ghost = ghost;
-      }
       this.pivot.add(root);
       this.mixer = new THREE.AnimationMixer(root);
       for (const clip of t.clips) {
@@ -191,6 +181,66 @@ export class ActorModel {
         if (name === "carry") this.weight.delete(name);
       }
     });
+  }
+
+  /** 몸과 가려진 몸의 재질 한 벌. 번쩍임은 모든 벌이 함께 쓴다. */
+  private materials(map: THREE.Texture, cut = false): Mats {
+    const alphaTest = cut ? 0.5 : 0, body = new THREE.MeshLambertMaterial({ map, alphaTest, ...bodyStencil(this.id) });
+    // 가려진 부분: 무언가의 뒤에 있는 픽셀만 반투명하게 그린다. 몸보다 먼저 그리므로 제 몸에 가린 부분은 비치지 않고,
+    // 스텐실로 한 픽셀에 한 번만 섞어서 팔다리가 겹친 자리가 진해지지 않게 한다.
+    const ghost = new THREE.MeshLambertMaterial({
+      map,
+      alphaTest: cut ? 0.25 : 0,
+      opacity: GHOST_OPACITY,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      depthFunc: THREE.GreaterDepth,
+      depthWrite: false,
+      emissive: 0xffffff,
+      emissiveMap: map,
+      emissiveIntensity: 0.3,
+      stencilWrite: true,
+      stencilRef: SEEN,
+      stencilFuncMask: SEEN,
+      stencilWriteMask: SEEN,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilZPass: THREE.ReplaceStencilOp,
+    });
+    body.emissive = this.heat;
+    sink(body, this.show, this.water, this.waterColor, this.foamColor);
+    return { body, ghost };
+  }
+
+  /** 있던 재질의 그림만 바꾼다. 새로 만들면 셰이더를 다시 엮느라 화면이 끊긴다. */
+  private recolor(old: Mats | null, map: THREE.Texture, cut = false): Mats {
+    if (!old) return this.materials(map, cut);
+    old.body.map = old.ghost.map = old.ghost.emissiveMap = map;
+    return old;
+  }
+
+  /** 덩어리 하나를 몸으로 삼는다: 재질을 입히고 외곽선과 비침을 딸린다. */
+  private fit(m: THREE.Mesh, hull: THREE.BufferGeometry | null, mats: Mats): void {
+    m.material = mats.body;
+    m.castShadow = this.show.value > 0.5;
+    m.receiveShadow = true;
+    m.renderOrder = ORDER.actor;
+    const g = new THREE.Mesh(m.geometry, mats.ghost);
+    g.renderOrder = ORDER.ghost;
+    m.add(g);
+    if (hull) {
+      const h = new THREE.Mesh(hull, this.line!);
+      h.renderOrder = ORDER.actor + 0.5;
+      m.add(h);
+    }
+    this.blocks.push(m);
+    this.ghosts.push(g);
+  }
+
+  /** 발에서 머리 가운데까지의 높이. 얼굴을 가까이 볼 때 카메라가 쓴다. */
+  get headAt(): number {
+    const h = this.joints.get("head");
+    return h ? h.getWorldPosition(new THREE.Vector3()).y - this.mesh.getWorldPosition(new THREE.Vector3()).y + 0.17 : 0.8;
   }
 
   /** 모델을 다 읽었는가. */
@@ -245,15 +295,13 @@ export class ActorModel {
     else if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : 14));
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
-    if (this.body) {
-      this.glow = Math.max(0, this.glow - dt * 5);
-      // 행동 연쇄 동안은 몸이 달아오른 듯 빛난다
-      const heat = e.surge > 0 ? 0.13 + 0.05 * Math.sin(e.surge * 14) : 0;
-      this.body.emissive.setRGB(this.glow + heat * 1.6, this.glow + heat * 0.7, this.glow);
-    }
+    this.glow = Math.max(0, this.glow - dt * 5);
+    // 행동 연쇄 동안은 몸이 달아오른 듯 빛난다
+    const heat = e.surge > 0 ? 0.13 + 0.05 * Math.sin(e.surge * 14) : 0;
+    this.heat.setRGB(this.glow + heat * 1.6, this.glow + heat * 0.7, this.glow);
     if (!this.mixer) return;
     if (this.kind === "player") this.dress(e);
-    if (this.faces.size) this.emote(dt, e);
+    if (this.faces.size || this.face) this.emote(dt, e);
 
     const armed = e.mode === "combat" || e.act === "attack" || e.act === "parry";
     if (armed !== this.armed) {
@@ -266,8 +314,8 @@ export class ActorModel {
     if (this.look) {
       // 두 손이 비어야 할 때(들기, 밀기, 시전)는 무기를 메어 둔다. 지팡이와 막대는 시전에 쓴다.
       const free = e.hold !== null || e.act === "shove" || e.act === "throw", hand = (held || e.act === "down") && !free;
-      for (const n of this.look.hand) this.parts.get(n)!.visible = hand;
-      for (const n of this.look.back) this.parts.get(n)!.visible = !hand || n === "sheath";
+      for (const o of this.inHand) o.visible = hand;
+      for (const o of this.onBack) o.visible = !hand;
     }
 
     const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : e.stunned && this.actions.has("cower") ? "cower" : armed && this.actions.has("guard") ? "guard" : "idle";
@@ -308,6 +356,9 @@ export class ActorModel {
       carry.setEffectiveWeight(this.lift * 30);
     }
     this.mixer.update(dt);
+    // 앉고 눕고 숙이는 높이는 다리 길이를 따른다
+    const root = this.joints.get("root"), hips = this.joints.get("tumble");
+    if (root && hips && !this.own) root.position.y = (HIPS * PX + hips.position.y - TUMBLE * PX) * (this.legs - 1);
   }
 
   /** 하는 일에 맞는 얼굴을 켠다. 평소와 싸움 중에는 몇 초에 한 번 눈을 깜박인다. */
@@ -321,6 +372,7 @@ export class ActorModel {
       else if (e.act === "parry" || e.act === "cast" || e.mode === "combat") mood = "fight";
       else mood = this.blink > 3.55 ? "blink" : "calm";
     }
+    this.face?.show(mood);
     for (const [n, o] of this.faces) o.visible = n === mood;
   }
 
@@ -329,20 +381,55 @@ export class ActorModel {
     const key = lookKey(e.hero, e.gear);
     if (key === this.lookAs && this.look) return;
     this.lookAs = key;
-    const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined));
-    for (const [n, o] of this.parts) o.visible = l.on.has(n);
+    const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined)), closet = this.closet!;
+    // 입었던 것을 벗는다
+    for (const m of this.worn) {
+      m.removeFromParent();
+      this.blocks = this.blocks.filter((b) => b !== m);
+      this.ghosts = this.ghosts.filter((g) => !m.children.includes(g));
+      if (m.name !== "face") m.geometry.dispose();
+      for (const c of m.children) if ((c as THREE.Mesh).geometry !== m.geometry) (c as THREE.Mesh).geometry.dispose();
+    }
+    this.worn = [];
+    const mats = (this.clothes = this.recolor(this.clothes, repaint(closet.map, l.colors)));
+    const wear = (names: Iterable<string>, at: (joint: string) => THREE.Object3D): THREE.Mesh[] =>
+      [...bake(closet, names, l.frame, l.blade)].map(([joint, g]) => {
+        const m = new THREE.Mesh(g.body);
+        this.fit(m, g.hull, mats);
+        this.worn.push(m);
+        at(joint).add(m);
+        return m;
+      });
     if (this.own) {
-      for (const o of this.parts.values()) o.visible = true;
-      l.hand = ["blade"];
-      l.back = ["hilt"];
-      this.pivot.scale.setScalar(l.size);
+      // 제 무기는 제 모델에 달린 것을 쓰고, 다른 무기는 옷장에서 꺼내 같은 손에 쥐여 준다
+      const joint = (n: string) => this.joints.get(n), mine = !e.hero || ITEMS[e.gear?.weapon ?? "fists"].weapon?.model === ITEMS[CLASSES[e.hero.cls].gear.weapon].weapon!.model;
+      const set = (n: string, on: boolean) => joint(n)?.children.forEach((c) => (c as THREE.Mesh).isMesh && (c.visible = on));
+      for (const n of ["blade", "hilt", "sheath"]) set(n, mine);
+      this.inHand = [joint("blade")!];
+      this.onBack = [joint("hilt")!];
+      l.frame = { ...l.frame, chest: 1, torso: 1, armW: 1, arm: 1 };
+      if (!mine) {
+        const grip = new THREE.Vector3(-5.2, 13.1, 0).sub(new THREE.Vector3(-5.2, 17.3, 0.3)).multiplyScalar(PX);
+        const got = wear(l.hand, (n) => (n === "bow" ? joint("foreL")! : joint("blade")!));
+        if (l.hand[0] === "long_bow") got[0].position.copy(grip), this.inHand.push(got[0]);
+        this.onBack.push(...wear(l.back, () => joint("body")!));
+      }
+      this.pivot.scale.setScalar(l.frame.size);
       return;
     }
-    const map = repaint(this.base!, l.colors);
-    this.body!.map = map;
-    this.ghost!.map = this.ghost!.emissiveMap = map;
-    this.parts.get("blade")!.scale.set(1, ...l.blade);
-    for (const a of this.arms) a.scale.set(l.slim ? 0.86 : 1, 1, l.slim ? 0.86 : 1);
-    this.pivot.scale.setScalar(l.size);
+    pose(this.joints, this.rest, l.frame);
+    this.legs = l.frame.leg;
+    wear([...l.on], (n) => this.joints.get(n)!);
+    this.inHand = wear(l.hand, (n) => this.joints.get(n)!);
+    this.onBack = wear(l.back, (n) => this.joints.get(n)!);
+    this.face?.dispose();
+    this.face = new PaintedFace(l.face, l.frame.head);
+    const face = new THREE.Mesh(this.face.shape);
+    face.name = "face";
+    this.fit(face, null, (this.visage = this.recolor(this.visage, this.face.map, true)));
+    face.castShadow = false;
+    this.worn.push(face);
+    this.joints.get("head")!.add(face);
+    this.pivot.scale.setScalar(l.frame.size);
   }
 }

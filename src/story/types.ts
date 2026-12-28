@@ -18,10 +18,14 @@ export interface Cond {
   with?: Npc;
   potion?: boolean;
 }
+/** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
+export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";
 export interface Line {
   /** 말하는 사람. n은 지문이다. */
   by: Npc | "n";
   text: string;
+  /** 적지 않으면 평온한 얼굴이다. */
+  mood?: Mood;
   if?: Cond;
 }
 export type Effect =
