@@ -158,6 +158,10 @@ export interface EntityState {
   who: Npc | null;
   npc: boolean;
   bot: boolean;
+  /** 우리와 싸우는 쪽이다. 인물도 돌아서면 여기에 든다. */
+  foe: boolean;
+  /** 스스로 무기를 뽑아 들었다. 이때 공격하면 아무에게나 닿는다. */
+  bare: boolean;
   /** 조종하는 캐릭터: 상호작용 키가 지금 하는 일. */
   near: Prompt | null;
   talk: TalkState | null;

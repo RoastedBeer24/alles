@@ -117,7 +117,7 @@ export class Touch {
         this.fingers.delete(e.pointerId);
         if (performance.now() - f.since > TAP_MS || Math.hypot(e.clientX - f.from.x, e.clientY - f.from.y) > TAP_MOVE) return;
         const t = hooks.pick(e.clientX, e.clientY);
-        if (t) this.seek(t.id, t.kind !== "player" && !t.npc && t.hp > 0 ? "attack" : "interact");
+        if (t) this.seek(t.id, t.foe && t.hp > 0 ? "attack" : "interact");
         return;
       }
       // 겨누던 손가락을 그만두기 위에서 뗐다
@@ -217,14 +217,14 @@ export class Touch {
     if (g && !skill && !me.hold) return { x: g.x, z: g.z };
     if (form && (form.kind === "heal" || (form.kind === "buff" && !form.foe))) {
       // 도울 기술은 가장 다친 일행에게. 내가 가장 다쳤거나 다친 사람이 없으면 나에게
-      const hurt = all.filter((e) => e.kind === "player" && !e.npc && e.saves[1] < 3 && e.hp < e.maxHp && (form.kind === "heal" || e.hp > 0) && gap(e, me) <= far).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      const hurt = all.filter((e) => !e.foe && !e.npc && e.saves[1] < 3 && e.hp < e.maxHp && (form.kind === "heal" || e.hp > 0) && gap(e, me) <= far).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
       return hurt && form.kind === "heal" ? { x: hurt.x, z: hurt.z } : { x: me.x, z: me.z };
     }
     const sight = skill || me.hold ? Math.max(far, 9) : me.mode === "combat" ? 12 : 7.5;
     let best: EntityState | null = null, score = 1e9;
     for (const e of all) {
       const d = gap(e, me);
-      if (e.kind === "player" || e.npc || e.lifted || e.hp <= 0 || !e.seenBy.includes(me.id) || d > sight) continue;
+      if (!e.foe || e.lifted || e.hp <= 0 || !e.seenBy.includes(me.id) || d > sight) continue;
       // 미는 쪽의 적을 먼저, 노리던 적은 웬만하면 그대로
       const v = d - (((e.x - me.x) * ux + (e.z - me.z) * uz) / (d || 1)) * (still ? 0.3 : 1.6) - (e.id === this.target ? 0.7 : 0);
       if (v < score) (score = v), (best = e);

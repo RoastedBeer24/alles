@@ -592,6 +592,13 @@
 .folk.pal {
   color: #bfe0a0;
 }
+/* 무기를 뽑아 들었을 때: 치면 다친다 */
+.folk.risk {
+  color: #ffb45e;
+}
+.folk.hostile {
+  color: #ff7a62;
+}
 .folk.fallen-pal {
   color: #ff8a70;
 }

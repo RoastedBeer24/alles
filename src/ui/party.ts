@@ -36,7 +36,7 @@ export class PartyPanel {
   }
 
   update(me: EntityState, all: EntityState[], party: PartyState): void {
-    const list = all.filter((e) => e.kind === "player" && !e.npc).sort((a, b) => Number(!!a.who) - Number(!!b.who) || a.id - b.id);
+    const list = all.filter((e) => !e.foe && !e.npc).sort((a, b) => Number(!!a.who) - Number(!!b.who) || a.id - b.id);
     this.root.classList.toggle("on", list.length > 1);
     if (list.length < 2) return;
     for (const [id, c] of this.cards) if (!list.some((e) => e.id === id)) c.root.remove(), this.cards.delete(id);

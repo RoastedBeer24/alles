@@ -33,7 +33,7 @@ export const instant = (id: SkillId): boolean => {
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function planAim(me: EntityState, id: SkillId, ax: number, az: number, move: { x: number; z: number }, all: EntityState[], friendly: boolean): AimPlan {
-  const f: Form = SKILLS[id].form, foes = all.filter((e) => e.kind !== "player" && !e.npc && !e.lifted && e.hp > 0 && e.seenBy.includes(me.id)), pals = all.filter((e) => e.kind === "player" && !e.npc && e.saves[1] < 3);
+  const f: Form = SKILLS[id].form, foes = all.filter((e) => (e.foe ? e.seenBy.includes(me.id) : e.npc && me.bare) && !e.lifted && e.hp > 0), pals = all.filter((e) => !e.foe && !e.npc && e.saves[1] < 3);
   const out: AimPlan = { shapes: [], on: [], lost: false };
   let dx = ax - me.x, dz = az - me.z, l = Math.hypot(dx, dz);
   if (l < 0.05) (dx = -Math.sin(me.yaw)), (dz = -Math.cos(me.yaw)), (l = 1);

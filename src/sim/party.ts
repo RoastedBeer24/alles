@@ -76,6 +76,18 @@ export class Party {
     for (const k of SHARED) Object.defineProperty(e, k, { get: () => p[k], set: (v) => ((p as unknown as Record<string, unknown>)[k] = v), enumerable: true, configurable: true });
   }
 
+  /** 일행에서 빠진다. 함께 쓰던 짐은 두고 간다. */
+  part(e: Ent): void {
+    if (!e.bot || !e.who) return;
+    for (const k of SHARED) Object.defineProperty(e, k, { value: k === "bag" ? [] : 0, writable: true, enumerable: true, configurable: true });
+    e.potions = 1;
+    e.bot = null;
+    e.npc = e.who;
+    e.input = { mx: 0, mz: 0, run: false };
+    e.sneak = false;
+    this.flags.delete(`${e.who}_in`);
+  }
+
   /** 일행 모두 (쓰러진 사람도). */
   all(): Ent[] {
     return [...this.world.ents.values()].filter((e) => !e.mind && !e.npc);

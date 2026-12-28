@@ -232,7 +232,7 @@ export class Hud {
     this.root.classList.toggle("sneaking", me.sneak);
     if (me.sneak) {
       let wary = 0;
-      for (const e of foes) if (e.kind !== "player" && !e.npc && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
+      for (const e of foes) if (e.foe && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
       this.eyeFill.style.width = `${100 * wary}%`;
       this.eye.classList.toggle("hot", wary > 0.5);
     }
@@ -268,7 +268,7 @@ export class Hud {
     this.down = me.hp <= 0;
     this.fallen.classList.toggle("on", this.down);
     if (me.hp <= 0) {
-      const dead = me.saves[1] >= 3, up = [...foes].filter((e) => e.kind === "player" && !e.npc && e.id !== me.id && e.hp > 0), pals = up.some((e) => e.bot), friends = up.some((e) => !e.bot), key = `${dead}${pals}${friends}${me.saves}`;
+      const dead = me.saves[1] >= 3, up = [...foes].filter((e) => !e.foe && !e.npc && e.id !== me.id && e.hp > 0), pals = up.some((e) => e.bot), friends = up.some((e) => !e.bot), key = `${dead}${pals}${friends}${me.saves}`;
       if (this.fallen.dataset.key !== key) {
         this.fallen.dataset.key = key;
         const pips = (n: number, cls: string) => {

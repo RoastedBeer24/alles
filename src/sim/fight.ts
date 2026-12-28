@@ -8,12 +8,13 @@ import { canUse, gearFor, ITEMS, levelFor, levelHp, LOOT_REACH, maxHpOf, type Ge
 import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Allies } from "./ally";
-import type { Bot } from "./party";
+import { type Bot, newBot } from "./party";
+import { PEOPLE } from "../story/cast";
 import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, SEARCH, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, RIVAL, SEARCH, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -32,6 +33,8 @@ const HEAR = { walk: 1.7, run: 4.5 };
 /** 싸움에 휘말리는 거리와, 놓쳤다고 보는 거리. */
 const JOIN = 9, LOSE = 15;
 const LOSE_TICKS = 150;
+/** 이만큼 가까이에서 본 사람은 편을 정한다. */
+const WITNESS = 14;
 /** 제자리에서 이보다 멀리는 쫓지 않는다. */
 const LEASH = 24;
 /** 한 사람에게 동시에 달려드는 근접병의 수. */
@@ -82,6 +85,8 @@ export interface Mind {
   search: number;
   /** 걸으려는데 나아가지 못한 틱. */
   stuck: number;
+  /** 사람이면 동료와 같은 머리로 싸운다 (ally.ts). */
+  wits: Bot | null;
 }
 
 export interface Group {
@@ -142,6 +147,8 @@ export interface Body {
   /** 구르고 있는 죽음 내성 주사위의 눈. 없으면 0. */
   die: number;
   /** 스스로 무기를 뽑았다. */
+  /** 공격 키로 제 손으로 무기를 뽑았다. */
+  bare: boolean;
   drawn: boolean;
   /** 싸움이 끝나고 무기를 넣기까지 남은 틱. */
   sheathe: number;
@@ -194,7 +201,7 @@ export function freshBody(kind: Kind, h: Hero | null = null): Body {
     hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, asleep: false,
     level: 1, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
-    drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
+    bare: false, drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
     sneak: false, parry: 0, parried: 0, react: 0, resting: 0, rests: s.foe ? 0 : restsOf(hero), sightK: 1,
   };
 }
@@ -243,8 +250,6 @@ export interface Harm {
 /** 던질 수 있는 가장 먼 거리. 화면의 미리 보기도 이것을 쓴다. */
 export const tossFar = (str: number, light: boolean) => THROW.far + Math.max(0, str) * THROW.plus + (light ? 1.5 : 0);
 
-/** 서로 때릴 수 있는 사이인가. */
-const hostile = (a: Ent, b: Ent) => !a.npc && !b.npc && !a.mind !== !b.mind;
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** 활은 3번, 캔트립은 4번 동작을 쓴다. */
@@ -294,7 +299,7 @@ export class Fight {
     return this.groups.flatMap((g, group) =>
       g.foes.map((e) => {
         const m = e.mind!, at = e.hp > 0 ? { x: m.homeX, z: m.homeZ, yaw: m.homeYaw } : { x: e.x, z: e.z, yaw: e.yaw };
-        return { kind: e.kind, group, ...at, hp: Math.max(0, e.hp), pace: e.pace, hidden: e.hp > 0 ? m.hidden : 0, carry: [...e.carry], spoils: e.spoils && { ...e.spoils, items: [...e.spoils.items] } };
+        return { kind: e.kind, group, ...(e.who ? { who: e.who, xp: e.xp } : {}), ...at, hp: Math.max(0, e.hp), pace: e.pace, hidden: e.hp > 0 ? m.hidden : 0, carry: [...e.carry], spoils: e.spoils && { ...e.spoils, items: [...e.spoils.items] } };
       }),
     );
   }
@@ -304,7 +309,9 @@ export class Fight {
     this.clearFoes();
     const byId = new Map<number, Group>();
     for (const f of list) {
-      const w = this.world, e = w.addFoe(f.kind, w.map.spawn.x, w.map.spawn.z, f.yaw);
+      const w = this.world, e = w.addFoe(f.kind, w.map.spawn.x, w.map.spawn.z, f.yaw, f.who ? PEOPLE[f.who].hero : null);
+      e.who = f.who ?? null;
+      if (f.who && e.hero) this.gain(e, f.xp ?? 0, true);
       let g = byId.get(f.group);
       if (!g) byId.set(f.group, (g = this.newGroup()));
       w.settleAt(e, f.x, f.z);
@@ -326,23 +333,86 @@ export class Fight {
     return g;
   }
 
+  /** 싸움도 없는데 스스로 무기를 뽑아 들었다. 이때의 공격은 아무에게나 닿는다. */
+  bare(p: Ent): boolean {
+    return p.bare && p.drawn && !p.bot && !p.mind && !p.npc && !this.inFight(p);
+  }
+
+  /** a가 b를 다치게 할 수 있는가. 아직 어느 편도 아닌 인물은 무기를 뽑아 든 사람만 칠 수 있다. */
+  hostile(a: Ent | null, b: Ent): boolean {
+    if (b.npc) return !!a && a !== b && this.bare(a);
+    return !!a && !a.npc && !a.mind !== !b.mind;
+  }
+
+  /** 싸움에서 제 편인 사람들. */
+  mates(e: Ent): Ent[] {
+    return e.mind ? e.mind.group.foes : this.players();
+  }
+
   /** 적의 머리를 달아 무리에 넣는다. */
   private arm(e: Ent, g: Group, hide = false): void {
-    e.mind = { group: g, homeX: e.x, homeZ: e.z, homeYaw: e.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120), hidden: hide ? Math.max(12, Math.min(18, 6 + this.dice.d(20))) : 0, search: 0, stuck: 0 };
+    e.mind = { group: g, homeX: e.x, homeZ: e.z, homeYaw: e.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120), hidden: hide ? Math.max(12, Math.min(18, 6 + this.dice.d(20))) : 0, search: 0, stuck: 0, wits: e.hero ? newBot(e.id) : null };
     g.foes.push(e);
   }
 
   /** 말하던 상대가 소리를 질러 덤빈다. 가까운 무리가 살아 있으면 함께 온다. */
   turn(e: Ent, p: Ent): void {
-    const near = this.groups.filter((g) => g.foes.some((q) => q.hp > 0 && gap(q, e) < 17)).sort((a, b) => Math.min(...a.foes.map((q) => gap(q, e))) - Math.min(...b.foes.map((q) => gap(q, e))))[0];
-    const g = near ?? this.newGroup();
-    this.world.party.flags.add(`${e.who}_dead`);
-    e.npc = null;
-    e.who = null;
-    e.stunned = false;
-    this.arm(e, g);
+    const near = e.hero ? null : this.groups.filter((g) => g.foes.some((q) => q.hp > 0 && gap(q, e) < 17)).sort((a, b) => Math.min(...a.foes.map((q) => gap(q, e))) - Math.min(...b.foes.map((q) => gap(q, e))))[0];
+    this.against(e, near ?? this.newGroup());
+    this.rally(e, p);
+    const g = e.mind!.group;
     if (g.state === "fight") g.with.add(p.id);
     else this.engage(g, p, false);
+  }
+
+  /** 가만히 있던 사람을 쳤다. 곧바로 적이 되고, 본 사람들은 저마다 편을 정한다. */
+  provoke(e: Ent, p: Ent): void {
+    this.against(e, this.newGroup());
+    this.rally(e, p);
+    this.engage(e.mind!.group, p, true);
+  }
+
+  /** 인물이 적으로 돌아선다. 말 상대가 되던 것도, 앉아 쉬던 것도 그만둔다. */
+  private against(e: Ent, g: Group): void {
+    const party = this.world.party, k = e.hp / e.maxHp;
+    for (const q of this.players()) if (q.talk?.to === e.id) this.world.talks.cut(q);
+    party.part(e);
+    party.flags.add(`${e.who}_foe`);
+    e.npc = null;
+    e.stunned = false;
+    e.away = e.resting = 0;
+    if (e.hero) {
+      this.gain(e, Math.max(0, Math.max(...this.players().map((q) => q.xp)) - e.xp), true);
+      e.hp = Math.max(1, Math.round(e.maxHp * k));
+    }
+    this.arm(e, g);
+  }
+
+  /** e가 당하는 것을 본 사람들: 같은 편이면 함께 덤비고, 아니면 달아난다. */
+  private rally(e: Ent, p: Ent): void {
+    const w = this.world, side = PEOPLE[e.who!].side;
+    for (const q of [...w.ents.values()]) {
+      if (!q.npc || q === e || q.away || q.stunned || gap(q, e) > WITNESS || (gap(q, e) > 4 && !this.sees(q, e) && !this.sees(q, p))) continue;
+      const mate = !!side && PEOPLE[q.who!].side === side, brave = PEOPLE[q.who!].brave;
+      if (mate && brave) this.against(q, e.mind!.group);
+      else if (!brave) this.flee(q);
+      if (mate || !brave) this.cry(q, mate && brave ? "join" : "flee");
+    }
+    this.cry(e, "turn");
+  }
+
+  /** 겁을 먹고 자리를 떠난다. 이 판에서는 돌아오지 않는다. */
+  private flee(e: Ent): void {
+    for (const q of this.players()) if (q.talk?.to === e.id) this.world.talks.cut(q);
+    e.away = 1;
+    e.resting = 0;
+    this.world.party.flags.add(`${e.who}_gone`);
+  }
+
+  /** 한마디 외친다. */
+  private cry(e: Ent, why: "turn" | "join" | "flee"): void {
+    const lines = PEOPLE[e.who!].cries?.[why];
+    if (lines) this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
   }
 
   /** 숨어 있는 적을 모두 드러낸다. */
@@ -464,7 +534,7 @@ export class Fight {
 
   draw(p: Ent): void {
     if (!this.inFight(p)) this.rouse(p);
-    if (!this.inFight(p)) (p.drawn = p.mode !== "combat"), (p.sheathe = 0);
+    if (!this.inFight(p)) (p.bare = p.drawn = p.mode !== "combat"), (p.sheathe = 0);
   }
 
   potion(p: Ent): void {
@@ -493,7 +563,7 @@ export class Fight {
     this.spawnFoes();
     this.world.spawnFolk();
     this.world.party.luck = true;
-    this.world.party.flags.delete("won_boss");
+    for (const f of [...this.world.party.flags]) if (f === "won_boss" || f.endsWith("_foe")) this.world.party.flags.delete(f);
     this.world.party.give("free", 0);
     this.world.events.push({ kind: "reset", tick: this.world.tick, by: p.id });
   }
@@ -671,7 +741,7 @@ export class Fight {
   /** 던져진 몸이 떨어졌다. hit은 바로 맞은 상대. */
   slam(id: number, t: Ent, hit: Ent | null, drop: number, vx: number, vz: number): void {
     const by = this.world.ents.get(id) ?? null, l = Math.hypot(vx, vz) || 1, kg = this.weigh(t), o = { die: 0, bonus: 0, dc: 0, ok: false, dx: vx / l, dz: vz / l }, str = Math.max(0, by?.sheet.mods.str ?? 0);
-    if (hit && (this.world.party.friendly || !by || hostile(by, hit))) {
+    if (hit && (this.world.party.friendly || !by || this.hostile(by, hit))) {
       this.harm(by, hit, this.dice.roll(...(kg > 150 ? HOIST.huge : kg > 70 ? HOIST.heavy : HOIST.dice)) + str, "물리", { ...o, push: 0.6 });
       if (hit.hp > 0 && hit.kind !== "boss") this.cast.topple(hit);
     }
@@ -761,8 +831,8 @@ export class Fight {
     else (dx /= l), (dz /= l);
     const b = STATS[e.kind].blows[n];
     // 스태미나가 모자라도 공격은 나가지만 느리다
-    const cost = e.mind || e.surging > 0 ? 0 : STAMINA.blows[n] * e.sheet.tire;
-    const rate = e.sheet.rate * (e.stamina < cost ? 2 / 3 : 1) * (e.surging > 0 ? SURGE.rate : 1) * (e.level >= 3 && e.hero?.cls === "barbarian" && e.buffs.has("rage") ? 1.2 : 1);
+    const cost = (e.mind && !e.hero) || e.surging > 0 ? 0 : STAMINA.blows[n] * e.sheet.tire;
+    const rate = e.sheet.rate * (e.stamina < cost ? 2 / 3 : 1) * (e.surging > 0 ? SURGE.rate : 1) * (e.mind && e.hero ? RIVAL.rate : 1) * (e.level >= 3 && e.hero?.cls === "barbarian" && e.buffs.has("rage") ? 1.2 : 1);
     if (cost) this.spend(e, cost);
     if (!e.mind) this.rouse(e);
     else if (e.mind.hidden) this.reveal(e, this.targetOf(e));
@@ -867,7 +937,7 @@ export class Fight {
     if (e.swing !== s) return;
     if (s.more && s.t >= b.chain) {
       const i = e.input;
-      this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, e.mind ? b.then![0] : s.n >= 3 ? s.n : (s.n + 1) % 3);
+      this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, e.mind && !e.hero ? b.then![0] : s.n >= 3 ? s.n : (s.n + 1) % 3);
     } else if (s.t >= s.len) {
       e.swing = null;
     }
@@ -896,7 +966,7 @@ export class Fight {
     }
     const t = this.reached(e, s);
     if (t) this.strike(e, t, s.dx, s.dz, s.n, false);
-    else if (!e.mind) this.chop(e, s.dx, s.dz);
+    else if (!e.mind || e.hero) this.chop(e, s.dx, s.dz);
   }
 
   /** 아무도 닿지 않았으면 앞의 물건을 친다. */
@@ -911,7 +981,7 @@ export class Fight {
   sweep(e: Ent, dx: number, dz: number, o: { arc: number; all: boolean; extra?: [number, number]; push?: number; blow: number }): void {
     const s = e.sheet, reach = (s.shot ? 1.3 : s.reach) + 0.15, list: [Ent, number][] = [];
     for (const t of this.world.ents.values()) {
-      if (t.hp <= 0 || !hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      if (t.hp <= 0 || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
       const d = gap(e, t), c = d > 0.05 ? ((t.x - e.x) * dx + (t.z - e.z) * dz) / d : 1;
       if (d > reach || (c < Math.cos(o.arc) && d > 0.45)) continue;
       list.push([t, d + (1 - c)]);
@@ -930,7 +1000,7 @@ export class Fight {
     const b = STATS[e.kind].blows[s.n], arc = b.arc ?? STATS[e.kind].arc, reach = b.reach ?? e.sheet.reach;
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (t.hp <= 0 || !hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      if (t.hp <= 0 || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz), a = Math.acos(Math.max(-1, Math.min(1, (dx * s.dx + dz * s.dz) / (d || 1))));
       if (d > reach || (a > arc && d > 0.45)) continue;
       const v = d + a * 0.7;
@@ -961,7 +1031,10 @@ export class Fight {
 
   private deal(a: Ent, t: Ent, dx: number, dz: number, h: Hit): void {
     const w = this.world, at = { x: t.x, y: t.y + 0.55, z: t.z }, { arrow } = h;
-    if (t.npc) return;
+    if (t.npc) {
+      if (!this.hostile(a, t)) return;
+      this.provoke(t, a);
+    }
     if (t.safe) return void w.events.push({ kind: "dodge", tick: w.tick, by: t.id, dmg: 0, ...at });
     if (t.mercy > 0) return;
     // 받아치기: 막아 내고, 때린 적은 휘청인다. 온 둘레를 내려찍는 공격은 절반만 막는다.
@@ -1057,13 +1130,18 @@ export class Fight {
 
   /** 아군 오폭을 껐으면 일행의 광역 피해는 다른 일행을 비켜 간다. */
   private spared(by: Ent | null, t: Ent): boolean {
-    return !this.world.party.friendly && !!by && by !== t && !by.mind && !t.mind;
+    return !!by && by !== t && !by.mind === !t.mind && (!!by.mind || !this.world.party.friendly);
   }
 
   /** 명중 굴림 없이 주는 피해: 주문, 폭발, 바닥 효과, 던진 물건. by가 null이면 임자가 없다. */
   harm(by: Ent | null, t: Ent, dmg: number, type: DmgType, o: Harm): void {
-    const w = this.world, g = t.mind?.group;
-    if (t.hp <= 0 || t.npc) return;
+    const w = this.world;
+    if (t.hp <= 0) return;
+    if (t.npc) {
+      if (!this.hostile(by, t)) return;
+      this.provoke(t, by!);
+    }
+    const g = t.mind?.group;
     if (t.mind?.hidden) this.reveal(t, by?.mind ? null : by);
     if (g && g.state !== "fight" && by && !by.mind) this.engage(g, by, g.state === "calm");
     if (dmg > 0) dmg = this.wound(t, dmg, type);
@@ -1087,7 +1165,7 @@ export class Fight {
       return !o.cone || d < 0.4 || Math.acos(Math.max(-1, Math.min(1, ((q.x - x) * o.cone.dx + (q.z - z) * o.cone.dz) / d))) < o.cone.arc;
     };
     for (const t of [...w.ents.values()]) {
-      if (t.hp <= 0 || t.npc || t.id === o.spare || this.spared(by, t) || !inside(t, 0.15)) continue;
+      if (t.hp <= 0 || (t.npc && !this.hostile(by, t)) || t.id === o.spare || this.spared(by, t) || !inside(t, 0.15)) continue;
       if (t.safe) {
         w.events.push({ kind: "dodge", tick: w.tick, by: t.id, dmg: 0, x: t.x, y: t.y + 0.55, z: t.z });
         continue;
@@ -1116,7 +1194,7 @@ export class Fight {
   crash(id: number, hit: Ent | null, x: number, z: number, y: number, vx: number, vz: number): void {
     const by = this.world.ents.get(id) ?? null, l = Math.hypot(vx, vz) || 1, full = this.dice.roll(...THROW.dice) + Math.max(0, by?.sheet.mods.str ?? 0);
     for (const t of [...this.world.ents.values()]) {
-      if (t.hp <= 0 || t.safe || t === by || t.npc || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2))) continue;
+      if (t.hp <= 0 || t.safe || t === by || (t.npc && !this.hostile(by, t)) || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2))) continue;
       this.harm(by, t, t === hit ? full : Math.max(1, Math.floor(full / 2)), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: vx / l, dz: vz / l, push: t === hit ? 0.6 : 0.3 });
     }
   }
@@ -1181,7 +1259,8 @@ export class Fight {
       if (rest.length) for (const id of t.mind!.group.with) this.world.events.push({ kind: "rout", tick: this.world.tick, by: id });
     }
     if (t.bot || this.players().some((q) => q.bot && q.hp > 0 && !t.mind)) this.world.party.bark("down", true);
-    if (t.mind) t.spoils = rollLoot(t.kind, t.carry, this.dice);
+    if (t.who && t.mind) this.world.party.flags.add(`${t.who}_dead`);
+    if (t.mind) t.spoils = t.hero ? { gold: 8 + this.dice.d(12), potions: Math.min(2, t.potions), flasks: 0, items: [t.gear?.weapon, t.gear?.armor, t.gear?.charm].filter((i): i is ItemId => !!i && t.level > 0) } : rollLoot(t.kind, t.carry, this.dice);
     this.rouse(t);
     this.cast.drop(t);
     t.buffs.clear();
@@ -1224,7 +1303,7 @@ export class Fight {
   private ahead(e: Ent, dx: number, dz: number, half: number): Ent | null {
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (!hostile(e, t) || t.hp <= 0 || (t.mind && !t.seenBy.includes(e.id))) continue;
+      if (!this.hostile(e, t) || t.hp <= 0 || (t.mind && !t.seenBy.includes(e.id))) continue;
       const d = gap(e, t), a = d > 0.05 ? Math.acos(Math.max(-1, Math.min(1, ((t.x - e.x) * dx + (t.z - e.z) * dz) / d))) : 0;
       if (d > 11 || a > half || d + a * 8 > score) continue;
       (score = d + a * 8), (best = t);
@@ -1233,7 +1312,7 @@ export class Fight {
   }
 
   private launch(e: Ent, dx: number, dz: number, look: ShotLook, speed: number, aim: Ent | null, blow: number, bolt: Bolt | null): void {
-    const t = aim ?? (e.mind ? null : this.ahead(e, dx, dz, bolt?.sure ? 0.9 : 0.2)), y = e.y + 0.55, v = speed * DT;
+    const t = aim ?? (e.mind && !e.hero ? null : this.ahead(e, dx, dz, bolt?.sure ? 0.9 : 0.2)), y = e.y + 0.55, v = speed * DT;
     const ax = (e.input.ax ?? e.x + dx * 6) - e.x, az = (e.input.az ?? e.z + dz * 6) - e.z, far = Math.max(1, Math.min(9, Math.hypot(ax, az)));
     // 터지는 주문은 상대가 없으면 가리킨 바닥에 꽂힌다
     const rise = !t && bolt?.burst ? ((this.world.floor(e.x + dx * far, e.z + dz * far) - 0.05 - y) / Math.max(0.6, far - 0.4)) * v : t ? ((t.y + 0.5 - y) / Math.max(1, gap(e, t))) * v : e.mind ? 0 : (Math.max(-0.25, Math.min(0.25, (this.world.floor(e.x + dx * far, e.z + dz * far) + 0.4 - y) / far))) * v;
@@ -1260,7 +1339,7 @@ export class Fight {
         s.z += s.dz / 2;
         for (const t of w.ents.values()) {
           // 한 대상을 노리는 것은 제 편을 지나친다
-          if (t.npc || !t.mind === !s.foe || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
+          if ((t.npc ? !by || !this.hostile(by, t) : !t.mind === !s.foe) || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
           // 구르는 사람은 빗나가고 화살은 계속 날아간다
           if (t.safe) continue;
           s.left = 0;
@@ -1374,7 +1453,7 @@ export class Fight {
     const p = this.world.party.lead(who);
     const old = g.veil.get(p.id), tick = this.world.tick;
     if (old && tick - old.tick < SNEAK.again) return old.ok;
-    const die = this.d20(p), bonus = p.sheet.stealth, dc = Math.max(...g.foes.filter((e) => e.hp > 0).map((e) => WITS[e.kind])), ok = die + bonus >= dc;
+    const die = this.d20(p), bonus = p.sheet.stealth, dc = Math.max(...g.foes.filter((e) => e.hp > 0).map((e) => (e.hero ? 10 + e.sheet.seek : WITS[e.kind]))), ok = die + bonus >= dc;
     g.veil.set(p.id, { ok, tick });
     this.world.events.push({ kind: "stealth", tick, by: p.id, die, bonus, dc, ok, x: p.x, y: p.y, z: p.z });
     return ok;
@@ -1393,7 +1472,7 @@ export class Fight {
 
   /** 싸움이 시작된다. 우선권 주사위를 굴린다. */
   engage(g: Group, p: Ent, surprise: boolean): void {
-    const you = this.d20(p) + p.sheet.mods.dex, foe = this.dice.d(20) + STATS[g.foes[0].kind].dex, ambush = !surprise && g.foes.some((e) => e.hp > 0 && e.mind!.hidden > 0), first = surprise || (!ambush && you >= foe);
+    const you = this.d20(p) + p.sheet.mods.dex, foe = this.dice.d(20) + (g.foes[0].hero ? g.foes[0].sheet.mods.dex : STATS[g.foes[0].kind].dex), ambush = !surprise && g.foes.some((e) => e.hp > 0 && e.mind!.hidden > 0), first = surprise || (!ambush && you >= foe);
     g.state = "fight";
     g.lost = 0;
     g.with.add(p.id);
@@ -1417,7 +1496,7 @@ export class Fight {
     // 경험치는 나누지 않고 일행 모두가 똑같이 받는다. 따로 다니던 사람도 뒤처지지 않는다
     const party = this.world.party, heads = new Set([...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p).map((p) => party.lead(p).id));
     const ps = this.players().filter((p) => heads.has(party.lead(p).id));
-    const xp = won ? g.foes.reduce((n, e) => n + STATS[e.kind].xp, 0) : 0;
+    const xp = won ? g.foes.reduce((n, e) => n + (e.hero ? 50 * e.level : STATS[e.kind].xp), 0) : 0;
     g.state = won ? "calm" : "back";
     g.with.clear();
     for (const e of g.foes) (e.wary = 0), (e.stunned = false), (e.eyes = false);
@@ -1513,6 +1592,10 @@ export class Fight {
   private battle(g: Group, e: Ent, alive: Ent[]): void {
     const m = e.mind!, st = STATS[e.kind], t = this.targetOf(e);
     if (!t || e.lifted) return;
+    if (m.wits && m.delay <= 0) {
+      this.allies.duel(e, m.wits, g);
+      return this.think1(e);
+    }
     const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz) || 1;
     if (m.delay > 0) {
       m.delay--;
@@ -1600,6 +1683,7 @@ export class Fight {
     // 싸움이 끝났는데 누가 서 있으면, 쓰러졌던 일행도 숨을 돌린다
     const ps = this.players();
     if (ps.length > 1 && ps.some((p) => p.hp > 0) && !ps.some((p) => p.hp > 0 && this.inFight(p))) for (const p of ps) if (p.hp <= 0 && p.downFor > 45 && !p.lifted) this.raise(null, p.id);
+    for (const g of this.groups) for (const e of g.foes) if (e.hero && !e.asleep) this.breathe(e);
     for (const g of this.groups) for (const e of g.foes) e.mode = g.state === "fight" ? "combat" : "adventure";
   }
 

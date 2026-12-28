@@ -88,7 +88,7 @@ export class Overlay {
 
   /** 저항한 상대나 효과가 보이는가. */
   private sees(id: number, me: number): boolean {
-    return id === me || [...this.view.shown()].some((q) => q.e.id === id && (q.seen || q.e.kind === "player"));
+    return id === me || [...this.view.shown()].some((q) => q.e.id === id && (q.seen || !q.e.foe));
   }
   private roll(name: string, ev: { die: number; bonus: number; dc: number }): string {
     return this.dice && ev.die ? `${name} ${ev.die}${ev.bonus < 0 ? `−${-ev.bonus}` : `+${ev.bonus}`} / ${ev.dc}` : "";
@@ -212,7 +212,7 @@ export class Overlay {
     }
     const tagged = new Set<number>();
     for (const { e, x, y, z } of all) {
-      const pal = e.kind === "player" && !e.npc && e.id !== me, name = e.npc ? (far({ x, z }) < 9 && e.who ? PEOPLE[e.who].name : "") : pal && !e.lifted ? (e.hp <= 0 ? `${e.hero?.name} 쓰러짐` : (e.hero?.name ?? "")) : "";
+      const pal = !e.foe && !e.npc && e.id !== me, name = e.npc ? (far({ x, z }) < 9 && e.who ? PEOPLE[e.who].name : "") : e.foe && e.who && e.hp > 0 ? PEOPLE[e.who].name : pal && !e.lifted ? (e.hp <= 0 ? `${e.hero?.name} 쓰러짐` : (e.hero?.name ?? "")) : "";
       if (!name || (can?.does === "talk" && can.to === e.id)) continue;
       tagged.add(e.id);
       let t = this.tags.get(e.id);
@@ -222,7 +222,7 @@ export class Overlay {
         this.root.append(t);
         this.tags.set(e.id, t);
       }
-      t.className = `folk${pal ? (e.hp > 0 ? " pal" : " fallen-pal") : ""}`;
+      t.className = `folk${e.npc && self?.e.bare ? " risk" : e.foe ? " hostile" : pal ? (e.hp > 0 ? " pal" : " fallen-pal") : ""}`;
       if (t.firstChild!.textContent !== name) t.firstChild!.textContent = name;
       const bar = t.lastChild as HTMLElement;
       bar.style.display = pal && e.hp > 0 && (e.hp < e.maxHp || e.mode === "combat") ? "" : "none";
@@ -245,7 +245,7 @@ export class Overlay {
           (this.stam.firstChild as HTMLElement).style.width = `${(100 * e.stamina) / STAMINA.max}%`;
         } else this.stam.style.display = "none";
       }
-      if (e.id === me || e.kind === "player" || e.npc) continue;
+      if (e.id === me || !e.foe) continue;
       seen.add(e.id);
       const p = this.plate(e.id, e.kind === "boss"), top = e.kind === "boss" ? 1.45 : e.kind === "wolf" ? 0.92 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);

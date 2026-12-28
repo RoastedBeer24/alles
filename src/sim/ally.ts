@@ -2,12 +2,24 @@
 // 어느 클래스든 맡을 수 있게, 기술은 이름이 아니라 모양(form)을 보고 고른다.
 
 import { SKILLS, type SkillId } from "./classes";
-import type { Fight } from "./fight";
-import type { Bot } from "./party";
+import type { Fight, Group } from "./fight";
+import type { Bot, Order } from "./party";
 import { ALLY, STAMINA, STATS } from "./rules";
 import { yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** 누구와 함께, 어떤 지시를 받고 싸우는가. */
+interface Side {
+  lead: Ent;
+  mates: Ent[];
+  order: Order;
+  mark: number;
+  /** 주문 슬롯을 아낀다. */
+  thrift: boolean;
+  /** 범위 주문이 제 편도 다치게 한다. */
+  harms: boolean;
+}
 
 export class Allies {
   constructor(private world: World, private fight: Fight) {}
@@ -19,11 +31,20 @@ export class Allies {
     if (b.think > 0) b.think--;
     if (e.hp <= 0 || e.lifted || e.stop > 0) return;
     const foes = this.fight.foesOf(e);
-    if (foes.length && !e.hold) return this.battle(e, b, L, foes);
+    if (foes.length && !e.hold) return this.battle(e, b, { lead: L, mates: w.party.all(), order: w.party.order, mark: w.party.mark, thrift: w.party.thrift, harms: w.party.friendly }, foes);
     if (e.hold) w.things.putDown(e, true);
     // 싸움이 없으면 쓰러진 일행부터 일으킨다
     if (this.rescue(e, b, 99)) return;
     this.follow(e, b, L);
+  }
+
+  /** 우리와 싸우는 인물의 머리. 동료와 똑같이 싸우고, 아끼지 않는다. */
+  duel(e: Ent, b: Bot, g: Group): void {
+    if (b.rest > 0) b.rest--;
+    if (b.think > 0) b.think--;
+    if (e.lifted || e.stop > 0 || e.hurt > 0) return;
+    const foes = [...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p && p.hp > 0 && !p.lifted);
+    if (foes.length) this.battle(e, b, { lead: e, mates: g.foes, order: "free", mark: 0, thrift: false, harms: false }, foes);
   }
 
   // ---- 걷기
@@ -83,17 +104,17 @@ export class Allies {
 
   // ---- 싸움
 
-  private battle(e: Ent, b: Bot, L: Ent, foes: Ent[]): void {
-    const w = this.world, party = w.party;
+  private battle(e: Ent, b: Bot, side: Side, foes: Ent[]): void {
+    const w = this.world, L = side.lead;
     if (e.sneak) this.fight.rouse(e);
     if (e.roll > 0 || e.prone > 0 || !e.grounded) return;
     if (this.evade(e, foes)) return;
     if (e.task) return;
-    if (this.mend(e, b)) return;
+    if (this.mend(e, b, side)) return;
     // 바로 곁에 적이 없으면 쓰러진 일행을 일으킨다
-    if (party.order !== "hold" && foes.every((f) => gap(f, e) > 2.4 || f.stunned) && this.rescue(e, b, 2)) return;
+    if (!e.mind && side.order !== "hold" && foes.every((f) => gap(f, e) > 2.4 || f.stunned) && this.rescue(e, b, 2)) return;
 
-    const shot = !!e.sheet.shot, t = this.choose(e, L, foes);
+    const shot = !!e.sheet.shot, t = this.choose(e, side, foes);
     if (!t) {
       // 노릴 것이 멀다. 자리를 지킨다
       const at = b.stay ?? L;
@@ -104,8 +125,8 @@ export class Allies {
     e.input.ax = t.x;
     e.input.az = t.z;
     if (e.hp < e.maxHp * 0.35 && e.potions > 1 && e.bonus <= 0) this.fight.potion(e);
-    if (b.think <= 0 && !e.swing && this.skill(e, L, foes, t, d, see)) {
-      b.think = (party.thrift ? 75 : 40) + this.fight.dice.d(40);
+    if (b.think <= 0 && !e.swing && this.skill(e, side, foes, t, d, see)) {
+      b.think = (side.thrift ? 75 : 40) + this.fight.dice.d(40);
       return;
     }
     // 세 번 휘두르면 숨을 고른다
@@ -132,16 +153,16 @@ export class Allies {
   }
 
   /** 노릴 적. 지시를 따른다. */
-  private choose(e: Ent, L: Ent, foes: Ent[]): Ent | null {
-    const party = this.world.party, shot = !!e.sheet.shot, marked = party.order === "focus" ? foes.find((f) => f.id === party.mark) : null;
+  private choose(e: Ent, side: Side, foes: Ent[]): Ent | null {
+    const { lead: L, order } = side, shot = !!e.sheet.shot, marked = order === "focus" ? foes.find((f) => f.id === side.mark) : null;
     if (marked) return marked;
     let best: Ent | null = null, score = 1e9;
     for (const f of foes) {
       const own = gap(e, f), his = gap(L, f);
-      if (party.order === "guard" && L.hp > 0 && his > ALLY.guard && !(shot && own < 8)) continue;
-      if (party.order === "hold" && own > (shot ? 9 : 2.8)) continue;
+      if (order === "guard" && L.hp > 0 && his > ALLY.guard && !(shot && own < 8)) continue;
+      if (order === "hold" && own > (shot ? 9 : 2.8)) continue;
       // 가깝고, 이끄는 사람을 위협하고, 거의 쓰러진 적부터
-      const v = own + (party.order === "guard" ? his * 1.5 : his * 0.35) + (f.hp / f.maxHp) * 1.2 - (f.aim ? 0.5 : 0) - (shot && STATS[f.kind].ranged ? 1.5 : 0) + (f.lifted ? 6 : 0);
+      const v = own + (order === "guard" ? his * 1.5 : his * 0.35) + (f.hp / f.maxHp) * 1.2 - (f.aim ? 0.5 : 0) - (shot && STATS[f.kind].ranged ? 1.5 : 0) + (f.lifted ? 6 : 0);
       if (v < score) (score = v), (best = f);
     }
     return best;
@@ -169,13 +190,13 @@ export class Allies {
   }
 
   /** 다친 일행을 돌본다. */
-  private mend(e: Ent, b: Bot): boolean {
+  private mend(e: Ent, b: Bot, side: Side): boolean {
     if (b.think > 25) return false;
-    const party = this.world.party, low = party.thrift ? 0.35 : 0.5;
+    const low = side.thrift ? 0.35 : 0.5;
     for (const { id, wait, left } of this.fight.cast.arts(e)) {
       const s = SKILLS[id], f = s.form;
       if (f.kind !== "heal" || wait > 0 || left === 0 || (s.cost === "slot" && e.slots <= 0)) continue;
-      const hurt = party.all().filter((q) => (q === e || f.range > 0) && gap(q, e) <= Math.max(0.1, f.range) && q.saves[1] < 3 && q.hp / q.maxHp < (s.cost === "slot" ? low : 0.5)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+      const hurt = side.mates.filter((q) => (q.hp > 0 || !e.mind) && (q === e || f.range > 0) && gap(q, e) <= Math.max(0.1, f.range) && q.saves[1] < 3 && q.hp / q.maxHp < (s.cost === "slot" ? low : 0.5)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
       if (!hurt) continue;
       e.input.ax = hurt.x;
       e.input.az = hurt.z;
@@ -188,9 +209,9 @@ export class Allies {
   }
 
   /** 지금 쓸 만한 기술이 있으면 쓴다. */
-  private skill(e: Ent, L: Ent, foes: Ent[], t: Ent, d: number, see: boolean): boolean {
-    const w = this.world, party = w.party, tough = foes.length >= 3 || foes.some((f) => f.kind === "boss") || L.hp < L.maxHp / 2;
-    const mates = party.friendly ? party.all().filter((q) => q !== e && q.hp > 0) : [];
+  private skill(e: Ent, side: Side, foes: Ent[], t: Ent, d: number, see: boolean): boolean {
+    const { lead: L, thrift } = side, tough = foes.length >= 3 || foes.some((f) => f.kind === "boss") || L.hp < L.maxHp / 2;
+    const mates = side.harms ? side.mates.filter((q) => q !== e && q.hp > 0) : [];
     const crowd = (x: number, z: number, r: number) => foes.filter((f) => Math.hypot(f.x - x, f.z - z) < r).length;
     const free = (x: number, z: number, r: number) => mates.every((q) => Math.hypot(q.x - x, q.z - z) > r + 0.5);
     const dx = (t.x - e.x) / (d || 1), dz = (t.z - e.z) / (d || 1);
@@ -206,10 +227,10 @@ export class Allies {
     };
     for (const { id, wait, left } of this.fight.cast.arts(e)) {
       const s = SKILLS[id], f = s.form, slot = s.cost === "slot";
-      if (wait > 0 || left === 0 || (slot && e.slots <= (party.thrift ? (tough ? 0 : 99) : 0)) || (s.cost === "ki" && e.ki <= 0)) continue;
+      if (wait > 0 || left === 0 || (slot && e.slots <= (thrift ? (tough ? 0 : 99) : 0)) || (s.cost === "ki" && e.ki <= 0)) continue;
       // 아끼는 동안에는 치유할 몫으로 하나를 남긴다
-      if (slot && party.thrift && e.slots <= 1 && e.sheet.skills.concat(e.sheet.bonus ?? []).some((q) => SKILLS[q].form.kind === "heal" && SKILLS[q].cost === "slot")) continue;
-      if (typeof s.cost === "number" && s.cost > 0 && !tough && party.thrift) continue;
+      if (slot && thrift && e.slots <= 1 && e.sheet.skills.concat(e.sheet.bonus ?? []).some((q) => SKILLS[q].form.kind === "heal" && SKILLS[q].cost === "slot")) continue;
+      if (typeof s.cost === "number" && s.cost > 0 && !tough && thrift) continue;
       if (s.focus && e.focus) continue;
       switch (f.kind) {
         case "strike": if (d < e.sheet.reach && (!f.wide || crowd(e.x, e.z, e.sheet.reach + 0.2) >= 2 || !tough)) bid(id, f.wide ? 5 : 4); break;
@@ -226,7 +247,7 @@ export class Allies {
           if (f.foe) see && d < (f.range ?? 8) && !t.buffs.has(f.buff) && bid(id, 5);
           else if (f.party) !e.buffs.has(f.buff) && bid(id, 7);
           else if (f.range) {
-            const q = party.all().filter((q) => q.hp > 0 && gap(q, e) < f.range! && !q.buffs.has(f.buff)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+            const q = side.mates.filter((q) => q.hp > 0 && gap(q, e) < f.range! && !q.buffs.has(f.buff)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
             if (q && (q.hp < q.maxHp * 0.8 || !slot)) bid(id, 4, q);
           } else if (!e.buffs.has(f.buff) && d < 2.6 && (f.buff !== "shield" || e.hp < e.maxHp * 0.6)) bid(id, 6);
           break;

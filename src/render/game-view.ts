@@ -236,10 +236,10 @@ export class GameView {
   pushSnapshot(s: Snapshot): void {
     const seen = new Set<number>();
     // 먼 인물은 세워 두지 않는다. 일행은 떨어져 있어도 늘 세운다.
-    const eye = this.hasTarget ? this.target : s.entities.find((e) => e.kind === "player" && !e.npc);
+    const eye = this.hasTarget ? this.target : s.entities.find((e) => !e.foe && !e.npc);
     for (const e of s.entities) {
       const a = this.actors.get(e.id);
-      if (eye && (e.kind !== "player" || e.npc) && Math.hypot(e.x - eye.x, e.z - eye.z) > (a ? FAR + 10 : FAR)) continue;
+      if (eye && (e.foe || e.npc) && Math.hypot(e.x - eye.x, e.z - eye.z) > (a ? FAR + 10 : FAR)) continue;
       seen.add(e.id);
       if (a) {
         a.prev = a.curr;
@@ -273,7 +273,7 @@ export class GameView {
       if (ev.kind === "swing") {
         const a = this.actors.get(ev.by), st = a && STATS[a.curr.kind];
         const b = st?.blows[ev.blow];
-        if (!a || !st || !b || (st.foe && !a.seen)) continue;
+        if (!a || !st || !b || (a.curr.foe && !a.seen)) continue;
         const fx = -Math.sin(ev.yaw), fz = -Math.cos(ev.yaw), reach = b.reach ?? sheetOf(a.curr.kind, a.curr.level, a.curr.gear, a.curr.hero).reach;
         const at = (d: number): [number, number, number] => [ev.x + fx * d, ev.y + 0.55, ev.z + fz * d + 0.3];
         if (b.trail === "bite") {
@@ -292,7 +292,7 @@ export class GameView {
           this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 22, 3.4, DIRT);
           this.jolt = Math.max(this.jolt, 0.16);
           this.punch = Math.max(this.punch, 0.5);
-        } else if (!b.shot) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, b.trail === "left" ? 1 : b.trail === "right" ? 0 : ev.blow, reach, st.foe, b.trail ? b.trail === "chop" : ev.blow === 2);
+        } else if (!b.shot) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, b.trail === "left" ? 1 : b.trail === "right" ? 0 : ev.blow, reach, a.curr.foe, b.trail ? b.trail === "chop" : ev.blow === 2);
         // 내려치기는 빗나가도 땅을 울린다
         if ((!st.foe && ev.blow === 2) || (a.curr.kind === "boss" && b.trail === "chop")) {
           this.fx.spawn("alles/dust-big", ev.x + fx * 0.9, ev.y, ev.z + fz * 0.9, { seed: ev.tick });
@@ -302,7 +302,7 @@ export class GameView {
       }
       if (this.spell(ev)) continue;
       if (ev.kind === "hit") {
-        const a = this.actors.get(ev.to), mine = a?.curr.kind === "player", graze = ev.quality === "graze", crit = ev.quality === "crit";
+        const a = this.actors.get(ev.to), mine = !!a && !a.curr.foe, graze = ev.quality === "graze", crit = ev.quality === "crit";
         if (!a || !(mine || a.seen)) continue;
         // 무게: 스침은 가볍게, 온전히 맞으면 묵직하게, 치명타와 마지막 일격은 크게
         const w = (graze ? 0.25 : crit ? 1 : ev.blow === 2 ? 0.75 : 0.55) + (ev.kill ? 0.25 : 0);
@@ -410,7 +410,7 @@ export class GameView {
         return true;
       }
       case "harm": {
-        const a = this.actors.get(ev.to), mine = a?.curr.kind === "player";
+        const a = this.actors.get(ev.to), mine = !!a && !a.curr.foe;
         if (!a || !(mine || a.seen) || ev.dmg <= 0) return true;
         const w = Math.min(1, 0.25 + ev.dmg / 14) + (ev.kill ? 0.25 : 0), tint = TINT[ev.type];
         a.sprite.flash(0.25);
@@ -514,7 +514,7 @@ export class GameView {
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
       const wl = this.map.waterLevel, inWater = wl !== null && waterDepth(this.map, x, z) > 0.02;
-      const seen = (a.seen = a.curr.kind === "player" || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
+      const seen = (a.seen = !a.curr.foe || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
       a.cone.visible = this.showSolids && a.curr.hp > 0;
       a.cone.position.set(x, y + 0.3, z);
       a.cone.rotation.y = a.curr.yaw;
@@ -522,14 +522,14 @@ export class GameView {
       if (a.sprite instanceof ActorModel) a.sprite.mood = st0 && id === focusId ? (st0.mood ?? null) : this.speaking?.id === id ? this.speaking.mood : null;
       a.sprite.update(dt, x, y, z, pose, inWater ? wl : null,
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
-        a.curr.kind === "player" || (fighting && a.curr.hp > 0), seen);
+        !a.curr.foe || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
       const st = STATS[a.curr.kind];
       // 숨어 다닐 때는 보이는 적마다 시야가 바닥에 깔린다
-      if (sneaking && st.foe && !a.curr.npc && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, st.sight.range * a.curr.sightK, st.sight.half, a.curr.wary);
+      if (sneaking && a.curr.foe && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, st.sight.range * a.curr.sightK, st.sight.half, a.curr.wary);
       else this.marks.endSight(id);
       if (!seen) this.marks.endDanger(id);
-      else if (st.foe) {
+      else if (a.curr.foe) {
         const b = st.blows[a.curr.blow] ?? st.blows[0], hit = b.hit / b.len, wind = a.curr.act === "attack" && a.curr.actT < hit;
         // 뛰어오른 뒤에는 몸이 움직여도 범위는 그 자리에 남는다
         if (wind && !b.cry) {

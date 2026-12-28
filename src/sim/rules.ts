@@ -213,3 +213,6 @@ export const ALLY = { near: 1.6, lost: 14, guard: 3.6, aid: 1.3, aidTicks: 60, r
 export const HOIST = { reach: 1.25, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
 export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
+
+/** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */
+export const RIVAL = { rate: 0.6 };

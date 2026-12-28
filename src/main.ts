@@ -71,7 +71,7 @@ function start(): void {
           // 손가락은 굵으므로 화면에서 44픽셀 안의 가장 가까운 상대로 친다
           let best: EntityState | null = null, near = 44;
           for (const { e, x: ex, y: ey, z, seen } of view.shown()) {
-            const p = e.id !== session.playerId && seen && !e.lifted && (e.npc || e.kind !== "player") && (e.hp > 0 || e.loot) ? view.project(ex, ey + 0.5, z) : null, d = p ? Math.hypot(p.x - x, p.y - y) : 1e9;
+            const p = e.id !== session.playerId && seen && !e.lifted && (e.npc || e.foe) && (e.hp > 0 || e.loot) ? view.project(ex, ey + 0.5, z) : null, d = p ? Math.hypot(p.x - x, p.y - y) : 1e9;
             if (d < near) (near = d), (best = e);
           }
           return best;
@@ -215,7 +215,7 @@ function start(): void {
   // ---- 함께하기
   const shut = () => (host?.close(), host && cloud?.opened(""), (host = null), hold());
   menu.room = {
-    state: () => ({ role: session !== home ? "guest" : host ? "host" : "solo", code: host?.code ?? "", ways: host?.ways ?? [], names: session !== home ? foes.filter((e) => e.kind === "player" && !e.npc && !e.who && e.id !== session.playerId).map((e) => e.hero!.name) : (host?.guests.map((g) => g.name) ?? []) }),
+    state: () => ({ role: session !== home ? "guest" : host ? "host" : "solo", code: host?.code ?? "", ways: host?.ways ?? [], names: session !== home ? foes.filter((e) => !e.foe && !e.npc && !e.who && e.id !== session.playerId).map((e) => e.hero!.name) : (host?.guests.map((g) => g.name) ?? []) }),
     open: () => {
       host = new Host(home, newCode(), ways());
       cloud?.opened(host.code);
@@ -375,7 +375,7 @@ function start(): void {
     view.update(dt, session.alpha, session.playerId);
     if (title.open) return;
     overlay.update(dt, session.playerId);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => e.kind === "player" && !e.npc)), wheel.update(me, mouse, () => pies(me!)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined);
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined);
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

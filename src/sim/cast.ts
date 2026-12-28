@@ -141,7 +141,7 @@ export class Cast {
     let best: Ent | null = null, near = 1.8;
     for (const e of this.world.ents.values()) {
       const d = Math.hypot(e.x - x, e.z - z);
-      if (!e.mind || e.hp <= 0 || !e.seenBy.includes(p.id) || gap(e, p) > range || d > near || !this.fight.sees(p, e)) continue;
+      if (!this.fight.hostile(p, e) || e.hp <= 0 || (e.mind && !e.seenBy.includes(p.id)) || gap(e, p) > range || d > near || !this.fight.sees(p, e)) continue;
       (best = e), (near = d);
     }
     return best;
@@ -151,7 +151,7 @@ export class Cast {
     let best: Ent | null = null, near = 1.4;
     for (const e of this.world.ents.values()) {
       const d = Math.hypot(e.x - x, e.z - z);
-      if (e.mind || e.npc || e === p || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
+      if (!e.mind !== !p.mind || e.npc || e === p || (p.mind && e.hp <= 0) || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
       (best = e), (near = d);
     }
     return best;
@@ -194,7 +194,7 @@ export class Cast {
         return void f.blast(p.id, p.x, p.z, form.r, form.dice, form.type, { save: form.save, dc: m.dc, push: form.push, spare: p.id, cone: { dx, dz, arc: form.arc } });
       case "ring": {
         const hit = f.blast(p.id, p.x, p.z, form.r, form.dice, form.type, { save: form.save, dc: m.dc, push: form.push, spare: p.id });
-        for (const [t, ok] of hit) if (form.buff && !ok && t.mind && t.hp > 0) this.put(p, t, ...form.buff);
+        for (const [t, ok] of hit) if (form.buff && !ok && t.hp > 0 && f.hostile(p, t)) this.put(p, t, ...form.buff);
         if (id === "smoke") this.put(p, p, "sneak", 120);
         return;
       }
@@ -207,7 +207,7 @@ export class Cast {
         return this.say({ kind: "heal", tick: w.tick, by: t.id, dmg: v, x: t.x, y: t.y, z: t.z });
       }
       case "buff": {
-        const on = form.party ? [...w.ents.values()].filter((e) => !e.mind && !e.npc && e.hp > 0 && gap(e, p) < 9) : to ? [to] : [p];
+        const on = form.party ? f.mates(p).filter((e) => e.hp > 0 && gap(e, p) < 9) : to ? [to] : [p];
         if (d.focus) this.drop(p);
         for (const t of on) this.put(p, t, form.buff, form.ticks, d.focus ? id : null);
         return;
@@ -310,7 +310,7 @@ export class Cast {
       return d > reach || Math.abs(q.y - p.y) > 1 || (c < 0.35 && d > 0.5) ? 1e9 : d + (1 - c) * 1.4;
     };
     let best: Ent | null = null, near = 1e8;
-    for (const e of w.ents.values()) if (e !== p && !e.npc && !e.lifted && e.hp > 0 && score(e, SHOVE.reach) < near) (best = e), (near = score(e, SHOVE.reach));
+    for (const e of w.ents.values()) if (e !== p && (!e.npc || f.hostile(p, e)) && !e.lifted && e.hp > 0 && score(e, SHOVE.reach) < near) (best = e), (near = score(e, SHOVE.reach));
     let thing = null, close = near;
     for (const t of w.things.all.values()) if (t.state === "rest" && score(t, SHOVE.reach) < close) (thing = t), (close = score(t, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
@@ -321,6 +321,7 @@ export class Cast {
     }
     if (!best) return this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: false, ...at });
     p.bonus = ROUND_TICKS;
+    if (best.npc) f.provoke(best, p);
     const t = best, unaware = !!t.mind && (t.mind.group.state !== "fight" || t.stunned);
     if (t.mind?.hidden) f.reveal(t, p);
     const die = f.d20(p, unaware ? 1 : 0), bonus = p.sheet.brawn + this.aid(p), dc = 10 + Math.max(t.sheet.mods.str, t.sheet.mods.dex) + (t.kind === "boss" ? SHOVE.brace : 0), ok = die + bonus >= dc && t.fly <= 0;

@@ -66,7 +66,7 @@ export const turnGap = (from: number, to: number) => {
 export const turnTo = (from: number, to: number, max: number) => from + Math.max(-max, Math.min(max, turnGap(from, to)));
 
 /** 화면에 보내는 모습 가운데 몸의 상태와 이름은 같지만 꼴이 다른 것. */
-type Told = "hold" | "buffs" | "slots" | "ki" | "talk" | "npc" | "bot" | "lifted" | "toss" | "near";
+type Told = "hold" | "buffs" | "slots" | "ki" | "talk" | "npc" | "bot" | "lifted" | "toss" | "near" | "foe";
 export interface Ent extends Omit<EntityState, Told>, Body {
   input: InputCmd;
   /** 위로 가는 속도. 땅에 있으면 0. */
@@ -179,7 +179,7 @@ export class World {
   spawnFolk(): void {
     this.clearFolk();
     for (const f of this.map.folk ?? []) {
-      if (this.party.all().some((e) => e.who === f.who) || this.party.flags.has(`${f.who}_in`) || this.party.flags.has(`${f.who}_dead`) || this.party.flags.has(`${f.who}_free`)) continue;
+      if ([...this.ents.values()].some((e) => e.who === f.who) || this.party.flags.has(`${f.who}_gone`) || this.party.flags.has(`${f.who}_in`) || this.party.flags.has(`${f.who}_dead`) || this.party.flags.has(`${f.who}_free`)) continue;
       const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : "goblin", f.x, f.z, f.yaw, hero);
       e.who = f.who;
       e.npc = f.who;
@@ -200,8 +200,8 @@ export class World {
     };
   }
 
-  addFoe(kind: Kind, x: number, z: number, yaw: number): Ent {
-    const e = this.newEnt(this.nextId++, kind, x, z, yaw);
+  addFoe(kind: Kind, x: number, z: number, yaw: number, hero: Hero | null = null): Ent {
+    const e = this.newEnt(this.nextId++, kind, x, z, yaw, hero);
     this.ents.set(e.id, e);
     return e;
   }
@@ -656,7 +656,7 @@ export class World {
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
         hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak, reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
-        hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, toss: e.hold ? this.fight.tossFar(e) : 0, lifted: !!e.lifted, who: e.who, npc: !!e.npc, bot: !!e.bot, near: e.mind || e.npc || e.bot ? null : this.fight.prompt(e), talk: this.talks.state(e), buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
+        hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, toss: e.hold ? this.fight.tossFar(e) : 0, lifted: !!e.lifted, who: e.who, npc: !!e.npc, bot: !!e.bot, foe: !!e.mind, bare: this.fight.bare(e), near: e.mind || e.npc || e.bot ? null : this.fight.prompt(e), talk: this.talks.state(e), buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
         arts: e.hero ? this.fight.cast.arts(e).map((a) => ({ ...a, wait: a.wait * DT })) : [], flasks: e.flasks,
       });
     const events = this.events;

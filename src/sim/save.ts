@@ -40,6 +40,9 @@ export interface SavedHero {
 /** 산 적은 제자리로 돌아가 있고, 쓰러진 적은 쓰러진 자리에 있다. */
 export interface SavedFoe {
   kind: Kind;
+  /** 돌아선 인물이면 누구이고, 경험치가 얼마인가. */
+  who?: Npc;
+  xp?: number;
   group: number;
   x: number;
   z: number;
@@ -234,8 +237,11 @@ function tidySite(v: unknown): SavedSite {
   const foes: SavedFoe[] = [];
   for (const f of list(o.foes).map(obj)) {
     const kind = f.kind as Kind;
-    if (typeof kind !== "string" || !Object.hasOwn(STATS, kind) || !STATS[kind].foe) continue;
-    foes.push({ kind, group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, STATS[kind].hp), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils) });
+    if (typeof kind !== "string" || !Object.hasOwn(STATS, kind)) continue;
+    const who = typeof f.who === "string" && Object.hasOwn(PEOPLE, f.who) ? (f.who as Npc) : null;
+    // 사람은 누구인지 알아야 다시 세울 수 있다
+    if (!STATS[kind].foe && !(who && PEOPLE[who].hero)) continue;
+    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : STATS[kind].hp), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils) });
   }
   const heads: SavedSite["folk"] = {};
   for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);

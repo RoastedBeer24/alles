@@ -10,17 +10,25 @@ export interface Person {
   title: string;
   /** 일행이 될 수 있는 인물의 능력. */
   hero: Hero | null;
+  /** 같은 편이 당하면 함께 나선다. */
+  side?: string;
+  /** 칼을 뽑아 들 사람인가. 아니면 싸움을 보고 달아난다. */
+  brave: boolean;
+  /** 돌아설 때, 편을 들 때, 달아날 때 외치는 말. */
+  cries?: Partial<Record<"turn" | "join" | "flee", string[]>>;
 }
 export const PEOPLE: Record<Npc, Person> = {
   surina: {
-    name: "수리나", title: "상단의 호위대장",
+    name: "수리나", title: "상단의 호위대장", side: "caravan", brave: true,
+    cries: { turn: ["…그쪽이었습니까.", "검을 뽑은 건 그쪽입니다. 물러서지 않겠습니다."], join: ["거기서 멈추십시오!", "이 사람에게서 떨어지십시오!"] },
     hero: { name: "수리나", race: "dragonborn", cls: "fighter", sex: "f", back: "soldier", role: "guard", abil: { str: 17, dex: 12, con: 15, int: 10, wis: 12, cha: 10 }, looks: firstLooks("dragonborn", "f") },
   },
   vistra: {
-    name: "비스트라", title: "티모라의 사제",
+    name: "비스트라", title: "티모라의 사제", side: "temple", brave: true,
+    cries: { turn: ["진심이야? …좋아. 판을 깬 건 너야.", "여신님, 이번엔 제가 던질게요!"], join: ["야! 그만두지 못해!", "다친 사람한테 무슨 짓이야!"] },
     hero: { name: "비스트라", race: "dwarf", cls: "cleric", sex: "f", back: "acolyte", role: "passenger", abil: { str: 14, dex: 10, con: 15, int: 8, wis: 16, cha: 13 }, looks: firstLooks("dwarf", "f") },
   },
-  nib: { name: "니브", title: "다친 고블린", hero: null },
+  nib: { name: "니브", title: "다친 고블린", hero: null, side: "cragmaw", brave: false, cries: { turn: ["산 놈이다! 산 놈이 니브 죽인다!"], flee: ["니브 못 봤다! 니브 아무것도 못 봤다!"] } },
 };
 
 /** 싸움터와 길에서 불쑥 하는 말. */

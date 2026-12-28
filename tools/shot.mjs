@@ -61,6 +61,10 @@ const SHOTS = [
   { name: "fight-danger", foes: true, at: [17.4, 32.2], fight: "danger", frames: 1, crop: [900, 600] },
   { name: "fight-arrow", foes: true, at: [17.4, 32.2], fight: "arrow", frames: 1, crop: [900, 600] },
   { name: "fight-after", foes: true, at: [17.4, 32.2], fight: "won", frames: 20 },
+  // 인물과 싸우기: 무기를 뽑아 든 때, 맞붙은 때, 쓰러뜨린 뒤
+  { name: "rival-bare", foes: true, at: [15, 22.6], rival: "bare", frames: 4, crop: [900, 600] },
+  { name: "rival-fight", foes: true, at: [15, 22.6], rival: "fight", frames: 1, crop: [900, 600] },
+  { name: "rival-won", foes: true, at: [15, 22.6], rival: "won", frames: 30, crop: [900, 600] },
   { name: "fight-down", foes: true, at: [17.4, 32.2], fight: "down", frames: 40 },
   // 시험용 터치 조작 (src/ui/touch.ts). 폰을 가로로, 세로로 든 크기
   { name: "touch-wide", foes: true, at: [17.4, 31.9], fight: "start", frames: 8, viewport: [844, 390], touch: true },
@@ -131,6 +135,21 @@ try {
         g.step(s.walk ?? 10);
         // keep: 걷는 채로 찍는다
         if (!s.keep) g.input(null);
+      }
+      if (s.rival) {
+        const w = g.world, all = () => [...w.ents.values()], me = all().find((e) => !e.npc && !e.mind), t = all().find((e) => e.who === "vistra");
+        g.act("draw");
+        g.step(6);
+        if (s.rival !== "bare")
+          for (let i = 0; i < 900 && !(i > 20 && t.mind && (s.rival === "won" ? t.hp <= 0 : t.swing?.t === 4)); i++) {
+            me.hp = Math.max(me.hp, 8);
+            if (s.rival === "fight") t.hp = Math.max(t.hp, 7);
+            if (s.rival === "won" && i > 60) t.hp = Math.min(t.hp, 1);
+            const d = Math.hypot(t.x - me.x, t.z - me.z);
+            g.input({ mx: d > 1 ? (t.x - me.x) / d : 0, mz: d > 1 ? (t.z - me.z) / d : 0, run: false, attack: d < 1.4 && i < (s.rival === "won" ? 900 : 24), ax: t.x, az: t.z });
+            g.tick();
+          }
+        g.input(null);
       }
       if (s.fight) {
         // 가장 가까운 적에게 달려들어 싸우다가, 보려는 순간에 멈춘다
