@@ -62,4 +62,6 @@ export interface ModelDef {
   bones: BoneDef[];
   boxes: BoxDef[];
   anims: AnimDef[];
+  /** 블록 1단위에 넣는 텍스처 픽셀 수. 없으면 1. */
+  density?: number;
 }

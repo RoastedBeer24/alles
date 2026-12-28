@@ -113,10 +113,11 @@ export class ActorModel {
   private leanZ = 0;
   private shiver = 0;
 
-  constructor(readonly kind: Kind, waterColor: THREE.Color, foamColor: THREE.Color) {
+  /** own은 그 인물만의 모델(gltf). 주면 외형 갈아입히기를 하지 않는다. */
+  constructor(readonly kind: Kind, waterColor: THREE.Color, foamColor: THREE.Color, private own: string | null = null) {
     this.pivot.rotation.y = this.yaw;
     this.mesh.add(this.pivot);
-    void load(kind).then((t) => {
+    void (own ? loadModel(own).then(merge) : load(kind)).then((t) => {
       const id = nextId();
       const body = new THREE.MeshLambertMaterial({ map: t.map, ...bodyStencil(id) });
       const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) });
@@ -309,6 +310,12 @@ export class ActorModel {
     this.lookAs = key;
     const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined));
     for (const [n, o] of this.parts) o.visible = l.on.has(n);
+    if (this.own) {
+      for (const o of this.parts.values()) o.visible = true;
+      l.hand = ["blade"];
+      l.back = ["hilt"];
+      return;
+    }
     const map = repaint(this.base!, l.colors);
     this.body!.map = map;
     this.ghost!.map = this.ghost!.emissiveMap = map;

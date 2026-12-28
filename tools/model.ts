@@ -17,12 +17,13 @@ import { goblins } from "../src/art/model/goblin";
 import { boss } from "../src/art/model/boss";
 import { wolf } from "../src/art/model/wolf";
 import { nature } from "../src/art/model/nature";
+import { surina } from "../src/art/model/surina";
 import { props } from "../src/art/model/props";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BB_DIR = process.env.BLOCKBENCH_DIR ?? join(ROOT, ".cache/blockbench");
 const BB_TAG = "v5.2.4";
-const MODELS: Record<string, ModelDef> = { hero, wolf, boss, ...Object.fromEntries([...goblins, ...props, ...nature].map((m) => [m.name, m])) };
+const MODELS: Record<string, ModelDef> = { hero, surina, wolf, boss, ...Object.fromEntries([...goblins, ...props, ...nature].map((m) => [m.name, m])) };
 /** 내보낼 때의 축척: Blockbench 32단위가 게임의 한 칸. */
 const EXPORT_SCALE = 32;
 
@@ -83,12 +84,12 @@ function png(w: number, h: number, data: Uint8Array): Buffer {
 const FACES = ["north", "south", "east", "west", "up", "down"] as const;
 type Face = (typeof FACES)[number];
 interface Rect { x: number; y: number; w: number; h: number }
-function faceSize(b: BoxDef, f: Face): [number, number] {
-  const s = [0, 1, 2].map((i) => Math.max(1, Math.round(b.to[i] - b.from[i])));
+function faceSize(b: BoxDef, f: Face, density: number): [number, number] {
+  const s = [0, 1, 2].map((i) => Math.max(1, Math.round((b.to[i] - b.from[i]) * density)));
   return f === "north" || f === "south" ? [s[0], s[1]] : f === "east" || f === "west" ? [s[2], s[1]] : [s[0], s[2]];
 }
 function pack(def: ModelDef): { size: number; rects: Map<string, Rect> } {
-  const items = def.boxes.flatMap((b) => FACES.map((f) => ({ key: `${b.name}/${f}`, w: faceSize(b, f)[0], h: faceSize(b, f)[1] })));
+  const items = def.boxes.flatMap((b) => FACES.map((f) => ({ key: `${b.name}/${f}`, w: faceSize(b, f, def.density ?? 1)[0], h: faceSize(b, f, def.density ?? 1)[1] })));
   items.sort((a, b) => b.h - a.h || b.w - a.w);
   for (let size = 32; size <= 1024; size *= 2) {
     const rects = new Map<string, Rect>();
