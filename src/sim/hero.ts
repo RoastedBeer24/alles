@@ -14,8 +14,12 @@ export type Abils = Record<Abil, number>;
 export const modOf = (score: number): number => Math.floor((score - 10) / 2);
 
 export type SkillName = "운동" | "곡예" | "은신" | "손재주" | "지각" | "생존" | "의학" | "조련" | "통찰" | "비전" | "역사" | "자연" | "종교" | "조사" | "설득" | "기만" | "위협" | "공연";
-/** 지금 판정에 쓰이는 숙련. 나머지는 대화를 넣을 때 쓴다. */
-export const USED_SKILLS: SkillName[] = ["운동", "은신", "지각"];
+export const SKILL_ABIL: Record<SkillName, Abil> = {
+  운동: "str", 곡예: "dex", 은신: "dex", 손재주: "dex", 비전: "int", 역사: "int", 자연: "int", 종교: "int", 조사: "int",
+  지각: "wis", 생존: "wis", 의학: "wis", 조련: "wis", 통찰: "wis", 설득: "cha", 기만: "cha", 위협: "cha", 공연: "cha",
+};
+/** 지금 판정에 쓰이는 숙련. 앞의 셋은 싸움과 탐험에서, 나머지는 대화에서 쓴다. */
+export const USED_SKILLS: SkillName[] = ["운동", "은신", "지각", "통찰", "의학", "설득", "기만", "위협", "손재주", "종교", "조련", "생존"];
 
 export type RaceId = "human" | "elf" | "drow" | "halfelf" | "dwarf" | "halfling" | "gnome" | "halforc" | "tiefling" | "dragonborn";
 export interface Race {

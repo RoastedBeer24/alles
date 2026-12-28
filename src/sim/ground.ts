@@ -158,7 +158,7 @@ export class Ground {
     }
     this.list = this.list.filter((p) => p.left !== 0);
     for (const e of w.ents.values()) {
-      if (e.hp <= 0 || !e.grounded) continue;
+      if (e.hp <= 0 || e.npc || e.lifted || !e.grounded) continue;
       for (const p of this.list) {
         if (!this.inside(p, e.x, e.z, e.y)) continue;
         if (HOT.includes(p.kind)) {

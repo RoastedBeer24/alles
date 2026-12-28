@@ -14,6 +14,8 @@ export class Keys {
   onUp: (act: Act) => void = () => {};
   /** 아무 조작에도 배정하지 않은 키를 눌렀을 때. */
   onOther: (code: string) => void = () => {};
+  /** 무엇보다 먼저 받는다. true를 돌려주면 다른 데로 가지 않는다. */
+  grab: (code: string) => boolean = () => false;
   private runSince = 0;
   /** 짧게 눌렀다 뗀 공격도 한 번은 전한다. */
   clicked = false;
@@ -49,6 +51,7 @@ export class Keys {
   }
 
   private press(code: string): void {
+    if (this.grab(code)) return;
     this.down.add(code);
     const act = (Object.keys(ACTS) as Act[]).find((a) => settings.binds[a] === code);
     if (!act) return this.onOther(code);

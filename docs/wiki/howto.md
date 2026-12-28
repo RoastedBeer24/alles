@@ -62,3 +62,10 @@ wait
 
 - `?shot`으로 열면 메인 화면을 건너뛰고 준비된 캐릭터로 멈춰 선다. `__game.play({ cls: "wizard" })`로 다른 캐릭터를, `__game.front()`로 메인 화면을 연다.
 - `__game.act("shove")`처럼 이름만 주거나 `__game.act({ kind: "skill", n: 0 })`처럼 통째로 준다.
+- `__game.talk`(대화 창), `__game.aim`(겨누기), `__game.command`(지시 휠)도 있다. 겨누기는 `aim.press("skill1")` 다음 `aim.show()`로 바로 연다.
+
+## 대화와 동료
+
+- 대본은 `src/story/`에 적는다. 형식은 `types.ts`이고, 장면마다 비트(beat)를 이름으로 잇는다. 테스트가 끊어진 이름과 막다른 길을 찾아 준다.
+- 동료를 새로 넣으면 `PEOPLE`과 `BARKS`(`src/story/cast.ts`), 대본, 맵의 `folk`에 자리를 적는다. AI는 고치지 않아도 된다.
+- 새 기술 모양(`form`)을 만들면 `src/sim/aim.ts`(겨누기 표시)와 `src/sim/ally.ts`(동료의 판단)에도 넣는다.

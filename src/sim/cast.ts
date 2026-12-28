@@ -10,7 +10,7 @@ import { yawOf, type Ent, type World } from "./world";
 
 /** 시간이 걸리는 행동: 시전, 밀기, 던지기. */
 export interface Task {
-  kind: "cast" | "shove" | "throw";
+  kind: "cast" | "shove" | "throw" | "aid";
   id: SkillId | null;
   t: number;
   len: number;
@@ -79,7 +79,7 @@ export class Cast {
   // ---- 시작
 
   use(p: Ent, id: SkillId | null | undefined): void {
-    if (!id || p.hp <= 0 || p.roll > 0 || p.prone > 0 || !p.grounded || p.task || p.hold || p.fly > 0) return;
+    if (!id || p.hp <= 0 || p.roll > 0 || p.prone > 0 || !p.grounded || p.task || p.hold || p.fly > 0 || p.lifted) return;
     if (id === "surge") return this.fight.surge(p);
     const d = SKILLS[id], bonus = id === p.sheet.bonus, w = this.world, left = p.uses[id] ?? usesOf(id, p.level);
     if ((p.ready[id] ?? 0) > w.tick || (bonus && p.bonus > 0)) return this.refuse(p, "wait");
@@ -129,6 +129,7 @@ export class Cast {
     if (k.t >= k.hit && k.t < k.hit + n * 5 && (k.t - k.hit) % 5 === 0) {
       if (k.kind === "shove") this.shove(e, k.ax, k.az);
       else if (k.kind === "throw") this.world.things.toss(e, k.ax, k.az);
+      else if (k.kind === "aid") this.fight.raise(e, k.to);
       else this.effect(e, k, (k.t - k.hit) / 5);
     }
     if (e.task === k && k.t >= k.len) e.task = null;
@@ -150,7 +151,7 @@ export class Cast {
     let best: Ent | null = null, near = 1.4;
     for (const e of this.world.ents.values()) {
       const d = Math.hypot(e.x - x, e.z - z);
-      if (e.mind || e === p || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
+      if (e.mind || e.npc || e === p || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
       (best = e), (near = d);
     }
     return best;
@@ -206,7 +207,7 @@ export class Cast {
         return this.say({ kind: "heal", tick: w.tick, by: t.id, dmg: v, x: t.x, y: t.y, z: t.z });
       }
       case "buff": {
-        const on = form.party ? [...w.ents.values()].filter((e) => !e.mind && e.hp > 0 && gap(e, p) < 9) : to ? [to] : [p];
+        const on = form.party ? [...w.ents.values()].filter((e) => !e.mind && !e.npc && e.hp > 0 && gap(e, p) < 9) : to ? [to] : [p];
         if (d.focus) this.drop(p);
         for (const t of on) this.put(p, t, form.buff, form.ticks, d.focus ? id : null);
         return;
@@ -309,7 +310,7 @@ export class Cast {
       return d > reach || Math.abs(q.y - p.y) > 1 || (c < 0.35 && d > 0.5) ? 1e9 : d + (1 - c) * 1.4;
     };
     let best: Ent | null = null, near = 1e8;
-    for (const e of w.ents.values()) if (e !== p && e.hp > 0 && score(e, SHOVE.reach) < near) (best = e), (near = score(e, SHOVE.reach));
+    for (const e of w.ents.values()) if (e !== p && !e.npc && !e.lifted && e.hp > 0 && score(e, SHOVE.reach) < near) (best = e), (near = score(e, SHOVE.reach));
     let thing = null, close = near;
     for (const t of w.things.all.values()) if (t.state === "rest" && score(t, SHOVE.reach) < close) (thing = t), (close = score(t, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
@@ -331,7 +332,7 @@ export class Cast {
 
   /** 상대를 dist만큼 밀어 보낸다. high면 발이 떠서 턱 너머로도 간다. */
   send(t: Ent, dx: number, dz: number, dist: number, high: boolean): void {
-    if (t.kind === "boss" && t.fly > 0) return;
+    if ((t.kind === "boss" && t.fly > 0) || t.lifted) return;
     if (dist < 0.6 || !high) return void ((t.kx += dx * dist * 0.3), (t.kz += dz * dist * 0.3));
     this.fight.rouse(t);
     (t.swing = null), (t.aim = null), (t.task = null), (t.roll = 0);

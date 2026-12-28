@@ -31,7 +31,7 @@ interface Slot {
 }
 
 /** 20면체 주사위의 앞모습: 육각 윤곽 안에 가운데 삼각형 하나와 둘레의 면들. */
-const D20 = `<svg viewBox="-50 -50 100 100"><path class="face" d="M0-46 40-23V23L0 46-40 23V-23Z"/><path class="mid" d="M0-27 25 16H-25Z"/><path class="edge" d="M0-46 40-23V23L0 46-40 23V-23ZM0-27 25 16H-25ZM0-46V-27M-40-23 0-27 40-23 25 16 40 23M-40-23-25 16-40 23M-25 16 0 46 25 16"/></svg>`;
+export const D20 = `<svg viewBox="-50 -50 100 100"><path class="face" d="M0-46 40-23V23L0 46-40 23V-23Z"/><path class="mid" d="M0-27 25 16H-25Z"/><path class="edge" d="M0-46 40-23V23L0 46-40 23V-23ZM0-27 25 16H-25ZM0-46V-27M-40-23 0-27 40-23 25 16 40 23M-40-23-25 16-40 23M-25 16 0 46 25 16"/></svg>`;
 const ROLL_SECONDS = SAVE_ROLL_TICKS * DT;
 
 export class Hud {
@@ -79,7 +79,7 @@ export class Hud {
 
   constructor(private root: HTMLElement, place: string) {
     const title = el("div", "panel title");
-    title.append(el("div", "place", place), el("div", "sub", "3단계 · 주문과 상호작용 시험"));
+    title.append(el("div", "place", place), el("div", "sub", "4단계 · 대화와 동료 시험"));
     const gear = el("button", "gear", "설정 Esc");
     gear.addEventListener("click", () => (gear.blur(), this.onMenu()));
     title.append(gear);
@@ -163,6 +163,8 @@ export class Hud {
     void s.root.offsetWidth;
     s.root.classList.add("no");
   }
+  /** 이름을 찾는 법. 스냅샷을 가진 쪽이 채운다. */
+  nameOf: (id: number) => string = () => "";
   /** 마지막으로 누른 칸. */
   tried: Act | null = null;
 
@@ -173,7 +175,7 @@ export class Hud {
     this.help.style.display = o.help ? "" : "none";
     this.stats.style.display = o.fps ? "" : "none";
     this.help.replaceChildren(
-      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "들기 · 뒤지기 / 길게 누르면 행동 휠"], [k("shove"), "밀기 (적, 통, 상자)"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술"], [k("flask"), "화염병 · 든 것은 공격으로 던진다"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "처음부터 다시 (레벨과 장비는 남는다)"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
+      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "말 걸기 · 들기 · 뒤지기 · 일으키기 / 길게 누르면 행동 휠"], [k("shove"), "밀기 (적, 통, 상자)"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술 / 누르고 있으면 겨누기"], [k("order"), "가리킨 적부터 치게 한다 / 길게 누르면 지시 휠"], [k("swap"), "조종 바꾸기"], [k("flask"), "화염병 · 든 것은 공격으로 던진다"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "처음부터 다시 (레벨과 장비는 남는다)"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
         const row = el("div", "row");
         row.append(el("kbd", "", key), el("span", "", v));
         return row;
@@ -199,7 +201,7 @@ export class Hud {
     this.root.classList.toggle("sneaking", me.sneak);
     if (me.sneak) {
       let wary = 0;
-      for (const e of foes) if (e.kind !== "player" && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
+      for (const e of foes) if (e.kind !== "player" && !e.npc && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
       this.eyeFill.style.width = `${100 * wary}%`;
       this.eye.classList.toggle("hot", wary > 0.5);
     }
@@ -235,7 +237,7 @@ export class Hud {
     this.down = me.hp <= 0;
     this.fallen.classList.toggle("on", this.down);
     if (me.hp <= 0) {
-      const dead = me.saves[1] >= 3, key = `${dead}${me.saves}`;
+      const dead = me.saves[1] >= 3, pals = [...foes].some((e) => e.kind === "player" && !e.npc && e.id !== me.id && e.hp > 0), key = `${dead}${pals}${me.saves}`;
       if (this.fallen.dataset.key !== key) {
         this.fallen.dataset.key = key;
         const pips = (n: number, cls: string) => {
@@ -245,7 +247,7 @@ export class Hud {
         };
         const row = el("div", "saves");
         row.append(el("span", "", "성공"), pips(me.saves[0], "ok"), el("span", "", "실패"), pips(me.saves[1], "bad"));
-        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", dead ? `${settings.key("restart")} 키를 누르면 처음부터 다시 시작한다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.key("restart")} 키로 바로 다시 시작`));
+        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", pals ? `${settings.key("swap")} 키로 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}` : dead ? `${settings.key("restart")} 키를 누르면 처음부터 다시 시작한다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.key("restart")} 키로 바로 다시 시작`));
       }
     }
   }
@@ -284,9 +286,13 @@ export class Hud {
     if (ev.kind === "refuse" && ev.by === me) {
       const s = ev.why === "flask" ? this.slots.flask : [...this.artSlots, ...Object.values(this.slots)].find((q) => q.act === this.tried);
       this.shake(s);
-      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", wait: "" }[ev.why], "small", 1.2);
+      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", wait: "" }[ev.why], "small", 1.2);
       return;
     }
+    if (ev.kind === "cutoff" && ev.by === me) return this.say("대화가 끊겼다", "싸움이 벌어졌다", "bad", 1.8);
+    if (ev.kind === "join") return this.say(`${this.nameOf(ev.to)} 합류`, `${settings.key("order")} 지시 · ${settings.key("swap")} 조종 바꾸기`, "good", 3.6);
+    if (ev.kind === "control" && ev.to === me) return this.say(this.nameOf(me), "", "small", 0.9);
+    if (ev.kind === "raised" && ev.to === me) return this.say("다시 일어섰다", ev.by ? `${this.nameOf(ev.by)}의 손을 잡았다` : "싸움이 끝났다", "good", 2);
     if (ev.kind === "broke" && ev.by === me) return this.say("집중이 깨졌다", `건강 내성 ${ev.die}+${ev.bonus}`, "bad", 1.8);
     if (ev.kind === "endure" && ev.by === me) return this.say("불굴", "체력 1로 버텼다", "good", 2);
     if (((ev.kind === "hit" || ev.kind === "harm") && ev.to === me && ev.kill) || (ev.kind === "reset" && ev.by === me)) {

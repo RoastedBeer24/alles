@@ -3,7 +3,10 @@
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
+import type { Order } from "./party";
 import type { Quality } from "./rules";
+import type { SkillName } from "./hero";
+import type { Npc } from "../story/types";
 
 export const TICK_HZ = 30;
 export const DT = 1 / TICK_HZ;
@@ -57,7 +60,20 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "skill"; n: number }
   | { kind: "bonus" }
   /** 가방에 든 장비로 바꾼다. 모험 상태에서만 된다. */
-  | { kind: "equip"; item: ItemId }
+  /** who는 갈아입을 동료의 id. 없으면 자신이다. */
+  | { kind: "equip"; item: ItemId; who?: number }
+  /** 대화: n이 음수면 다음으로, 아니면 그 번호를 고른다. */
+  | { kind: "say"; n: number }
+  | { kind: "leave" }
+  /** 새 이야기의 첫 장면을 연다. */
+  | { kind: "wake" }
+  /** 동료에게 내리는 지시. focus는 가리킨 적을 노린다. */
+  | { kind: "command"; order: Order }
+  | { kind: "thrift"; on: boolean }
+  /** 아군 오폭을 켜고 끈다. */
+  | { kind: "friendly"; on: boolean }
+  /** 조종하는 캐릭터를 동료 to로 바꾼다. 없으면 다음 사람. */
+  | { kind: "control"; to?: number }
   /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
   | { kind: "reset" };
 
@@ -74,7 +90,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "cast" | "shove" | "throw";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "cast" | "shove" | "throw" | "aid";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -134,6 +150,17 @@ export interface EntityState {
   art: SkillId | null;
   /** 머리 위로 들고 있는 것. */
   hold: ThingKind | null;
+  /** 지금 든 것을 던질 수 있는 거리. */
+  toss: number;
+  /** 누군가의 머리 위에 들려 있거나 던져져 날아가는 중이다. */
+  lifted: boolean;
+  /** 등장인물이면 누구인가. npc면 아직 일행이 아니고, bot이면 스스로 움직이는 동료다. */
+  who: Npc | null;
+  npc: boolean;
+  bot: boolean;
+  /** 조종하는 캐릭터: 상호작용 키가 지금 하는 일. */
+  near: Prompt | null;
+  talk: TalkState | null;
   buffs: { id: BuffId; left: number }[];
   /** 주문 슬롯과 기: [남은 것, 모두]. */
   slots: [number, number];
@@ -143,7 +170,37 @@ export interface EntityState {
   flasks: number;
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask";
+/** 상호작용 키로 할 수 있는 일과 그 자리. */
+export interface Prompt {
+  does: "talk" | "aid" | "loot" | "grab" | "hoist";
+  /** 상대의 id. 물건이면 물건의 id. */
+  to: number;
+  x: number;
+  y: number;
+  z: number;
+  /** 너무 무거우면 필요한 근력. */
+  need?: number;
+}
+/** 화면에 보내는 대화. */
+export interface TalkState {
+  /** 말하는 상대. 없으면 혼자만의 장면이다. */
+  who: Npc | null;
+  to: number;
+  beat: string;
+  line: { by: Npc | "n"; name: string; text: string } | null;
+  /** 이 마디의 마지막 줄이다. */
+  last: boolean;
+  opts: { text: string; tag: string; skill: SkillName | null; dc: number; bonus: number; adv: boolean }[];
+  /** 굴린 판정. since는 굴린 틱. luck이면 한 번 더 굴릴 수 있다. */
+  roll: { skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; since: number; luck: boolean } | null;
+}
+export interface PartyState {
+  order: Order;
+  mark: number;
+  thrift: boolean;
+}
+
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;
@@ -247,7 +304,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" }
   | { kind: "buff"; tick: number; by: number; to: number; id: BuffId; x: number; y: number; z: number }
   /** 집중이 깨졌다. */
   | { kind: "broke"; tick: number; by: number; die: number; bonus: number }
@@ -262,7 +319,20 @@ export type SimEvent =
   | { kind: "slip"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
   /** 하프오크의 불굴. */
   | { kind: "endure"; tick: number; by: number; x: number; y: number; z: number }
-  | { kind: "reset"; tick: number; by: number };
+  | { kind: "reset"; tick: number; by: number }
+  /** 대화를 열거나 닫았다. cutoff는 싸움이 끼어들어 끊긴 것. */
+  | { kind: "talk"; tick: number; by: number; on: boolean }
+  | { kind: "cutoff"; tick: number; by: number }
+  | { kind: "check"; tick: number; by: number; die: number; ok: boolean }
+  /** 동료가 일행이 되었다. */
+  | { kind: "join"; tick: number; by: number; to: number }
+  /** 조종하는 캐릭터가 by에서 to로 바뀌었다. */
+  | { kind: "control"; tick: number; by: number; to: number }
+  | { kind: "bark"; tick: number; by: number; text: string }
+  /** 쓰러진 일행이 일어났다. by가 0이면 싸움이 끝나 스스로 일어났다. */
+  | { kind: "raised"; tick: number; by: number; to: number; x: number; y: number; z: number }
+  /** 산 상대를 붙잡아 들려 했거나(grip), 들린 상대가 버둥거렸다. ok는 드는 쪽이 이겼는가. */
+  | { kind: "wrest"; tick: number; by: number; to: number; grip: boolean; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number };
 
 export interface Snapshot {
   tick: number;
@@ -271,6 +341,7 @@ export interface Snapshot {
   things: ThingState[];
   patches: PatchState[];
   drops: DropState[];
+  party: PartyState;
   /** 이 틱에 일어난 일. */
   events: SimEvent[];
 }

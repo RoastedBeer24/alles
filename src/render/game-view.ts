@@ -5,7 +5,6 @@ import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import { SKILLS } from "../sim/classes";
-import { tossFar } from "../sim/fight";
 import { sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
 import { lockOf, STATS, THROW } from "../sim/rules";
@@ -15,6 +14,8 @@ import { FxLayer, hasFx } from "./fx";
 import { Debris } from "./debris";
 import { Post } from "./post";
 import { ActorModel } from "./hero-model";
+import { Portraits } from "./portrait";
+import type { AimPlan } from "../sim/aim";
 import { GroundLayer } from "./ground";
 import { LooseModels, PropModels } from "./prop-models";
 import { NatureModels } from "./nature-models";
@@ -75,6 +76,11 @@ export class GameView {
   /** 전투 상태로 넘어간 정도 (0..1). 카메라가 그만큼 당겨진다. */
   private tense = 0;
   private jolt = 0;
+  private portraits: Portraits;
+  /** 겨누는 기술의 범위와 맞을 상대. */
+  plan: (AimPlan & { tint: string }) | null = null;
+  /** 이야기하는 상대. 0이면 혼자만의 장면, null이면 대화하지 않는다. */
+  talkTo: number | null = null;
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
@@ -119,6 +125,8 @@ export class GameView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
+
+    this.portraits = new Portraits(this.renderer);
 
     const dusk = new THREE.Color("#141a2c");
     this.scene.background = dusk;
@@ -225,6 +233,11 @@ export class GameView {
     this.camera.updateProjectionMatrix();
     // 세로 360 게임 픽셀이 보이도록 정수 배율을 고른다
     this.zoom = Math.max(1, Math.round(h / 360));
+  }
+
+  /** 얼굴 그림. 모델을 읽는 중이면 null. */
+  face(e: EntityState): HTMLCanvasElement | null {
+    return this.portraits.get(e);
   }
 
   get size(): { w: number; h: number } {
@@ -455,16 +468,6 @@ export class GameView {
     return false;
   }
 
-  /** 가까이에 놓인 들 수 있는 물건. */
-  thingNear(x: number, z: number, y: number, reach: number): { x: number; y: number; z: number } | null {
-    let best: { x: number; y: number; z: number } | null = null, near = reach;
-    for (const t of this.things) {
-      const d = Math.hypot(t.x - x, t.z - z);
-      if (t.by || t.kind === "flask" || d > near || Math.abs(t.y - y) > 0.9) continue;
-      (best = t), (near = d);
-    }
-    return best;
-  }
   private things: ThingState[] = [];
 
   /** 메인 화면과 캐릭터 만들기의 카메라. 조종하는 캐릭터를 이렇게 세워 보여 준다. */
@@ -526,7 +529,7 @@ export class GameView {
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
       const wl = this.map.waterLevel, inWater = wl !== null && waterDepth(this.map, x, z) > 0.02;
-      const seen = (a.seen = a.curr.kind === "player" || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
+      const seen = (a.seen = a.curr.kind === "player" || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
       a.cone.visible = this.showSolids && a.curr.hp > 0;
       a.cone.position.set(x, y + 0.3, z);
       a.cone.rotation.y = a.curr.yaw;
@@ -537,7 +540,7 @@ export class GameView {
       (a.x = x), (a.y = y), (a.z = z);
       const st = STATS[a.curr.kind];
       // 숨어 다닐 때는 보이는 적마다 시야가 바닥에 깔린다
-      if (sneaking && st.foe && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, st.sight.range * a.curr.sightK, st.sight.half, a.curr.wary);
+      if (sneaking && st.foe && !a.curr.npc && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, st.sight.range * a.curr.sightK, st.sight.half, a.curr.wary);
       else this.marks.endSight(id);
       if (!seen) this.marks.endDanger(id);
       else if (st.foe) {
@@ -588,9 +591,12 @@ export class GameView {
     }
 
     const stage = this.stage, wide = (this.canvas.height / (32 * this.zoom)) * this.camera.aspect;
-    this.zoomed += ((stage?.zoom ?? 1) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
+    this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.52 : 1)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
     if (found) {
       const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + stage.lift, fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
+      const with_ = this.talkTo ? this.actors.get(this.talkTo) : null;
+      // 이야기할 때는 두 사람 사이로 다가간다. 아래는 대화 창이 가리므로 조금 위로 둔다
+      if (!stage && this.talkTo !== null) goal.set(with_ ? (fx + with_.x) / 2 : fx, fy + 0.2, (with_ ? (fz + with_.z) / 2 : fz) + 1.1);
       if (this.hasTarget) this.target.lerp(goal, 1 - Math.exp(-dt * 5));
       else this.target.copy(goal);
       this.hasTarget = true;
@@ -629,12 +635,24 @@ export class GameView {
       return a ? { x: a.x, y: a.y, z: a.z, yaw: a.sprite.facing, act: a.curr.act, actT: a.curr.actT } : null;
     });
     this.ground.update(dt, { x: fx, z: fz });
+    this.aiming();
     // 든 것을 던질 곡선
     const me = this.actors.get(focusId), aim = this.aimAt;
     if (me?.curr.hold && aim && me.curr.act !== "throw" && me.curr.hp > 0) {
-      const flask = me.curr.hold === "flask", far = tossFar(sheetOf("player", me.curr.level, me.curr.gear, me.curr.hero).mods.str, flask), l = Math.hypot(aim.x - me.x, aim.z - me.z) || 1, k = Math.min(1, far / l);
-      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, THROW.splash, flask || me.curr.hold === "oil", this.time);
+      const flask = me.curr.hold === "flask", far = me.curr.toss, l = Math.hypot(aim.x - me.x, aim.z - me.z) || 1, k = Math.min(1, far / l);
+      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, me.curr.hold === "body" ? 0.55 : THROW.splash, flask || me.curr.hold === "oil", this.time);
     } else this.marks.arc(null, { x: 0, z: 0 }, 0, false, 0);
+  }
+
+  /** 겨눈 범위와, 맞을 상대의 발밑에 두르는 고리. */
+  private aiming(): void {
+    const p = this.plan;
+    if (!p) return this.marks.aim([], 0);
+    const rings = p.on.flatMap(({ id, friend, good }) => {
+      const a = this.actors.get(id);
+      return a ? [{ kind: "circle" as const, x: a.x, z: a.z, r: 0.42, yaw: 0, arc: 4, tint: good ? "#a8e07a" : friend ? "#ff5a3a" : "#ffe08a" }] : [];
+    });
+    this.marks.aim([...p.shapes.map((s) => ({ ...s, tint: p.tint })), ...rings], this.time);
   }
 
   draw(): void {

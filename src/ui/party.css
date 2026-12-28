@@ -1,0 +1,435 @@
+/* 일행 칸 */
+.party {
+  position: absolute;
+  left: 16px;
+  top: 118px;
+  display: none;
+  gap: 5px;
+  width: 190px;
+}
+.party.on {
+  display: grid;
+}
+.party .card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 9px 4px 4px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.party .card:hover,
+.party .card:focus-visible {
+  border-color: var(--gold);
+}
+.party .card.me {
+  border-color: rgba(240, 180, 36, 0.75);
+}
+.party canvas {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  image-rendering: pixelated;
+  background: #2a2434;
+}
+.party .card.down canvas {
+  filter: grayscale(1) brightness(0.6);
+}
+.party .t {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.party .t b {
+  font-size: 13px;
+}
+.party .t small,
+.party .order small {
+  color: #b5a99a;
+  font-size: 11px;
+}
+.party .card.down small {
+  color: #ff9a80;
+}
+.party .hp {
+  position: relative;
+  height: 12px;
+  margin: 1px 0 2px;
+  background: #1a0f14;
+  border: 1px solid #000;
+}
+.party .hp i {
+  display: block;
+  height: 100%;
+  background: #6f9a4a;
+  transition: width 0.2s;
+}
+.party .low .hp i {
+  background: #c8463a;
+}
+.party .hp span {
+  position: absolute;
+  inset: -2px 4px 0 0;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: right;
+  text-shadow: 0 0 2px #000, 0 1px 0 #000;
+}
+.party .order {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 3px 7px;
+  font-size: 12px;
+  text-shadow: 0 0 2px #000, 0 1px 0 #000;
+}
+.party .order kbd {
+  min-width: 34px;
+  background: var(--panel);
+}
+.titled .party,
+.titled .talk,
+.talking .party,
+.talking .dock,
+.talking .help,
+.talking .title,
+.talking .stats,
+.talking .hint-tag,
+.talking .folk,
+.talking .spoil,
+.talking .toast {
+  opacity: 0;
+  pointer-events: none;
+}
+.talking .party *,
+.titled .party * {
+  pointer-events: none;
+}
+/* 대화 창 */
+.talk {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+.talk.on {
+  display: block;
+}
+.talk::before,
+.talk::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7vh;
+  background: #08060c;
+  animation: bars 0.35s ease-out;
+}
+.talk::before { top: 0; }
+.talk::after { bottom: 0; }
+@keyframes bars {
+  from { height: 0; }
+}
+.talk .box {
+  left: 50%;
+  bottom: calc(7vh + 18px);
+  z-index: 1;
+  display: flex;
+  gap: 18px;
+  width: min(860px, calc(100vw - 32px));
+  max-height: 60vh;
+  padding: 16px 20px;
+  background: rgba(14, 11, 20, 0.88);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.talk .face {
+  display: block;
+  width: 144px;
+  height: 144px;
+  image-rendering: pixelated;
+  background: linear-gradient(#3a3248, #221c2c);
+  border: 1px solid var(--line);
+  transition: filter 0.2s;
+}
+.talk.telling .face {
+  filter: brightness(0.6);
+}
+.talk .main {
+  flex: 1;
+  min-width: 0;
+  min-height: 144px;
+  overflow-y: auto;
+  cursor: pointer;
+}
+.talk .name {
+  min-height: 24px;
+  padding-right: 130px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffd98a;
+}
+.talk .name small {
+  margin-left: 9px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #a99c8e;
+}
+.talk .text {
+  min-height: 52px;
+  margin: 5px 0 10px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: #f2e8d0;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.talk .text.prose {
+  color: #b9c3d6;
+}
+.talk .opts {
+  display: grid;
+  gap: 3px;
+  visibility: hidden;
+}
+.talk .opts.ready {
+  visibility: visible;
+}
+.talk .opts button {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  color: var(--text);
+  background: rgba(226, 214, 184, 0.05);
+  border: 1px solid transparent;
+  border-radius: 2px;
+  word-break: keep-all;
+  cursor: pointer;
+}
+.talk .opts button:hover,
+.talk .opts button:focus-visible {
+  color: #fff4d6;
+  background: rgba(240, 180, 36, 0.16);
+  border-color: rgba(240, 180, 36, 0.55);
+  outline: none;
+}
+.talk .opts i {
+  min-width: 12px;
+  font-style: normal;
+  color: #a99c8e;
+}
+.talk .opts em {
+  flex: none;
+  padding: 0 7px;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 20px;
+  border-radius: 2px;
+}
+.talk .opts .skill {
+  color: #ffe08a;
+  background: rgba(240, 180, 36, 0.2);
+}
+.talk .opts .tag {
+  color: #bfe0c8;
+  background: rgba(110, 180, 130, 0.22);
+}
+.talk .opts span {
+  flex: 1;
+}
+.talk .opts small {
+  flex: none;
+  font-size: 12px;
+  color: #b5a99a;
+}
+.talk .opts small.adv {
+  color: #b9dc8a;
+}
+.talk .more {
+  text-align: right;
+  color: var(--gold);
+  animation: nod 1s infinite;
+}
+@keyframes nod {
+  50% { translate: 0 3px; }
+}
+.talk .leave {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 12px;
+  color: #b5a99a;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.talk .leave:hover {
+  color: var(--text);
+}
+/* 판정 */
+.talk .check {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: radial-gradient(rgba(8, 6, 12, 0.82), rgba(8, 6, 12, 0.5));
+  text-shadow: 0 2px 0 #000;
+  pointer-events: auto;
+}
+.talk .check.on {
+  display: grid;
+}
+.check .what {
+  font-size: 24px;
+  font-weight: 800;
+}
+.check .goal {
+  font-size: 17px;
+  color: #ffd98a;
+}
+.check .dice {
+  display: flex;
+  gap: 26px;
+  height: 190px;
+  align-items: center;
+}
+.check .die {
+  width: 150px;
+  height: 150px;
+}
+.check .die b {
+  font-size: 44px;
+}
+.check .die.spare {
+  opacity: 0.35;
+  scale: 0.75;
+}
+.check .sum {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 48px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.check .sum strong {
+  font-size: 34px;
+}
+.check[data-tone="ok"] strong { color: #a8e07a; }
+.check[data-tone="bad"] strong { color: #ff7a60; }
+.check .act {
+  display: flex;
+  gap: 8px;
+  min-height: 40px;
+}
+.check .act button {
+  padding: 8px 20px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.check .act button:hover {
+  border-color: var(--gold);
+}
+.check .act .luck {
+  color: #ffe08a;
+  border-color: rgba(240, 180, 36, 0.6);
+}
+/* 겨누는 기술의 설명 */
+.aim {
+  position: absolute;
+  display: none;
+  width: 190px;
+  line-height: 1.35;
+  text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 6px #000;
+}
+.aim.on {
+  display: grid;
+}
+.aim small {
+  color: #c9bda6;
+}
+.aim.bad small {
+  color: #ff9a80;
+}
+/* 머리 위의 말과 이름 */
+.bark {
+  width: max-content;
+  max-width: 230px;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #221a14;
+  background: #efe4c8;
+  border: 1px solid #221a14;
+  border-radius: 3px;
+  word-break: keep-all;
+  translate: -50% -100%;
+}
+.folk {
+  width: 120px;
+  margin-left: -60px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffe6a8;
+  text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 6px #000;
+}
+.folk.pal {
+  color: #bfe0a0;
+}
+.folk.fallen-pal {
+  color: #ff8a70;
+}
+.folk i {
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin: 1px auto 0;
+  background: #1a0f14;
+  border: 1px solid #000;
+}
+.folk i b {
+  display: block;
+  height: 100%;
+  background: #7fae54;
+}
+.bag .mates {
+  display: flex;
+  gap: 4px;
+}
+@media (max-width: 720px) {
+  .talk .face {
+    width: 72px;
+    height: 72px;
+  }
+  .talk .opts button {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk::before,
+  .talk::after,
+  .talk .more {
+    animation: none;
+  }
+}

@@ -2,7 +2,7 @@
 // 가만히 있을 때는 다른 소품과 똑같이 부딪히는 블록이고, 움직이는 동안에는 블록에서 빠져 스스로 날아간다.
 
 import { type PropInst } from "./map";
-import { PARRY, THROW } from "./rules";
+import { HOIST, liftOf, PARRY, THROW } from "./rules";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
 import type { Loot } from "./items";
@@ -11,7 +11,7 @@ import type { Block, Ent, World } from "./world";
 const G = 16;
 /** 미끄러지는 물건의 속도가 틱마다 줄어드는 정도. */
 const GRIND = 0.86;
-const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1 };
+const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9 };
 /** 던진 것이 손을 떠나는 높이. */
 export const HAND = 1.05;
 
@@ -38,6 +38,8 @@ export interface Thing {
   fuse: number;
   shape: Shape;
   block: Block | null;
+  /** 들린 몸이면 그 사람의 id. */
+  ent: number;
 }
 
 /** 손에서 (dx, dz)만큼 떨어지고 rise만큼 높은 곳에 닿는 첫 속도와 걸리는 시간(초). 미리 보는 곡선도 같은 식을 쓴다. */
@@ -68,9 +70,9 @@ export class Things {
   }
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape): Thing {
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.world.floor(x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, peak: 0, hp: HP[kind], fuse: 0, shape, block: null };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.world.floor(x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0 };
     this.all.set(t.id, t);
-    if (kind !== "flask") this.settle(t);
+    if (kind !== "flask" && kind !== "body") this.settle(t);
     return t;
   }
 
@@ -107,6 +109,55 @@ export class Things {
     return best;
   }
 
+  // ---- 몸 들기: 들린 몸은 손에 든 물건 하나에 매달려 함께 움직인다
+
+  hoist(p: Ent, t: Ent): void {
+    const w = this.world, k = this.add("body", 0, p.x, p.z, p.yaw, { boxes: [], reach: 0.1 });
+    k.ent = t.id;
+    k.peak = 0;
+    t.lifted = p.id;
+    (t.swing = null), (t.aim = null), (t.task = null), (t.fly = 0), (t.roll = 0), (t.prone = 0), (t.kx = t.kz = 0), (t.vy = 0);
+    if (t.hold) this.putDown(t, true);
+    this.take(p, k);
+    this.haul(k);
+    w.fight.cast.drop(t);
+  }
+
+  private haul(t: Thing): void {
+    const e = this.world.ents.get(t.ent);
+    if (!e) return;
+    (e.x = t.x), (e.y = t.y), (e.z = t.z), (e.yaw = t.yaw + Math.PI / 2);
+  }
+
+  /** 손을 놓았다. 몸은 그 자리에서 제 무게로 떨어진다. */
+  private loose(t: Thing): void {
+    const w = this.world, e = w.ents.get(t.ent);
+    this.remove(t);
+    if (!e) return;
+    e.lifted = 0;
+    e.y = Math.max(t.y, w.floor(t.x, t.z));
+    e.grounded = false;
+    e.vy = 0;
+    e.peak = e.y;
+  }
+
+  /** 든 것의 무게에 따라 느려지는 걸음. */
+  burden(e: Ent): number {
+    const t = this.held(e), b = t && this.world.ents.get(t.ent);
+    return b ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.weigh(b) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))) : THROW.slow;
+  }
+
+  /** 들린 채로 이따금 버둥거린다. 이기면 빠져나와 곧바로 선다. */
+  private squirm(t: Thing, holder: Ent): boolean {
+    const w = this.world, e = w.ents.get(t.ent);
+    if (!e) return this.remove(t), true;
+    if (e.hp <= 0 || !e.mind || ++t.peak % HOIST.every !== 0 || e.stunned) return false;
+    if (w.fight.wrest(holder, e, false)) return false;
+    e.mind.wait = 20;
+    this.loose(t);
+    return true;
+  }
+
   held(e: Ent): Thing | null {
     return (e.hold && this.all.get(e.hold)) || null;
   }
@@ -121,11 +172,20 @@ export class Things {
 
   /** 발치에 내려놓는다. 놓을 자리가 없으면 놓지 않는다. force면 어디든 놓는다. */
   putDown(e: Ent, force = false): boolean {
-    const t = this.held(e);
+    const t = this.held(e), w0 = this.world;
     if (!t) return true;
     if (t.kind === "flask") {
       e.flasks++;
       this.remove(t);
+      e.hold = 0;
+      return true;
+    }
+    if (t.kind === "body") {
+      const a = e.yaw, x = e.x - Math.sin(a) * 0.6, z = e.z - Math.cos(a) * 0.6;
+      if (w0.clear(x, z, Math.max(e.y, w0.floor(x, z)))) (t.x = x), (t.z = z), (t.y = e.y + 0.3);
+      else (t.x = e.x), (t.z = e.z), (t.y = e.y);
+      w0.events.push({ kind: "putDown", tick: w0.tick, by: e.id, what: t.kind, x: t.x, y: e.y, z: t.z });
+      this.loose(t);
       e.hold = 0;
       return true;
     }
@@ -221,17 +281,45 @@ export class Things {
           continue;
         }
         (t.x = e.x), (t.y = e.y + HAND), (t.z = e.z), (t.yaw = e.yaw);
+        if (t.kind === "body" && !this.squirm(t, e)) this.haul(t);
         continue;
       }
       if (t.state === "slide") this.slide(t);
+      else if (t.kind === "body") this.hurl(t);
       else this.fly(t);
     }
   }
 
   /** 길목에 선 상대. */
   private bump(t: Thing, r: number): Ent | null {
-    for (const e of this.world.ents.values()) if (e.hp > 0 && e.id !== t.by && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
+    for (const e of this.world.ents.values()) if (e.hp > 0 && !e.npc && !e.lifted && e.id !== t.by && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
     return null;
+  }
+
+  /** 던져진 몸. 부딪히거나 땅에 닿으면 거기서 떨어진다. */
+  private hurl(t: Thing): void {
+    const w = this.world, e = w.ents.get(t.ent);
+    if (!e) return this.remove(t);
+    for (let i = 0; i < 2; i++) {
+      t.vy -= (G * DT) / 2;
+      const nx = t.x + (t.vx * DT) / 2, nz = t.z + (t.vz * DT) / 2;
+      t.y += (t.vy * DT) / 2;
+      t.peak = Math.max(t.peak, t.y);
+      let hit: Ent | null = null;
+      for (const q of w.ents.values()) if (q !== e && q.hp > 0 && !q.npc && !q.safe && !q.lifted && q.id !== t.by && Math.hypot(q.x - t.x, q.z - t.z) < 0.6 && t.y < q.y + 1.1 && t.y > q.y - 0.7) hit = q;
+      const fl = w.floor(nx, nz), wall = !w.clear(nx, nz, Math.max(t.y, fl)) || fl > t.y + 0.3;
+      if (!wall) (t.x = nx), (t.z = nz);
+      if (!hit && !wall && fl <= t.y) continue;
+      const { vx, vz, by } = t, drop = t.peak - Math.min(t.y, w.floor(t.x, t.z)), prop = this.near(t.x + (vx / 20), t.z + (vz / 20), Math.max(e.y - HAND, w.floor(t.x, t.z)), 0.8);
+      t.y = Math.max(t.y, w.floor(t.x, t.z));
+      this.haul(t);
+      this.loose(t);
+      if (prop) this.hurt(prop, 6, by, vx, vz);
+      w.events.push({ kind: "knock", tick: w.tick, by, what: "body", x: t.x, y: t.y, z: t.z, dx: 0, dz: 0 });
+      return w.fight.slam(by, e, hit, drop, vx, vz);
+    }
+    t.yaw += 0.5;
+    this.haul(t);
   }
 
   private slide(t: Thing): void {
@@ -284,6 +372,6 @@ export class Things {
   }
 
   states(): ThingState[] {
-    return [...this.all.values()].map((t) => ({ id: t.id, kind: t.kind, variant: t.variant, x: t.x, y: t.y, z: t.z, yaw: t.yaw, spin: t.spin, by: t.state === "held" ? t.by : 0, lit: t.fuse > 0 }));
+    return [...this.all.values()].filter((t) => t.kind !== "body").map((t) => ({ id: t.id, kind: t.kind, variant: t.variant, x: t.x, y: t.y, z: t.z, yaw: t.yaw, spin: t.spin, by: t.state === "held" ? t.by : 0, lit: t.fuse > 0 }));
   }
 }

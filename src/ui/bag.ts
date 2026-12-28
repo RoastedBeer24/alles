@@ -40,6 +40,8 @@ export class Bag {
   private filter: Filter = "전체";
   private pick: Pick | null = null;
   open = false;
+  /** 가방을 보여 주는 사람. 없으면 조종하는 캐릭터. */
+  private whose = 0;
 
   constructor(private act: (a: Action) => void) {
     this.root.setAttribute("role", "dialog");
@@ -58,10 +60,12 @@ export class Bag {
     document.body.classList.toggle("bagged", on);
   }
 
-  update(me: EntityState): void {
+  /** party는 조종하는 캐릭터를 포함한 일행. */
+  update(self: EntityState, party: EntityState[] = [self]): void {
+    const me = party.find((e) => e.id === this.whose) ?? self;
     if (!this.open || !me.gear || !me.hero) return;
     const calm = me.mode !== "combat";
-    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id)]);
+    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => e.id)]);
     if (key === this.key) return;
     // 다시 그려도 누르고 있던 단추에 초점이 남게 한다
     const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
@@ -74,12 +78,22 @@ export class Bag {
     }
     const h = me.hero, who = el("div", "who");
     who.append(el("b", "", h.name), el("span", "", `${RACES[h.race].name} ${CLASSES[h.cls].name} · 레벨 ${me.level}`));
-    head.append(who, tabs, btn("close", "닫기", () => this.toggle(false)));
+    const mates = el("div", "tabs mates");
+    if (party.length > 1)
+      for (const e of [...party].sort((a, b) => Number(!!a.who) - Number(!!b.who) || a.id - b.id)) {
+        const b = btn(e.id === me.id ? "on" : "", e.hero?.name ?? "", () => ((this.whose = e.id), (this.pick = null)));
+        b.dataset.f = `mate-${e.id}`;
+        mates.append(b);
+      }
+    this.who = me.id;
+    head.append(who, mates, tabs, btn("close", "닫기", () => this.toggle(false)));
     const body = el("div", "body");
     body.append(this.person(me), this.tab === "가방" ? this.items(me, calm) : this.tab === "기술" ? this.skills(me) : this.story(me));
     this.root.replaceChildren(head, body);
     if (at) this.root.querySelector<HTMLElement>(`[data-f="${at}"]`)?.focus();
   }
+
+  private who = 0;
 
   /** 왼쪽: 찬 것, 능력치, 싸움의 숫자. */
   private person(me: EntityState): HTMLElement {
@@ -132,7 +146,7 @@ export class Bag {
       b.setAttribute("aria-label", this.nameOf(q.id) + (q.n ? ` ${q.n}개` : ""));
       b.append(icon(q.pic));
       if (q.n) b.append(el("em", "", String(q.n)));
-      if (q.id in ITEMS && calm && !q.bad) b.addEventListener("dblclick", () => this.act({ kind: "equip", item: q.id as ItemId }));
+      if (q.id in ITEMS && calm && !q.bad) b.addEventListener("dblclick", () => this.act({ kind: "equip", item: q.id as ItemId, who: this.who }));
       grid.append(b);
     }
     for (let i = all.length; i < CELLS; i++) grid.append(el("div", "cell empty"));
@@ -157,7 +171,7 @@ export class Bag {
       t.append(el("b", "", this.nameOf(id)), el("small", "", `소모품 · ${about[1]}개`));
       box.append(el("p", "note", about[0]));
       const key = (a: Act) => settings.key(a);
-      if (id === "potion") {
+      if (id === "potion" && !me.bot) {
         const b = btn("do", `마시기 (${key("potion")})`, () => this.act({ kind: "potion" }));
         b.disabled = me.potions <= 0 || me.hp >= me.maxHp || me.bonusWait > 0;
         b.dataset.f = "do";
@@ -181,7 +195,7 @@ export class Bag {
     if (old && can) box.append(el("small", "vs", `작은 글자는 지금 찬 ${ITEMS[mine!].name}의 값`));
     if (!can && !worn) box.append(el("p", "cannot", `${CLASSES[me.hero!.cls].name}는 다룰 줄 모른다`.replace(/([가-힣])는/, (_, c: string) => c + ((c.charCodeAt(0) - 0xac00) % 28 ? "은" : "는"))));
     else if (!worn) {
-      const b = btn("do", calm ? "차기" : "싸우는 동안에는 바꿀 수 없다", () => this.act({ kind: "equip", item: id as ItemId }));
+      const b = btn("do", calm ? "차기" : "싸우는 동안에는 바꿀 수 없다", () => this.act({ kind: "equip", item: id as ItemId, who: this.who }));
       b.disabled = !calm;
       b.dataset.f = "do";
       box.append(b);

@@ -10,6 +10,9 @@ import { ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
+import { PEOPLE } from "../story/cast";
+import { Party } from "./party";
+import { Talks } from "./talk";
 import { Ground } from "./ground";
 import { Things } from "./things";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -62,7 +65,7 @@ export const turnGap = (from: number, to: number) => {
 export const turnTo = (from: number, to: number, max: number) => from + Math.max(-max, Math.min(max, turnGap(from, to)));
 
 /** 화면에 보내는 모습 가운데 몸의 상태와 이름은 같지만 꼴이 다른 것. */
-type Told = "hold" | "buffs" | "slots" | "ki";
+type Told = "hold" | "buffs" | "slots" | "ki" | "talk" | "npc" | "bot" | "lifted" | "toss" | "near";
 export interface Ent extends Omit<EntityState, Told>, Body {
   input: InputCmd;
   /** 위로 가는 속도. 땅에 있으면 0. */
@@ -110,6 +113,8 @@ export class World {
   readonly ents = new Map<number, Ent>();
   events: SimEvent[] = [];
   readonly fight: Fight;
+  readonly party: Party;
+  readonly talks: Talks;
   readonly things: Things;
   readonly ground: Ground;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
@@ -125,7 +130,10 @@ export class World {
     this.things = new Things(this);
     this.things.spawn(map.props);
     this.ground = new Ground(this);
+    this.party = new Party(this);
+    this.talks = new Talks(this);
     this.fight = new Fight(this, seed);
+    this.spawnFolk();
   }
 
   private cells(b: Block): number[] {
@@ -150,17 +158,37 @@ export class World {
   }
 
   addPlayer(hero: Hero = DEFAULT_HERO): number {
-    const id = this.nextId++, n = [...this.ents.values()].filter((e) => e.kind === "player").length;
+    const id = this.nextId++, n = this.party.all().length;
     // 일행은 시작 지점 둘레에 조금씩 떨어져 선다
     const x = this.map.spawn.x + (n % 2) * 0.9 - (n > 1 ? 0.45 : 0), z = this.map.spawn.z + Math.floor(n / 2) * 0.9;
-    this.ents.set(id, this.newEnt(id, "player", x, z, Math.PI, hero));
+    const e = this.newEnt(id, "player", x, z, Math.PI, hero);
+    this.party.share(e);
+    this.ents.set(id, e);
     return id;
+  }
+
+  /** 맵에 서 있는 인물들. 이미 일행이거나 이야기에서 사라진 사람은 빠진다. */
+  spawnFolk(): void {
+    this.clearFolk();
+    for (const f of this.map.folk ?? []) {
+      if (this.party.all().some((e) => e.who === f.who) || this.party.flags.has(`${f.who}_in`) || this.party.flags.has(`${f.who}_dead`) || this.party.flags.has(`${f.who}_free`)) continue;
+      const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : "goblin", f.x, f.z, f.yaw, hero);
+      e.who = f.who;
+      e.npc = f.who;
+      if (f.sits) e.resting = 1;
+      if (f.hurt) hero ? (e.hp = Math.ceil(e.maxHp / 2)) : ((e.hp = 3), (e.stunned = true), (e.pace = 0.6));
+      this.ents.set(e.id, e);
+    }
+  }
+
+  clearFolk(): void {
+    for (const e of [...this.ents.values()]) if (e.npc) this.ents.delete(e.id);
   }
 
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number, hero: Hero | null = null): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], ...freshBody(kind, hero),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], who: null, ...freshBody(kind, hero),
     };
   }
 
@@ -176,10 +204,11 @@ export class World {
 
   setInput(id: number, cmd: InputCmd): void {
     const e = this.ents.get(id);
-    if (!e) return;
+    if (!e || e.bot) return;
     const mx = Number.isFinite(cmd.mx) ? Math.max(-1, Math.min(1, cmd.mx)) : 0;
     const mz = Number.isFinite(cmd.mz) ? Math.max(-1, Math.min(1, cmd.mz)) : 0;
-    e.input = { mx, mz, run: !!cmd.run, attack: !!cmd.attack };
+    // 대화하는 동안에는 서 있는다
+    e.input = e.talk ? { mx: 0, mz: 0, run: false } : { mx, mz, run: !!cmd.run, attack: !!cmd.attack };
     if (Number.isFinite(cmd.ax) && Number.isFinite(cmd.az)) (e.input.ax = cmd.ax), (e.input.az = cmd.az);
   }
 
@@ -187,7 +216,18 @@ export class World {
     const e = this.ents.get(id);
     if (!e) return;
     if (a.kind === "reset") return this.fight.reset(e);
-    if (e.hp <= 0) return;
+    if (a.kind === "command") return this.party.give(a.order, a.order === "focus" ? (this.fight.pointed(e)?.id ?? 0) : 0);
+    if (a.kind === "friendly") return void (this.party.friendly = a.on);
+    if (a.kind === "control") {
+      const list = this.party.linked(id).sort((p, q) => p - q), to = a.to ?? list[(list.indexOf(id) + 1) % list.length];
+      return void this.party.control(id, to);
+    }
+    if (a.kind === "thrift") return void (this.party.thrift = a.on);
+    if (e.hp <= 0 || e.lifted) return;
+    if (a.kind === "say") return this.talks.say(e, a.n);
+    if (a.kind === "leave") return this.talks.close(e);
+    if (a.kind === "wake") return this.talks.open(e, "wake", null);
+    if (e.talk) return;
     if (a.kind === "draw") return this.fight.draw(e);
     if (a.kind === "potion") return this.fight.potion(e);
     if (a.kind === "surge") return this.fight.surge(e);
@@ -201,7 +241,10 @@ export class World {
     if (a.kind === "interact") return this.fight.interact(e);
     if (a.kind === "grab") return this.fight.grab(e);
     if (a.kind === "flask") return this.fight.flask(e);
-    if (a.kind === "equip") return this.fight.equip(e, a.item);
+    if (a.kind === "equip") {
+      const t = a.who === undefined ? e : this.ents.get(a.who);
+      return void (t && (t === e || t.bot?.leader === id) && this.fight.equip(t, a.item));
+    }
     if (a.kind === "cast") {
       if (!Number.isFinite(a.x) || !Number.isFinite(a.z)) return;
       const x = Math.max(0, Math.min(this.map.w - 0.001, a.x)), z = Math.max(0, Math.min(this.map.h - 0.001, a.z));
@@ -391,6 +434,12 @@ export class World {
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
       e.still = e.stop > 0;
+      if (e.lifted) {
+        // 들렸거나 던져졌다. 자리는 things.ts가 옮긴다
+        e.speed = 0;
+        this.pose(e, false);
+        continue;
+      }
       if (e.stop > 0) {
         // 타격의 충격으로 굳었다. 떠 있어도 그 자리에 멈춘다.
         e.stop--;
@@ -417,7 +466,7 @@ export class World {
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
           if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
-          sp *= e.sheet.pace * this.ground.drag(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? THROW.slow : 1);
+          sp *= e.sheet.pace * this.ground.drag(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
           if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
           if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
@@ -425,7 +474,7 @@ export class World {
           dx = mx * sp * DT;
           dz = mz * sp * DT;
           // 적은 제 발로 불길에 들어가지 않는다
-          if (e.mind && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y) && !this.ground.hot(e.x, e.z, e.y)) dx = dz = 0;
+          if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y) && !this.ground.hot(e.x, e.z, e.y)) dx = dz = 0;
           e.facing = faceOf(mx, mz);
           if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
@@ -501,6 +550,7 @@ export class World {
     }
     this.things.step();
     this.ground.step();
+    this.talks.step();
     this.fight.settle();
   }
 
@@ -509,6 +559,13 @@ export class World {
     if (e.hp <= 0) {
       e.act = "down";
       e.actT = Math.min(1, e.downFor / 14);
+    } else if (e.lifted) {
+      // 드러누운 채로 버둥거린다
+      e.act = "prone";
+      e.actT = 0.86 + 0.1 * Math.sin(this.tick * 0.9);
+    } else if (e.talk?.scene === "wake") {
+      e.act = "rest";
+      e.actT = 0;
     } else if (rolling) {
       e.act = "roll";
       e.actT = 1 - e.roll / ROLL_TICKS;
@@ -549,11 +606,11 @@ export class World {
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
         hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak, reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
-        hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
+        hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, toss: e.hold ? this.fight.tossFar(e) : 0, lifted: !!e.lifted, who: e.who, npc: !!e.npc, bot: !!e.bot, near: e.mind || e.npc || e.bot ? null : this.fight.prompt(e), talk: this.talks.state(e), buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
         arts: e.hero ? this.fight.cast.arts(e).map((a) => ({ ...a, wait: a.wait * DT })) : [], flasks: e.flasks,
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift }, events };
   }
 }

@@ -131,6 +131,28 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// 겨누는 기술이 닿을 자리. 부채꼴과 원은 옅게 채우고 테두리를 두른다. 선은 앞으로 흐르는 토막으로 그린다.
+const AIM = /* glsl */ `
+varying vec2 vP;
+uniform float uT, uR, uArc, uLine, uFaint;
+uniform vec3 uCol;
+void main() {
+  vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
+  float a;
+  if (uLine > 0.5) {
+    if (p.y < 0.45 || p.y > uR || abs(p.x) > 0.05) discard;
+    a = step(0.45, fract(p.y * 1.6 - uT * 1.4)) * 0.75 * (1.0 - 0.55 * p.y / uR);
+  } else {
+    float l = length(p), t = abs(atan(p.x, p.y));
+    if (l > uR || t > uArc) discard;
+    float side = min(uR - l, uArc > 3.2 ? 1e3 : (uArc - t) * l), rim = step(side, 0.055);
+    a = uFaint > 0.5 ? rim * 0.34 * step(0.0, sin(atan(p.x, p.y) * floor(uR * 7.0))) : max(rim * 0.85, 0.16);
+  }
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(uCol, a);
+  #include <colorspace_fragment>
+}`;
+
 /** 날아가는 마법의 색: 속, 겉, 꼬리. */
 const SHOT: Partial<Record<ShotLook, [string, string, string]>> = {
   fire: ["#fff3a6", "#ff8a2a", "#c9281f"], frost: ["#ffffff", "#8cd4f8", "#3a8bd8"], force: ["#ffd0ff", "#c040e0", "#5a1a80"],
@@ -233,6 +255,28 @@ export class Marks {
     if (!s) return;
     this.drop(s.mesh);
     this.sights.delete(by);
+  }
+
+  private aims: { mesh: THREE.Mesh; key: string }[] = [];
+  /** 겨누는 기술의 범위를 깐다. 빈 목록이면 지운다. */
+  aim(list: { kind: "circle" | "cone" | "line"; x: number; z: number; r: number; yaw: number; arc: number; faint?: boolean; tint: string }[], time: number): void {
+    while (this.aims.length > list.length) this.drop(this.aims.pop()!.mesh);
+    list.forEach((s, i) => {
+      const key = [s.kind, s.x.toFixed(2), s.z.toFixed(2), s.r.toFixed(2), s.yaw.toFixed(2), s.arc, s.faint, s.tint].join();
+      if (this.aims[i]?.key !== key) {
+        if (this.aims[i]) this.drop(this.aims[i].mesh);
+        const y = heightAt(this.map, s.x, s.z), line = s.kind === "line";
+        const mesh = new THREE.Mesh(
+          sheet(line ? 0.1 : s.r, s.r, s.kind === "circle" ? s.r : line ? 0 : s.r * Math.max(0, -Math.cos(s.arc)), Math.min(26, Math.max(6, Math.ceil(s.r * 2.5))), s.yaw, (dx, dz) => heightAt(this.map, s.x + dx, s.z + dz) - y + 0.07),
+          flat(AIM, { uT: { value: 0 }, uR: { value: s.r }, uArc: { value: s.arc }, uLine: { value: line ? 1 : 0 }, uFaint: { value: s.faint ? 1 : 0 }, uCol: { value: new THREE.Color(s.tint) } }),
+        );
+        mesh.position.set(s.x, y, s.z);
+        mesh.renderOrder = 1;
+        this.group.add(mesh);
+        this.aims[i] = { mesh, key };
+      }
+      (this.aims[i].mesh.material as THREE.ShaderMaterial).uniforms.uT.value = time;
+    });
   }
 
   hasDanger(by: number): boolean {

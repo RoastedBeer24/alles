@@ -106,6 +106,7 @@ export class Menu {
         this.check("후처리", "post", "먼 곳의 흐림과 빛 번짐"),
         this.pick("화면 흔들림", "shake", [[0, "없음"], [0.5, "약하게"], [1, "보통"]]),
         this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
+        this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
         this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
         this.check("조작 안내 보이기", "help"),
         this.check("속도 표시 보이기", "fps"),

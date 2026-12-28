@@ -2,9 +2,9 @@
 
 import type { GameView } from "../render/game-view";
 import { BUFFS } from "../sim/classes";
-import { LOOT_REACH } from "../sim/items";
-import { STAMINA, STATS, THROW } from "../sim/rules";
+import { STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
+import { PEOPLE } from "../story/cast";
 import { settings } from "./settings";
 
 interface Pop {
@@ -44,6 +44,24 @@ export class Overlay {
 
   /** 뒤질 것이 남은 시신의 표시. 가까이 가면 누를 키가 뜬다. */
   private spoils = new Map<number, HTMLElement>();
+
+  /** 머리 위의 말풍선과, 인물과 동료의 이름. */
+  private barks = new Map<number, { el: HTMLElement; left: number }>();
+  private tags = new Map<number, HTMLElement>();
+
+  private nameOf(id: number, all: { e: { id: number; who: string | null; hero: { name: string } | null } }[]): string {
+    const e = all.find((q) => q.e.id === id)?.e;
+    return e?.hero?.name ?? (e?.who ? PEOPLE[e.who as keyof typeof PEOPLE].name : "");
+  }
+
+  private bark(id: number, text: string): void {
+    this.barks.get(id)?.el.remove();
+    const el = document.createElement("div");
+    el.className = "bark";
+    el.textContent = text;
+    this.root.append(el);
+    this.barks.set(id, { el, left: 1.4 + text.length * 0.09 });
+  }
 
   constructor(private root: HTMLElement, private view: GameView) {
     this.stam.className = "stam";
@@ -86,6 +104,9 @@ export class Overlay {
       if (ev.to) this.pop(ev.ok ? "shove" : "graze", ev.ok ? "밀쳤다!" : "버텼다", this.roll("근력", ev), ev.x, ev.y + 1.1, ev.z);
       return;
     }
+    if (ev.kind === "bark") return this.bark(ev.by, ev.text);
+    if (ev.kind === "wrest") return this.pop(ev.ok ? "shove" : "graze", ev.grip ? (ev.ok ? "붙잡았다!" : "빠져나갔다") : ev.ok ? "버둥거린다" : "뿌리쳤다!", this.roll("근력", ev), ev.x, ev.y + 1.1, ev.z);
+    if (ev.kind === "raised") return this.pop("heal", "일어섰다", "", ev.x, ev.y + 1.1, ev.z);
     if (ev.kind === "slip") {
       if (this.sees(ev.by, me)) this.pop(ev.by === me ? "mine" : "shove", "미끄러짐", this.roll("민첩 내성", ev), ev.x, ev.y + 1, ev.z);
       return;
@@ -141,6 +162,10 @@ export class Overlay {
     for (const p of this.pops) p.el.remove();
     for (const p of this.plates.values()) p.bar.remove(), p.sign.remove();
     for (const q of this.spoils.values()) q.remove();
+    for (const b of this.barks.values()) b.el.remove();
+    for (const t of this.tags.values()) t.remove();
+    this.barks.clear();
+    this.tags.clear();
     this.pops = [];
     this.plates.clear();
     this.spoils.clear();
@@ -158,9 +183,9 @@ export class Overlay {
     const seen = new Set<number>(), all = [...this.view.shown()], self = all.find((q) => q.e.id === me);
     // 싸우는 동안에는 시신 표시를 감춘다. 가장 가까운 하나에만 키를 띄운다.
     const calm = !!self && self.e.mode !== "combat" && self.e.hp > 0, far = (q: { x: number; z: number }) => (self ? Math.hypot(q.x - self.x, q.z - self.z) : 1e9);
-    // 곁의 들 수 있는 물건. 뒤질 시신이 없을 때만 안내한다.
-    const thing = self && self.e.hp > 0 && !self.e.hold && !(self.e.act === "roll") ? this.view.thingNear(self.x, self.z, self.y, THROW.reach) : null;
-    const left = calm ? all.filter((q) => q.e.loot && far(q) < 14) : [], near = left.filter((q) => far(q) < LOOT_REACH).sort((a, b) => far(a) - far(b))[0];
+    // 상호작용 키가 지금 하는 일. 싸우는 동안에는 일으키기만 알린다.
+    const can = self && (calm || self.e.near?.does === "aid") ? self.e.near : null;
+    const left = calm ? all.filter((q) => q.e.loot && !q.e.lifted && far(q) < 14) : [], near = can?.does === "loot" ? left.find((q) => q.e.id === can.to) : undefined;
     for (const [id, el] of this.spoils) if (!left.some((q) => q.e.id === id)) el.remove(), this.spoils.delete(id);
     for (const q of left) {
       let el = this.spoils.get(q.e.id);
@@ -176,13 +201,41 @@ export class Overlay {
       put(el, q.x, q.y + 0.6, q.z, 0, -10);
     }
     const hold = self?.e.hp && self.e.hold ? self : null;
-    this.hint.style.display = hold || (thing && !near && self!.e.mode !== "combat") ? "" : "none";
+    this.hint.style.display = hold || (can && !near) ? "" : "none";
     if (hold) {
       this.hint.textContent = `${settings.key("attack")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
-    } else if (thing && !near) {
-      this.hint.textContent = `${settings.key("interact")} 들기 · ${settings.key("shove")} 밀기`;
-      put(this.hint, thing.x, thing.y + 0.75, thing.z);
+    } else if (can && !near) {
+      const k = settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", grab: `${k} 들기 · ${settings.key("shove")} 밀기`, hoist: `${k} 들기` }[can.does];
+      this.hint.textContent = act;
+      put(this.hint, can.x, can.y + (can.does === "talk" ? 1.42 : 0.75), can.z);
+    }
+    const tagged = new Set<number>();
+    for (const { e, x, y, z } of all) {
+      const pal = e.kind === "player" && !e.npc && e.id !== me, name = e.npc ? (far({ x, z }) < 9 && e.who ? PEOPLE[e.who].name : "") : pal && !e.lifted ? (e.hp <= 0 ? `${e.hero?.name} 쓰러짐` : (e.hero?.name ?? "")) : "";
+      if (!name || (can?.does === "talk" && can.to === e.id)) continue;
+      tagged.add(e.id);
+      let t = this.tags.get(e.id);
+      if (!t) {
+        t = document.createElement("div");
+        t.innerHTML = "<span></span><i><b></b></i>";
+        this.root.append(t);
+        this.tags.set(e.id, t);
+      }
+      t.className = `folk${pal ? (e.hp > 0 ? " pal" : " fallen-pal") : ""}`;
+      if (t.firstChild!.textContent !== name) t.firstChild!.textContent = name;
+      const bar = t.lastChild as HTMLElement;
+      bar.style.display = pal && e.hp > 0 && (e.hp < e.maxHp || e.mode === "combat") ? "" : "none";
+      (bar.firstChild as HTMLElement).style.width = `${(100 * e.hp) / e.maxHp}%`;
+      put(t, x, y + (e.hp > 0 ? 1.12 : 0.4), z, 0, -16);
+    }
+    for (const [id, t] of this.tags) if (!tagged.has(id)) t.remove(), this.tags.delete(id);
+    for (const [id, b] of this.barks) {
+      const q = all.find((p) => p.e.id === id);
+      if ((b.left -= dt) <= 0 || !q) {
+        b.el.remove();
+        this.barks.delete(id);
+      } else put(b.el, q.x, q.y + 1.3, q.z, 0, -22);
     }
     for (const { e, x, y, z, seen: visible } of all) {
       if (e.id === me) {
@@ -192,7 +245,7 @@ export class Overlay {
           (this.stam.firstChild as HTMLElement).style.width = `${(100 * e.stamina) / STAMINA.max}%`;
         } else this.stam.style.display = "none";
       }
-      if (e.id === me || e.kind === "player") continue;
+      if (e.id === me || e.kind === "player" || e.npc) continue;
       seen.add(e.id);
       const p = this.plate(e.id, e.kind === "boss"), top = e.kind === "boss" ? 1.45 : e.kind === "wolf" ? 0.92 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);

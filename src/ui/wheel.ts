@@ -4,9 +4,12 @@
 import { icon, type IconName } from "../art/icons";
 import type { Action, EntityState } from "../sim/types";
 import { el } from "./dom";
+import { ORDERS } from "./party";
+import type { Order } from "../sim/party";
+import type { PartyState } from "../sim/types";
 import { type Act, settings } from "./settings";
 
-interface Pie {
+export interface Pie {
   name: string;
   note: string;
   icon: IconName;
@@ -21,17 +24,26 @@ const HOLD = 200;
 const INNER = 46, OUTER = 124, DEAD = 30, GAP = 0.022;
 const NS = "http://www.w3.org/2000/svg";
 
-function pies(me: EntityState): Pie[] {
+export function pies(me: EntityState): Pie[] {
   const fight = me.mode === "combat", cool = me.bonusWait > 0 ? `${me.bonusWait.toFixed(1)}초 뒤` : undefined;
   return [
     { name: "밀기", note: "가리킨 쪽의 적이나 물건을 밀친다", icon: "shove", action: { kind: "shove" }, act: "shove", off: me.hold ? "손에 든 것이 있다" : cool },
-    me.hold && me.hold !== "flask" ? { name: "내려놓기", note: "발치에 내려놓는다. 던지려면 공격 단추를 누른다", icon: "crate", action: { kind: "interact" } } : { name: "들기", note: "통이나 상자를 머리 위로 든다", icon: "crate", action: { kind: "grab" }, off: me.hold ? "손에 든 것이 있다" : undefined },
+    me.hold && me.hold !== "flask" ? { name: "내려놓기", note: "발치에 내려놓는다. 던지려면 공격 단추를 누른다", icon: "crate", action: { kind: "interact" } } : { name: "들기", note: "통과 상자, 시신, 적까지. 무거울수록 근력이 있어야 한다", icon: "crate", action: { kind: "grab" }, off: me.hold ? "손에 든 것이 있다" : undefined },
     { name: me.hold === "flask" ? "화염병 넣기" : "화염병", note: "꺼내 들고 겨눈 다음 공격 단추로 던진다", icon: "flask", action: { kind: "flask" }, act: "flask", count: me.flasks, off: me.hold === "flask" ? undefined : me.hold ? "손에 든 것이 있다" : me.flasks ? undefined : "남은 것이 없다" },
     { name: "회복 물약", note: "2d4+2만큼 회복한다", icon: "potion", action: { kind: "potion" }, act: "potion", count: me.potions, off: me.potions ? cool : "남은 것이 없다" },
     { name: me.sneak ? "일어서기" : "은신", note: "몸을 낮추고 숨어 다닌다", icon: "sneak", action: { kind: "sneak" }, act: "sneak", off: fight ? "싸우는 중이다" : undefined },
     { name: "짧은 휴식", note: "체력과 기술을 되찾는다", icon: "rest", action: { kind: "rest" }, act: "rest", count: me.rests, off: fight ? "싸우는 중이다" : me.rests ? undefined : "모두 썼다" },
     { name: "무기 뽑기 · 넣기", note: "싸울 채비를 한다", icon: "longsword", action: { kind: "draw" }, act: "draw", off: fight ? "싸우는 중이다" : undefined },
     { name: "뒤지기", note: "가까운 시신에서 쓸 만한 것을 챙긴다", icon: "hand", action: { kind: "loot" }, off: fight ? "싸우는 중이다" : undefined },
+  ];
+}
+
+/** 동료에게 내리는 지시. */
+export function orders(party: PartyState): Pie[] {
+  const pics: Record<Order, IconName> = { free: "longsword", focus: "longbow", guard: "chain", hold: "hand" };
+  return [
+    ...(Object.keys(ORDERS) as Order[]).map((o): Pie => ({ name: ORDERS[o].name, note: ORDERS[o].note + (party.order === o ? " (지금)" : ""), icon: pics[o], action: { kind: "command", order: o } })),
+    { name: party.thrift ? "주문 쓰게 하기" : "주문 아끼기", note: party.thrift ? "지금은 위급할 때만 주문 슬롯을 쓴다" : "지금은 쓸 수 있으면 바로 쓴다", icon: "firewand", action: { kind: "thrift", on: !party.thrift } },
   ];
 }
 
@@ -47,7 +59,8 @@ export class Wheel {
   private list: Pie[] = [];
   private label = el("div", "hub");
 
-  constructor(private act: (a: Action) => void) {}
+  /** tap은 짧게 눌렀을 때 하는 일. */
+  constructor(private act: (a: Action) => void, private tap: Action, private title: string) {}
 
   press(x: number, y: number): void {
     this.from = this.at = { x, y };
@@ -58,7 +71,7 @@ export class Wheel {
   release(): void {
     if (!this.from) return;
     const p = this.open ? this.list[this.pick] : null;
-    if (!this.open) this.act({ kind: "interact" });
+    if (!this.open) this.act(this.tap);
     else if (p && !p.off) this.act(p.action);
     this.close();
   }
@@ -76,7 +89,7 @@ export class Wheel {
     this.since = -1e9;
   }
 
-  update(me: EntityState, mouse: { x: number; y: number }): void {
+  update(me: EntityState, mouse: { x: number; y: number }, list: () => Pie[]): void {
     if (!this.from) return;
     if (me.hp <= 0) return this.close();
     if (!this.open) {
@@ -90,7 +103,7 @@ export class Wheel {
       this.root.classList.add("on");
       document.body.classList.add("wheeling");
     }
-    this.list = pies(me);
+    this.list = list();
     const dx = mouse.x - this.from.x, dy = mouse.y - this.from.y, n = this.list.length;
     this.pick = Math.hypot(dx, dy) < DEAD ? -1 : Math.round((Math.atan2(dx, -dy) / (2 * Math.PI)) * n + n) % n;
     const key = JSON.stringify([this.pick, this.list.map((p) => [p.name, p.count, p.off])]);
@@ -120,7 +133,7 @@ export class Wheel {
       parts.push(tag);
     });
     const p = this.list[this.pick];
-    this.label.replaceChildren(el("b", "", p ? p.name : "행동"));
+    this.label.replaceChildren(el("b", "", p ? p.name : this.title));
     parts.push(this.label);
     const tip = el("div", "tip", p ? (p.off ?? p.note) : "끌어서 고르고, 떼면 실행한다");
     if (p?.off) tip.classList.add("off");

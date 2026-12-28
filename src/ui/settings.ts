@@ -3,7 +3,7 @@
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
   | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "flask" | "potion" | "draw"
-  | "interact" | "bag" | "rest" | "restart";
+  | "order" | "swap" | "interact" | "bag" | "rest" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
 export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "전투" | "모험" }> = {
@@ -22,11 +22,13 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   skill3: { name: "기술 3", key: "Digit3", group: "전투" },
   skill4: { name: "기술 4", key: "Digit4", group: "전투" },
   skill5: { name: "기술 5", key: "Digit5", group: "전투" },
-  bonus: { name: "보조 기술", key: "KeyE", group: "전투" },
+  bonus: { name: "보조 기술 (길게: 겨누기)", key: "KeyE", group: "전투" },
   shove: { name: "밀기", key: "KeyV", group: "전투" },
   flask: { name: "화염병 꺼내기", key: "KeyG", group: "전투" },
   potion: { name: "회복 물약", key: "KeyQ", group: "전투" },
   draw: { name: "무기 뽑기 · 넣기", key: "KeyX", group: "전투" },
+  order: { name: "동료에게 지시 (길게: 지시 휠)", key: "KeyZ", group: "전투" },
+  swap: { name: "조종 바꾸기", key: "Tab", group: "모험" },
   interact: { name: "상호작용 (길게: 행동 휠)", key: "KeyF", group: "모험" },
   bag: { name: "가방", key: "KeyI", group: "모험" },
   rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
@@ -50,8 +52,10 @@ export interface Options {
   help: boolean;
   /** 달리기 키를 짧게 누르면 구른다. */
   tapRoll: boolean;
+  /** 광역 주문과 폭발이 일행도 다치게 한다. */
+  friendly: boolean;
 }
-const DEFAULTS: Options = { volume: 1, muted: false, scale: 1, post: true, shake: 1, danger: 1, dice: true, fps: true, help: true, tapRoll: true };
+const DEFAULTS: Options = { volume: 1, muted: false, scale: 1, post: true, shake: 1, danger: 1, dice: true, fps: true, help: true, tapRoll: true, friendly: true };
 const STORE = "alles.settings.1";
 
 /** 좌우 Shift는 하나로 친다. */

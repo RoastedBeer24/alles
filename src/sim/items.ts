@@ -2,7 +2,7 @@
 
 import type { Dice } from "./rng";
 import { type ClassId, CLASSES, SKILLS, type DmgType, type ShotLook, type SkillId } from "./classes";
-import { type Abil, ABILS, type Abils, BACKS, DEFAULT_HERO, type Hero, modOf, type SkillName } from "./hero";
+import { type Abil, ABILS, type Abils, BACKS, DEFAULT_HERO, type Hero, modOf, SKILL_ABIL, type SkillName } from "./hero";
 import { STATS } from "./rules";
 import type { Kind } from "./types";
 
@@ -88,8 +88,13 @@ export const maxHpOf = (h: Hero, level: number): number => Math.max(FIRST_HP, CL
 /** 행동 연쇄: 이어지는 시간(틱)과 빠르기. */
 export const SURGE = { ticks: 150, rate: 1.35 };
 
-/** 클래스가 처음부터 익힌 기술 가운데 지금 판정에 쓰이는 것. */
-const CLASS_SKILLS: Partial<Record<ClassId, SkillName[]>> = { barbarian: ["운동"], rogue: ["은신", "지각"], ranger: ["은신", "지각"], monk: ["운동"], paladin: ["운동"], druid: ["지각"] };
+/** 클래스가 처음부터 익힌 기술. */
+export const CLASS_SKILLS: Record<ClassId, SkillName[]> = {
+  fighter: ["위협"], barbarian: ["운동", "위협"], rogue: ["은신", "지각", "손재주", "기만"], ranger: ["은신", "지각", "생존", "조련"], paladin: ["운동", "설득"], cleric: ["통찰", "의학", "종교"],
+  druid: ["지각", "조련", "자연"], bard: ["설득", "기만", "공연"], monk: ["운동", "통찰"], wizard: ["비전", "조사", "역사"], sorcerer: ["설득", "위협"], warlock: ["기만", "위협"],
+};
+/** 판정에 더하는 값: 능력치 보정에, 익혔으면 숙련 보너스 2. */
+export const skillBonus = (h: Hero, n: SkillName): number => modOf(h.abil[SKILL_ABIL[n]]) + (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls].includes(n) ? 2 : 0);
 const SKILL_LEVEL: Partial<Record<SkillId, number>> = Object.fromEntries(Object.entries(SKILLS).map(([k, v]) => [k, v.level ?? 1]));
 /** 레벨과 장비를 모두 셈한 싸움의 숫자. */
 export interface Sheet {
@@ -131,7 +136,7 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | 
     return { ac: s.ac, hit: s.hit, mod: s.mod, dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: "물리", shot: null, mods, saves: mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null };
   }
   const c = CLASSES[h.cls], prof = 2, mods = Object.fromEntries(ABILS.map((a) => [a, modOf(h.abil[a])])) as Abils, dex = mods.dex;
-  const knows = (n: SkillName) => (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls]?.includes(n) ? prof : 0);
+  const knows = (n: SkillName) => (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls].includes(n) ? prof : 0);
   const spell = c.cast ? mods[c.cast] : 0;
   // 무기에 쓰는 능력치. 드루이드는 지팡이에 지혜를 싣는다 (떡갈나무 몽둥이).
   const by: Abil = w?.shot?.style === "bow" ? "dex" : w?.shot ? c.cast! : w?.model === "staff" && h.cls === "druid" ? "wis" : w?.finesse && dex > mods.str ? "dex" : "str";

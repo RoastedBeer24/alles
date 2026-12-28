@@ -202,3 +202,14 @@ export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1,
 /** 바닥 효과가 다시 작용하는 간격(틱)과 피해. */
 export const SURFACE = { every: 30, fire: [1, 4] as [number, number], poison: [1, 4] as [number, number], shock: [1, 6] as [number, number], oilSlow: 0.6, iceSlow: 0.8, burn: 8 * 30, ice: 14 * 30, shocked: 4 * 30, slip: 11 };
 export const FLASKS = 1;
+/** 대화: 말을 걸 수 있는 거리, 곁의 일행이 끼어드는 거리, 주사위가 구르는 틱. */
+export const TALK = { reach: 1.8, near: 9, roll: 42 };
+/** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률. */
+export const ALLY = { near: 1.6, lost: 14, guard: 3.6, aid: 1.3, aidTicks: 60, rest: 16, parry: 0.3 };
+/**
+ * 몸 들기. 무게는 파운드고, 근력으로 들 수 있는 무게는 근력 × 근력 × power다 (근력 8이면 57, 12면 129, 16이면 230).
+ * 산 상대는 밀기와 같은 판정으로 붙잡고, 들린 채 every틱마다 버둥거려 빠져나오려 한다.
+ */
+export const HOIST = { reach: 1.25, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
+export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185 };
+export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));

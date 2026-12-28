@@ -1,6 +1,7 @@
 // 맵 데이터와 지형 질의. 길이 1은 D&D의 5피트이고 좌표는 x가 동쪽, z가 남쪽(화면 아래), y가 높이다.
 // 지형은 칸이 아니라 연속인 높이로 나타낸다: 완만한 바탕 높이에, 곡선을 따라 솟는 절벽을 더한다.
 
+import type { Npc } from "../story/types";
 import type { ItemId } from "./items";
 import { shapeTop, type Shape } from "./shape";
 import { Field } from "./field";
@@ -88,6 +89,10 @@ export interface GameMap {
     carry?: ItemId[];
     /** 숨어서 기다린다. 찾아내거나 덤벼들 때까지 보이지 않는다. */
     hide?: boolean }[];
+  /** 말을 걸 수 있는 인물. sits면 앉아 있고, hurt면 다쳐 있다. */
+  folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean }[];
+  /** 떠나는 인물이 향하는 곳. */
+  exit?: { x: number; z: number };
   /** 항상 켜져 있는 이펙트. */
   ambient: FxSpot[];
   /** 바닥 그림을 정하는 값들. */

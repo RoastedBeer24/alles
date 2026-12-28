@@ -9,7 +9,7 @@ import { World } from "../sim/world";
 
 export interface Session {
   readonly map: GameMap;
-  /** 이 브라우저가 조종하는 캐릭터. */
+  /** 이 브라우저가 조종하는 캐릭터. 일행 사이에서 옮겨 다닐 수 있다. */
   readonly playerId: number;
   sendInput(cmd: InputCmd): void;
   sendAction(a: Action): void;
@@ -25,7 +25,7 @@ export interface Session {
 /** 호스트: 이 브라우저가 월드를 돌린다. */
 export class HostSession implements Session {
   readonly world: World;
-  readonly playerId: number;
+  playerId: number;
   onSnapshot: (s: Snapshot) => void = () => {};
   private acc = 0;
   paused = false;
@@ -50,7 +50,9 @@ export class HostSession implements Session {
     while (this.acc >= DT) {
       this.acc -= DT;
       this.world.step();
-      this.onSnapshot(this.world.snapshot());
+      const s = this.world.snapshot();
+      for (const ev of s.events) if (ev.kind === "control" && ev.by === this.playerId) this.playerId = ev.to;
+      this.onSnapshot(s);
     }
   }
 

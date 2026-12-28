@@ -320,6 +320,13 @@ export function createAmbushSite(): GameMap {
     { kind: "wolf", x: 41.6, z: 25.6, group: 2, yaw: look(0, 0, 1, 0.5) },
     { kind: "archer", x: 41.6, z: 19.5, group: 2, yaw: look(0, 0, -0.5, 1), hide: true },
   ];
+  // 살아남은 사람들과, 버려진 고블린
+  map.folk = [
+    { who: "surina", x: 26.75, z: 24.8, yaw: look(0, 0, -0.5, 1), sits: true, hurt: true },
+    { who: "vistra", x: 15.8, z: 21.5, yaw: look(0, 0, 1, 0.8) },
+    { who: "nib", x: 23.4, z: 27.6, yaw: look(0, 0, -0.2, -1), hurt: true },
+  ];
+  map.exit = { x: 12, z: 23.4 };
   // 세워 둘 자리의 높이를 한 번 읽어 맵이 온전한지 확인한다
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z))) throw new Error("맵의 높이를 구할 수 없다");
   return map;

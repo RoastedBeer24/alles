@@ -1,0 +1,68 @@
+// 대본의 형식. 대사와 선택지, 판정과 결과만 적는다. 진행은 src/sim/talk.ts가 맡는다.
+
+import type { ClassId } from "../sim/classes";
+import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
+
+/** 말을 걸 수 있는 인물. */
+export type Npc = "surina" | "vistra" | "nib";
+
+/** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다. */
+export interface Cond {
+  flag?: string;
+  not?: string;
+  cls?: ClassId[];
+  race?: RaceId[];
+  back?: BackId[];
+  role?: RoleId[];
+  /** 이 동료가 곁에 서 있다. */
+  with?: Npc;
+  potion?: boolean;
+}
+export interface Line {
+  /** 말하는 사람. n은 지문이다. */
+  by: Npc | "n";
+  text: string;
+  if?: Cond;
+}
+export type Effect =
+  | { flag: string }
+  /** 있었던 일을 지운다. */
+  | { clear: string }
+  /** 말하던 상대가 일행이 된다. */
+  | { join: true }
+  | { heal: true }
+  | { xp: number }
+  | { potion: number }
+  | { gold: number }
+  /** 말하던 상대가 소리를 질러 가까운 무리와 함께 덤빈다. */
+  | { turn: true }
+  /** 말하던 상대가 자리를 떠난다. */
+  | { leave: true }
+  /** 숨어 있는 적의 자리를 알게 된다. */
+  | { unveil: true };
+export interface Opt {
+  text: string;
+  /** 이 선택지가 나온 까닭: 클래스, 배경 따위. */
+  tag?: string;
+  if?: Cond;
+  /** 한 번 고르면 사라진다. 판정이 있는 것은 언제나 그렇다. */
+  once?: boolean;
+  /** 판정. adv의 조건이 맞으면 유리함을 받는다. */
+  check?: { skill: SkillName; dc: number; adv?: Cond; ok: string; no: string };
+  do?: Effect[];
+  /** 다음 마디. 없으면 대화가 끝난다. */
+  to?: string;
+}
+export interface Beat {
+  lines: Line[];
+  /** 이 마디에 들어설 때 일어나는 일. */
+  do?: Effect[];
+  opts?: Opt[];
+  /** 고를 것 없이 이어지는 마디. */
+  to?: string;
+}
+export interface Scene {
+  /** 위에서부터 조건이 맞는 첫 마디로 들어간다. */
+  start: { if?: Cond; to: string }[];
+  beats: Record<string, Beat>;
+}

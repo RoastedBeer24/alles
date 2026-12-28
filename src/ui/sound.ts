@@ -141,6 +141,11 @@ export class Synth {
         for (let i = 0, t = 0; t < 1.25; i++, t += 0.05 + i * 0.013) this.tone(to, at + t, "triangle", 1500 * (0.85 + Math.random() * 0.3), 700, 0.24 * (1 - t * 0.5), 0.001, 0.035);
         return;
       }
+      case "say": return this.tone(to, at, "triangle", 520 * r, 470 * r, 0.07, 0.002, 0.05);
+      case "talk": return this.hiss(to, at, "lowpass", 700, 300, 0.7, 0.25, 0.06, 0.2), this.tone(to, at + 0.03, "sine", 294, 294, 0.12, 0.05, 0.4), this.tone(to, at + 0.12, "sine", 440, 440, 0.1, 0.05, 0.5);
+      case "join": return [294, 440, 554, 740].forEach((f, i) => (this.tone(to, at + i * 0.13, "triangle", f, f, 0.2, 0.02, i === 3 ? 1.1 : 0.35), this.tone(to, at + i * 0.13, "sine", f / 2, f / 2, 0.13, 0.02, 0.5)));
+      case "swap": return this.hiss(to, at, "bandpass", 700, 2200, 1.1, 0.3, 0.04, 0.1), this.tone(to, at + 0.04, "triangle", 392, 587, 0.14, 0.01, 0.12);
+      case "command": return this.tone(to, at, "triangle", 440, 440, 0.16, 0.005, 0.08), this.tone(to, at + 0.09, "triangle", 587, 587, 0.16, 0.005, 0.14);
       case "save-ok": return this.tone(to, at, "triangle", 587, 587, 0.25, 0.005, 0.2), this.tone(to, at + 0.09, "triangle", 880, 880, 0.25, 0.005, 0.4);
       case "save-bad": return this.tone(to, at, "triangle", 220, 208, 0.2, 0.005, 0.25), this.tone(to, at + 0.11, "triangle", 156, 147, 0.24, 0.005, 0.5);
     }
@@ -161,6 +166,11 @@ export class Sound {
     if (!this.synth && typeof AudioContext !== "undefined") (this.synth = new Synth(new AudioContext())), (this.level = this.power);
     const c = this.synth?.ctx as AudioContext | undefined;
     if (c?.state === "suspended") void c.resume();
+  }
+
+  /** 화면에서 누른 것의 소리. */
+  tap(name: "say" | "command"): void {
+    this.at(name, null, { x: 0, z: 0 });
   }
 
   /** 듣는 사람에게서 멀수록 작게, 옆에서 나면 그쪽 귀로. */
@@ -184,6 +194,17 @@ export class Sound {
       case "art": return this.at(VOICE[SKILLS[ev.id].glyph] ?? "arcane", ev, ear), true;
       case "harm": return ev.dmg > 0 && this.at(ev.to === me ? "hurt" : "hit", ev, ear), true;
       case "shove": case "grab": case "toss": case "knock": case "explode": return this.at(ev.kind, ev, ear), true;
+      case "wrest": return this.at(ev.ok ? "grab" : "dodge", ev, ear), true;
+      case "raised": return this.at("rested", ev, ear), true;
+      case "join": return this.at("join", null, ear), true;
+      case "talk": return ev.on && ev.by === me && this.at("talk", null, ear), true;
+      case "control": return ev.to === me && this.at("swap", null, ear), true;
+      case "check": {
+        if (ev.by !== me) return true;
+        this.at("die-roll", null, ear);
+        setTimeout(() => this.at(ev.ok ? "save-ok" : "save-bad", null, ear), 1400);
+        return true;
+      }
       case "putDown": return this.at("land", ev, ear), true;
       case "shatter": return this.at(ev.what === "flask" ? "glass" : "shatter", ev, ear), true;
       case "burst": return this.at(ev.look === "frost" ? "ice" : "thunk", ev, ear), true;

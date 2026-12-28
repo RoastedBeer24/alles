@@ -186,6 +186,11 @@ export class ActorModel {
     });
   }
 
+  /** 모델을 다 읽었는가. */
+  get ready(): boolean {
+    return !!this.mixer;
+  }
+
   /** 화면에 그려진 몸의 방향. */
   get facing(): number {
     return this.yaw;
@@ -229,7 +234,8 @@ export class ActorModel {
     // 모델의 앞은 -Z다
     let d = e.yaw - this.yaw;
     d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-    if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : 14));
+    if (e.lifted) this.yaw = e.yaw;
+    else if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : 14));
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
     if (this.body) {
@@ -260,6 +266,7 @@ export class ActorModel {
     const next: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
+      : e.act === "aid" ? "rest"
       : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? e.act
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
