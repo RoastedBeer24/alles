@@ -608,6 +608,7 @@ export class GameView {
       this.hasTarget = true;
     }
     if (this.hasTarget) this.site.focus(this.target.x, this.target.z);
+    this.site.models.turn(dt);
     const extent = this.canvas.height / (32 * this.zoom);
     // 전투 상태에 들면 0.5초쯤에 걸쳐 카메라가 살짝 당겨진다
     this.tense += ((fighting ? 1 : 0) - this.tense) * (1 - Math.exp(-dt * 6));

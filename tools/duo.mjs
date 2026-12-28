@@ -40,7 +40,7 @@ await b.locator(".door input").fill(code.slice(0,3)+" "+code.slice(3)); await b.
 await run(40); console.log("이어짐",await info(a),await info(b),"멈춤",await a.evaluate(()=>window.__game.session.paused)); await shot(a,"5-host-menu.png"); await a.evaluate(()=>window.__game.menu.toggle(false)); await run(20);
 await Promise.all([shot(a,"6-a.png"),shot(b,"6-b.png")]);
 // 다른 맵으로 떠났다가 돌아온다. 손님도 따라 옮겨야 한다
-for(const to of ["wilds","ambush"]){
+for(const to of ["ambush","wilds","ambush"]){
   await a.evaluate(to=>{ const g=window.__game,w=g.world,me=w.ents.get(g.session.playerId),at=to==="wilds"?{x:52,z:176.5,yaw:0}:{x:20,z:23.5,yaw:0}; w.map.gates=[{x:me.x,z:me.z,r:2,to,at,label:"떠나기"}]; w.act(me.id,{kind:"interact"}); },to);
   for(let i=0;i<60;i++){ await run(10); if((await Promise.all([a,b].map(p=>p.evaluate(to=>window.__game.map.id===to&&!document.getElementById("veil").className,to)))).every(Boolean)) break; }
   await run(20); console.log("옮김",to,await info(a),await info(b)); await shot(a,`6-${to}-a.png`); await shot(b,`6-${to}-b.png`);

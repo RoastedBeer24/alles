@@ -129,7 +129,7 @@ function start(): void {
     const g = session.map.gates?.[gate];
     if (!g && gate >= 0) return;
     if (!host?.guests.length) home.paused = session === home;
-    void veil.drop(g ? mapName(g.to) : !session.map.camp ? mapName("camp") : session === home ? mapName(home.world.back?.at ?? FIRST) : "왔던 길로").then(() => {
+    void veil.drop(g ? (g.stay ? g.label : mapName(g.to)) : !session.map.camp ? mapName("camp") : session === home ? mapName(home.world.back?.at ?? FIRST) : "왔던 길로").then(() => {
       if (session !== home) return;
       const now = home.save(), next = now && (g ? moved(now, g) : camped(now));
       if (!next) return hold(), veil.lift();

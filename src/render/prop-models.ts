@@ -72,6 +72,16 @@ async function make(kind: string, variant: number): Promise<{ holder: THREE.Grou
 
 const inFrame = (f: Frame, p: { x: number; z: number }, pad: number) => p.x > f.x0 - pad && p.x < f.x1 + pad && p.z > f.z0 - pad && p.z < f.z1 + pad;
 
+/** 물레방아의 바퀴가 축(바닥에서 38/32칸)을 중심으로 돌게 마디를 하나 끼운다. */
+function axle(holder: THREE.Object3D): THREE.Object3D {
+  const hub = new THREE.Group(), y = 38 / 32;
+  for (const c of [...holder.children]) hub.add(c), (c.position.y -= y), c.updateMatrix();
+  hub.position.y = y;
+  holder.add(hub);
+  hub.traverse((o) => o !== hub && (o.matrixAutoUpdate = false));
+  return hub;
+}
+
 /** 맵에 박혀 움직이지 않는 소품. */
 export class PropModels {
   readonly group = new THREE.Group();
@@ -79,6 +89,7 @@ export class PropModels {
   readonly ready: Promise<unknown>;
   count = 0;
   private frame: Frame | null = null;
+  private wheels: THREE.Object3D[] = [];
 
   constructor(map: GameMap) {
     const jobs: Promise<unknown>[] = [];
@@ -99,12 +110,18 @@ export class PropModels {
           holder.updateMatrixWorld(true);
           holder.traverse((o) => (o.matrixAutoUpdate = false));
           holder.visible = !this.frame || inFrame(this.frame, at, holder.userData.pad);
+          if (p.kind === "millwheel" && !map.dry) this.wheels.push(axle(holder));
           this.group.add(holder);
         }),
       );
     }
     jobs.push(make("flask", 0));
     this.ready = Promise.all(jobs);
+  }
+
+  /** 물레방아를 돌린다. */
+  turn(dt: number): void {
+    for (const w of this.wheels) if (w.parent?.visible) (w.rotation.x += dt * 0.55), w.updateMatrixWorld(true);
   }
 
   /** 카메라 둘레의 것만 그린다. */

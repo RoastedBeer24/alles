@@ -86,14 +86,28 @@ export interface Gate {
   /** 가는 맵의 id와, 거기서 서는 자리와 보는 각도. */
   to: string;
   at: { x: number; z: number; yaw: number };
+  /** 이 깃발이 서야 보인다. */
+  if?: string;
   /** 화면에 띄우는 말. "…로 떠나기" 꼴로 쓴다. */
   label: string;
+  /** 있던 자리 그대로 옮긴다: 같은 땅이 바뀐 맵으로 갈 때. label은 어두워질 때의 글이 된다. */
+  stay?: boolean;
 }
 
 export interface GameMap {
   /** 저장과 통신에서 맵을 알아보는 이름 (src/maps/index.ts). */
   id: string;
   name: string;
+  /** 저장에서의 자리. 같은 땅의 다른 모습이면 본래 맵의 id다. */
+  site?: string;
+  /** 적과 사람의 배치를 크게 고치면 올린다. 옛 저장에 남은 적은 버리고 새로 세운다. */
+  rev?: number;
+  /** 이 맵에 들어서면 남는 깃발. */
+  mark?: string;
+  /** flag가 서면 gates의 그 번호로 저절로 옮긴다. */
+  shift?: { flag: string; gate: number };
+  /** 물이 빠져 물레방아가 멎었다. */
+  dry?: boolean;
   w: number;
   h: number;
   /** 절벽을 뺀 바탕 높이: 언덕의 굴곡과 물길의 패인 자리. */
@@ -110,9 +124,17 @@ export interface GameMap {
     /** 쓰러뜨리면 나오는 장비. */
     carry?: ItemId[];
     /** 숨어서 기다린다. 찾아내거나 덤벼들 때까지 보이지 않는다. */
-    hide?: boolean }[];
+    hide?: boolean;
+    /** 무리의 이름. 깃발 `pact_이름`이 서 있으면 먼저 덤비지 않는다. */
+    band?: string;
+    /** 건드리기 전에는 덤비지 않는 무리. */
+    tame?: boolean;
+    /** 이야기가 여기에 이르면 나타나는 무리. band가 있어야 하고, 한 번만 온다. */
+    when?: { flag: string; not?: string } }[];
   /** 말을 걸 수 있는 인물. sits면 앉아 있고, hurt면 다쳐 있다. */
-  folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean }[];
+  folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean;
+    /** 이 깃발이 서야 나타난다. */
+    if?: string }[];
   gates?: Gate[];
   /** 내레이션이 나오는 자리. 글은 src/story/tells.ts에 id로 적는다. */
   tells?: { id: string; x: number; z: number; r: number }[];

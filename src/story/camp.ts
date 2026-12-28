@@ -3,7 +3,7 @@
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista");
 
 /** 첫날 밤의 꿈: 따뜻하던 상자. */
 export const dream: Scene = {
@@ -136,12 +136,79 @@ export const firewatch: Scene = {
   },
 };
 
+/** 코라가 훔친 것을 되돌려 놓는다. */
+export const pockets: Scene = {
+  title: "되돌려 놓기",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [n("부스럭거리는 소리에 눈을 뜬다. 코라가 당신의 짐 옆에 쪼그리고 앉아 있다. 손에 돈주머니를 들고."), c("…이거 보이는 거랑 달라.", "surprise")],
+      opts: [
+        { text: "훔치는 중으로 보이는데요.", to: "back" },
+        { text: "자는 척한다.", to: "sleep" },
+        { text: "얼마나 필요해요?", to: "need" },
+      ],
+    },
+    back: { lines: [c("돌려놓는 중이야! 어제 꺼냈고, 오늘 넣는 거라고.", "shy"), c("습관이라서 꺼내긴 꺼냈는데, 잠이 안 오더라. 이런 적 없었거든. 기분 나빠.", "blink"), n("세어 보니 세 닢이 더 들어 있다.")], do: [{ gold: 3 }, { flag: "cora_honest" }, { xp: 25 }], to: "end" },
+    sleep: { lines: [n("동전이 하나씩, 소리 나지 않게 주머니로 들어간다. 나오는 것이 아니라."), c("…자는 척 진짜 못한다, 너.", "smile")], do: [{ gold: 3 }, { flag: "cora_honest" }, { xp: 25 }], to: "end" },
+    need: { lines: [n("그녀는 오래 대답하지 않는다."), c("아무도 그렇게 안 물어봐. 보통은 손목부터 잡지.", "sad"), c("됐어. 이제 안 필요해졌어.", "shy")], do: [{ flag: "cora_honest" }, { xp: 50 }], to: "end" },
+    end: { lines: [c("아무한테도 말하지 마. 나 평판이 있어.", "wink")] },
+  },
+};
+
+/** 나이바라의 휘파람. */
+export const whistle: Scene = {
+  title: "휘파람",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [n("불에서 조금 떨어진 어둠 속에서 휘파람 소리가 난다. 음이 하나도 맞지 않는다."), n("당신이 다가가자 소리가 멎는다."), a("…깨웠군. 미안하다.")],
+      opts: [
+        { text: "더 불어 줘요.", to: "more" },
+        { text: "못 부네요.", to: "bad" },
+        { text: "길을 떠날 때마다 분다면서요.", to: "habit" },
+        { text: "돌아가 눕는다.", to: "leave" },
+      ],
+    },
+    more: { lines: [n("그녀는 망설이다가 다시 분다. 여전히 엉망이다. 그런데 숲 어디선가 새 한 마리가 대답한다."), a("…저 새는 귀가 나쁘다.", "smile")], do: [{ xp: 25 }], to: "end" },
+    bad: { lines: [a("안다. 언니가 가르쳤는데, 언니도 못 불렀다.", "smile")], to: "end" },
+    habit: { lines: [a("뒤에 사람이 있다는 걸 잊지 않으려고 분다. 앞만 보면 잊으니까."), a("그날은 불지 않았다. 뒤에 누가 있는지 떠올리고 싶지 않아서.", "sad")], do: [{ flag: "naivara_whistle" }, { xp: 50 }], to: "end" },
+    leave: { lines: [n("누워서 듣는 휘파람은 조금 나았다. 조금만.")] },
+    end: { lines: [a("자라. 새벽까지는 내가 듣고 있겠다.")] },
+  },
+};
+
+/** 칼리스타가 노래의 끝을 묻는다. */
+export const verse: Scene = {
+  title: "끝나지 않은 노래",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [n("류트의 가장 낮은 줄이 아주 작게 울린다. 칼리스타가 악보에 한 줄을 적었다가 지운다."), k("잠 안 오지? 나도. 한 줄이 모자라서.", "smile"), k("왕을 기다리는 도시가 있어. 어느 날 문 앞에 누가 서 있네. 왕일 수도 있고, 그냥 길을 잃은 사람일 수도 있어. 도시는 뭐라고 해야 할까?")],
+      opts: [
+        { text: "'어서 오십시오, 폐하.'", to: "king" },
+        { text: "'춥죠? 들어와요.'", to: "door" },
+        { text: "'증거를 보여라.'", to: "proof" },
+        { text: "도시가 왜 꼭 왕을 기다려야 하죠?", to: "why" },
+      ],
+    },
+    king: { lines: [k("다들 그렇게 끝내지. 박수도 제일 크고.", "calm"), k("그런데 문 앞에 선 사람 얼굴은 아무도 안 봐.", "sad")], do: [{ flag: "verse_king" }], to: "end" },
+    door: { lines: [n("펜이 멈춘다. 그녀는 당신을 한참 본다."), k("…그거야. 이십 년 동안 그 말을 못 찾았네.", "surprise")], do: [{ flag: "verse_door" }, { xp: 50 }], to: "end" },
+    proof: { lines: [k("현실적이야. 그리고 그 증거는 늘 칼 든 사람이 가지고 있지.", "blink")], do: [{ flag: "verse_proof" }], to: "end" },
+    why: { lines: [k("그 질문을 한 악사는 네버윈터에서 쫓겨났어.", "laugh"), k("나 말이야.", "wink")], do: [{ flag: "verse_why" }, { xp: 25 }], to: "end" },
+    end: { lines: [k("자. 나머지 절은 내가 채울게.", "smile")] },
+  },
+};
+
 /** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
-export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse"; who?: Npc; dark?: boolean; if?: Cond }[] = [
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },
   { scene: "stakes", who: "vistra" },
   { scene: "firewatch", who: "surina", if: { here: "vistra" } },
+  { scene: "pockets", who: "cora" },
+  { scene: "whistle", who: "naivara" },
+  { scene: "verse", who: "callista" },
 ];
 
 /** 아무 일도 없는 밤. */

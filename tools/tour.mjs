@@ -31,7 +31,8 @@ try {
   await page.goto(`http://localhost:${PORT}/?shot`);
   await page.waitForFunction(() => window.__game);
   await page.evaluate(() => window.__game.ready);
-  await page.evaluate(() => { const g = window.__game; g.play(); g.peace?.(); g.step(2); });
+  // TOUR_LIVE=1 이면 사람과 적을 치우지 않는다. TOUR_FLAGS=a,b 는 이야기의 표시를 세운다
+  await page.evaluate(([live, flags]) => { const g = window.__game; g.play(); if (!live) g.peace(); for (const f of flags) g.world.party.flags.add(f); g.world.arrive(); g.step(2); }, [!!process.env.TOUR_LIVE, (process.env.TOUR_FLAGS ?? "").split(",").filter(Boolean)]);
   // TOUR_SOLIDS=1 이면 막히는 선을 띄워 찍는다
   if (process.env.TOUR_SOLIDS) await page.evaluate(() => window.__game.set({ post: false, solids: true }));
   let first = true;

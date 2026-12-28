@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAP_IDS, mapOf } from "../src/maps";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { Field } from "../src/sim/field";
 import { instant, planAim } from "../src/sim/aim";
@@ -12,6 +13,8 @@ import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
 import { World } from "../src/sim/world";
 import { SCENES } from "../src/story";
 import { NIGHTS } from "../src/story/camp";
+import { BARKS, PEOPLE } from "../src/story/cast";
+import { TELLS } from "../src/story/tells";
 import type { Beat, Npc, Scene } from "../src/story/types";
 
 type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number };
@@ -96,10 +99,14 @@ describe("대본", () => {
     });
   }
   it("조건에 쓰는 일은 모두 어딘가에서 일어난다", () => {
-    const text = JSON.stringify(SCENES), made = new Set([...text.matchAll(/"do":\[(.*?)\]/g)].flatMap((m) => [...m[1].matchAll(/"flag":"(\w+)"/g)].map((q) => q[1])));
-    // 규칙이 세우는 것: 싸움의 끝, 야영지에 있음, 야영지에 남은 동료
-    for (const f of ["won", "won_boss", "camp", "surina_camp", "vistra_camp"]) made.add(f);
-    for (const m of text.matchAll(/"(?:flag|not)":"(\w+)"/g)) expect(made, m[1]).toContain(m[1]);
+    const text = JSON.stringify(SCENES), made = new Set([...(text + JSON.stringify(TELLS)).matchAll(/"(?:do|win)":\[(.*?)\]/g)].flatMap((m) => [...m[1].matchAll(/"flag":"(\w+)"/g)].map((q) => q[1])));
+    // 규칙이 세우는 것: 싸움의 끝, 있는 곳, 야영지에 남거나 떠나거나 죽은 사람
+    for (const f of ["won", "won_boss", "camp", ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
+    for (const id of MAP_IDS) for (const f of mapOf(id).foes ?? []) if (f.band) made.add(`beat_${f.band}`);
+    for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe"]) made.add(`${who}_${k}`);
+    const used = [...(text + JSON.stringify(TELLS)).matchAll(/"if":(\{.*?\})/g)].flatMap((m) => [...m[1].matchAll(/"(?:flag|not)":(\[.*?\]|"\w+")/g)].flatMap((q) => [JSON.parse(q[1])].flat() as string[]));
+    expect(used.length).toBeGreaterThan(100);
+    for (const f of used) expect([...made], f).toContain(f);
   });
 });
 
@@ -230,10 +237,11 @@ describe("대화", () => {
   });
   it("길에서 하는 모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
     const all = Object.entries(SCENES).filter(([id]) => !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
-    expect(all.length).toBe(13);
+    expect(all.length).toBeGreaterThan(40);
     for (const { id, who } of all) {
-      expect(who.length).toBe(id === "wake" ? 0 : id === "nib" ? 2 : 1);
+      expect(who.length > 0, id).toBe(id !== "wake");
       expect(who).not.toContain(id);
+      for (const w of who) expect(Object.hasOwn(BARKS, w), w).toBe(true);
     }
   });
   it("싸움이 나면 대화가 끊긴다", () => {

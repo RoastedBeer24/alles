@@ -1,17 +1,19 @@
 // 대본의 형식. 대사와 선택지, 판정과 결과만 적는다. 진행은 src/sim/talk.ts가 맡는다.
 
 import type { ClassId } from "../sim/classes";
+import type { ItemId } from "../sim/items";
 import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
 
 /** 말을 걸 수 있는 인물. */
-export type Npc = Pal | "nib" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "zhent_a" | "zhent_b" | "zhent_c" | "morgan" | "thug_a" | "thug_b";
+export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren";
 /** 일행이 될 수 있는 사람. */
 export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista";
 
-/** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다. */
+/** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다 (깃발의 목록은 모두 있어야 한다). */
 export interface Cond {
-  flag?: string;
-  not?: string;
+  flag?: string | string[];
+  /** 하나라도 있으면 안 된다. */
+  not?: string | string[];
   cls?: ClassId[];
   race?: RaceId[];
   back?: BackId[];
@@ -19,6 +21,9 @@ export interface Cond {
   /** 이 동료가 곁에 서 있다. */
   with?: Npc;
   potion?: boolean;
+  /** 금화나 보급품이 이만큼은 있다. */
+  gold?: number;
+  food?: number;
   /** 이 인물이 같은 맵에 있다 (일행이 아니어도). */
   here?: Npc;
   /** 일행에 자리가 남아 있다. */
@@ -44,6 +49,12 @@ export type Effect =
   | { xp: number }
   | { potion: number }
   | { gold: number }
+  | { food: number }
+  | { item: ItemId }
+  /** 이름 붙은 무리에서 n만큼이 쓰러진다. 싸움이 다른 곳에서 벌어졌다. */
+  | { rout: string; n: number }
+  /** 말하던 상대가 아닌 동료가 야영지로 떠난다. */
+  | { send: Npc }
   /** 말하던 상대가 소리를 질러 가까운 무리와 함께 덤빈다. */
   | { turn: true }
   /** 말하던 상대가 자리를 떠난다. */

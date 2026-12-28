@@ -8,16 +8,24 @@ import { createWilds } from "./wilds";
 const MAPS = {
   ambush: { name: "습격 현장", make: createAmbushSite },
   camp: { name: "야영지", make: createCamp },
-  wilds: { name: "트라이보어 길 외곽", make: createWilds },
+  wilds: { name: "트라이보어 길 외곽", make: () => createWilds(), later: { flag: "sluice_open", to: "low" } },
+  /** 수문을 연 뒤의 같은 땅. 저장에서는 wilds와 한자리를 쓴다. */
+  low: { name: "트라이보어 길 외곽", make: () => createWilds(true) },
 };
 export type MapId = keyof typeof MAPS;
 
 /** 새로 떠나는 사람이 시작하는 곳. */
-export const FIRST: MapId = "ambush";
+export const FIRST: MapId = "wilds";
 
 export const MAP_IDS = Object.keys(MAPS) as MapId[];
 export const isMap = (id: unknown): id is MapId => typeof id === "string" && Object.hasOwn(MAPS, id);
 export const mapName = (id: string): string => (isMap(id) ? MAPS[id].name : "알 수 없는 곳");
+
+/** 그사이 모습이 바뀐 땅이면 바뀐 쪽을 돌려준다. */
+export function mapNow(id: MapId, flags: string[]): MapId {
+  const m = MAPS[id];
+  return "later" in m && flags.includes(m.later.flag) ? (m.later.to as MapId) : id;
+}
 
 const made = new Map<MapId, GameMap>();
 export function mapOf(id: MapId): GameMap {

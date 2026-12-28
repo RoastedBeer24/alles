@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { MAP_IDS, type MapId, mapOf } from "../src/maps";
 import { MODELS } from "../src/maps/solids";
 import { BRIDGES, SLUICE } from "../src/maps/wilds";
-import { inBounds, waterDepth } from "../src/sim/map";
+import { type GameMap, inBounds, waterDepth } from "../src/sim/map";
 import { World } from "../src/sim/world";
 
 const map = mapOf("wilds"), w = new World(map);
 /** 걸어서 닿는 점들 (반 칸 간격). */
 const S = 0.5, W = Math.floor(map.w / S);
-const walked = (() => {
+const spread = (map: GameMap, w: World) => {
   const y = new Map<number, number>(), at = (i: number, j: number) => j * W + i, i0 = Math.round(map.spawn.x / S), j0 = Math.round(map.spawn.z / S), q = [[i0, j0]];
   y.set(at(i0, j0), w.floor(i0 * S, j0 * S));
   for (let k = 0; k < q.length; k++) {
@@ -23,9 +23,10 @@ const walked = (() => {
     }
   }
   return y;
-})();
-const reach = (x: number, z: number, r = 1) => {
-  for (let j = Math.floor((z - r) / S); j <= (z + r) / S; j++) for (let i = Math.floor((x - r) / S); i <= (x + r) / S; i++) if (walked.has(j * W + i)) return true;
+};
+const walked = spread(map, w);
+const reach = (x: number, z: number, r = 1, on = walked) => {
+  for (let j = Math.floor((z - r) / S); j <= (z + r) / S; j++) for (let i = Math.floor((x - r) / S); i <= (x + r) / S; i++) if (on.has(j * W + i)) return true;
   return false;
 };
 
@@ -37,6 +38,13 @@ describe("트라이보어 길 외곽", () => {
 
   it("섬에는 그냥 걸어서 갈 수 없다", () => {
     expect(reach(183, 109, 3)).toBe(false);
+  });
+
+  it("물이 빠지면 나루에서 섬까지, 물길 굴 안쪽까지 걸어서 간다", () => {
+    const low = mapOf("low"), on = spread(low, new World(low));
+    for (const [x, z] of [[192, 138], [188.6, 130], [189.4, 123], [183, 109], [203, 50], [262, 188], [303, 138]]) expect(reach(x, z, 1, on), `${x}, ${z}`).toBe(true);
+    expect(waterDepth(low, 188.6, 130)).toBeLessThan(0.1);
+    expect(waterDepth(map, 188.6, 130)).toBeGreaterThan(0.6);
   });
 
   it("다리와 수문은 물에 젖지 않고 건넌다", () => {

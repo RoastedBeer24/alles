@@ -2,7 +2,7 @@
 
 D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4인 협동).
 무엇을 만드는지는 `docs/design.md`(기획서)에 있다. 작업 전에 먼저 읽는다.
-진짜 1막의 배치도는 `docs/act1/`에 있다. 지금 게임의 습격 현장은 시험용 맵이다.
+진짜 1막의 배치도는 `docs/act1/`에 있다. 새 게임은 첫 지역(`wilds`)에서 시작한다. 습격 현장(`ambush`)은 시험용 맵이다.
 어떻게 만들어 왔는지는 `docs/wiki/`(작업 위키)에 있다. 일을 시작할 때 `docs/wiki/progress.md`와 관련된 시행착오를 읽고,
 마치면 같은 커밋에서 진행 상황, 시행착오, 결정을 고친다.
 
@@ -69,10 +69,10 @@ npm run rules         # 데이터베이스 규칙 뽑기 (tools/rules.mjs → da
 src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts,
               캐릭터는 hero.ts, 외형의 목록은 appearance.ts, 클래스와 기술은 classes.ts와 cast.ts, 소품은 things.ts, 바닥 효과는 ground.ts,
               대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 지난 대화는 log.ts, 걸어 다닐 때의 내레이션은 tell.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts, 야영지와 긴 휴식은 camp.ts)
-src/story/    인물과 대본 (장면의 목록은 index.ts, 걸어 다닐 때의 내레이션은 tells.ts, 습격 현장은 ambush.ts, 야영지의 밤은 camp.ts)
+src/story/    인물과 대본 (장면의 목록은 index.ts, 걸어 다닐 때의 내레이션은 tells.ts, 습격 현장과 수리나·비스트라·니브는 ambush.ts, 첫 지역의 동료 후보는 wilds-pals.ts, 사람들은 wilds-road.ts, 살피는 물건은 wilds-things.ts, 야영지의 밤은 camp.ts)
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
-src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts (건물과 소품을 놓는 것은 wilds-places.ts), 야영지 camp.ts, 나무와 풀을 심는 plant.ts
+src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts (건물과 소품을 놓는 것은 wilds-places.ts, 사람과 적과 살필 자리는 wilds-folk.ts. 수문을 열면 물이 빠진 `low`로 바뀐다), 야영지 camp.ts, 나무와 풀을 심는 plant.ts
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/art/stand/ 스탠딩 일러스트를 넣는 자리 (사용자가 전달한 그림만. 없으면 3D 반신이 선다)
 src/render/   Three.js 렌더러 (맵에 딸린 것은 site.ts 하나로 묶어 갈아 끼운다. 땅은 land.ts가 조각으로 만들고 land-worker.ts가 따로 돌린다. 지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts)

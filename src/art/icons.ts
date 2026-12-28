@@ -5,6 +5,8 @@ const INK: Record<string, string> = {
 };
 const ART = {
   longsword: ["..............kk", ".............kSk", "............kSsk", "...........kSsk.", "..........kSsk..", ".........kSsk...", "........kSsk....", ".......kSsk.....", "..kk..kSsk......", "..kgkkSsk.......", "...kgksk........", "...kbgk.........", "..kbBkgk........", ".kbBk.kgk.......", "kgBk...kk.......", "kkk............."],
+  // 장검과 같은 꼴에 날만 푸르다
+  guardblade: ["..............kk", ".............kSk", "............kSck", "...........kSck.", "..........kSck..", ".........kSck...", "........kSck....", ".......kSck.....", "..kk..kSck......", "..kgkkSck.......", "...kgkck........", "...kbgk.........", "..kbBkgk........", ".kbBk.kgk.......", "kgBk...kk.......", "kkk............."],
   scimitar: ["................", ".........kkkkk..", ".......kkSSSSsk.", "......kSSssssnk.", ".....kSssskkkk..", "....kSssnk......", "....kSssk.......", "...kSsnk........", "...kSssk........", "...kSsk.........", "..kksskk........", "..kbbbbk........", "...kBbk.........", "...kBbk.........", "...kbbk.........", "....kk.........."],
   greatsword: ["...........kkkk.", "..........kSSssk", ".........kSSsssk", "........kSSssndk", ".......kSSsssdk.", "......kSSsssdk..", ".....kSSssndk...", "....kSSsssdk....", ".kk.kSsssdk.....", ".kgkkSssdk......", "..kggksdk.......", "...kggkk........", "..kbBkgk........", ".kbBk.kgk.......", "kgBk...kk.......", "kkk............."],
   chain: ["...kkk....kkk...", "..kssdkkkkssdk..", ".ksSsdsdsdsSsdk.", "ksdsdsdsdsdsdsdk", "kdsdkdsdsdskdsdk", "ksdk.ksdsdk.ksdk", ".kk..kdsdsk..kk.", ".....ksdsdk.....", ".....kdsdsk.....", ".....ksdsdk.....", ".....kbbgbk.....", ".....kdsdsk.....", "....kdsdsdsk....", "....ksdsdsdk....", "....kdkdskdk....", ".....k.kk.k....."],

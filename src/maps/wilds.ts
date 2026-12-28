@@ -6,6 +6,7 @@ import { fbm, noise2, rand } from "pixelfx";
 import { Field } from "../sim/field";
 import { heightAt, touches, type Cliff, type GameMap } from "../sim/map";
 import { Planter } from "./plant";
+import { settle } from "./wilds-folk";
 import { dress, type Span } from "./wilds-places";
 import { boxOf, curve, dist, lengthOf, nearest, signedDist, smooth, type Pt } from "./shape";
 
@@ -42,6 +43,10 @@ export const RIVERS: { line: Pt[]; w: number }[] = [
 ];
 export const LAKE = { x: 177, z: 111, rx: 61, rz: 34 };
 export const ISLE = { x: 183, z: 107, rx: 16, rz: 10 };
+/** 물이 빠지면 드러나는, 나루에서 섬으로 가는 돌길. */
+export const CAUSEWAY = curve([[193, 146], [192, 138], [188.6, 130], [189.4, 123], [186, 116]]);
+/** 물이 빠진 뒤의 수면. */
+const EBB = -0.62;
 /** 길 a가 물길 b를 건너는 자리와 그때의 방향. */
 function crossing(a: Pt[], b: Pt[], half: number, wide: number): Span {
   let best = 1e9, i = 0;
@@ -105,7 +110,8 @@ function lakeIn(x: number, z: number): number {
   return Math.min(a, b);
 }
 
-export function createWilds(): GameMap {
+/** low면 수문을 연 뒤의 모습이다: 수면이 내려가고 호수 바닥과 섬으로 가는 돌길이 드러난다. */
+export function createWilds(low = false): GameMap {
   const F = (fn: (x: number, z: number) => number) => Field.from(W, H, fn);
   const near = { d: 0, side: 1, along: 0 };
 
@@ -175,7 +181,12 @@ export function createWilds(): GameMap {
   // ---- 높이: 골짜기의 굽이침과 둔덕 위에 고원을 얹고, 물가로 갈수록 낮춘다
   const base = F((x, z) => {
     const w = wet.at(x, z);
-    if (w > 0) return WATER - 0.62 * smooth(0, 4.5, w) - 0.04;
+    if (w > 0) {
+      if (!low) return WATER - 0.62 * smooth(0, 4.5, w) - 0.04;
+      // 남쪽으로 나가는 강에는 물이 남는다. 호수는 바닥이 완만하게 드러나고, 돌길은 등성이가 된다
+      const river = Math.max(0, RIVERS[1].w - nearest(RIVERS[1].line, x, z, near, 8).d);
+      return WATER - 0.04 - Math.max(0.66 * smooth(1, 10.5, w) * smooth(0.9, 3, dist(CAUSEWAY, x, z, 4)), 0.95 * smooth(0, 3.4, river) * smooth(136, 142, z));
+    }
     // 길과 빈터는 고르고, 그 사이의 숲은 울퉁불퉁하다
     const calm = Math.max(glade.at(x, z), 1 - smooth(1.5, 9, road.at(x, z)), 0.7 * (1 - smooth(1, 6, trail.at(x, z))));
     const roll = Math.max(0, fbm(x * 0.022, z * 0.022, 5) + 0.12) * 3.4 * (1 - 0.8 * calm);
@@ -186,7 +197,7 @@ export function createWilds(): GameMap {
   // ---- 걸어 다닐 수 있는 범위. 가장자리는 빽빽한 숲이고, 깊은 물에는 들어가지 못한다.
   const bounds = F((x, z) => {
     const edge = Math.min(x - 7, W - 5 - x, z - 5, H - 9 - z) + 1.4 * noise2(x * 0.2, z * 0.2, 11);
-    let deep = 2.6 - wet.at(x, z);
+    let deep = low ? Math.max(9.5 - wet.at(x, z), 2.4 - dist(CAUSEWAY, x, z, 5)) : 2.6 - wet.at(x, z);
     for (const b of [...BRIDGES, SLUICE, PIER]) {
       const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw), u = dx * c - dz * s, v = dx * s + dz * c;
       deep = Math.max(deep, Math.min(b.half + (b === PIER ? 0 : 1) - Math.abs(u), b.wide + 0.3 - Math.abs(v)));
@@ -199,6 +210,8 @@ export function createWilds(): GameMap {
     const r = road.at(x, z), t = trail.at(x, z);
     let yard = -3;
     for (const [yx, yz, rx, rz] of YARDS) if (Math.abs(x - yx) < rx + 3 && Math.abs(z - yz) < rz + 3) yard = Math.max(yard, (1 - Math.hypot((x - yx) / rx, (z - yz) / rz)) * Math.min(rx, rz) + 0.7 * noise2(x * 0.35, z * 0.35, 83));
+    // 물이 빠진 바닥은 진흙이다
+    if (low) yard = Math.max(yard, Math.min(2, wet.at(x, z) * 0.8 - 0.3 + 0.4 * noise2(x * 0.4, z * 0.4, 84)));
     if (r > 3 && t > 2 && yard <= -3) return Math.max(-3, -Math.min(r - 1.4, t - 0.6));
     return Math.max(yard, 1.42 + 0.24 * noise2(x * 0.3, z * 0.3, 82) - r, 0.56 + 0.16 * noise2(x * 0.5, z * 0.5, 81) - t);
   });
@@ -229,10 +242,14 @@ export function createWilds(): GameMap {
   };
 
   const map: GameMap = {
-    id: "wilds",
+    id: low ? "low" : "wilds",
     name: "트라이보어 길 외곽",
+    site: "wilds",
+    rev: 1,
+    mark: "wilds",
+    ...(low ? { dry: true } : { shift: { flag: "sluice_open", gate: 0 } }),
     w: W, h: H, base, cliffs, bounds,
-    waterLevel: WATER,
+    waterLevel: low ? EBB : WATER,
     props: [],
     spawn: { x: 52, z: 176.5 },
     ambient: [],
@@ -241,14 +258,16 @@ export function createWilds(): GameMap {
   };
   // 길, 빈터, 시작하는 자리의 앞은 비워 둔다
   const plant = new Planter(map, (x, z) => Math.min(road.at(x, z) - 2.6, trail.at(x, z) - 1.6, 0.5 - glade.at(x, z)));
-  dress(map, plant, BRIDGES, SLUICE);
+  dress(map, plant, BRIDGES, SLUICE, low);
   plant.trees((x, z) => smooth(1.5, 5, heightAt(map, x, z)) * 0.8 + smooth(70, 30, z) * 0.4, 2.05);
   plant.scree(CRAGS.map((c) => c.line));
   plant.cover();
   // 좁은 시내는 부들이 물길을 메우지 않게 솎는다
   const creek = RIVERS[0].line;
   map.props = map.props.filter((p, i) => p.kind !== "reed" || rand(i, 3, 41) < 0.4 || dist(creek, p.x, p.z, 4) >= 4);
-  map.gates = [{ x: 11, z: 183.6, r: 2.2, to: "ambush", at: { x: 46.8, z: 23.6, yaw: Math.PI / 2 }, label: "시험용 습격 현장으로 떠나기" }];
+  // 수문을 열면 이 문으로 저절로 옮긴다. 걸어서 나가는 문은 아직 없다 (소굴과 판달린은 다음 맵이다)
+  if (!low) map.gates = [{ x: 227.4, z: 139.8, r: 0, to: "low", at: { x: 227.4, z: 139.8, yaw: 0 }, label: "호수의 물이 빠진다", stay: true }];
+  settle(map, low);
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z)) || !touches(cliffs[0], 200, 45)) throw new Error("맵의 높이를 구할 수 없다");
   return map;
 }

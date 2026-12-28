@@ -8,7 +8,8 @@ import { CLASSES } from "./classes";
 import { BACKS, type Hero, RACES, ROLES } from "./hero";
 import { skillBonus } from "./items";
 import { TELL } from "./rules";
-import type { Ent, World } from "./world";
+import type { SceneId } from "../story";
+import { yawOf, type Ent, type World } from "./world";
 
 /** 나만의 앎이면 그 까닭의 이름. */
 export function reason(c: Cond | undefined, h: Hero): string {
@@ -37,7 +38,7 @@ export class Tells {
     const w = this.world;
     for (const [i, s] of this.spots.entries()) {
       const t = TELLS[s.id];
-      if (t.look && Math.hypot(s.x - p.x, s.z - p.z) < s.r && !w.party.done.has(this.mine(s.id, p)) && w.talks.meets(p, t.if)) return { i, x: s.x, z: s.z, label: t.look };
+      if (t.look && Math.hypot(s.x - p.x, s.z - p.z) < s.r && (t.scene ? w.talks.opens(p, t.scene) : !w.party.done.has(this.mine(s.id, p))) && w.talks.meets(p, t.if)) return { i, x: s.x, z: s.z, label: t.look };
     }
     return null;
   }
@@ -45,7 +46,9 @@ export class Tells {
   look(p: Ent): void {
     const s = this.near(p);
     if (!s) return;
-    p.yaw = Math.atan2(s.x - p.x, s.z - p.z);
+    p.yaw = yawOf(s.x - p.x, s.z - p.z);
+    const scene = TELLS[this.spots[s.i].id].scene;
+    if (scene) return this.world.talks.open(p, scene, null);
     this.tell(p, this.spots[s.i].id);
   }
 
@@ -56,7 +59,15 @@ export class Tells {
       if (p.bot || p.hp <= 0 || p.mode === "combat" || p.talk || p.abed || p.lifted) continue;
       for (const s of this.spots) {
         if (Math.hypot(s.x - p.x, s.z - p.z) > s.r || TELLS[s.id].look || w.party.done.has(this.mine(s.id, p)) || !w.talks.meets(p, TELLS[s.id].if)) continue;
-        this.tell(p, s.id);
+        const who = TELLS[s.id].hail;
+        if (who) {
+          // 말을 걸 사람이 자리에 없으면 다음을 기다린다
+          const e = [...w.ents.values()].find((q) => q.npc === who && q.hp > 0 && !q.away && Math.hypot(q.x - p.x, q.z - p.z) < TELL.hail);
+          if (!e || !w.talks.opens(p, who as SceneId)) continue;
+          w.party.done.add(`~${s.id}`);
+          w.party.done.add(this.mine(s.id, p));
+          w.talks.greet(p, e);
+        } else this.tell(p, s.id);
         break;
       }
     }

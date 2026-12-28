@@ -98,6 +98,9 @@ export interface Group {
   /** 플레이어 id → 이 무리에게 굴린 은신 판정. */
   veil: Map<number, { ok: boolean; tick: number }>;
   lost: number;
+  /** 맵에 적힌 무리의 이름과, 건드리기 전에는 덤비지 않는지. */
+  band?: string;
+  tame?: boolean;
 }
 
 /** 전투에 쓰는, 화면에 보내지 않는 몸의 상태. */
@@ -265,7 +268,7 @@ const firstBlow = (p: Ent) => (p.sheet.shot ? (p.sheet.shot.style === "bow" ? 3 
 export class Fight {
   readonly dice: Dice;
   readonly cast: Cast;
-  private groups: Group[] = [];
+  groups: Group[] = [];
   private shots: Shot[] = [];
   private nextShot = 1;
   readonly nav: Nav;
@@ -282,11 +285,26 @@ export class Fight {
   private spawnFoes(): void {
     const byId = new Map<number, Group>();
     for (const f of this.world.map.foes ?? []) {
+      if (f.when) continue;
       let g = byId.get(f.group);
       if (!g) byId.set(f.group, (g = this.newGroup()));
       const e = this.world.addFoe(f.kind, f.x, f.z, f.yaw);
       this.arm(e, g, f.hide);
       e.carry = f.carry ?? [];
+      if (f.band) g.band = f.band;
+      if (f.tame) g.tame = true;
+    }
+  }
+
+  /** 이야기가 이르러 나타나는 무리를 세운다. */
+  muster(): void {
+    const flags = this.world.party.flags, came = new Map<string, Group>();
+    for (const f of this.world.map.foes ?? []) {
+      if (!f.when || !f.band || !flags.has(f.when.flag) || (f.when.not && flags.has(f.when.not)) || (flags.has(`came_${f.band}`) && !came.has(f.band))) continue;
+      let g = came.get(f.band);
+      if (!g) came.set(f.band, (g = this.newGroup())), (g.band = f.band), flags.add(`came_${f.band}`);
+      this.arm(this.world.addFoe(f.kind, f.x, f.z, f.yaw), g, f.hide);
+      g.foes.at(-1)!.carry = f.carry ?? [];
     }
   }
 
@@ -294,6 +312,21 @@ export class Fight {
   idle(e: Ent): boolean {
     const m = e.mind!, g = m.group;
     return e.hp <= 0 || (g.state === "calm" && Math.hypot(e.x - m.homeX, e.z - m.homeZ) <= 0.6);
+  }
+
+  /** 먼저 덤비지 않기로 한 무리인가. */
+  truce(g: Group): boolean {
+    return !!g.tame || (!!g.band && this.world.party.flags.has(`pact_${g.band}`));
+  }
+
+  /** 다른 곳에서 벌어진 싸움으로 이름 붙은 무리의 n이 쓰러져 있다. */
+  rout(band: string, n: number): void {
+    const all = this.groups.filter((g) => g.band === band && g.state !== "fight").flatMap((g) => g.foes.filter((e) => e.hp > 0));
+    for (const e of all.slice(0, n)) {
+      Object.assign(e, { hp: 0, downFor: 1000, wary: 0, act: "down" });
+      e.mind!.hidden = 0;
+      e.spoils = rollLoot(e.kind, e.carry, this.dice);
+    }
   }
 
   /** 싸움이 없고, 적 가운데 누구도 낌새를 채지 않았다. */
@@ -306,7 +339,7 @@ export class Fight {
     return this.groups.flatMap((g, group) =>
       g.foes.map((e) => {
         const m = e.mind!, at = e.hp > 0 ? { x: m.homeX, z: m.homeZ, yaw: m.homeYaw } : { x: e.x, z: e.z, yaw: e.yaw };
-        return { kind: e.kind, group, ...(e.who ? { who: e.who, xp: e.xp } : {}), ...at, hp: Math.max(0, e.hp), pace: e.pace, hidden: e.hp > 0 ? m.hidden : 0, carry: [...e.carry], spoils: e.spoils && { ...e.spoils, items: [...e.spoils.items] } };
+        return { kind: e.kind, group, ...(g.band ? { band: g.band } : {}), ...(g.tame ? { tame: true as const } : {}), ...(e.who ? { who: e.who, xp: e.xp } : {}), ...at, hp: Math.max(0, e.hp), pace: e.pace, hidden: e.hp > 0 ? m.hidden : 0, carry: [...e.carry], spoils: e.spoils && { ...e.spoils, items: [...e.spoils.items] } };
       }),
     );
   }
@@ -321,6 +354,8 @@ export class Fight {
       if (f.who && e.hero) this.gain(e, f.xp ?? 0, true);
       let g = byId.get(f.group);
       if (!g) byId.set(f.group, (g = this.newGroup()));
+      if (f.band) g.band = f.band;
+      if (f.tame) g.tame = true;
       w.settleAt(e, f.x, f.z);
       this.arm(e, g);
       e.mind!.hidden = f.hidden;
@@ -574,6 +609,7 @@ export class Fight {
       Object.assign(q, kit, { xp, level, gold, gear, bag, sheet, maxHp, bot, hp: maxHp, slots: sheet.slots, ki: sheet.ki, potions: Math.max(q.potions, kit.potions), flasks: Math.max(q.flasks, kit.flasks), food: Math.max(q.food, kit.food), mode: "adventure", yaw: Math.PI });
       this.world.teleport(q.id, s.x + (i % 2) * 0.9, s.z + Math.floor(i / 2) * 0.9);
     });
+    for (const f of [...this.world.party.flags]) if (f.startsWith("came_") || f.startsWith("beat_") || f.startsWith("pact_")) this.world.party.flags.delete(f);
     this.spawnFoes();
     this.world.spawnFolk();
     this.world.party.luck = true;
@@ -659,7 +695,7 @@ export class Fight {
       const down = pick(all, ALLY.aid, (e) => !e.mind && !e.npc && e.hp <= 0 && e.saves[1] < 3);
       if (down) return at("aid", down);
       if (!fight) {
-        const loot = pick(all, LOOT_REACH, (e) => !!e.spoils), folk = pick(all, TALK.reach, (e) => !!e.npc && !e.away), pal = pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0 && Math.hypot(e.x - ax, e.z - az) < 0.7);
+        const loot = pick(all, LOOT_REACH, (e) => !!e.spoils), folk = pick(all, TALK.reach, (e) => !!e.npc && !e.away && w.talks.speaks(e)), pal = pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0 && Math.hypot(e.x - ax, e.z - az) < 0.7);
         const spot = w.tells.near(p), by = spot ? Math.hypot(spot.x - p.x, spot.z - p.z) : 1e9;
         if (folk && gap(folk, p) < by && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
         if (loot) return at("loot", loot);
@@ -667,7 +703,7 @@ export class Fight {
         const bed = w.camp.bed(p);
         if (bed) return { ...at("bed", { id: 0, x: bed.x, y: w.floor(bed.x, bed.z), z: bed.z }) };
         if (spot) return { ...at("look", { id: 0, x: spot.x, y: w.floor(spot.x, spot.z), z: spot.z }), label: spot.label };
-        const i = (w.map.gates ?? []).findIndex((g) => Math.hypot(g.x - p.x, g.z - p.z) < g.r);
+        const i = (w.map.gates ?? []).findIndex((g) => (!g.if || w.party.flags.has(g.if)) && Math.hypot(g.x - p.x, g.z - p.z) < g.r);
         if (i >= 0) {
           const g = w.map.gates![i];
           return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label };
@@ -1464,9 +1500,12 @@ export class Fight {
   /** 플레이어에게 보이는 적을 가린다. 적과 같은 계산이다: 거리, 각도, 그 사이를 가리는 것. */
   private look(): void {
     const tick = this.world.tick, eye = STATS.player.sight, w1 = this.players().some((p) => p.bot);
-    for (const g of this.groups)
+    for (const g of this.groups) {
+      // 덤비지 않기로 한 무리는 숨지 않고, 고개를 돌려도 곁에 있는 줄 안다
+      const open = this.truce(g);
       for (const e of g.foes) {
         const m = e.mind!;
+        if (open) m.hidden = 0;
         for (const p of this.players()) {
           // 한 번에 다 재지 않고 적마다 번갈아 잰다
           if ((tick + e.id) % 3 === 0) {
@@ -1484,7 +1523,7 @@ export class Fight {
             }
             // 맞붙어 싸우는 상대는 등 뒤에 있거나 가려져도 어디 있는지 안다
             const known = g.state === "fight" && g.with.has(p.id);
-            if (d < eye.range + (known ? 4 : 0) && (known || ((d < eye.near || this.inCone(p, e)) && this.sees(p, e)))) m.spotted.set(p.id, tick);
+            if (d < eye.range + (known ? 4 : 0) && (known || ((open || d < eye.near || this.inCone(p, e)) && this.sees(p, e)))) m.spotted.set(p.id, tick);
           }
         }
         let by = [...m.spotted].filter(([, t]) => tick - t <= REMEMBER_TICKS).map(([id]) => id);
@@ -1493,6 +1532,7 @@ export class Fight {
         // 이미 보낸 스냅샷을 건드리지 않게 바뀔 때만 새로 만든다
         if (by.length !== e.seenBy.length || by.some((id, i) => id !== e.seenBy[i])) e.seenBy = by;
       }
+    }
   }
 
   /** 숨어 있던 적이 드러난다. die는 찾아낸 주사위, 굴리지 않았으면 0. */
@@ -1529,6 +1569,9 @@ export class Fight {
 
   /** 싸움이 시작된다. 우선권 주사위를 굴린다. */
   engage(g: Group, p: Ent, surprise: boolean): void {
+    // 휴전은 칼을 뽑는 순간 끝난다
+    g.tame = false;
+    if (g.band) this.world.party.flags.delete(`pact_${g.band}`);
     const you = this.d20(p) + p.sheet.mods.dex, foe = this.dice.d(20) + (g.foes[0].hero ? g.foes[0].sheet.mods.dex : STATS[g.foes[0].kind].dex), ambush = !surprise && g.foes.some((e) => e.hp > 0 && e.mind!.hidden > 0), first = surprise || (!ambush && you >= foe);
     g.state = "fight";
     g.lost = 0;
@@ -1559,6 +1602,7 @@ export class Fight {
     for (const e of g.foes) (e.wary = 0), (e.stunned = false), (e.eyes = false);
     if (won) {
       party.flags.add("won");
+      if (g.band) party.flags.add(`beat_${g.band}`);
       if (g.foes.some((e) => e.kind === "boss")) party.flags.add("won_boss");
       party.bark("win");
     }
@@ -1611,6 +1655,7 @@ export class Fight {
       }
     }
     if ((w.tick + e.id) % 3) return;
+    if (this.truce(g)) return void (e.wary = 0);
     const eye = STATS[e.kind].sight;
     let gain = -0.04;
     e.sightK = 1;

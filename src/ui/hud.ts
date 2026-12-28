@@ -89,7 +89,7 @@ export class Hud {
 
   constructor(private root: HTMLElement) {
     const title = el("div", "panel title");
-    title.append(this.place, el("div", "sub", "5단계 · 2인 플레이 시험"));
+    title.append(this.place, el("div", "sub", "1막 · 첫 지역"));
     const gear = el("button", "gear", "설정 Esc");
     gear.addEventListener("click", () => (gear.blur(), this.onMenu()));
     title.append(gear);

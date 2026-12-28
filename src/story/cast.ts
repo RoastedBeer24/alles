@@ -11,6 +11,8 @@ export interface Person {
   title: string;
   /** 사람 몸을 한 인물의 능력. 고블린은 비워 둔다. */
   hero: Hero | null;
+  /** 사람 몸이 아니면 무엇인가. 적지 않으면 고블린이다. */
+  kind?: "wolf";
   /** 같은 편이 당하면 함께 나선다. */
   side?: string;
   /** 칼을 뽑아 들 사람인가. 아니면 싸움을 보고 달아난다. */
@@ -55,12 +57,14 @@ export const PEOPLE: Record<Npc, Person> = {
   brum: { name: "브룸", title: "세 갈래 여관의 주인", side: "inn", brave: true, cries: { turn: ["내 집에서 칼을 뽑아?"], join: ["누가 내 손님한테 손을 대!"] }, hero: local("브룸", "halforc", "m", "monk", "keeper", { hair: "bald", beard: "braided", eyes: "sleepy", build: "heavy", height: 3, main: 13, accent: 8 }, abil(17, 14, 16, 10, 14, 11)) },
   fibs: { name: "핍스", title: "보따리장수", side: "inn", brave: false, cries: { flee: ["짐은 두고 갈게! 아니, 안 두고 가!"] }, hero: local("핍스", "gnome", "f", "monk", "peddler", { hair: "twin", hairColor: 14, tips: 6, eyes: "round", eyeColor: 1, charm: "glasses", main: 9, accent: 6 }) },
   rask: { name: "라스크", title: "젠타림의 검문대장", side: "zhent", brave: true, cries: { turn: ["검은 뱀의 이름으로, 베어라."], join: ["젠타림을 건드렸군."] }, hero: local("라스크", "human", "m", "fighter", "captain", { hair: "short", bangs: "back", hairColor: 7, eyes: "keen", eyeColor: 10, brow: "thick", mark: "slash", beard: "goatee", build: "strong", height: 3, main: 13, accent: 10 }, abil(16, 13, 15, 13, 12, 14)) },
-  zhent_a: { name: "젠타림 대원", title: "검문소의 보초", side: "zhent", brave: true, hero: local("젠타림 대원", "human", "f", "rogue", "zhent", { hair: "tail", bangs: "veil", hairColor: 2, eyes: "sharp", eyeColor: 9, main: 13, accent: 13 }, abil(12, 15, 12, 10, 10, 10)) },
-  zhent_b: { name: "젠타림 대원", title: "검문소의 보초", side: "zhent", brave: true, hero: local("젠타림 대원", "halforc", "m", "fighter", "zhent", { hair: "mane", hairColor: 2, build: "heavy", main: 13, accent: 13 }, abil(16, 11, 14, 8, 10, 9)) },
-  zhent_c: { name: "젠타림 대원", title: "취한 손님", side: "zhent", brave: true, hero: local("젠타림 대원", "dwarf", "m", "fighter", "zhent", { hair: "short", hairColor: 5, beard: "full", eyes: "sleepy", main: 13, accent: 13 }, abil(15, 10, 15, 9, 10, 9)) },
+  sela: { name: "세라", title: "검문소의 보초", side: "zhent", brave: true, hero: local("세라", "human", "f", "rogue", "zhent", { hair: "tail", bangs: "veil", hairColor: 2, eyes: "sharp", eyeColor: 9, main: 13, accent: 13 }, abil(12, 15, 12, 10, 10, 10)) },
+  gort: { name: "고르트", title: "검문소의 보초", side: "zhent", brave: true, hero: local("고르트", "halforc", "m", "fighter", "zhent", { hair: "mane", hairColor: 2, build: "heavy", main: 13, accent: 13 }, abil(16, 11, 14, 8, 10, 9)) },
+  dorrin: { name: "더린", title: "취한 손님", side: "zhent", brave: true, hero: local("더린", "dwarf", "m", "fighter", "zhent", { hair: "short", hairColor: 5, beard: "full", eyes: "sleepy", main: 13, accent: 13 }, abil(15, 10, 15, 9, 10, 9)) },
   morgan: { name: "모르간", title: "산적이 된 용병", side: "bandit", brave: true, cries: { turn: ["그럼 하던 대로 하지."], join: ["야, 다들 일어나!"] }, hero: local("모르간", "halfelf", "f", "fighter", "chief", { hair: "mane", bangs: "swept", hairColor: 5, eyes: "keen", eyeColor: 3, charm: "patch", build: "strong", main: 14, accent: 8 }, abil(16, 13, 14, 10, 11, 13)) },
-  thug_a: { name: "산적", title: "모르간의 부하", side: "bandit", brave: true, hero: local("산적", "human", "m", "rogue", "bandit", { hair: "short", hairColor: 1, main: 14, accent: 7 }, abil(12, 14, 12, 8, 10, 8)) },
-  thug_b: { name: "산적", title: "모르간의 부하", side: "bandit", brave: true, hero: local("산적", "halfling", "m", "ranger", "bandit", { hair: "short", hairColor: 3, main: 5, accent: 13 }, abil(10, 15, 12, 9, 12, 8)) },
+  pike: { name: "파이크", title: "모르간의 부하", side: "bandit", brave: true, hero: local("파이크", "human", "m", "rogue", "bandit", { hair: "short", hairColor: 1, main: 14, accent: 7 }, abil(12, 14, 12, 8, 10, 8)) },
+  wren: { name: "렌", title: "모르간의 부하", side: "bandit", brave: true, hero: local("렌", "halfling", "m", "ranger", "bandit", { hair: "short", hairColor: 3, main: 5, accent: 13 }, abil(10, 15, 12, 9, 12, 8)) },
+  grik: { name: "그릭", title: "길세를 걷는 고블린", hero: null, side: "goblin", brave: true, cries: { turn: ["길세 없다! 그럼 피로 낸다!"] } },
+  greyjaw: { name: "회색턱", title: "덫에 걸린 우두머리 늑대", hero: null, kind: "wolf", side: "wolf", brave: true },
   nib: { name: "니브", title: "다친 고블린", hero: null, side: "cragmaw", brave: false, cries: { turn: ["산 놈이다! 산 놈이 니브 죽인다!"], flee: ["니브 못 봤다! 니브 아무것도 못 봤다!"] } },
 };
 

@@ -8,7 +8,7 @@ import type { Kind } from "./types";
 
 export type ItemId =
   | "longsword" | "scimitar" | "greatsword" | "greataxe" | "shortsword" | "rapier" | "mace" | "staff" | "fists" | "longbow" | "firewand" | "frostorb" | "pactrod"
-  | "robe" | "leather" | "scale" | "chain" | "splint" | "fang";
+  | "robe" | "leather" | "scale" | "chain" | "splint" | "fang" | "guardblade";
 export type SlotName = "weapon" | "armor" | "charm";
 export type Gear = Record<SlotName, ItemId | null>;
 /** 손에 쥐는 것의 모양. 모델의 뼈 이름과 같다. fist는 아무것도 쥐지 않는다. */
@@ -47,6 +47,7 @@ export const ITEMS: Record<ItemId, Item> = {
   longsword: { name: "장검", slot: "weapon", note: "손에 익은 무기. 치우침이 없다.", weapon: { dice: [1, 8], reach: 1.4, rate: 1, tire: 1, look: [1, 1], model: "sword", skill: "martial" } },
   scimitar: { name: "고블린 곡도", slot: "weapon", note: "가볍고 빠르다. 대신 짧다.", weapon: { dice: [1, 6], reach: 1.25, rate: 1.3, tire: 0.75, look: [0.9, 0.78], model: "sword", skill: "light", finesse: true } },
   greatsword: { name: "크래그모 대도", slot: "weapon", note: "우두머리의 칼. 느리지만 한 방이 무겁고 멀리 닿는다.", weapon: { dice: [2, 6], reach: 1.6, rate: 0.78, tire: 1.5, look: [1.5, 1.3], model: "sword", skill: "martial" } },
+  guardblade: { name: "근위병의 검", slot: "weapon", note: "이백 년을 서 있던 사람의 칼. 녹 하나 없다.", weapon: { dice: [1, 10], reach: 1.45, rate: 1, tire: 0.9, look: [1, 1.1], model: "sword", skill: "martial" } },
   greataxe: { name: "큰도끼", slot: "weapon", note: "들쭉날쭉하지만 제대로 맞으면 뼈째 갈린다.", weapon: { dice: [1, 12], reach: 1.5, rate: 0.85, tire: 1.3, look: [1, 1], model: "axe", skill: "martial" } },
   shortsword: { name: "소검", slot: "weapon", note: "짧고 재빠르다. 품에 숨기기 좋다.", weapon: { dice: [1, 6], reach: 1.2, rate: 1.3, tire: 0.75, look: [0.7, 0.68], model: "sword", skill: "light", finesse: true } },
   rapier: { name: "레이피어", slot: "weapon", note: "가늘고 곧다. 결투장의 무기.", weapon: { dice: [1, 8], reach: 1.45, rate: 1.1, tire: 0.9, look: [0.45, 1], model: "sword", skill: "light", finesse: true } },

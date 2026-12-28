@@ -1,8 +1,17 @@
 // 모든 장면. 이름은 지난 대화와 저장에 적히므로 바꾸지 않는다.
 
 import { nib, surina, vistra, wake } from "./ambush";
-import { dream, firewatch, stakes, tally } from "./camp";
+import { dream, firewatch, pockets, stakes, tally, verse, whistle } from "./camp";
 import type { Scene } from "./types";
+import { boat, callista, cora, naivara } from "./wilds-pals";
+import { brum, doran, dorrin, eilda, fibs, gort, greyjaw, grik, morgan, pike, rask, sela, tomben, wren } from "./wilds-road";
+import { coffer, ledger, nest, offering, sluice, stake, stones, sunk, tomb } from "./wilds-things";
 
-export const SCENES = { wake, surina, vistra, nib, dream, tally, stakes, firewatch } as const satisfies Record<string, Scene>;
+export const SCENES = {
+  wake, surina, vistra, nib, dream, tally, stakes, firewatch,
+  cora, naivara, callista, boat,
+  grik, greyjaw, tomben, eilda, doran, brum, fibs, dorrin, rask, sela, gort, morgan, pike, wren,
+  sluice, coffer, stones, tomb, offering, ledger, nest, sunk, stake,
+  pockets, whistle, verse,
+} as const satisfies Record<string, Scene>;
 export type SceneId = keyof typeof SCENES;

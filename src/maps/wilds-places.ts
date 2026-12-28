@@ -16,7 +16,7 @@ export interface Span {
 /** 널길의 윗면 높이. */
 export const DECK = 0.2;
 
-export function dress(map: GameMap, plant: Planter, bridges: Span[], gate: Span): void {
+export function dress(map: GameMap, plant: Planter, bridges: Span[], gate: Span, low = false): void {
   const put = (kind: string, x: number, z: number, turn = 0, variant = 0, y?: number) => plant.put(kind, x, z, variant, false, true, turn, y);
   /** 선을 따라 두 칸짜리 토막을 이어 놓는다. skip 번째 토막은 비운다. */
   const line = (kind: string, pts: Pt[], skip: number[] = [], variant = 0) =>
@@ -34,9 +34,11 @@ export function dress(map: GameMap, plant: Planter, bridges: Span[], gate: Span)
       put("bridge", b.x + Math.cos(b.yaw) * u, b.z - Math.sin(b.yaw) * u, b.yaw, 0, DECK);
     }
   }
-  put("sluice", gate.x, gate.z, gate.yaw, 0, DECK + 0.1);
+  put("sluice", gate.x, gate.z, gate.yaw, low ? 1 : 0, DECK + 0.1);
   for (let i = 0; i < 4; i++) put("pier", 193, 146.4 - i * 1.5, Math.PI / 2, 0, DECK - 0.05);
-  put("boat", 195.2, 142.4, 1.35, 0, -0.24);
+  put("boat", 195.2, 142.4, 1.35, 0, low ? -0.3 : -0.24);
+  // 섬으로 가는 돌길의 디딤돌. 물이 빠져야 보인다
+  if (low) [[192.4, 140.4], [190.8, 135.2], [188.6, 130.4], [189.2, 125.6], [188.2, 121]].forEach(([x, z], i) => put("rubble", x + (i % 2 ? 2.5 : -2.5), z, i * 1.3));
   put("lamp", 191.4, 147.2, Math.PI);
 
   // ---- 습격 현장
@@ -175,6 +177,7 @@ export function dress(map: GameMap, plant: Planter, bridges: Span[], gate: Span)
   put("ruin", 314, 19.4);
   line("rubble", [[306.6, 22.6], [309, 26.4]]);
   put("rubble", 320.6, 25, 2.6);
+  put("stump", 301.6, 34.8, 0.4);
   put("log", 312.4, 25.6, 0.2);
   put("bedroll", 317.2, 24.6, 1.2, 1);
   put("bedroll", 309.4, 23, -1.1);

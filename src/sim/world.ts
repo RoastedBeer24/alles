@@ -187,13 +187,20 @@ export class World {
   /** 맵에 서 있는 인물들. 이미 일행이거나 이야기에서 사라진 사람은 빠진다. */
   spawnFolk(): void {
     this.clearFolk();
+    if (this.map.mark) this.party.flags.add(this.map.mark);
+    this.arrive();
+    this.fight?.muster();
+  }
+
+  /** 있어야 하는데 아직 없는 인물을 세운다. */
+  arrive(): void {
     const has = (flag: string) => this.party.flags.has(flag);
     // 일행 밖의 동료는 야영지의 제 자리에 앉아 있다
     const stay = this.map.camp ? (Object.keys(PEOPLE) as Npc[]).filter((who) => has(`${who}_camp`)).map((who) => ({ who, ...this.camp.seat(who)!, sits: true, hurt: false })) : [];
     for (const f of [...(this.map.folk ?? []), ...stay]) {
-      if (!this.map.camp && has(`${f.who}_camp`)) continue;
+      if ((!this.map.camp && has(`${f.who}_camp`)) || ("if" in f && f.if && !has(f.if))) continue;
       if ([...this.ents.values()].some((e) => e.who === f.who) || this.party.flags.has(`${f.who}_gone`) || this.party.flags.has(`${f.who}_in`) || this.party.flags.has(`${f.who}_dead`) || this.party.flags.has(`${f.who}_free`)) continue;
-      const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : "goblin", f.x, f.z, f.yaw, hero);
+      const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[f.who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
       e.who = f.who;
       e.npc = f.who;
       if (f.sits) e.resting = 1;
@@ -349,6 +356,18 @@ export class World {
   depart(p: Ent, gate: number): void {
     const g = this.map.gates?.[gate];
     if (g) this.leave(p, gate, g, g.r + 6);
+  }
+
+  /** 이야기에서 땅의 모습이 바뀌었으면, 숨을 돌린 순간에 바뀐 맵으로 옮긴다. */
+  private turned = 0;
+  private turnOver(): void {
+    const s = this.map.shift;
+    if (!s || this.tick < this.turned || this.tick % 30 || !this.party.flags.has(s.flag)) return;
+    const all = this.party.all();
+    if (!all.some((e) => !e.bot) || !this.fight.calm() || !this.things.still() || all.some((e) => e.talk || e.hp <= 0 || !e.grounded || e.lifted || e.fly > 0 || e.mode === "combat")) return;
+    for (const e of all) if (e.hold) this.things.putDown(e, true);
+    this.turned = this.tick + 300;
+    this.events.push({ kind: "travel", tick: this.tick, by: all.find((e) => !e.bot)!.id, gate: s.gate });
   }
 
   /** 야영지로 간다. 어디서든 떠날 수 있지만 둘레가 조용해야 한다. 야영지에서는 왔던 자리로 돌아간다. */
@@ -512,6 +531,7 @@ export class World {
 
   step(): void {
     this.tick++;
+    this.turnOver();
     if (this.tick % 10 === 1) this.doze();
     this.fight.think();
     for (const e of this.ents.values()) {
