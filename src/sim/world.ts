@@ -6,7 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
-import { ORDER_RUSH, ROUND_TICKS, STAMINA, TRIP, TURN } from "./rules";
+import { ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -135,7 +135,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, ...freshBody(kind),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, ...freshBody(kind),
     };
   }
 
@@ -167,6 +167,9 @@ export class World {
     if (a.kind === "potion") return this.fight.potion(e);
     if (a.kind === "surge") return this.fight.surge(e);
     if (a.kind === "loot") return void this.fight.loot(e);
+    if (a.kind === "sneak") return this.fight.sneak(e);
+    if (a.kind === "parry") return this.fight.parry(e);
+    if (a.kind === "rest") return this.fight.rest(e);
     if (a.kind === "equip") return this.fight.equip(e, a.item);
     if (a.kind === "cast") {
       if (!Number.isFinite(a.x) || !Number.isFinite(a.z)) return;
@@ -176,6 +179,7 @@ export class World {
       // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
       if (!e.grounded || e.roll > 0 || e.prone > 0) return;
       e.swing = null;
+      this.fight.rouse(e);
       e.stop = 0;
       e.vy = JUMP_SPEED;
       e.grounded = false;
@@ -198,6 +202,7 @@ export class World {
       else (dx /= len), (dz /= len);
       // 구르기는 휘두르던 것을 끊고 언제든 나간다
       e.swing = null;
+      this.fight.rouse(e);
       e.stop = 0;
       e.prone = 0;
       e.roll = ROLL_TICKS;
@@ -374,19 +379,20 @@ export class World {
       } else {
         let { mx, mz } = e.input;
         const len = Math.hypot(mx, mz);
-        if (len >= 0.05 && e.hp > 0 && e.hurt <= 0 && e.prone <= 0) {
+        if (len >= 0.05 && e.hp > 0 && e.hurt <= 0 && e.prone <= 0 && e.resting <= 0) {
           if (len > 1) (mx /= len), (mz /= len);
           // 전투 상태의 달리기는 스태미나를 쓴다. 바닥나면 숨을 고를 때까지 걷는다.
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
           if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
-          let sp = ((e.grounded ? e.input.run && !tired : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
-          if (e.swing) sp *= SWING_SLOW;
+          let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
+          if (e.sneak) sp *= SNEAK.pace;
+          if (e.swing || e.parry > 0) sp *= SWING_SLOW;
           if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
           dx = mx * sp * DT;
           dz = mz * sp * DT;
           e.facing = faceOf(mx, mz);
-          if (!e.swing && !e.eyes) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
+          if (!e.swing && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
       }
       // 뛰어드는 중: 정해 둔 만큼 곧게 나아간다
@@ -480,6 +486,13 @@ export class World {
       e.act = "attack";
       e.actT = Math.min(1, (e.swing.t + e.swing.part) / e.swing.len);
       e.blow = e.swing.n;
+    } else if (e.parry > 0 || e.parried > 0) {
+      // 앞의 절반은 무기를 세우고 기다리는 자세, 뒤의 절반은 쳐 내는 동작이다
+      e.act = "parry";
+      e.actT = e.parried > 0 ? 1 - (0.5 * e.parried) / PARRY.pose : Math.min(0.5, (PARRY.window - e.parry + 1) / 6);
+    } else if (e.resting > 0) {
+      e.act = "rest";
+      e.actT = e.resting / REST.ticks;
     } else if (e.hurt > 0) {
       e.act = "hurt";
       e.actT = 1 - e.hurt / HURT_TICKS;
@@ -494,7 +507,7 @@ export class World {
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
+        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak, reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
       });
     const events = this.events;
     this.events = [];

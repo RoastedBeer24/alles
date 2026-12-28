@@ -4,6 +4,7 @@ import type { GameView } from "../render/game-view";
 import { LOOT_REACH } from "../sim/items";
 import { STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
+import { settings } from "./settings";
 
 interface Pop {
   el: HTMLElement;
@@ -25,6 +26,8 @@ const WORD = { graze: "스침 ", hit: "", crit: "치명타 " };
 
 export class Overlay {
   private pops: Pop[] = [];
+  /** 피해 숫자 아래에 주사위 눈을 적는다. */
+  dice = true;
   private plates = new Map<number, Plate>();
   /** 막 들킨 적에게 느낌표를 띄우고 있는 남은 시간. */
   private found = new Map<number, number>();
@@ -61,9 +64,13 @@ export class Overlay {
     if (ev.kind === "hit") {
       const mine = ev.to === me;
       if (!mine && ![...this.view.shown()].some((q) => q.e.id === ev.to && q.seen)) return;
-      this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}${ev.adv ? " 유리함" : ""}`, ev.x, ev.y + 0.5, ev.z);
+      this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, !this.dice ? "" : ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}${ev.adv ? " 유리함" : ""}`, ev.x, ev.y + 0.5, ev.z);
     } else if (ev.kind === "dodge") this.pop("dodge", "피함", "", ev.x, ev.y + 0.5, ev.z);
     else if (ev.kind === "trip") this.pop("mine", "넘어짐", `근력 내성 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1, ev.z);
+    else if (ev.kind === "parry") this.pop("parry", ev.heavy ? "절반을 막음" : ev.arrow ? "쳐 냄!" : "받아치기!", "", ev.x, ev.y + 0.9, ev.z);
+    else if (ev.kind === "stealth" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", ev.ok ? "은신 성공" : "은신 실패", `d20 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1.2, ev.z);
+    else if (ev.kind === "spot" && ev.by === me) this.pop("sneak", ev.die ? "찾아냈다!" : "매복!", ev.die ? `지각 ${ev.die}+${ev.bonus} / ${ev.dc}` : "", ev.x, ev.y + 1.2, ev.z);
+    else if (ev.kind === "rested") this.pop("heal", `+${ev.dmg}`, `히트 다이스 ${ev.dice.map((d) => `${d}+${ev.mod}`).join(", ")}`, ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "order") this.pop("shield", "돌격!", "", ev.x, ev.y + 1.3, ev.z);
     else if (ev.kind === "shield") this.pop("shield", "방패막이", "", ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "heal") this.pop("heal", `+${ev.dmg}`, "", ev.x, ev.y + 1.1, ev.z);
@@ -106,11 +113,12 @@ export class Overlay {
       if (!el) {
         el = document.createElement("div");
         el.className = "spoil";
-        el.innerHTML = "<i></i><span>E 뒤지기</span>";
+        el.innerHTML = "<i></i><span></span>";
         this.root.append(el);
         this.spoils.set(q.e.id, el);
       }
       el.classList.toggle("near", q === near);
+      if (q === near) el.lastChild!.textContent = `${settings.key("interact")} 뒤지기`;
       put(el, q.x, q.y + 0.6, q.z, 0, -10);
     }
     for (const { e, x, y, z, seen: visible } of all) {
@@ -133,7 +141,7 @@ export class Overlay {
         p.fill.style.width = p.lag.style.width = `${(100 * e.hp) / e.maxHp}%`;
       } else p.bar.style.display = "none";
       // 낌새를 챈 적은 보이지 않아도 물음표가 뜬다. 어디선가 이쪽을 보고 있다는 경고다.
-      const sign = e.hp <= 0 ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
+      const sign = e.hp <= 0 || (fighting && !visible) ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
       p.sign.textContent = sign;
       p.sign.classList.toggle("found", sign === "!");
       if (sign) {

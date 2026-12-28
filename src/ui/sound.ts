@@ -103,6 +103,11 @@ export class Synth {
       case "thunk": return this.tone(to, at, "triangle", 240 * r, 110, 0.9, 0.001, 0.07), this.hiss(to, at, "lowpass", 1800, 500, 1, 0.35, 0.001, 0.04);
       case "dodge": return this.hiss(to, at, "bandpass", 1900, 600, 0.9, 0.35, 0.02, 0.14);
       case "roll": return this.hiss(to, at, "lowpass", 900, 320, 0.8, 0.7, 0.04, 0.22);
+      case "brace": return this.hiss(to, at, "bandpass", 1600, 3400, 1.8, 0.3, 0.03, 0.06), this.clang(to, at, 1500 * r, 0.08, 0.08);
+      case "parry": return this.clang(to, at, 1180 * r, 0.75, 0.5), this.clang(to, at + 0.012, 1730 * r, 0.4, 0.35), this.tone(to, at, "sine", 220, 80, 0.6, 0.002, 0.12);
+      case "stealth": return this.hiss(to, at, "lowpass", 900, 260, 0.7, 0.35, 0.1, 0.3), this.tone(to, at + 0.05, "sine", 392, 330, 0.12, 0.05, 0.4);
+      case "noticed": return this.tone(to, at, "triangle", 330, 466, 0.18, 0.01, 0.18), this.tone(to, at + 0.12, "triangle", 466, 440, 0.18, 0.01, 0.25);
+      case "rested": return [294, 370, 440, 587].forEach((f, i) => this.tone(to, at + i * 0.16, "sine", f, f, 0.17, 0.04, 0.7));
       case "tired": return this.hiss(to, at, "bandpass", 900, 480, 1.6, 0.4, 0.07, 0.2);
       case "land": return this.tone(to, at, "sine", 95, 45, 0.45, 0.002, 0.09), this.hiss(to, at, "lowpass", 700, 250, 0.7, 0.3, 0.002, 0.08);
       case "drop": return this.tone(to, at, "sine", 85, 38, 0.8, 0.003, 0.16), this.hiss(to, at, "lowpass", 600, 180, 0.7, 0.5, 0.003, 0.16);
@@ -122,25 +127,24 @@ export class Synth {
 
 export class Sound {
   private synth: Synth | null = null;
-  muted = false;
+  private power = 1;
+  /** 소리의 크기 (0..1). */
+  set level(v: number) {
+    this.power = v;
+    if (this.synth) this.synth.out.gain.value = VOLUME * v;
+  }
 
   /** 첫 입력에서 부른다. */
   wake(): void {
-    if (!this.synth && typeof AudioContext !== "undefined") this.synth = new Synth(new AudioContext());
+    if (!this.synth && typeof AudioContext !== "undefined") (this.synth = new Synth(new AudioContext())), (this.level = this.power);
     const c = this.synth?.ctx as AudioContext | undefined;
     if (c?.state === "suspended") void c.resume();
-  }
-
-  toggle(): boolean {
-    this.muted = !this.muted;
-    if (this.synth) this.synth.out.gain.value = this.muted ? 0 : VOLUME;
-    return this.muted;
   }
 
   /** 듣는 사람에게서 멀수록 작게, 옆에서 나면 그쪽 귀로. */
   private at(name: string, ev: { x: number; z: number } | null, ear: Ear): void {
     const s = this.synth;
-    if (!s || !name || this.muted || s.ctx.state !== "running") return;
+    if (!s || !name || !this.power || s.ctx.state !== "running") return;
     if (!ev) return s.play(name);
     const d = Math.hypot(ev.x - ear.x, ev.z - ear.z);
     if (d > 16) return;
@@ -169,7 +173,11 @@ export class Sound {
     else if (ev.kind === "fallDamage") this.at("hurt", ev, ear);
     else if (ev.kind === "land") this.at(ev.hard ? "drop" : "land", ev, ear);
     else if (!("by" in ev) || ev.by !== me) return;
-    else if (ev.kind === "tired") this.at("tired", null, ear);
+    else if (ev.kind === "tired" || ev.kind === "rested") this.at(ev.kind, null, ear);
+    else if (ev.kind === "brace" || ev.kind === "parry") this.at(ev.kind, ev, ear);
+    else if (ev.kind === "stealth") this.at(ev.ok ? "stealth" : "noticed", null, ear);
+    else if (ev.kind === "spot") this.at("noticed", ev, ear);
+    else if (ev.kind === "rest" && ev.why !== "start") this.at("tired", null, ear);
     else if (ev.kind === "initiative") this.at("alarm", null, ear);
     else if (ev.kind === "loot" || ev.kind === "equip" || ev.kind === "surge") this.at(ev.kind, null, ear);
     else if (ev.kind === "level") setTimeout(() => this.at("level", null, ear), 1100);

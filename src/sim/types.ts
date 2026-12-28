@@ -37,6 +37,12 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "surge" }
   /** 가까운 시신을 뒤진다. 모험 상태에서만 된다. */
   | { kind: "loot" }
+  /** 숨거나 일어선다. 싸우는 중에는 안 된다. */
+  | { kind: "sneak" }
+  /** 받아치기: 바로 다음 순간 들어오는 공격을 막아 낸다. */
+  | { kind: "parry" }
+  /** 짧은 휴식을 시작한다. 움직이면 그만둔다. */
+  | { kind: "rest" }
   /** 가방에 든 장비로 바꾼다. 모험 상태에서만 된다. */
   | { kind: "equip"; item: ItemId }
   /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
@@ -55,7 +61,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -90,6 +96,15 @@ export interface EntityState {
   /** 행동 연쇄가 이어지는 남은 시간 (초)과, 이번 전투에서 아직 쓸 수 있는가. */
   surge: number;
   surgeReady: boolean;
+  /** 몸을 낮추고 숨어 다닌다. */
+  sneak: boolean;
+  /** 반응을 다시 쓸 수 있을 때까지 남은 시간 (초). */
+  reactWait: number;
+  /** 짧은 휴식의 진행 (0이면 쉬지 않는다)과 남은 횟수. */
+  resting: number;
+  rests: number;
+  /** 적: 숨은 플레이어를 살필 때 보는 거리에 곱하는 값. */
+  sightK: number;
   /** 적: 뛰어올라 내려찍으려는 자리. */
   aim: { x: number; z: number } | null;
   /** 적: 호령을 듣고 서두르는 중이다. */
@@ -127,7 +142,7 @@ export type SimEvent =
   | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; adv: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
   | { kind: "dodge" | "fallDamage" | "heal"; tick: number; by: number; dmg: number; x: number; y: number; z: number }
   /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
-  | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean }
+  | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean; ambush: boolean }
   | { kind: "end"; tick: number; by: number; won: boolean; xp: number }
   /** 죽음 내성을 굴리기 시작했다. 눈은 정해졌지만 결과는 SAVE_ROLL_TICKS 뒤에 적용된다. */
   | { kind: "save"; tick: number; by: number; die: number; ok: boolean; result: "" | "up" | "dead" }
@@ -145,6 +160,17 @@ export type SimEvent =
   | { kind: "shield"; tick: number; by: number; to: number; x: number; y: number; z: number }
   /** 우두머리가 쓰러져 졸개들이 얼어붙었다. by는 싸우던 플레이어. */
   | { kind: "rout"; tick: number; by: number }
+  /** 은신 판정. dc는 그 무리에서 가장 밝은 눈치. */
+  | { kind: "stealth"; tick: number; by: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
+  /** 숨어 있던 적이 드러났다. die가 0이면 굴리지 않고 드러났다. */
+  | { kind: "spot"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
+  /** 받아쳤다. to는 때린 적. heavy면 다 막지 못하고 절반만 받았다. */
+  | { kind: "parry"; tick: number; by: number; to: number; arrow: boolean; heavy: boolean; x: number; y: number; z: number }
+  /** 받아치려고 무기를 세웠다. */
+  | { kind: "brace"; tick: number; by: number; x: number; y: number; z: number }
+  | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
+  /** 휴식을 시작했거나, 할 수 없거나, 그만두었다. */
+  | { kind: "rest"; tick: number; by: number; why: "start" | "fight" | "full" | "none" | "near" | "stop" }
   | { kind: "level"; tick: number; by: number; level: number; x: number; y: number; z: number }
   | { kind: "surge"; tick: number; by: number; x: number; y: number; z: number }
   /** 시신을 뒤져 얻은 것. items는 새로 얻은 장비, spare는 이미 있어서 금화로 친 장비다. */

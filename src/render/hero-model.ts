@@ -73,9 +73,9 @@ function sink(mat: THREE.Material, show: { value: number }, water: { value: numb
   };
 }
 
-type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower";
+type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest";
 /** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
-const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down"]);
+const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry"]);
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
 /** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
 const DRAW_TIME = 0.4;
@@ -229,10 +229,10 @@ export class ActorModel {
       this.grip.scale.set(1, w, l);
     }
 
-    const armed = e.mode === "combat" || e.act === "attack";
+    const armed = e.mode === "combat" || e.act === "attack" || e.act === "parry";
     if (armed !== this.armed) {
       this.armed = armed;
-      this.drawing = e.act === "attack" ? 0 : DRAW_TIME;
+      this.drawing = e.act !== "none" ? 0 : DRAW_TIME;
       if (this.kind === "player") this.actions.get("draw")?.reset().play();
     }
     if (this.drawing > 0) this.drawing -= dt;
@@ -244,8 +244,9 @@ export class ActorModel {
     const next: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
-      : e.act === "hurt" || e.act === "down" || e.act === "roll" ? e.act
+      : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" ? e.act
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
+      : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
       : e.speed > 4.5 ? "run" : e.speed > 0.2 ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : still;
     if (next !== this.now) {
       // 한 번만 트는 동작은 처음부터 다시 튼다
@@ -254,9 +255,10 @@ export class ActorModel {
     }
     this.actions.get("walk")!.timeScale = Math.max(0.6, e.speed / PACE.walk);
     if (this.actions.has("stalk")) this.actions.get("stalk")!.timeScale = Math.max(0.6, e.speed / PACE.walk);
+    if (this.actions.has("sneak")) this.actions.get("sneak")!.timeScale = Math.max(0.6, e.speed / (PACE.walk * 0.55));
     this.actions.get("run")!.timeScale = Math.max(0.6, e.speed / PACE.run);
     // 동작 사이는 짧게 섞어 넘어간다. 구르기는 곧바로 들어간다.
-    const k = Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" ? 0.04 : 0.11));
+    const k = Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" || e.act === "parry" ? 0.04 : 0.11));
     if (DRIVEN.has(next)) {
       const a = this.actions.get(next)!;
       a.paused = true;

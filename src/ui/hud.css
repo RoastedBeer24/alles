@@ -101,7 +101,8 @@ body {
 .help {
   transition: opacity 0.4s;
 }
-.combat .help {
+.combat .help,
+.sneaking .help {
   opacity: 0;
 }
 .help .row {
@@ -224,12 +225,12 @@ kbd {
 .slot {
   position: relative;
   width: 76px;
-  height: 64px;
-  padding: 0;
+  height: 66px;
   display: grid;
   place-items: center;
   align-content: center;
   gap: 5px;
+  padding: 12px 0 0;
   font: inherit;
   font-size: 11px;
   color: var(--dim);
@@ -254,7 +255,16 @@ kbd {
   height: 0;
   background: rgba(8, 6, 12, 0.72);
 }
+.num-pop.parry {
+  font-size: 24px;
+  color: #ffe08a;
+}
+.num-pop.sneak {
+  font-size: 17px;
+  color: #b9d8a0;
+}
 .slot .key {
+  white-space: nowrap;
   position: absolute;
   top: 2px;
   left: 5px;
@@ -262,8 +272,8 @@ kbd {
   color: var(--dim);
 }
 .slot .gem {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   background: var(--tint);
   transform: rotate(45deg);
   box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 60%, transparent);
@@ -656,7 +666,7 @@ kbd {
 .finds {
   position: absolute;
   left: 16px;
-  top: 84px;
+  top: 116px;
   display: grid;
   gap: 4px;
   justify-items: start;
@@ -712,4 +722,182 @@ kbd {
 .slot.on {
   border-color: #ffb040;
   box-shadow: 0 0 12px rgba(255, 150, 40, 0.6);
+}
+/* 은신: 화면 가장자리가 어두워지고, 가장 의심하는 적의 낌새가 눈금으로 뜬다 */
+.veil,
+.night {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.veil {
+  background: radial-gradient(ellipse at 50% 55%, transparent 42%, rgba(4, 8, 16, 0.72));
+}
+.sneaking .veil {
+  opacity: 1;
+}
+.night {
+  background: #05070f;
+}
+.eye {
+  position: relative;
+  width: 150px;
+  text-align: center;
+  color: #b9d8a0;
+  text-shadow: 0 1px 2px #000;
+  opacity: 0;
+  transform: translateY(72px);
+  transition: opacity 0.2s;
+}
+.sneaking .eye {
+  opacity: 1;
+}
+.eye i {
+  display: block;
+  height: 4px;
+  width: 0;
+  margin-top: 2px;
+  background: #e8c878;
+}
+.eye.hot,
+.eye.hot b {
+  color: #ff9a70;
+}
+.eye.hot i {
+  background: #f0503c;
+}
+/* 설정 */
+.gear {
+  margin-top: 6px;
+  padding: 1px 8px;
+}
+.gear,
+.menu button {
+  pointer-events: auto;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: rgba(226, 214, 184, 0.07);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.gear:hover,
+.menu button:hover,
+.menu button:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+}
+.menu {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(6, 5, 10, 0.55);
+  pointer-events: auto;
+  z-index: 5;
+}
+.menu.on {
+  display: grid;
+}
+.menu .sheet {
+  position: relative;
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 14px 18px;
+  background: rgba(14, 11, 20, 0.96);
+}
+.menu .head {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.menu .tabs {
+  display: flex;
+  gap: 6px;
+}
+.menu .tabs button,
+.menu .close {
+  padding: 4px 16px;
+  font-size: 14px;
+}
+.menu button.on {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.menu .body {
+  min-height: 330px;
+  padding: 10px 0;
+}
+.menu .opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+.menu .opt small {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+}
+.menu input {
+  accent-color: var(--gold);
+}
+.menu input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.menu .slide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.menu output {
+  width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.menu .pick {
+  display: flex;
+  gap: 4px;
+}
+.menu .pick button {
+  padding: 3px 12px;
+}
+.menu .keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0 26px;
+  margin-bottom: 10px;
+}
+.menu h4 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--gold);
+}
+.menu .bind {
+  flex: none;
+  min-width: 82px;
+  padding: 2px 8px;
+}
+.menu .bind.none {
+  color: var(--dim);
+}
+.menu .bind.asking {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.menu .hint,
+.menu .foot {
+  font-size: 12px;
+  color: var(--dim);
+}
+.menu .reset {
+  margin-top: 8px;
+  padding: 4px 12px;
 }

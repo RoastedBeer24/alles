@@ -1,0 +1,130 @@
+// 설정: 조작 배정, 소리, 화면. 이 브라우저에만 저장한다. 게임의 결과에는 영향을 주지 않는다.
+
+export type Act =
+  | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
+  | "attack" | "parry" | "surge" | "potion" | "draw"
+  | "interact" | "bag" | "rest" | "restart";
+
+/** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
+export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "전투" | "모험" }> = {
+  up: { name: "위로", key: "KeyW", group: "이동" },
+  left: { name: "왼쪽으로", key: "KeyA", group: "이동" },
+  down: { name: "아래로", key: "KeyS", group: "이동" },
+  right: { name: "오른쪽으로", key: "KeyD", group: "이동" },
+  run: { name: "달리기 (누르고 있기)", key: "Shift", group: "이동" },
+  roll: { name: "구르기 (따로 둘 때)", key: "", group: "이동" },
+  jump: { name: "점프", key: "Space", group: "이동" },
+  sneak: { name: "은신", key: "KeyC", group: "이동" },
+  attack: { name: "공격", key: "Mouse0", group: "전투" },
+  parry: { name: "받아치기 (반응)", key: "Mouse2", group: "전투" },
+  surge: { name: "행동 연쇄", key: "KeyE", group: "전투" },
+  potion: { name: "회복 물약", key: "KeyQ", group: "전투" },
+  draw: { name: "무기 뽑기 · 넣기", key: "KeyX", group: "전투" },
+  interact: { name: "상호작용", key: "KeyF", group: "모험" },
+  bag: { name: "가방", key: "KeyI", group: "모험" },
+  rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
+  restart: { name: "처음부터 다시", key: "KeyR", group: "모험" },
+};
+const IDS = Object.keys(ACTS) as Act[];
+
+export interface Options {
+  volume: number;
+  muted: boolean;
+  /** 렌더 해상도 배율. */
+  scale: number;
+  post: boolean;
+  /** 화면 흔들림의 세기 (0..1). */
+  shake: number;
+  /** 적의 공격 예고선의 진하기. */
+  danger: number;
+  /** 피해 숫자 아래에 주사위 눈을 적는다. */
+  dice: boolean;
+  fps: boolean;
+  help: boolean;
+  /** 달리기 키를 짧게 누르면 구른다. */
+  tapRoll: boolean;
+}
+const DEFAULTS: Options = { volume: 1, muted: false, scale: 1, post: true, shake: 1, danger: 1, dice: true, fps: true, help: true, tapRoll: true };
+const STORE = "alles.settings.1";
+
+/** 좌우 Shift는 하나로 친다. */
+export const codeOf = (code: string): string => (code.startsWith("Shift") ? "Shift" : code);
+/** 키의 이름. */
+export function keyName(code: string): string {
+  const named: Record<string, string> = {
+    "": "없음", Mouse0: "왼쪽 클릭", Mouse1: "휠 클릭", Mouse2: "오른쪽 클릭", Mouse3: "마우스 4", Mouse4: "마우스 5",
+    ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`",
+  };
+  return named[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "숫자판 ");
+}
+
+export class Settings {
+  readonly binds = {} as Record<Act, string>;
+  readonly opt: Options = { ...DEFAULTS };
+  private watchers: (() => void)[] = [];
+  /** 저장이 막힌 곳이면 false. 그때는 창을 닫을 때까지만 남는다. */
+  kept = true;
+
+  constructor() {
+    this.resetKeys(false);
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE) ?? "{}") as { binds?: Record<string, unknown>; opt?: Record<string, unknown> };
+      for (const a of IDS) if (typeof raw.binds?.[a] === "string") this.binds[a] = raw.binds[a] as string;
+      for (const k of Object.keys(DEFAULTS) as (keyof Options)[]) {
+        const v = raw.opt?.[k];
+        if (typeof v === typeof DEFAULTS[k] && (typeof v !== "number" || (v >= 0 && v <= 2))) (this.opt as unknown as Record<string, unknown>)[k] = v;
+      }
+    } catch {
+      this.kept = false;
+    }
+  }
+
+  /** 바뀔 때마다 부른다. 등록할 때도 한 번 부른다. */
+  watch(fn: () => void): void {
+    this.watchers.push(fn);
+    fn();
+  }
+
+  private changed(): void {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ binds: this.binds, opt: this.opt }));
+    } catch {
+      this.kept = false;
+    }
+    for (const w of this.watchers) w();
+  }
+
+  set<K extends keyof Options>(k: K, v: Options[K]): void {
+    this.opt[k] = v;
+    this.changed();
+  }
+
+  /** 키를 배정한다. 이미 쓰던 조작이 있으면 서로 맞바꾸고 그 조작을 돌려준다. */
+  bind(act: Act, code: string): Act | null {
+    const other = code ? IDS.find((a) => a !== act && this.binds[a] === code) ?? null : null;
+    if (other) this.binds[other] = this.binds[act];
+    this.binds[act] = code;
+    this.changed();
+    return other;
+  }
+
+  resetKeys(tell = true): void {
+    for (const a of IDS) this.binds[a] = ACTS[a].key;
+    if (tell) this.changed();
+  }
+
+  key(act: Act): string {
+    return keyName(this.binds[act]);
+  }
+
+  /** 좁은 자리에 적는 짧은 이름. */
+  short(name: string): string {
+    return name.replace("왼쪽 클릭", "좌클릭").replace("오른쪽 클릭", "우클릭");
+  }
+
+  /** 구르기에 누를 키. */
+  get rollKey(): string {
+    return this.binds.roll || !this.opt.tapRoll ? this.key("roll") : this.key("run");
+  }
+}
+export const settings = new Settings();

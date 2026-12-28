@@ -83,7 +83,9 @@ export interface GameMap {
   /** 적이 서 있는 자리. 같은 group끼리 한꺼번에 싸움에 뛰어든다. yaw는 보는 각도. */
   foes?: { kind: Kind; x: number; z: number; yaw: number; group: number;
     /** 쓰러뜨리면 나오는 장비. */
-    carry?: ItemId[] }[];
+    carry?: ItemId[];
+    /** 숨어서 기다린다. 찾아내거나 덤벼들 때까지 보이지 않는다. */
+    hide?: boolean }[];
   /** 항상 켜져 있는 이펙트. */
   ambient: FxSpot[];
   /** 바닥 그림을 정하는 값들. */

@@ -309,7 +309,7 @@ export function createAmbushSite(): GameMap {
     { kind: "goblin", x: 27.4, z: 14.6, group: 1, yaw: look(0, 0, -1, 0.4) },
     { kind: "boss", x: 29.4, z: 12.4, group: 1, yaw: look(0, 0, 0, 1), carry: ["greatsword", "splint"] },
     { kind: "wolf", x: 41.6, z: 25.6, group: 2, yaw: look(0, 0, 1, 0.5) },
-    { kind: "archer", x: 43.4, z: 24.8, group: 2, yaw: look(0, 0, -1, 0.2) },
+    { kind: "archer", x: 41.6, z: 19.5, group: 2, yaw: look(0, 0, -0.5, 1), hide: true },
   ];
   // 세워 둘 자리의 높이를 한 번 읽어 맵이 온전한지 확인한다
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z))) throw new Error("맵의 높이를 구할 수 없다");

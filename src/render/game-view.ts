@@ -88,6 +88,11 @@ export class GameView {
   set showSolids(on: boolean) {
     this.solids.visible = this.bodyRing.visible = on;
   }
+  /** 화면 흔들림의 세기 (0..1). */
+  shake = 1;
+  set dangerPower(v: number) {
+    this.marks.dangerPower = v;
+  }
   /** 후처리(흐림, 빛 번짐)를 쓸지. */
   postOn = true;
   /** 렌더 해상도 배율. 1이면 모니터 해상도 그대로. */
@@ -222,6 +227,7 @@ export class GameView {
       if (!seen.has(id)) {
         this.scene.remove(a.sprite.mesh);
         this.marks.endDanger(id);
+        this.marks.endSight(id);
         this.scene.remove(a.cone);
         a.cone.geometry.dispose();
         this.actors.delete(id);
@@ -279,6 +285,24 @@ export class GameView {
         this.marks.cut(ev.x, ev.y, ev.z + 0.35, slant, graze ? 0.7 : 1.1 + w * 0.9, graze ? 0.08 : 0.08 + w * 0.1, graze ? ["#ffffff", "#ffd890"] : mine ? ["#fff0e0", "#ff7a50"] : ["#ffffff", crit ? "#ffd23e" : "#ffc890"]);
         this.debris.burst(ev.x, ev.y, ev.z, ev.dx, ev.dz, graze ? 6 : Math.round(9 + 16 * w), 2.2 + 2.6 * w, graze ? SPARKS : CHIPS[a.curr.kind]);
         if (crit) this.fx.spawn("impacts/crit-hit", ev.x, ev.y, ev.z, { lift: 0.02, zBias: 0.3, seed: ev.tick });
+        continue;
+      }
+      if (ev.kind === "parry") {
+        // 무기가 맞부딪힌 자리에서 불꽃이 튄다
+        const t = this.actors.get(ev.to), dx = t ? t.curr.x - ev.x : 0, dz = t ? t.curr.z - ev.z : 1, l = Math.hypot(dx, dz) || 1, x = ev.x + (dx / l) * 0.35, z = ev.z + (dz / l) * 0.35;
+        this.marks.cut(x, ev.y + 0.1, z + 0.4, 0.5, 1.7, 1.7, ["#ffffff", "#ffe08a"], true);
+        this.debris.burst(x, ev.y + 0.1, z, dx / l, dz / l, 16, 4, SPARKS);
+        this.jolt = Math.max(this.jolt, 0.06);
+        this.punch = Math.max(this.punch, 0.7);
+        this.actors.get(ev.by)?.sprite.flash(0.2);
+        continue;
+      }
+      if (ev.kind === "spot") {
+        this.fx.spawn("alles/leaves", ev.x, ev.y + 0.2, ev.z + 0.25, { seed: ev.tick });
+        continue;
+      }
+      if (ev.kind === "rested") {
+        this.fx.spawn("nature/healing-bloom", ev.x, ev.y, ev.z, { glow: 0.5 });
         continue;
       }
       if (ev.kind === "thunk") {
@@ -348,6 +372,7 @@ export class GameView {
     this.terrain.waterTime.value = this.time;
 
     let fx = 0, fy = 0, fz = 0, found = false;
+    const sneaking = this.actors.get(focusId)?.curr.sneak;
     const fighting = this.actors.get(focusId)?.curr.mode === "combat";
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
@@ -361,6 +386,9 @@ export class GameView {
         a.curr.kind === "player" || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
       const st = STATS[a.curr.kind];
+      // 숨어 다닐 때는 보이는 적마다 시야가 바닥에 깔린다
+      if (sneaking && st.foe && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, st.sight.range * a.curr.sightK, st.sight.half, a.curr.wary);
+      else this.marks.endSight(id);
       if (!seen) this.marks.endDanger(id);
       else if (st.foe) {
         const b = st.blows[a.curr.blow] ?? st.blows[0], hit = b.hit / b.len, wind = a.curr.act === "attack" && a.curr.actT < hit;
@@ -418,17 +446,17 @@ export class GameView {
     const extent = this.canvas.height / (32 * this.zoom);
     // 전투 상태에 들면 0.5초쯤에 걸쳐 카메라가 살짝 당겨진다
     this.tense += ((fighting ? 1 : 0) - this.tense) * (1 - Math.exp(-dt * 6));
-    const dist = (extent / 2 / Math.tan((FOV * Math.PI) / 360)) * (1 - 0.1 * this.tense) * (1 - 0.05 * this.punch);
+    const dist = (extent / 2 / Math.tan((FOV * Math.PI) / 360)) * (1 - 0.1 * this.tense) * (1 - 0.05 * this.punch * this.shake);
     this.punch *= Math.exp(-dt * 7);
     this.camera.position.set(this.target.x, this.target.y + dist * Math.sin(PITCH), this.target.z + dist * Math.cos(PITCH));
     this.camera.lookAt(this.target);
     // 때린 방향으로 화면이 밀렸다가 돌아온다
-    this.camera.position.x += this.kick.x;
-    this.camera.position.z += this.kick.y;
+    this.camera.position.x += this.kick.x * this.shake;
+    this.camera.position.z += this.kick.y * this.shake;
     this.kick.multiplyScalar(Math.exp(-dt * 13));
     if (this.jolt > 0.002) {
-      this.camera.position.x += Math.sin(this.time * 91) * this.jolt;
-      this.camera.position.y += Math.sin(this.time * 113) * this.jolt;
+      this.camera.position.x += Math.sin(this.time * 91) * this.jolt * this.shake;
+      this.camera.position.y += Math.sin(this.time * 113) * this.jolt * this.shake;
       this.jolt *= Math.exp(-dt * 12);
     }
     this.camera.updateMatrixWorld();

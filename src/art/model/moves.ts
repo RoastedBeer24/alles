@@ -65,7 +65,17 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
       [0.16, { armR: [205, 0, -14], blade: [-30, 0, 0], body: [-4, -16, 0] }],
       [0.4, { armR: [38, -8, 8], blade: [8, 18, 0], body: [-6, 12, 0] }],
     ]);
-    return [guard, slash("attack1", 1), slash("attack2", -1), chop, draw, hurt, down];
+    /** 받아치기: 칼을 얼굴 앞에 비스듬히 세워 버티고(앞 절반), 닿는 순간 바깥으로 쳐 낸다(뒤 절반). */
+    const UP: Pose[1] = { armR: [96, 34, 0], blade: [-4, 0, 58], armL: [88, -30, 0], body: [4, 14, 0], head: [2, -10, 0], legR: [-20, 0, 4], legL: [24, 0, -4] };
+    const parry = poses("parry", 1, "hold", [
+      [0, { armR: [60, 0, 6], blade: [4, 10, 20], armL: [40, 0, -10], body: [-4, 4, 0], head: [2, -4, 0], legR: [-8, 0, 0], legL: [10, 0, 0] }],
+      [0.3, UP],
+      [0.5, UP],
+      [0.6, { armR: [112, -58, 0], blade: [-50, 0, 20], armL: [30, 0, -44], body: [12, -30, 0], head: [-2, 24, 0], legR: [-28, 0, 4], legL: [32, 0, -4] }],
+      [0.78, { armR: [104, -74, 0], blade: [-64, 0, 10], armL: [16, 0, -50], body: [8, -36, 0], head: [0, 30, 0], legR: [-26, 0, 4], legL: [30, 0, -4] }],
+      [1, { armR: [44, -10, 8], blade: [4, 14, 0], armL: [24, 0, -16], body: [-4, 8, 0], head: [3, -8, 0], legR: [-14, 0, 0], legL: [16, 0, 0] }],
+    ], { tumble: [[0, 0, -0.6, 0], [0.3, 0, -1.6, 1], [0.6, 0, -1.8, -1], [1, 0, -0.7, 0]] });
+    return [guard, slash("attack1", 1), slash("attack2", -1), chop, draw, hurt, down, parry];
   }
 
   if (o.weapon === "cleaver") {

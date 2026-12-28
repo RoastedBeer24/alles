@@ -3,6 +3,7 @@
 import { icon } from "../art/icons";
 import { ITEMS, type ItemId, LEVEL_GAINS, LEVEL_XP, sheetOf, type SlotName } from "../sim/items";
 import { STAMINA } from "../sim/rules";
+import { settings } from "./settings";
 import type { EntityState } from "../sim/types";
 
 const SLOT_NAME: Record<SlotName, string> = { weapon: "무기", armor: "갑옷", charm: "장신구" };
@@ -26,6 +27,11 @@ export class Bag {
 
   constructor(private onEquip: (item: ItemId) => void) {}
 
+  /** 키 배정이 바뀌면 글자를 다시 쓴다. */
+  sync(): void {
+    this.key = "";
+  }
+
   toggle(on = !this.open): void {
     this.open = on;
     this.root.classList.toggle("on", on);
@@ -33,7 +39,7 @@ export class Bag {
 
   update(me: EntityState): void {
     if (!this.open || !me.gear) return;
-    const calm = me.mode !== "combat", key = JSON.stringify([me.level, me.xp, me.gold, me.potions, me.gear, me.bag, me.maxHp, calm]);
+    const calm = me.mode !== "combat", key = JSON.stringify([me.level, me.xp, me.gold, me.potions, me.rests, me.gear, me.bag, me.maxHp, calm]);
     if (key === this.key) return;
     this.key = key;
     const s = sheetOf(me.kind, me.level, me.gear), next = LEVEL_XP[me.level], from = LEVEL_XP[me.level - 1];
@@ -62,12 +68,12 @@ export class Bag {
     const purse = el("div", "purse"), coin = el("span", "", `금화 ${me.gold}`), vial = el("span", "", `회복 물약 ${me.potions}`);
     coin.prepend(icon("gold", 2));
     vial.prepend(icon("potion", 2));
-    purse.append(coin, vial);
-    const learned = Object.entries(LEVEL_GAINS).filter(([l]) => +l <= me.level).map(([, g]) => {
+    purse.append(coin, vial, el("span", "", `짧은 휴식 ${me.rests}`));
+    const learned = Object.entries(LEVEL_GAINS).filter(([l]) => +l <= me.level).map(([l, g]) => {
       const r = el("div", "gain");
-      r.append(el("b", "", g.name), el("span", "note", g.note));
+      r.append(el("b", "", g.name), el("span", "note", +l === 2 ? `${settings.key("surge")} · ${g.note}` : g.note));
       return r;
     });
-    this.root.replaceChildren(head, xp, nums, ...learned, el("h4", "", "차고 있는 것"), ...worn, el("h4", "", calm ? "가방" : "가방 · 싸우는 동안에는 바꿀 수 없다"), ...(held.length ? held : [el("div", "note", "비어 있다. 쓰러뜨린 적을 E로 뒤진다.")]), purse);
+    this.root.replaceChildren(head, xp, nums, ...learned, el("h4", "", "차고 있는 것"), ...worn, el("h4", "", calm ? "가방" : "가방 · 싸우는 동안에는 바꿀 수 없다"), ...(held.length ? held : [el("div", "note", `비어 있다. 쓰러뜨린 적 곁에서 ${settings.key("interact")} 키로 뒤진다.`)]), purse);
   }
 }

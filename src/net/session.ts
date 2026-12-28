@@ -14,6 +14,8 @@ export interface Session {
   sendAction(a: Action): void;
   /** 실제 시간을 흘려보낸다. 틱이 돌 때마다 onSnapshot이 불린다. */
   advance(seconds: number): void;
+  /** 설정을 여는 동안 멈춘다. 혼자 할 때만 쓴다. */
+  paused: boolean;
   /** 마지막 스냅샷에서 다음 틱까지 얼마나 왔는지 (0..1). 화면 보간에 쓴다. */
   readonly alpha: number;
   onSnapshot: (s: Snapshot) => void;
@@ -25,6 +27,7 @@ export class HostSession implements Session {
   readonly playerId: number;
   onSnapshot: (s: Snapshot) => void = () => {};
   private acc = 0;
+  paused = false;
 
   constructor(readonly map: GameMap) {
     this.world = new World(map);
@@ -40,6 +43,7 @@ export class HostSession implements Session {
   }
 
   advance(seconds: number): void {
+    if (this.paused) return;
     // 탭이 멈췄다 돌아와도 한꺼번에 몰아서 돌리지 않는다
     this.acc = Math.min(this.acc + seconds, DT * 5);
     while (this.acc >= DT) {

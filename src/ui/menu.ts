@@ -1,0 +1,179 @@
+// 설정 창(Esc): 조작 배정, 소리, 화면. 혼자 할 때는 열어 둔 동안 게임이 멈춘다.
+
+import { ACTS, type Act, codeOf, type Options, settings } from "./settings";
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+type Tab = "조작" | "소리" | "화면";
+
+export class Menu {
+  readonly root = el("div", "menu");
+  private box = el("div", "panel sheet");
+  open = false;
+  private tab: Tab = "조작";
+  /** 새 키를 기다리는 조작. */
+  private asking: Act | null = null;
+  private note = "";
+  onToggle: (open: boolean) => void = () => {};
+  /** 저장하지 않는 시험용 표시. */
+  solids = { get: () => false, set: (_on: boolean) => {} };
+
+  constructor() {
+    this.root.append(this.box);
+    this.box.setAttribute("role", "dialog");
+    this.box.setAttribute("aria-label", "설정");
+    this.root.addEventListener("pointerdown", (e) => e.target === this.root && !this.asking && this.toggle(false));
+    this.root.addEventListener("contextmenu", (e) => e.preventDefault());
+    // 키를 기다리는 동안에는 무엇보다 먼저 받는다
+    window.addEventListener("keydown", (e) => {
+      if (!this.open) return;
+      if (this.asking) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.code === "Escape") return this.ask(null);
+        if (e.code === "Backspace" || e.code === "Delete") return this.take("");
+        if (/^(Control|Alt|Meta)/.test(e.code) || !e.code) return this.ask(this.asking, "Ctrl, Alt, 윈도우 키는 브라우저가 먼저 쓰므로 배정할 수 없다");
+        this.take(codeOf(e.code));
+      } else if (e.code === "Escape") {
+        e.stopImmediatePropagation();
+        this.toggle(false);
+      }
+    }, true);
+    window.addEventListener("mousedown", (e) => {
+      if (!this.open || !this.asking) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.take(`Mouse${e.button}`);
+    }, true);
+    // 단추를 배정하려고 누른 클릭이 창 안의 다른 단추를 누르지 않게 한다
+    window.addEventListener("click", (e) => {
+      if (!this.swallow) return;
+      this.swallow = false;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, true);
+  }
+  private swallow = false;
+
+  toggle(on = !this.open): void {
+    this.open = on;
+    this.asking = null;
+    this.note = "";
+    this.root.classList.toggle("on", on);
+    if (on) this.draw(), this.box.querySelector<HTMLElement>(".tabs button.on")?.focus();
+    this.onToggle(on);
+  }
+
+  private ask(act: Act | null, note = ""): void {
+    this.asking = act;
+    this.note = note;
+    this.draw();
+  }
+
+  private take(code: string): void {
+    const act = this.asking!, other = settings.bind(act, code);
+    this.swallow = code === "Mouse0";
+    if (this.swallow) setTimeout(() => (this.swallow = false), 400);
+    this.ask(null, other ? `${ACTS[other].name}에 쓰던 키라서 서로 바꾸었다` : "");
+    this.box.querySelector<HTMLElement>(`[data-act=${act}]`)?.focus();
+  }
+
+  private draw(): void {
+    const head = el("div", "head"), tabs = el("div", "tabs"), body = el("div", "body"), close = el("button", "close", "닫기");
+    close.addEventListener("click", () => this.toggle(false));
+    for (const t of ["조작", "소리", "화면"] as Tab[]) {
+      const b = el("button", t === this.tab ? "on" : "", t);
+      b.addEventListener("click", () => {
+        this.tab = t;
+        this.ask(null);
+        this.box.querySelector<HTMLElement>(".tabs button.on")?.focus();
+      });
+      tabs.append(b);
+    }
+    head.append(tabs, close);
+    if (this.tab === "조작") this.keys(body);
+    else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"));
+    else
+      body.append(
+        this.pick("해상도", "scale", [[0.5, "50%"], [0.67, "67%"], [0.75, "75%"], [1, "100%"]], "낮추면 빨라진다"),
+        this.check("후처리", "post", "먼 곳의 흐림과 빛 번짐"),
+        this.pick("화면 흔들림", "shake", [[0, "없음"], [0.5, "약하게"], [1, "보통"]]),
+        this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
+        this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
+        this.check("조작 안내 보이기", "help"),
+        this.check("속도 표시 보이기", "fps"),
+        this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),
+      );
+    const foot = el("div", "foot", settings.kept ? "설정은 이 브라우저에 저장된다." : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 처음으로 돌아간다.");
+    this.box.replaceChildren(head, body, foot);
+  }
+
+  private row(name: string, control: HTMLElement, sub = ""): HTMLElement {
+    const r = el("label", "opt"), t = el("span", "", name);
+    if (sub) t.append(el("small", "", sub));
+    r.append(t, control);
+    return r;
+  }
+  private box2(on: boolean, act: (on: boolean) => void): HTMLInputElement {
+    const i = el("input", "");
+    i.type = "checkbox";
+    i.checked = on;
+    i.addEventListener("change", () => act(i.checked));
+    return i;
+  }
+  private check(name: string, k: { [K in keyof Options]: Options[K] extends boolean ? K : never }[keyof Options], sub = ""): HTMLElement {
+    return this.row(name, this.box2(settings.opt[k], (on) => settings.set(k, on)), sub);
+  }
+  private slide(name: string, k: "volume", min: number, max: number, step: number, show: (v: number) => string): HTMLElement {
+    const w = el("span", "slide"), i = el("input", ""), v = el("output", "", show(settings.opt[k]));
+    i.type = "range";
+    Object.assign(i, { min, max, step, value: settings.opt[k] });
+    i.addEventListener("input", () => (settings.set(k, Number(i.value)), (v.textContent = show(Number(i.value)))));
+    w.append(i, v);
+    return this.row(name, w);
+  }
+  private pick(name: string, k: "scale" | "shake" | "danger", list: [number, string][], sub = ""): HTMLElement {
+    const w = el("span", "pick"), r = el("div", "opt"), t = el("span", "", name);
+    if (sub) t.append(el("small", "", sub));
+    for (const [v, label] of list) {
+      const b = el("button", settings.opt[k] === v ? "on" : "", label);
+      b.setAttribute("aria-pressed", String(settings.opt[k] === v));
+      b.addEventListener("click", () => {
+        settings.set(k, v);
+        w.querySelectorAll("button").forEach((q) => (q.classList.toggle("on", q === b), q.setAttribute("aria-pressed", String(q === b))));
+      });
+      w.append(b);
+    }
+    r.append(t, w);
+    return r;
+  }
+
+  private keys(body: HTMLElement): void {
+    const cols = el("div", "keys");
+    for (const g of ["이동", "전투", "모험"] as const) {
+      const c = el("div", "");
+      c.append(el("h4", "", g));
+      for (const a of (Object.keys(ACTS) as Act[]).filter((a) => ACTS[a].group === g)) {
+        const r = el("div", "opt"), b = el("button", `bind${this.asking === a ? " asking" : ""}${settings.binds[a] ? "" : " none"}`, this.asking === a ? "새 키를 누른다" : settings.key(a));
+        b.dataset.act = a;
+        b.setAttribute("aria-label", `${ACTS[a].name}: ${settings.key(a)}. 눌러서 바꾸기`);
+        b.addEventListener("click", () => this.ask(a));
+        r.append(el("span", "", ACTS[a].name), b);
+        c.append(r);
+      }
+      cols.append(c);
+    }
+    const reset = el("button", "reset", "처음 배정으로 되돌리기");
+    reset.addEventListener("click", () => (settings.resetKeys(), this.ask(null, "모든 키를 처음으로 되돌렸다")));
+    body.append(
+      el("div", "hint", this.note || (this.asking ? "Esc를 누르면 그만두고, Backspace를 누르면 키를 비운다" : "바꿀 키를 누른 다음 새 키나 마우스 단추를 누른다")),
+      cols,
+      this.check("달리기 키를 짧게 눌러 구르기", "tapRoll", "끄면 구르기에 따로 배정한 키만 쓴다"),
+      reset,
+    );
+  }
+}

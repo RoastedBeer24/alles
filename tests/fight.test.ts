@@ -4,12 +4,12 @@ import { Field } from "../src/sim/field";
 import type { GameMap, PropInst } from "../src/sim/map";
 import { type ItemId, LEVEL_HP, SPARE_GOLD } from "../src/sim/items";
 import { Nav } from "../src/sim/nav";
-import { qualityOf, ROUND_TICKS, SAVE_ROLL_TICKS, STAMINA, STATS, SURPRISE_TICKS, TURN } from "../src/sim/rules";
+import { PARRY, qualityOf, REST, ROUND_TICKS, SAVE_ROLL_TICKS, STAMINA, STATS, SURPRISE_TICKS, TURN } from "../src/sim/rules";
 import { makeShape, uprightBox } from "../src/sim/shape";
 import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
 import { turnGap, World } from "../src/sim/world";
 
-type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number; carry?: ItemId[] };
+type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number; carry?: ItemId[]; hide?: boolean };
 /** 24 x 24 평지. 플레이어는 (12, 12)에서 시작한다. */
 function field(foes: Foe[], props: PropInst[] = [], ledge = 0): GameMap {
   const w = 24, h = 24, zero = Field.constant(w, h, 0);
@@ -733,5 +733,145 @@ describe("습격 현장의 적", () => {
       g.run(900);
       expect(g.me().mode, `씨앗 ${seed}`).toBe("adventure");
     }
+  });
+});
+
+describe("은신", () => {
+  it("숨어서 등 뒤로 다가가 치면 기습이 되고, 치는 순간 은신이 풀린다", () => {
+    const g = play(field([foe(12, 6, NORTH)]), 3);
+    g.w.act(g.id, { kind: "sneak" });
+    g.hold({ mz: -1 });
+    g.run(200, () => g.me().z < 7.1);
+    expect(g.me().sneak).toBe(true);
+    expect(g.of("initiative")).toHaveLength(0);
+    g.hold({ attack: true, ax: 12, az: 6 });
+    g.run(20);
+    expect(g.of("initiative")[0].surprise).toBe(true);
+    expect(g.me().sneak).toBe(false);
+  });
+
+  it("숨으면 걸을 때보다 느리고, 달리기를 눌러도 빨라지지 않는다", () => {
+    const g = play(field([]));
+    g.hold({ mz: -1, run: true });
+    g.w.act(g.id, { kind: "sneak" });
+    g.run(30);
+    expect(g.me().speed).toBeGreaterThan(0.5);
+    expect(g.me().speed).toBeLessThan(2.5);
+  });
+
+  it("무리마다 한 번만 굴리고, 성공하면 앞에서도 늦게 들킨다", () => {
+    const seenAt = (sneak: boolean, ok: boolean | null) => {
+      const ts: number[] = [];
+      for (let seed = 1; seed <= 40; seed++) {
+        const g = play(field([foe(12, 7.7, SOUTH), foe(13, 7.7, SOUTH)]), seed);
+        if (sneak) g.w.act(g.id, { kind: "sneak" });
+        g.run(300, () => g.of("initiative").length > 0);
+        expect(g.of("stealth").length).toBeLessThanOrEqual(1);
+        if (ok === null || g.of("stealth")[0]?.ok === ok) ts.push(g.w.tick);
+      }
+      return ts.reduce((a, b) => a + b, 0) / ts.length;
+    };
+    const plain = seenAt(false, null), good = seenAt(true, true), bad = seenAt(true, false);
+    expect(good).toBeGreaterThan(bad * 1.5);
+    expect(bad).toBeGreaterThanOrEqual(plain);
+  });
+
+  it("싸우는 중에는 숨을 수 없다", () => {
+    const g = play(field([foe(12, 10, SOUTH)]));
+    g.run(200, () => g.of("initiative").length > 0);
+    g.w.act(g.id, { kind: "sneak" });
+    expect(g.me().sneak).toBe(false);
+  });
+
+  it("숨은 적은 보고 있어도 보이지 않다가, 코앞이면 드러난다", () => {
+    const g = play(field([{ ...foe(12, 9, NORTH), hide: true }]));
+    g.me().yaw = NORTH;
+    g.foes()[0].mind!.search = 1e9;
+    g.run(20);
+    expect(g.w.snapshot().entities.find((e) => e.kind === "goblin")!.seenBy).not.toContain(g.id);
+    g.hold({ mz: -1 });
+    g.run(60, () => g.of("spot").length > 0);
+    expect(g.of("spot")[0].die).toBe(0);
+    g.run(2);
+    expect(g.w.snapshot().entities.find((e) => e.kind === "goblin")!.seenBy).toContain(g.id);
+  });
+});
+
+describe("받아치기", () => {
+  /** 적의 공격이 닿기 before틱 전에 누른다. */
+  const duel = (before: number, seed = 1, kind: Kind = "goblin") => {
+    const g = play(field([foe(12, 10.8, SOUTH, kind)]), seed), blows = STATS[kind].blows;
+    let pressed = -1;
+    for (let i = 0; i < 600 && !g.of("hit").length && !g.of("parry").length; i++) {
+      const s = g.foes()[0].swing;
+      if (pressed < 0 && s && !blows[s.n].cry && s.t === blows[s.n].hit - before) (pressed = i), g.w.act(g.id, { kind: "parry" });
+      g.run(1);
+    }
+    return g;
+  };
+
+  it("맞기 직전에 누르면 피해 없이 막고, 때린 적이 빈틈을 보인다", () => {
+    const g = duel(4);
+    expect(g.of("parry")).toHaveLength(1);
+    expect(g.of("hit")).toHaveLength(0);
+    expect(g.me().hp).toBe(g.me().maxHp);
+    expect(g.foes()[0].stunned).toBe(true);
+    expect(g.me().react).toBeGreaterThan(ROUND_TICKS - 5);
+    g.w.act(g.id, { kind: "parry" });
+    expect(g.me().parry).toBe(0);
+    g.run(PARRY.daze + 5);
+    expect(g.foes()[0].stunned).toBe(false);
+  });
+
+  it("너무 일찍 누르면 맞는다", () => {
+    const g = duel(PARRY.window + 5);
+    expect(g.of("parry")).toHaveLength(0);
+    expect(g.of("hit").length).toBeGreaterThan(0);
+  });
+
+  it("화살도 쳐 낸다", () => {
+    const g = play(field([foe(12, 6, SOUTH, "archer")]));
+    g.run(900, () => {
+      if (g.w.snapshot().shots.some((s) => !s.stuck && Math.hypot(s.x - 12, s.z - 12) < 2)) g.w.act(g.id, { kind: "parry" });
+      return g.of("parry").length + g.of("hit").length > 0;
+    });
+    expect(g.of("parry")[0]?.arrow).toBe(true);
+    expect(g.me().hp).toBe(g.me().maxHp);
+  });
+});
+
+describe("짧은 휴식", () => {
+  it("끝까지 쉬면 레벨만큼 히트 다이스를 굴려 회복하고 횟수가 준다", () => {
+    const g = play(field([]));
+    g.me().hp = 1;
+    g.me().level = 2;
+    g.w.act(g.id, { kind: "rest" });
+    g.run(REST.ticks + 2);
+    const r = g.of("rested")[0];
+    expect(r.dice).toHaveLength(2);
+    expect(g.me().hp).toBe(Math.min(g.me().maxHp, 1 + r.dice[0] + r.dice[1] + 2 * REST.mod));
+    expect(g.me().rests).toBe(REST.times - 1);
+  });
+
+  it("움직이면 그만두고 횟수는 줄지 않는다", () => {
+    const g = play(field([]));
+    g.me().hp = 1;
+    g.w.act(g.id, { kind: "rest" });
+    g.run(30);
+    g.hold({ mx: 1 });
+    g.run(5);
+    expect(g.me().resting).toBe(0);
+    expect(g.me().hp).toBe(1);
+    expect(g.me().rests).toBe(REST.times);
+    expect(g.of("rest").map((e) => e.why)).toEqual(["start", "stop"]);
+  });
+
+  it("적이 가깝거나 체력이 가득하면 쉴 수 없다", () => {
+    const g = play(field([foe(12, 8, NORTH)]));
+    g.w.act(g.id, { kind: "rest" });
+    g.me().hp = 1;
+    g.w.act(g.id, { kind: "rest" });
+    g.run(1);
+    expect(g.of("rest").map((e) => e.why)).toEqual(["full", "near"]);
   });
 });

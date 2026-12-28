@@ -48,7 +48,7 @@ void main() {
 
 const DANGER = /* glsl */ `
 varying vec2 vP;
-uniform float uT, uR, uArc, uLine;
+uniform float uT, uR, uArc, uLine, uP;
 void main() {
   vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
   float r, side;
@@ -65,7 +65,20 @@ void main() {
   // 바닥에 옅은 그늘처럼 깔린다. 닿을 때가 다가올수록 안쪽부터 조금씩 짙어지고, 겨냥선은 멀리 갈수록 흐려진다.
   float fill = step(r, uT), rim = step(side, 0.035), a = mix(0.1, 0.26, fill) + 0.16 * rim;
   if (uLine > 0.5) a = mix(0.16, 0.4, uT) * (1.0 - 0.7 * r);
-  gl_FragColor = vec4(0.72, 0.2, 0.12, a);
+  gl_FragColor = vec4(0.72, 0.2, 0.12, min(0.9, a * uP));
+  #include <colorspace_fragment>
+}`;
+
+// 적이 보는 범위. 숨어 다닐 때만 옅게 깔리고, 낌새를 챌수록 붉어진다.
+const SIGHT = /* glsl */ `
+varying vec2 vP;
+uniform float uR, uArc, uW;
+void main() {
+  vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
+  float a = abs(atan(p.x, p.y)), l = length(p), r = l / uR;
+  if (r > 1.0 || a > uArc || l < 0.25) discard;
+  float side = min((1.0 - r) * uR, (uArc - a) * l);
+  gl_FragColor = vec4(mix(vec3(0.75, 0.7, 0.42), vec3(0.85, 0.22, 0.1), uW), 0.05 + 0.1 * uW + 0.16 * step(side, 0.04));
   #include <colorspace_fragment>
 }`;
 
@@ -107,6 +120,9 @@ export class Marks {
   readonly group = new THREE.Group();
   private slashes: Mark[] = [];
   private dangers = new Map<number, Mark>();
+  private sights = new Map<number, { mesh: THREE.Mesh; key: string; w: { value: number } }>();
+  /** 예고선의 진하기. */
+  dangerPower = 1;
   private arrows = new Map<number, THREE.Object3D>();
   private arrowGeo: THREE.BufferGeometry[];
   private arrowMat: THREE.Material[];
@@ -151,12 +167,32 @@ export class Marks {
     const t = { value: 0 }, y = heightAt(this.map, x, z), len = reach + 0.1;
     const mesh = new THREE.Mesh(
       sheet(ranged ? 0.2 : len, len, arc > 3.15 ? len : 0, ranged ? 24 : 8, yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.05),
-      flat(DANGER, { uT: t, uR: { value: len }, uArc: { value: arc }, uLine: { value: ranged ? 1 : 0 } }),
+      flat(DANGER, { uT: t, uR: { value: len }, uArc: { value: arc }, uLine: { value: ranged ? 1 : 0 }, uP: { value: this.dangerPower } }),
     );
     mesh.position.set(x, y, z);
     mesh.renderOrder = 1;
     this.group.add(mesh);
     this.dangers.set(by, { mesh, t, life: 0, by });
+  }
+
+  /** 적의 시야를 바닥에 깐다. half가 화면 뒤까지 넓을 수 있으므로 네모 판은 몸의 뒤쪽까지 덮는다. */
+  sight(by: number, x: number, z: number, yaw: number, range: number, half: number, wary: number): void {
+    const key = [x.toFixed(1), z.toFixed(1), yaw.toFixed(2), range.toFixed(1)].join(), old = this.sights.get(by);
+    if (old?.key === key) return void (old.w.value = wary);
+    this.endSight(by);
+    const y = heightAt(this.map, x, z), w = { value: wary };
+    const mesh = new THREE.Mesh(sheet(range, range, 0.3, Math.ceil(range * 2), yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.06), flat(SIGHT, { uR: { value: range }, uArc: { value: half }, uW: w }));
+    mesh.position.set(x, y, z);
+    mesh.renderOrder = 1;
+    this.group.add(mesh);
+    this.sights.set(by, { mesh, key, w });
+  }
+
+  endSight(by: number): void {
+    const s = this.sights.get(by);
+    if (!s) return;
+    this.drop(s.mesh);
+    this.sights.delete(by);
   }
 
   hasDanger(by: number): boolean {

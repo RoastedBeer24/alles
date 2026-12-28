@@ -45,7 +45,7 @@ export const levelFor = (xp: number): number => LEVEL_XP.filter((n) => xp >= n).
 export const LEVEL_HP = 8;
 /** 레벨이 오를 때 얻는 것. */
 export const LEVEL_GAINS: Record<number, { name: string; note: string }> = {
-  2: { name: "행동 연쇄", note: "F · 5초 동안 빠르게, 지치지 않고 몰아친다. 전투마다 한 번" },
+  2: { name: "행동 연쇄", note: "5초 동안 빠르게, 지치지 않고 몰아친다. 전투마다 한 번" },
   3: { name: "향상된 치명타", note: "20면체에서 19가 나와도 치명타다" },
 };
 /** 행동 연쇄: 이어지는 시간(틱)과 빠르기. */

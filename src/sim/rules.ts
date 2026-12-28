@@ -169,5 +169,21 @@ export const REMEMBER_TICKS = 24;
  */
 export const STAMINA = { max: 100, roll: 30, run: 12, blows: [6, 6, 12], rest: 18, regen: 35, calm: 90, again: 20 };
 export const POTIONS = 2;
+/**
+ * 은신. 적의 눈이 닿을 만한 데에 들면 무리마다 한 번 d20 + bonus를 굴려, 그 무리에서 가장 밝은 눈치(WITS)와 견준다.
+ * 성공하면 적이 보는 거리와 알아채는 빠르기가 sight, gain만큼 줄고, 실패해도 조금은(fail) 준다. again틱이 지나면 다시 굴린다.
+ */
+export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
+/** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
+export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10 };
+/** 숨어 있는 적을 찾는다. 이 거리 안을 보고 있으면 한 라운드에 한 번 d20 + bonus를 굴리고, close 안이면 굴리지 않아도 보인다. */
+export const SEARCH = { range: 9, bonus: 1, close: 2.6 };
+/**
+ * 받아치기 (반응). 누른 뒤 window틱 안에 맞으면 막아 내고, 때린 적은 daze틱 동안 빈틈을 보인다.
+ * 막아 내면 한 라운드를 기다려야 하고, 헛치면 miss틱만 기다린다.
+ */
+export const PARRY = { window: 9, daze: 42, miss: 45, pose: 12 };
+/** 짧은 휴식: 앉아 있는 시간(틱), 횟수, 레벨마다 굴리는 히트 다이스와 건강 보정, 적이 이보다 가까우면 쉴 수 없다. */
+export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
 /** 이만큼(10피트) 떨어질 때마다 1d6. */
 export const FALL_UNIT = 2;
