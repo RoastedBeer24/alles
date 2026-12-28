@@ -12,6 +12,9 @@ import { makeShape, uprightBox, type Box, type Shape } from "../sim/shape";
 /** 모델의 1단위 = 1/32칸. */
 const PX = 1 / 32;
 
+/** 밀고 들고 부술 수 있는 것. */
+export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water"];
+
 interface Kind {
   /** 변형마다의 모델. */
   models: string[];
@@ -34,6 +37,8 @@ export const MODELS: Record<string, Kind> = {
   crate: { models: ["crate", "crate-wide"], turn: 0.2, back: 0.16 },
   barrel: { models: ["barrel"], turn: Math.PI, back: 0.17 },
   barrelDown: { models: ["barrel"], yaw: -0.55, turn: 0.15, back: 0.15, lie: [6.3 * PX, 8.5 * PX] },
+  oil: { models: ["barrel-oil"], turn: 0.3, back: 0.17 },
+  water: { models: ["barrel-water"], turn: 0.3, back: 0.17 },
   log: { models: ["log"], turn: 0.1, back: 0.13 },
   stump: { models: ["stump"], turn: Math.PI, back: 0.17 },
   signpost: { models: ["signpost"], back: 0.05, tall: true },

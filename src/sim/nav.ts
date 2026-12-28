@@ -24,13 +24,24 @@ export class Nav {
   private ok: Uint8Array;
   private fields = new Map<number, { cell: number; dist: Int32Array }>();
 
-  constructor(world: Walkable) {
+  constructor(private world: Walkable) {
     this.w = Math.floor(world.map.w / STEP) + 1;
     this.h = Math.floor(world.map.h / STEP) + 1;
     this.y = new Float32Array(this.w * this.h);
     this.ok = new Uint8Array(this.w * this.h);
-    for (let j = 0; j < this.h; j++)
-      for (let i = 0; i < this.w; i++) {
+    this.scan(0, 0, this.w - 1, this.h - 1);
+  }
+
+  /** (x, z) 둘레 r 안을 다시 훑는다. 상자가 옮겨지거나 부서졌을 때 부른다. */
+  rescan(x: number, z: number, r: number): void {
+    this.scan(Math.max(0, Math.floor((x - r) / STEP)), Math.max(0, Math.floor((z - r) / STEP)), Math.min(this.w - 1, Math.ceil((x + r) / STEP)), Math.min(this.h - 1, Math.ceil((z + r) / STEP)));
+    for (const f of this.fields.values()) f.cell = -1;
+  }
+
+  private scan(i0: number, j0: number, i1: number, j1: number): void {
+    const world = this.world;
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
         const k = j * this.w + i, x = i * STEP, z = j * STEP;
         this.y[k] = world.floor(x, z);
         this.ok[k] = world.clear(x, z, this.y[k]) ? 1 : 0;

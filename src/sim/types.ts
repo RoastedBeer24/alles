@@ -1,5 +1,7 @@
 // 시뮬레이션이 주고받는 데이터. 나중에 네트워크로 그대로 보낼 수 있게 평범한 객체만 쓴다.
 
+import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
+import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
 import type { Quality } from "./rules";
 
@@ -43,6 +45,17 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "parry" }
   /** 짧은 휴식을 시작한다. 움직이면 그만둔다. */
   | { kind: "rest" }
+  /** 곁의 것과 어울린다: 들고 있으면 내려놓고, 뒤질 것이 있으면 뒤지고, 통이나 상자가 있으면 든다. */
+  | { kind: "interact" }
+  /** 가리킨 쪽의 상대나 물건을 민다. */
+  | { kind: "shove" }
+  /** 통이나 상자를 든다. */
+  | { kind: "grab" }
+  /** 화염병을 꺼내 든다. 이미 들고 있으면 넣는다. */
+  | { kind: "flask" }
+  /** 기술 칸 (0부터)과 보조 기술. */
+  | { kind: "skill"; n: number }
+  | { kind: "bonus" }
   /** 가방에 든 장비로 바꾼다. 모험 상태에서만 된다. */
   | { kind: "equip"; item: ItemId }
   /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
@@ -61,7 +74,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "cast" | "shove" | "throw";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -115,6 +128,56 @@ export interface EntityState {
   saves: [number, number];
   /** 다음 죽음 내성까지 남은 시간 (초). */
   saveWait: number;
+  /** 플레이어: 만든 캐릭터. */
+  hero: Hero | null;
+  /** 쓰고 있는 기술과 그것을 겨눈 자리. */
+  art: SkillId | null;
+  /** 머리 위로 들고 있는 것. */
+  hold: ThingKind | null;
+  buffs: { id: BuffId; left: number }[];
+  /** 주문 슬롯과 기: [남은 것, 모두]. */
+  slots: [number, number];
+  ki: [number, number];
+  /** 기술마다 [다시 쓸 때까지의 초, 남은 횟수 (-1이면 세지 않는다)]. 마지막이 보조 기술이다. */
+  arts: { id: SkillId; wait: number; left: number }[];
+  flasks: number;
+}
+
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask";
+/** 밀고 들고 던지고 부술 수 있는 물건. */
+export interface ThingState {
+  id: number;
+  kind: ThingKind;
+  variant: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** 날아가며 도는 각도. */
+  spin: number;
+  /** 들고 있는 사람의 id. 없으면 0. */
+  by: number;
+  /** 곧 터진다. */
+  lit: boolean;
+}
+export type PatchKind = "oil" | "fire" | "water" | "ice" | "shock" | "poison" | "ember";
+/** 바닥에 깔린 것. */
+export interface PatchState {
+  id: number;
+  kind: PatchKind;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  /** 남은 시간 (초). -1이면 저절로 사라지지 않는다. */
+  left: number;
+}
+/** 부서진 물건이나 바닥에 남은 전리품. */
+export interface DropState {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
 }
 
 /** 날아가거나 꽂혀 있는 화살. */
@@ -127,6 +190,7 @@ export interface ShotState {
   dy: number;
   dz: number;
   stuck: boolean;
+  look: ShotLook;
 }
 
 export type SimEvent =
@@ -139,7 +203,7 @@ export type SimEvent =
   /** 무기가 지나가는 순간. */
   | { kind: "swing"; tick: number; by: number; blow: number; x: number; y: number; z: number; yaw: number }
   /** die는 d20의 눈. x, y, z는 맞은 자리, dx, dz는 맞은 방향. adv면 두 번 굴려 높은 눈을 썼다. */
-  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; adv: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
+  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; adv: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; type: DmgType; kill: boolean; x: number; y: number; z: number }
   | { kind: "dodge" | "fallDamage" | "heal"; tick: number; by: number; dmg: number; x: number; y: number; z: number }
   /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
   | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean; ambush: boolean }
@@ -174,14 +238,39 @@ export type SimEvent =
   | { kind: "level"; tick: number; by: number; level: number; x: number; y: number; z: number }
   | { kind: "surge"; tick: number; by: number; x: number; y: number; z: number }
   /** 시신을 뒤져 얻은 것. items는 새로 얻은 장비, spare는 이미 있어서 금화로 친 장비다. */
-  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
+  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; flasks: number; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
   | { kind: "equip"; tick: number; by: number; item: ItemId }
+  /** 굴리지 않고 맞는 피해나 내성 굴림이 있는 피해. die가 0이면 굴리지 않았다. by가 0이면 임자가 없다. */
+  | { kind: "harm"; tick: number; by: number; to: number; dmg: number; type: DmgType; die: number; bonus: number; dc: number; saved: boolean; kill: boolean; dx: number; dz: number; x: number; y: number; z: number }
+  /** 기술의 효과가 나는 순간. (x, z)는 시전한 사람, (ax, az)는 겨눈 자리. */
+  | { kind: "art"; tick: number; by: number; id: SkillId; x: number; y: number; z: number; ax: number; ay: number; az: number; yaw: number }
+  /** 기술을 쓸 수 없다. */
+  /** 주문이 맞은 자리에서 둘레로 터졌다. */
+  | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" }
+  | { kind: "buff"; tick: number; by: number; to: number; id: BuffId; x: number; y: number; z: number }
+  /** 집중이 깨졌다. */
+  | { kind: "broke"; tick: number; by: number; die: number; bonus: number }
+  /** 밀기. to가 0이면 물건을 밀었거나 헛밀었다. */
+  | { kind: "shove"; tick: number; by: number; to: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
+  | { kind: "grab" | "toss" | "putDown"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number }
+  | { kind: "knock"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number; dx: number; dz: number }
+  | { kind: "shatter"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number }
+  | { kind: "explode"; tick: number; by: number; x: number; y: number; z: number; r: number }
+  /** 바닥 효과가 서로 반응했다. */
+  | { kind: "react"; tick: number; by: number; what: "ignite" | "douse" | "freeze" | "melt" | "electrify" | "spill" | "blast"; x: number; y: number; z: number; r: number }
+  | { kind: "slip"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
+  /** 하프오크의 불굴. */
+  | { kind: "endure"; tick: number; by: number; x: number; y: number; z: number }
   | { kind: "reset"; tick: number; by: number };
 
 export interface Snapshot {
   tick: number;
   entities: EntityState[];
   shots: ShotState[];
+  things: ThingState[];
+  patches: PatchState[];
+  drops: DropState[];
   /** 이 틱에 일어난 일. */
   events: SimEvent[];
 }

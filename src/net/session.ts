@@ -2,6 +2,7 @@
 // 지금은 같은 브라우저 안에서 월드를 직접 돌리는 호스트뿐이다. 멀티를 열 때는 손님용 세션이
 // 같은 인터페이스로 입력을 WebRTC로 보내고 스냅샷을 받아 오면 된다.
 
+import type { Hero } from "../sim/hero";
 import type { GameMap } from "../sim/map";
 import { DT, type Action, type InputCmd, type Snapshot } from "../sim/types";
 import { World } from "../sim/world";
@@ -29,9 +30,9 @@ export class HostSession implements Session {
   private acc = 0;
   paused = false;
 
-  constructor(readonly map: GameMap) {
+  constructor(readonly map: GameMap, hero?: Hero) {
     this.world = new World(map);
-    this.playerId = this.world.addPlayer();
+    this.playerId = this.world.addPlayer(hero);
   }
 
   sendInput(cmd: InputCmd): void {

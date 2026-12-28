@@ -7,7 +7,7 @@ import bossGltf from "../art/model/boss.gltf?raw";
 import goblinGltf from "../art/model/goblin.gltf?raw";
 import heroGltf from "../art/model/hero.gltf?raw";
 import wolfGltf from "../art/model/wolf.gltf?raw";
-import { ITEMS } from "../sim/items";
+import { type Look, lookKey, lookOf, PARTS, repaint } from "./looks";
 import type { EntityState, Kind } from "../sim/types";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, SEEN } from "./models";
 import { ORDER } from "./sprites";
@@ -73,9 +73,9 @@ function sink(mat: THREE.Material, show: { value: number }, water: { value: numb
   };
 }
 
-type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest";
+type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "cast" | "shove" | "throw" | "carry";
 /** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
-const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry"]);
+const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry", "cast", "shove", "throw"]);
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
 /** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
 const DRAW_TIME = 0.4;
@@ -95,10 +95,15 @@ export class ActorModel {
   private show = { value: 0 };
   private blocks: THREE.Mesh[] = [];
   private ghosts: THREE.Mesh[] = [];
-  private inHand: THREE.Object3D[] = [];
-  private onBack: THREE.Object3D[] = [];
-  /** 손에 쥔 칼의 뼈. 무기에 따라 크기가 달라진다. */
-  private grip: THREE.Object3D | undefined;
+  /** 켜고 끄는 마디 (주인공만). */
+  private parts = new Map<string, THREE.Object3D>();
+  private arms: THREE.Object3D[] = [];
+  private look: Look | null = null;
+  private lookAs = "";
+  private ghost: THREE.MeshLambertMaterial | null = null;
+  private base: THREE.Texture | null = null;
+  /** 물건을 머리 위로 든 정도. 다리의 동작에 덧댄다. */
+  private lift = 0;
   private armed = false;
   private drawing = 0;
   private body: THREE.MeshLambertMaterial | null = null;
@@ -153,13 +158,17 @@ export class ActorModel {
         this.blocks.push(m);
         this.ghosts.push(g);
       }
-      // 주인공은 칼을 등에 메고 다니다가 전투 상태에서 손에 쥔다. 고블린은 늘 들고 있다.
-      if (kind === "player")
+      // 주인공은 고른 외형과 장비대로 마디를 켜고 끈다. 무기는 메고 다니다가 전투 상태에서 손에 쥔다.
+      if (kind === "player") {
         root.traverse((o) => {
-          if (/^blade_\d+$/.test(o.name)) this.inHand.push(o);
-          if (/^hilt_\d+$/.test(o.name)) this.onBack.push(o);
+          const n = o.name.replace(/_\d+$/, "");
+          if ((o as THREE.Mesh).isMesh) return;
+          if (PARTS.has(n)) this.parts.set(n, o);
+          if (n === "armR" || n === "armL") this.arms.push(o);
         });
-      if (kind === "player") this.grip = root.getObjectByName("blade");
+        this.base = t.map;
+        this.ghost = ghost;
+      }
       this.pivot.add(root);
       this.mixer = new THREE.AnimationMixer(root);
       for (const clip of t.clips) {
@@ -172,8 +181,14 @@ export class ActorModel {
         a.setEffectiveWeight(name === "idle" ? 1 : 0);
         this.actions.set(name, a);
         this.weight.set(name, name === "idle" ? 1 : 0);
+        if (name === "carry") this.weight.delete(name);
       }
     });
+  }
+
+  /** 화면에 그려진 몸의 방향. */
+  get facing(): number {
+    return this.yaw;
   }
 
   /** 맞은 쪽으로 몸이 확 꺾였다가 돌아온다. */
@@ -214,7 +229,7 @@ export class ActorModel {
     // 모델의 앞은 -Z다
     let d = e.yaw - this.yaw;
     d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-    if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" ? 40 : 14));
+    if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : 14));
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
     if (this.body) {
@@ -224,10 +239,7 @@ export class ActorModel {
       this.body.emissive.setRGB(this.glow + heat * 1.6, this.glow + heat * 0.7, this.glow);
     }
     if (!this.mixer) return;
-    if (this.grip && e.gear?.weapon) {
-      const [w, l] = ITEMS[e.gear.weapon].weapon!.look;
-      this.grip.scale.set(1, w, l);
-    }
+    if (this.kind === "player") this.dress(e);
 
     const armed = e.mode === "combat" || e.act === "attack" || e.act === "parry";
     if (armed !== this.armed) {
@@ -237,20 +249,24 @@ export class ActorModel {
     }
     if (this.drawing > 0) this.drawing -= dt;
     const held = this.drawing > DRAW_TIME / 2 ? !armed : armed;
-    for (const o of this.inHand) o.visible = held || e.act === "down";
-    for (const o of this.onBack) o.visible = !held && e.act !== "down";
+    if (this.look) {
+      // 두 손이 비어야 할 때(들기, 밀기, 시전)는 무기를 메어 둔다. 지팡이와 막대는 시전에 쓴다.
+      const free = e.hold !== null || e.act === "shove" || e.act === "throw", hand = (held || e.act === "down") && !free;
+      for (const n of this.look.hand) this.parts.get(n)!.visible = hand;
+      for (const n of this.look.back) this.parts.get(n)!.visible = !hand || n === "sheath";
+    }
 
     const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : e.stunned && this.actions.has("cower") ? "cower" : armed && this.actions.has("guard") ? "guard" : "idle";
     const next: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
-      : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" ? e.act
+      : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? e.act
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
       : e.speed > 4.5 ? "run" : e.speed > 0.2 ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : still;
     if (next !== this.now) {
       // 한 번만 트는 동작은 처음부터 다시 튼다
-      if (ONCE.has(next) && next !== "draw") this.actions.get(next)?.reset().play();
+      if (this.actions.has(next) && ONCE.has(next) && next !== "draw") this.actions.get(next)?.reset().play();
       this.now = next;
     }
     this.actions.get("walk")!.timeScale = Math.max(0.6, e.speed / PACE.walk);
@@ -258,17 +274,39 @@ export class ActorModel {
     if (this.actions.has("sneak")) this.actions.get("sneak")!.timeScale = Math.max(0.6, e.speed / (PACE.walk * 0.55));
     this.actions.get("run")!.timeScale = Math.max(0.6, e.speed / PACE.run);
     // 동작 사이는 짧게 섞어 넘어간다. 구르기는 곧바로 들어간다.
-    const k = Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" || e.act === "parry" ? 0.04 : 0.11));
+    const k = Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 0.04 : 0.11));
     if (DRIVEN.has(next)) {
       const a = this.actions.get(next)!;
       a.paused = true;
       a.time = Math.min(1, e.actT) * a.getClip().duration;
     }
     for (const [name, a] of this.actions) {
+      if (name === "carry") continue;
       const w = this.weight.get(name)! + ((name === next ? 1 : 0) - this.weight.get(name)!) * k;
       this.weight.set(name, w);
       a.setEffectiveWeight(w);
     }
+    // 들기는 팔에만 걸리는 동작이다. 섞는 무게를 크게 주어 걷는 팔짓을 덮는다.
+    const carry = this.actions.get("carry");
+    if (carry) {
+      this.lift += ((e.hold ? 1 : 0) - this.lift) * Math.min(1, dt / 0.08);
+      carry.setEffectiveWeight(this.lift * 30);
+    }
     this.mixer.update(dt);
+  }
+
+  /** 외형이나 장비가 바뀌었으면 옷을 갈아입힌다. */
+  private dress(e: EntityState): void {
+    const key = lookKey(e.hero, e.gear);
+    if (key === this.lookAs && this.look) return;
+    this.lookAs = key;
+    const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined));
+    for (const [n, o] of this.parts) o.visible = l.on.has(n);
+    const map = repaint(this.base!, l.colors);
+    this.body!.map = map;
+    this.ghost!.map = this.ghost!.emissiveMap = map;
+    this.parts.get("blade")!.scale.set(1, ...l.blade);
+    for (const a of this.arms) a.scale.set(l.slim ? 0.86 : 1, 1, l.slim ? 0.86 : 1);
+    this.pivot.scale.setScalar(l.size);
   }
 }

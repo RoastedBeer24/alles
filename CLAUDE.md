@@ -59,7 +59,8 @@ npm test         # 로직 테스트
 ## 구조
 
 ```
-src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts)
+src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts,
+              캐릭터는 hero.ts, 클래스와 기술은 classes.ts와 cast.ts, 소품은 things.ts, 바닥 효과는 ground.ts)
 src/net/      세션. 지금은 한 브라우저 안의 호스트뿐이고, 나중에 WebRTC가 같은 인터페이스로 붙는다
 src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)

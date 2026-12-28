@@ -2,7 +2,7 @@
 
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
-  | "attack" | "parry" | "surge" | "potion" | "draw"
+  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "flask" | "potion" | "draw"
   | "interact" | "bag" | "rest" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
@@ -17,10 +17,17 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   sneak: { name: "은신", key: "KeyC", group: "이동" },
   attack: { name: "공격", key: "Mouse0", group: "전투" },
   parry: { name: "받아치기 (반응)", key: "Mouse2", group: "전투" },
-  surge: { name: "행동 연쇄", key: "KeyE", group: "전투" },
+  skill1: { name: "기술 1", key: "Digit1", group: "전투" },
+  skill2: { name: "기술 2", key: "Digit2", group: "전투" },
+  skill3: { name: "기술 3", key: "Digit3", group: "전투" },
+  skill4: { name: "기술 4", key: "Digit4", group: "전투" },
+  skill5: { name: "기술 5", key: "Digit5", group: "전투" },
+  bonus: { name: "보조 기술", key: "KeyE", group: "전투" },
+  shove: { name: "밀기", key: "KeyV", group: "전투" },
+  flask: { name: "화염병 꺼내기", key: "KeyG", group: "전투" },
   potion: { name: "회복 물약", key: "KeyQ", group: "전투" },
   draw: { name: "무기 뽑기 · 넣기", key: "KeyX", group: "전투" },
-  interact: { name: "상호작용", key: "KeyF", group: "모험" },
+  interact: { name: "상호작용 (길게: 행동 휠)", key: "KeyF", group: "모험" },
   bag: { name: "가방", key: "KeyI", group: "모험" },
   rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
   restart: { name: "처음부터 다시", key: "KeyR", group: "모험" },

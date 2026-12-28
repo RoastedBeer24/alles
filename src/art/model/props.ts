@@ -84,23 +84,43 @@ function crate(name: string, w: number, h: number, d: number, seed: number): Mod
 
 // ---- 통
 
-function barrel(): ModelDef {
+/** 기름통은 검게 그을리고 뚜껑에 불꽃 표시가 있다. 물통은 뚜껑이 열려 물이 보이고 푸른 띠를 둘렀다. */
+function barrel(kind: "barrel" | "oil" | "water" = "barrel"): ModelDef {
+  const wood = kind === "oil" ? C.bark : C.wood, dim = kind === "oil" ? -0.14 : 0;
   const R = 6, H = 20, c: V3 = [0, (H - SINK) / 2, 0];
   const body: Paint = (t) => {
     const q = around(t, 1, [0, 0, 0]);
     if (q.cap) {
       // 뚜껑: 쇠테 안쪽으로 한 단 들어간 널
-      if (q.rad > R - 1.2) return tone(C.wood, 0.42);
+      if (q.rad > R - 1.2) return tone(wood, 0.42);
+      if (kind === "water" && t.ny > 0) return noise2(t.x * 0.5, t.z * 0.7, 3) > 0.25 ? [150, 200, 220, 255] : q.rad > R - 2.2 ? [38, 74, 104, 255] : [66, 122, 156, 255];
+      if (kind === "oil" && t.ny > 0) {
+        // 불꽃 표시
+        const fx = Math.abs(t.x + 0.5), fz = t.z;
+        if (fz > -3.6 && fz < 3.4 && fx < (fz > 0.6 ? 2.6 - Math.max(0, fz - 1.6) * 0.7 : 0.5 + (fz + 3.6) * 0.5)) return fz > 0.4 && fx < 1.2 ? [255, 214, 110, 255] : [214, 84, 38, 255];
+      }
       const board = Math.floor((t.x + 9) / 3);
-      return tone(C.wood, 0.68 + (rand(7, board) - 0.5) * 0.1 - ((((t.x + 9) % 3) + 3) % 3 >= 2 ? 0.14 : 0));
+      return tone(wood, 0.68 + (rand(7, board) - 0.5) * 0.1 - ((((t.x + 9) % 3) + 3) % 3 >= 2 ? 0.14 : 0));
     }
     // 옆: 면마다 널 두 쪽. 가운데가 이음매다.
     const k = Math.round(q.ang / (Math.PI / 4)), th = k * (Math.PI / 4), s = -t.x * Math.sin(th) + t.z * Math.cos(th);
     const stave = k * 2 + (s > 0 ? 1 : 0);
-    return tone(C.wood, 0.52 + (rand(3, stave) - 0.5) * 0.14 - (Math.abs(s) < 0.55 ? 0.2 : 0) + noise2(stave * 2.1, t.y * 0.2, 5) * 0.06);
+    if (kind === "oil" && t.y > 6.5 && t.y < 13.5 && Math.abs(Math.abs(s) - (t.y - 6.5) * 0.36) < 0.75) return [206, 92, 40, 255];
+    if (kind === "water" && t.y > 8.5 && t.y < 11.5) return tone(C.wood, 0.3).map((v, i) => (i === 3 ? 255 : Math.round(v * 0.3 + [70, 130, 170][i] * 0.7))) as unknown as RGBA;
+    return tone(wood, 0.52 + dim + (rand(3, stave) - 0.5) * 0.14 - (Math.abs(s) < 0.55 ? 0.2 : 0) + noise2(stave * 2.1, t.y * 0.2, 5) * 0.06);
   };
   const hoop: Paint = (t) => tone(C.iron, Math.abs(t.ny) > 0.5 ? 0.62 : 0.46 + (rand(Math.floor(t.x), Math.floor(t.z), 9) - 0.5) * 0.08);
-  return model("barrel", [...prism("body", "root", 1, c, R, H + SINK, body), ...prism("hoop_lo", "root", 1, [0, 4.5, 0], R + 0.6, 2, hoop), ...prism("hoop_hi", "root", 1, [0, 15.5, 0], R + 0.6, 2, hoop)]);
+  return model(kind === "barrel" ? "barrel" : `barrel-${kind}`, [...prism("body", "root", 1, c, R, H + SINK, body), ...prism("hoop_lo", "root", 1, [0, 4.5, 0], R + 0.6, 2, hoop), ...prism("hoop_hi", "root", 1, [0, 15.5, 0], R + 0.6, 2, hoop)]);
+}
+
+/** 화염병: 헝겊 심지를 꽂은 유리병. 손에 들거나 날아갈 때만 보인다. */
+function flask(): ModelDef {
+  const glass: Paint = (t) => (t.y < 5 ? [196, 104, 40, 255] : [128, 150, 120, 255]).map((v, i) => (i === 3 ? 255 : Math.min(255, v + (t.x < -0.5 ? 34 : 0)))) as unknown as RGBA;
+  return model("flask", [
+    { name: "jar", bone: "root", from: [-3, 0, -3], to: [3, 6, 3], paint: glass },
+    { name: "neck", bone: "root", from: [-1.5, 6, -1.5], to: [1.5, 9, 1.5], paint: glass },
+    { name: "rag", bone: "root", from: [-1, 9, -1], to: [1, 12, 1], paint: (t) => (t.y > 10.5 ? [255, 190, 80, 255] : [214, 200, 170, 255]) },
+  ]);
 }
 
 // ---- 쓰러진 통나무 (x 방향으로 누웠다)
@@ -251,4 +271,4 @@ function wagon(seed = 1): ModelDef {
   return model("wagon", boxes, [...ROOT, { name: "body", parent: "root", pivot: AXLE, rot: [0, 0, -10] }]);
 }
 
-export const props: ModelDef[] = [crate("crate", 16, 16, 16, 1), crate("crate-wide", 20, 12, 14, 2), barrel(), log(), stump(), signpost(), wagon()];
+export const props: ModelDef[] = [crate("crate", 16, 16, 16, 1), crate("crate-wide", 20, 12, 14, 2), barrel(), barrel("oil"), barrel("water"), flask(), log(), stump(), signpost(), wagon()];

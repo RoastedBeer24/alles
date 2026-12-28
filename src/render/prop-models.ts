@@ -5,6 +5,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import barrel from "../art/model/barrel.gltf?raw";
+import barrelOil from "../art/model/barrel-oil.gltf?raw";
+import barrelWater from "../art/model/barrel-water.gltf?raw";
+import flask from "../art/model/flask.gltf?raw";
 import crateWide from "../art/model/crate-wide.gltf?raw";
 import crate from "../art/model/crate.gltf?raw";
 import log from "../art/model/log.gltf?raw";
@@ -13,10 +16,11 @@ import stump from "../art/model/stump.gltf?raw";
 import wagon from "../art/model/wagon.gltf?raw";
 import { MODELS } from "../maps/solids";
 import { heightAt, type GameMap } from "../sim/map";
+import type { ThingState } from "../sim/types";
 import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR } from "./models";
 
 /** 종류와 변형마다의 모델. 놓는 자리와 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = { crate: [crate, crateWide], barrel: [barrel], barrelDown: [barrel], log: [log], stump: [stump], signpost: [signpost], wagon: [wagon] };
+const GLTF: Record<string, string[]> = { crate: [crate, crateWide], barrel: [barrel], barrelDown: [barrel], oil: [barrelOil], water: [barrelWater], flask: [flask], log: [log], stump: [stump], signpost: [signpost], wagon: [wagon] };
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;
@@ -47,6 +51,32 @@ export async function bake(gltf: string): Promise<Baked> {
   return { body: mergeGeometries(body), hull: mergeGeometries(hull), map: m.map, depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: 0.5 }) };
 }
 
+const baked = new Map<string, Promise<Baked>>();
+/** 소품 하나를 세운다. 눕히는 것은 안쪽에서 눕혀 두므로, 바깥은 자리와 각도만 움직이면 된다. */
+async function make(kind: string, variant: number): Promise<{ holder: THREE.Group; body: THREE.MeshLambertMaterial }> {
+  const list = GLTF[kind], gltf = list[variant % list.length], lie = MODELS[kind]?.lie;
+  if (!baked.has(gltf)) baked.set(gltf, bake(gltf));
+  const b = await baked.get(gltf)!, id = nextId();
+  const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
+  body.onBeforeCompile = (sh) => (sh.vertexShader = evenLight(sh.vertexShader, EVEN_LIGHT));
+  // 외곽선도 텍스처의 뚫린 자리(타서 구멍 난 포장)는 비운다. 색은 텍스처를 따르지 않는다.
+  const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, map: b.map, alphaTest: 0.5, ...lineStencil(id) });
+  line.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;"));
+  const mesh = new THREE.Mesh(b.body, body), hull = new THREE.Mesh(b.hull, line);
+  mesh.customDepthMaterial = b.depth;
+  mesh.castShadow = mesh.receiveShadow = true;
+  hull.renderOrder = 0.5;
+  mesh.add(hull);
+  const holder = new THREE.Group();
+  if (lie) {
+    mesh.rotation.z = Math.PI / 2;
+    mesh.position.set(lie[1], lie[0], 0);
+  }
+  holder.add(mesh);
+  return { holder, body };
+}
+
+/** 맵에 박혀 움직이지 않는 소품. */
 export class PropModels {
   readonly group = new THREE.Group();
   /** 모델을 다 읽어 세우면 끝난다. */
@@ -54,41 +84,110 @@ export class PropModels {
   count = 0;
 
   constructor(map: GameMap) {
-    const baked = new Map<string, Promise<Baked>>();
-    const jobs: Promise<void>[] = [];
+    const jobs: Promise<unknown>[] = [];
     for (const p of map.props) {
-      const list = GLTF[p.kind], at = p.place;
-      if (!list || !at) continue;
+      const at = p.place;
+      if (!GLTF[p.kind] || !at) continue;
       this.count++;
-      const gltf = list[p.variant % list.length], lie = MODELS[p.kind].lie;
-      if (!baked.has(gltf)) baked.set(gltf, bake(gltf));
+      // 움직이는 것은 스냅샷을 보고 그린다. 모델만 미리 읽어 둔다.
+      if (p.loose) {
+        jobs.push(make(p.kind, p.variant));
+        continue;
+      }
       jobs.push(
-        baked.get(gltf)!.then((b) => {
-          const id = nextId();
-          const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
-          body.onBeforeCompile = (sh) => (sh.vertexShader = evenLight(sh.vertexShader, EVEN_LIGHT));
-          // 외곽선도 텍스처의 뚫린 자리(타서 구멍 난 포장)는 비운다. 색은 텍스처를 따르지 않는다.
-          const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, map: b.map, alphaTest: 0.5, ...lineStencil(id) });
-          line.onBeforeCompile = (sh) => (sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;"));
-          const mesh = new THREE.Mesh(b.body, body), hull = new THREE.Mesh(b.hull, line);
-          mesh.customDepthMaterial = b.depth;
-          mesh.castShadow = mesh.receiveShadow = true;
-          hull.renderOrder = 0.5;
-          mesh.add(hull);
-          const holder = new THREE.Group();
+        make(p.kind, p.variant).then(({ holder }) => {
           holder.position.set(at.x, heightAt(map, at.x, at.z), at.z);
           holder.rotation.y = at.yaw;
-          if (lie) {
-            mesh.rotation.z = Math.PI / 2;
-            mesh.position.set(lie[1], lie[0], 0);
-          }
-          holder.add(mesh);
           holder.updateMatrixWorld(true);
           holder.traverse((o) => (o.matrixAutoUpdate = false));
           this.group.add(holder);
         }),
       );
     }
+    jobs.push(make("flask", 0));
     this.ready = Promise.all(jobs);
+  }
+}
+
+interface Shown {
+  /** 충돌 범위의 선. */
+  line: THREE.LineLoop | null;
+  prev: ThingState;
+  curr: ThingState;
+  holder: THREE.Group | null;
+  body: THREE.MeshLambertMaterial | null;
+}
+
+/** 밀고 들고 던지는 물건. 스냅샷을 따라 움직인다. */
+export class LooseModels {
+  readonly group = new THREE.Group();
+  private all = new Map<number, Shown>();
+  /** 충돌 범위의 선을 보일지. */
+  lines = false;
+  private rings = new Map<string, THREE.BufferGeometry>();
+  private lineMat = new THREE.LineBasicMaterial({ color: 0xffd933, depthTest: false, transparent: true, fog: false });
+
+  outline(kind: string, variant: number, ring: number[][]): void {
+    const key = `${kind}:${variant}`;
+    if (!this.rings.has(key)) this.rings.set(key, new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ring.flat(), 3)));
+  }
+
+  push(list: ThingState[]): void {
+    const seen = new Set<number>();
+    for (const t of list) {
+      seen.add(t.id);
+      const o = this.all.get(t.id);
+      if (o) {
+        o.prev = o.curr;
+        o.curr = t;
+        continue;
+      }
+      const n: Shown = { prev: t, curr: t, holder: null, body: null, line: null };
+      this.all.set(t.id, n);
+      void make(t.kind, t.variant).then(({ holder, body }) => {
+        if (this.all.get(t.id) !== n) return;
+        // 날아가며 앞으로 구른다. 물건의 가운데를 축으로 돌린다.
+        holder.rotation.order = "YXZ";
+        n.holder = holder;
+        n.body = body;
+        const ring = this.rings.get(`${t.kind}:${t.variant}`);
+        if (ring) {
+          n.line = new THREE.LineLoop(ring, this.lineMat);
+          n.line.renderOrder = 10;
+          holder.add(n.line);
+        }
+        this.group.add(holder);
+      });
+    }
+    for (const [id, o] of this.all)
+      if (!seen.has(id)) {
+        if (o.holder) this.group.remove(o.holder);
+        o.body?.dispose();
+        this.all.delete(id);
+      }
+  }
+
+  /** at은 들고 있는 사람이 화면에 그려진 자리. 물건이 손과 따로 떨리지 않게 한다. */
+  update(alpha: number, time: number, at: (id: number) => { x: number; y: number; z: number; yaw: number; act: string; actT: number } | null): void {
+    for (const { prev: p, curr: c, holder: h, body, line } of this.all.values()) {
+      if (!h) continue;
+      if (line) line.visible = this.lines && !c.by;
+      const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : 0.28;
+      if (by) {
+        // 던지기 직전에는 뒤로 젖힌다
+        const back = by.act === "throw" ? Math.min(1, by.actT / 0.3) * 0.22 : 0;
+        h.position.set(by.x + Math.sin(by.yaw) * back, by.y + (c.kind === "flask" ? 1.12 : 1.08), by.z + Math.cos(by.yaw) * back);
+        h.rotation.set(0, by.yaw, 0);
+      } else {
+        const spin = p.by ? c.spin : p.spin + (c.spin - p.spin) * alpha, x = p.x + (c.x - p.x) * alpha, y = p.y + (c.y - p.y) * alpha, z = p.z + (c.z - p.z) * alpha;
+        h.rotation.set(-spin, c.yaw, 0);
+        // 돌리는 축이 밑동이 아니라 가운데에 오도록 되민다
+        const off = new THREE.Vector3(0, -mid, 0).applyEuler(h.rotation);
+        h.position.set(x + off.x, y + mid + off.y, z + off.z);
+      }
+      // 곧 터질 통은 붉게 깜박인다
+      const k = c.lit ? 0.5 + 0.5 * Math.sin(time * 40) : 0;
+      body!.emissive.setRGB(k * 0.9, k * 0.25, 0);
+    }
   }
 }

@@ -1,0 +1,174 @@
+// 바닥 효과: 기름, 불, 물, 얼음, 전기, 독. 둥근 자리들이고, 서로 닿으면 반응한다 (docs/design.md 9장).
+
+import { heightAt, waterDepth } from "./map";
+import { SURFACE } from "./rules";
+import { DT, type PatchKind, type PatchState } from "./types";
+import type { DmgType } from "./classes";
+import type { Ent, World } from "./world";
+
+interface Patch extends Omit<PatchState, "left"> {
+  /** 남은 틱. -1이면 사라지지 않는다. */
+  left: number;
+  by: number;
+  /** 불이 옮겨붙기까지 남은 틱. */
+  fuse: number;
+  /** 개울의 물 위에 생긴 것이라 물 밖에는 미치지 않는다. */
+  river: boolean;
+  /** 전기가 가시면 돌아갈 상태와 남은 틱. */
+  then: number;
+}
+const near = (a: { x: number; z: number; r: number }, b: { x: number; z: number; r: number }) => Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 0.1;
+/** 밟으면 다치는 것들. */
+const HOT: PatchKind[] = ["fire", "ember", "shock", "poison"];
+
+export class Ground {
+  list: Patch[] = [];
+  private nextId = 1;
+
+  constructor(private world: World) {
+    this.reset();
+  }
+
+  reset(): void {
+    this.list = [];
+    // 모닥불은 꺼지지 않는 불씨다. 밀려 들어가면 데고, 기름이 닿으면 옮겨붙는다.
+    for (const a of this.world.map.ambient) if (a.fx === "fire/campfire") this.put("ember", a.x, a.z, 0.42, -1, 0);
+  }
+
+  private put(kind: PatchKind, x: number, z: number, r: number, left: number, by: number, river = false): Patch {
+    const m = this.world.map, p: Patch = { id: this.nextId++, kind, x, z, y: river ? m.waterLevel! : heightAt(m, x, z), r, left, by, fuse: 0, river, then: 0 };
+    this.list.push(p);
+    return p;
+  }
+
+  private tell(what: "ignite" | "douse" | "freeze" | "melt" | "electrify" | "spill" | "blast", p: { x: number; y: number; z: number; r: number }, by: number): void {
+    this.world.events.push({ kind: "react", tick: this.world.tick, by, what, x: p.x, y: p.y, z: p.z, r: p.r });
+  }
+
+  /** 새로 깐다. 이미 있는 것과 바로 반응한다. */
+  add(kind: PatchKind, x: number, z: number, r: number, left: number, by: number): void {
+    const wet = waterDepth(this.world.map, x, z) > 0.03;
+    if (kind === "fire") {
+      this.touch("불", x, z, r, by);
+      // 물 위에서는 불이 붙지 않는다
+      if (wet || this.list.some((p) => (p.kind === "water" || p.kind === "shock") && Math.hypot(p.x - x, p.z - z) < p.r)) return this.tell("douse", { x, y: heightAt(this.world.map, x, z), z, r }, by);
+    }
+    if (kind === "ice") return this.touch("냉기", x, z, r, by);
+    if (wet && kind === "water") return;
+    const p = this.put(kind, x, z, r, left, by);
+    this.tell(kind === "fire" ? "ignite" : "spill", p, by);
+    if (kind === "water") {
+      for (const q of this.list) if (q.kind === "fire" && near(q, p)) this.douse(q, by);
+    } else if (kind === "oil" || kind === "poison") {
+      const f = this.list.find((q) => (q.kind === "fire" || q.kind === "ember") && near(q, p));
+      if (f) p.fuse = 6;
+    }
+    // 끝없이 쌓이지 않게 오래된 것부터 치운다
+    const extra = this.list.filter((q) => q.left >= 0);
+    if (extra.length > 24) this.list.splice(this.list.indexOf(extra[0]), 1);
+  }
+
+  private douse(p: Patch, by: number): void {
+    this.tell("douse", p, by);
+    p.left = 0;
+  }
+
+  /** 어떤 피해가 이 자리를 휩쓸었다. */
+  touch(type: DmgType, x: number, z: number, r: number, by: number): void {
+    const at = { x, z, r }, m = this.world.map;
+    if (type === "불") {
+      for (const p of this.list) {
+        if (!near(p, at) || p.left === 0) continue;
+        if (p.kind === "oil" && !p.fuse) this.light(p, by);
+        else if (p.kind === "poison") this.blow(p, by);
+        else if (p.kind === "ice") {
+          this.tell("melt", p, by);
+          p.river ? (p.left = 0) : ((p.kind = "water"), (p.left = 40 * 30));
+        }
+      }
+      for (const t of this.world.things.all.values()) if (Math.hypot(t.x - x, t.z - z) < r + 0.35) this.world.things.ignite(t, by);
+    } else if (type === "냉기") {
+      let made = false;
+      for (const p of this.list) {
+        if (!near(p, at) || p.left === 0) continue;
+        if (p.kind === "water" || p.kind === "shock") (p.kind = "ice"), (p.left = SURFACE.ice), (p.by = by), this.tell("freeze", p, by), (made = true);
+        else if (p.kind === "fire") this.douse(p, by);
+      }
+      if (!made && waterDepth(m, x, z) > 0.03) this.tell("freeze", this.put("ice", x, z, Math.max(1.3, r), SURFACE.ice, by, true), by);
+    } else if (type === "번개") {
+      for (const p of this.list) if (p.kind === "water" && near(p, at)) (p.then = Math.max(30, p.left - SURFACE.shocked)), (p.kind = "shock"), (p.left = SURFACE.shocked), (p.by = by), this.tell("electrify", p, by);
+      if (waterDepth(m, x, z) > 0.03) this.tell("electrify", this.put("shock", x, z, Math.max(2.4, r), SURFACE.shocked, by, true), by);
+    }
+  }
+
+  private light(p: Patch, by: number): void {
+    p.kind = "fire";
+    p.left = SURFACE.burn;
+    p.by = by || p.by;
+    p.fuse = 0;
+    this.tell("ignite", p, p.by);
+  }
+
+  /** 독구름에 불이 붙었다. */
+  private blow(p: Patch, by: number): void {
+    p.left = 0;
+    this.tell("blast", p, by);
+    this.world.fight.flash(p.x, p.z, p.r, [2, 6], by);
+  }
+
+  private inside(p: Patch, x: number, z: number, y: number, pad = 0): boolean {
+    return Math.hypot(p.x - x, p.z - z) < p.r + pad && Math.abs(y - p.y) < 0.6 && (!p.river || waterDepth(this.world.map, x, z) > 0.03);
+  }
+
+  /** 밟으면 다치는 자리인가. 적은 제 발로 들어가지 않는다. */
+  hot(x: number, z: number, y: number): boolean {
+    return this.list.some((p) => HOT.includes(p.kind) && this.inside(p, x, z, y, 0.1));
+  }
+
+  /** 다치는 자리에 서 있으면 빠져나갈 방향. */
+  flee(e: Ent): [number, number] | null {
+    const p = this.list.find((q) => HOT.includes(q.kind) && this.inside(q, e.x, e.z, e.y));
+    if (!p) return null;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    return d > 0.05 ? [(e.x - p.x) / d, (e.z - p.z) / d] : [1, 0];
+  }
+
+  /** 걸음이 느려지는 정도. */
+  drag(e: Ent): number {
+    if (!e.grounded || !this.list.length) return 1;
+    let k = 1;
+    for (const p of this.list) if ((p.kind === "oil" || p.kind === "ice") && this.inside(p, e.x, e.z, e.y)) k = Math.min(k, p.kind === "oil" ? SURFACE.oilSlow : SURFACE.iceSlow);
+    return k;
+  }
+
+  step(): void {
+    const w = this.world, f = w.fight;
+    for (const p of [...this.list]) {
+      if (p.left > 0) p.left--;
+      if (p.left === 0) {
+        if (p.kind === "shock" && !p.river) (p.kind = "water"), (p.left = p.then);
+        else continue;
+      }
+      // 불은 닿아 있는 기름과 독구름으로 번진다
+      if ((p.kind === "fire" || p.kind === "ember") && (w.tick + p.id) % 5 === 0) {
+        for (const q of this.list) if ((q.kind === "oil" || q.kind === "poison") && !q.fuse && q.left !== 0 && near(p, q)) q.fuse = 7;
+        for (const t of w.things.all.values()) if (t.state !== "held" && Math.hypot(t.x - p.x, t.z - p.z) < p.r + 0.2 && Math.abs(t.y - p.y) < 0.6) w.things.ignite(t, p.by);
+      }
+      if (p.fuse > 0 && --p.fuse === 0) p.kind === "oil" ? this.light(p, p.by) : this.blow(p, p.by);
+    }
+    this.list = this.list.filter((p) => p.left !== 0);
+    for (const e of w.ents.values()) {
+      if (e.hp <= 0 || !e.grounded) continue;
+      for (const p of this.list) {
+        if (!this.inside(p, e.x, e.z, e.y)) continue;
+        if (HOT.includes(p.kind)) {
+          if (w.tick >= e.sting && !e.safe) f.scald(e, p.kind as "fire", p.by);
+        } else if ((p.kind === "ice" || p.kind === "oil") && e.speed > 4 && w.tick >= e.slipAt && e.roll <= 0) f.slip(e);
+      }
+    }
+  }
+
+  states(): PatchState[] {
+    return this.list.map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, z: p.z, r: p.r, left: p.left < 0 ? -1 : p.left * DT }));
+  }
+}

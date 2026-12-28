@@ -7,7 +7,7 @@ import { Field } from "../sim/field";
 import { Ground, groundAt, heightAt, inBounds, wallHeight, waterDepth, type Cliff, type FxSpot, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { curve, dist, nearest, signedDist, smooth, walk, type Pt } from "./shape";
-import { placeFor, solidFor } from "./solids";
+import { LOOSE, placeFor, solidFor } from "./solids";
 
 const W = 60, H = 40;
 
@@ -164,7 +164,7 @@ export function createAmbushSite(): GameMap {
   const put = (kind: string, x: number, z: number, variant = 0, flip = false, solid = true) => {
     if (!(x > 0.5 && z > 0.5 && x < W - 0.5 && z < H - 0.5)) return;
     const place = placeFor(kind, variant, x, z, flip);
-    props.push({ kind, x, z, variant, flip, place, solid: solid ? solidFor(kind, variant, x, z, place) : undefined });
+    props.push({ kind, x, z, variant, flip, place, solid: solid ? solidFor(kind, variant, x, z, place) : undefined, loose: solid && LOOSE.includes(kind) });
   };
   /** 가장 가까운 암벽까지의 거리. 벽 위쪽이면 양수, 밑동 쪽이면 벽이 앞으로 나온 만큼을 뺀다. */
   const cliffGap = (x: number, z: number) =>
@@ -290,6 +290,15 @@ export function createAmbushSite(): GameMap {
   put("log", CAMP.x + 1.2, CAMP.z - 0.2, 0, true);
   put("stump", CAMP.x + 0.2, CAMP.z - 1.2, 0);
   put("sack", CAMP.x - 0.7, CAMP.z - 0.9, 0);
+  // 고블린들이 상단에서 끌어다 놓은 것들. 던지고 터뜨릴 거리다.
+  put("oil", CAMP.x + 2.5, CAMP.z - 0.7, 0);
+  put("water", CAMP.x - 2.3, CAMP.z + 1.3, 0);
+  put("crate", CAMP.x - 2.6, CAMP.z + 0.3, 1);
+  put("oil", 28.5, 13.6, 0);
+  put("crate", 26.7, 12.4, 0);
+  put("barrel", 31.3, 13.1, 0);
+  put("oil", 22.9, wz + 1.25, 0);
+  put("water", 40.4, 24.9, 0);
 
   const ambient: FxSpot[] = [
     { fx: "fire/campfire", x: CAMP.x, z: CAMP.z, glow: 0.7 },

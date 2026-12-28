@@ -239,3 +239,53 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
   }), { tumble: [[0, 0, -2, 0], [0.14, 0, -0.6, 0], [0.28, 0, -2, 0], [0.42, 0, -0.6, 0], [0.56, 0, -2, 0]] });
   return [fidget, guard, attack, back, lunge, creep, cower, hurt, down];
 }
+
+/** 주인공만 하는 동작: 활쏘기, 캔트립, 시전, 밀기, 들기와 던지기. */
+export function heroMoves(): AnimDef[] {
+  const [L, H] = [STATS.player.blows[3].len / TICK_HZ, STATS.player.blows[3].hit / TICK_HZ], [L5, H5] = [STATS.player.blows[4].len / TICK_HZ, STATS.player.blows[4].hit / TICK_HZ];
+  const READY: Pose[1] = { armR: [38, -8, 8], armL: [22, 0, -14], body: [-6, 12, 0], head: [4, -12, 0], legR: [-14, 0, 0], legL: [16, 0, 0] };
+  const bow = poses("attack4", L, "hold", [
+    [0, READY],
+    [H * 0.35, { armL: [90, 40, 0], armR: [88, 40, 0], body: [-2, -44, 0], head: [2, 44, 0], legR: [-16, 0, 0], legL: [18, 0, 0] }],
+    [H * 0.8, { armL: [90, 44, 0], armR: [88, -34, 0], body: [2, -48, 0], head: [2, 48, 0], legR: [-18, 0, 0], legL: [20, 0, 0] }],
+    [H, { armL: [90, 44, 0], armR: [88, -38, 0], body: [3, -48, 0], head: [2, 48, 0], legR: [-18, 0, 0], legL: [20, 0, 0] }],
+    [H + 0.05, { armL: [94, 44, 0], armR: [80, -78, 0], body: [4, -50, 0], head: [0, 50, 0], legR: [-18, 0, 0], legL: [20, 0, 0] }],
+    [L, READY],
+  ]);
+  // 지팡이를 등 뒤로 젖혔다가 앞으로 뻗어 쏜다
+  const bolt = poses("attack5", L5, "hold", [
+    [0, READY],
+    [H5 * 0.6, { armR: [150, -30, 20], armL: [50, 0, -30], body: [8, -26, 0], head: [-2, 22, 0], legR: [14, 0, 0], legL: [-10, 0, 0], wand: [-30, 0, 0] }],
+    [H5, { armR: [92, 6, 0], armL: [-26, 0, -30], body: [-14, 16, 0], head: [8, -12, 0], legR: [30, 0, 0], legL: [-28, 0, 0], wand: [-86, 0, 0] }],
+    [H5 + 0.14, { armR: [100, 6, 0], armL: [-22, 0, -30], body: [-9, 14, 0], head: [6, -10, 0], legR: [30, 0, 0], legL: [-28, 0, 0], wand: [-80, 0, 0] }],
+    [L5, { ...READY, wand: [0, 0, 0] }],
+  ], { tumble: [[0, 0, -0.7, 0], [H5, 0, -1.8, -1], [L5, 0, -0.7, 0]] });
+  // 두 손을 모아 올렸다가 앞으로 펼친다. 가운데(0.5)가 효과가 나는 때다.
+  const cast = poses("cast", 1, "hold", [
+    [0, READY],
+    [0.25, { armR: [70, 44, 0], armL: [70, -44, 0], body: [-14, 0, 0], head: [12, 0, 0], legR: [-10, 0, 0], legL: [12, 0, 0] }],
+    [0.42, { armR: [128, 24, 10], armL: [128, -24, -10], body: [10, 0, 0], head: [-6, 0, 0], legR: [-6, 0, 0], legL: [8, 0, 0] }],
+    [0.5, { armR: [92, -8, 8], armL: [92, 8, -8], body: [-16, 0, 0], head: [10, 0, 0], legR: [28, 0, 0], legL: [-24, 0, 0] }],
+    [0.7, { armR: [88, -14, 14], armL: [88, 14, -14], body: [-12, 0, 0], head: [8, 0, 0], legR: [28, 0, 0], legL: [-24, 0, 0] }],
+    [1, READY],
+  ], { tumble: [[0, 0, -0.7, 0], [0.25, 0, -1.4, 0], [0.42, 0, 0.6, 0], [0.5, 0, -1.7, -1], [1, 0, -0.7, 0]] });
+  // 어깨를 낮추고 두 손바닥으로 밀친다
+  const shove = poses("shove", 1, "hold", [
+    [0, READY],
+    [0.25, { armR: [50, -30, 10], armL: [50, 30, -10], body: [8, 0, 0], head: [0, 0, 0], legR: [16, 0, 0], legL: [-14, 0, 0] }],
+    [0.4, { armR: [92, 10, 0], armL: [92, -10, 0], body: [-30, 0, 0], head: [20, 0, 0], legR: [40, 0, 0], legL: [-40, 0, 0] }],
+    [0.65, { armR: [94, 6, 0], armL: [94, -6, 0], body: [-26, 0, 0], head: [18, 0, 0], legR: [40, 0, 0], legL: [-40, 0, 0] }],
+    [1, READY],
+  ], { tumble: [[0, 0, -0.6, 0], [0.4, 0, -2.8, -3], [0.65, 0, -2.6, -3], [1, 0, -0.7, 0]] });
+  const UP: Pose[1] = { armR: [172, 0, -6], armL: [172, 0, 6], body: [4, 0, 0], head: [-4, 0, 0] };
+  const toss = poses("throw", 1, "hold", [
+    [0, UP],
+    [0.3, { armR: [204, 0, -6], armL: [204, 0, 6], body: [22, 0, 0], head: [-14, 0, 0], legR: [-14, 0, 0], legL: [20, 0, 0] }],
+    [0.45, { armR: [96, 0, -4], armL: [96, 0, 4], body: [-26, 0, 0], head: [16, 0, 0], legR: [36, 0, 0], legL: [-30, 0, 0] }],
+    [0.7, { armR: [60, 0, 6], armL: [60, 0, -6], body: [-24, 0, 0], head: [16, 0, 0], legR: [34, 0, 0], legL: [-30, 0, 0] }],
+    [1, READY],
+  ], { tumble: [[0, 0, -0.4, 0], [0.3, 0, 0.4, 1], [0.45, 0, -2, -2], [1, 0, -0.7, 0]] });
+  /** 머리 위로 든다. 팔에만 걸려서 걷거나 뛰는 다리는 그대로 움직인다. */
+  const carry = poses("carry", 1, "loop", [[0, { armR: UP.armR, armL: UP.armL }], [0.5, { armR: [168, 0, -6], armL: [168, 0, 6] }], [1, { armR: UP.armR, armL: UP.armL }]]);
+  return [bow, bolt, cast, shove, toss, carry];
+}

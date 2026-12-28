@@ -49,4 +49,16 @@ wait
 
 - `src/ui/settings.ts`의 `ACTS`에 이름과 처음 배정할 키를 적고, `src/main.ts`의 `keys.onAct`에서 받는다. 키 코드를 다른 데서 직접 보지 않는다.
 - 화면에 키 이름을 적을 때는 `settings.key("조작")`을 쓴다. `src/sim/`의 글에는 키 이름을 넣지 않는다.
-- 저장이 막힌 곳(시크릿 창 등)에서도 돌아야 하므로 `localStorage`는 `settings.ts` 안에서만 쓴다.
+- 저장이 막힌 곳(시크릿 창 등)에서도 돌아야 하므로 `localStorage`는 `settings.ts`와 `roster.ts` 안에서만, 실패를 받아 내며 쓴다.
+
+## 클래스와 기술
+
+- 기술은 `src/sim/classes.ts`의 `SKILLS`에 한 줄로 적는다. 꼴(`form`)이 이미 있는 것이면 다른 코드는 고치지 않아도 된다. 새 꼴은 `src/sim/cast.ts`의 `effect`에 넣는다.
+- 기술의 그림(`glyph`)은 `src/art/icons.ts`의 `GLYPHS`, 소리는 `src/ui/sound.ts`의 `VOICE`, 이펙트는 `src/render/game-view.ts`의 `spell`에서 고른다.
+- 장비를 새로 넣으면 `ITEMS`와 아이콘, 손에 쥐는 모양(`weapon.model`)을 함께 넣는다.
+- 색이 바뀔 자리는 `hero.ts` 팔레트의 투명도 251~254로 표시한다 (살, 머리, 윗옷, 목도리).
+
+## 시험 도구
+
+- `?shot`으로 열면 메인 화면을 건너뛰고 준비된 캐릭터로 멈춰 선다. `__game.play({ cls: "wizard" })`로 다른 캐릭터를, `__game.front()`로 메인 화면을 연다.
+- `__game.act("shove")`처럼 이름만 주거나 `__game.act({ kind: "skill", n: 0 })`처럼 통째로 준다.

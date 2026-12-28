@@ -2,6 +2,8 @@
 
 import * as THREE from "three";
 import { heightAt, type GameMap } from "../sim/map";
+import type { ShotLook } from "../sim/classes";
+import { lob, lobAt } from "../sim/things";
 import type { ShotState } from "../sim/types";
 import { PITCH } from "./view";
 
@@ -83,7 +85,7 @@ void main() {
 }`;
 
 /** (x, z)에서 yaw 쪽을 앞으로 하는 네모 판. height가 자리마다의 높이를 정한다. */
-function sheet(half: number, front: number, back: number, n: number, yaw: number, height: (dx: number, dz: number) => number): THREE.BufferGeometry {
+export function sheet(half: number, front: number, back: number, n: number, yaw: number, height: (dx: number, dz: number) => number): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   for (let j = 0; j <= n; j++)
     for (let i = 0; i <= n; i++) {
@@ -114,7 +116,30 @@ interface Mark {
   by: number;
 }
 
+// 던질 물건이 떨어질 자리
+const LANDING = /* glsl */ `
+varying vec2 vP;
+uniform float uT, uR;
+uniform vec3 uCol;
+void main() {
+  vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
+  float l = length(p), a = atan(p.x, p.y);
+  if (l > uR) discard;
+  float ring = step(uR - 0.06, l) * step(0.0, sin(a * 10.0 + uT * 3.0));
+  if (ring + step(l, 0.07) < 0.5 && l < uR - 0.06) { gl_FragColor = vec4(uCol, 0.1); return; }
+  gl_FragColor = vec4(uCol, max(ring, step(l, 0.07)) * 0.85);
+  #include <colorspace_fragment>
+}`;
+
+/** 날아가는 마법의 색: 속, 겉, 꼬리. */
+const SHOT: Partial<Record<ShotLook, [string, string, string]>> = {
+  fire: ["#fff3a6", "#ff8a2a", "#c9281f"], frost: ["#ffffff", "#8cd4f8", "#3a8bd8"], force: ["#ffd0ff", "#c040e0", "#5a1a80"],
+  holy: ["#ffffff", "#ffd25e", "#c4862e"], dart: ["#ffffff", "#c684ff", "#6b2cc0"], chaos: ["#ffffff", "#f070c0", "#4ac0e0"],
+};
 const HERO_TINT = ["#ffffff", "#a8dcf4", "#4a7fc0"], HEAVY_TINT = ["#ffffff", "#ffe08a", "#e08a34"], FOE_TINT = ["#fff2d8", "#f0a060", "#a83a2c"];
+
+/** 던지는 곡선을 이루는 점의 최대 개수. */
+const DOTS = 40;
 
 export class Marks {
   readonly group = new THREE.Group();
@@ -126,6 +151,12 @@ export class Marks {
   private arrows = new Map<number, THREE.Object3D>();
   private arrowGeo: THREE.BufferGeometry[];
   private arrowMat: THREE.Material[];
+  private knifeMat = ["#4a3020", "#dfe7ee", "#c8d0d8"].map((color) => new THREE.MeshLambertMaterial({ color }));
+  private thornMat = ["#6a7a34", "#c8e070", "#5c8a30"].map((color) => new THREE.MeshLambertMaterial({ color, emissive: "#28340c" }));
+  private dot = new THREE.Object3D();
+  private dots = new THREE.InstancedMesh(new THREE.BoxGeometry(2 / 32, 2 / 32, 2 / 32), new THREE.MeshBasicMaterial({ color: "#fff0c0", transparent: true, opacity: 0.85, depthTest: false }), DOTS);
+  private land = new THREE.Mesh(new THREE.BufferGeometry(), flat(LANDING, { uT: { value: 0 }, uR: { value: 1 }, uCol: { value: new THREE.Color() } }));
+  private landKey = "";
   private trailGeo = new THREE.BoxGeometry(1 / 32, 1 / 32, 1.1).translate(0, 0, 0.8);
   private trailMat = new THREE.MeshBasicMaterial({ color: "#ffe6c0", transparent: true, opacity: 0.4, depthWrite: false });
 
@@ -133,6 +164,15 @@ export class Marks {
     const box = (r: number, l: number, at: number) => new THREE.BoxGeometry(r / 32, r / 32, l / 32).translate(0, 0, at / 32);
     this.arrowGeo = [box(1.2, 14, 0), box(2.4, 3, -7.5), box(2.8, 3.5, 6.5)];
     this.arrowMat = ["#9a6a3c", "#e6ecee", "#c9563c"].map((color) => new THREE.MeshLambertMaterial({ color }));
+    this.setupArc();
+  }
+
+  private setupArc(): void {
+    this.dots.frustumCulled = this.land.frustumCulled = false;
+    this.dots.renderOrder = 6;
+    this.land.renderOrder = 1;
+    this.dots.visible = this.land.visible = false;
+    this.group.add(this.dots, this.land);
   }
 
   slash(x: number, y: number, z: number, yaw: number, blow: number, reach: number, foe: boolean, chop: boolean): void {
@@ -217,6 +257,55 @@ export class Marks {
     (m.material as THREE.Material).dispose();
   }
 
+  /** 던질 곡선과 떨어질 자리를 보여 준다. from이 없으면 지운다. */
+  arc(from: { x: number; y: number; z: number } | null, to: { x: number; z: number }, r: number, hot: boolean, time: number): void {
+    this.dots.visible = this.land.visible = !!from;
+    if (!from) return;
+    const y = heightAt(this.map, to.x, to.z), v = lob(to.x - from.x, to.z - from.z, y - from.y), n = Math.min(DOTS, Math.ceil(v.time * 22));
+    for (let i = 0; i < n; i++) {
+      const [x, h, z] = lobAt(v, ((i + ((time * 6) % 1)) / n) * v.time);
+      this.dot.position.set(from.x + x, from.y + h, from.z + z);
+      this.dot.updateMatrix();
+      this.dots.setMatrixAt(i, this.dot.matrix);
+    }
+    this.dots.count = n;
+    this.dots.instanceMatrix.needsUpdate = true;
+    const mat = this.land.material as THREE.ShaderMaterial, key = `${to.x.toFixed(2)},${to.z.toFixed(2)},${r}`;
+    mat.uniforms.uT.value = time;
+    mat.uniforms.uR.value = r;
+    mat.uniforms.uCol.value.set(hot ? "#ff8a3a" : "#fff0c0");
+    (this.dots.material as THREE.MeshBasicMaterial).color.set(hot ? "#ffb060" : "#fff0c0");
+    if (key === this.landKey) return;
+    this.landKey = key;
+    this.land.geometry.dispose();
+    this.land.geometry = sheet(r, r, r, 8, 0, (dx, dz) => heightAt(this.map, to.x + dx, to.z + dz) - y + 0.06);
+    this.land.position.set(to.x, y, to.z);
+  }
+
+  /** 날아가는 것의 모양. 마지막 자식이 꼬리다. */
+  private missile(look: ShotLook): THREE.Object3D {
+    const o = new THREE.Group(), tint = SHOT[look];
+    const cube = (size: number, color: string, z: number) => new THREE.Mesh(new THREE.BoxGeometry(size / 32, size / 32, size / 32).translate(0, 0, 0), new THREE.MeshBasicMaterial({ color })).translateZ(z / 32);
+    if (tint) {
+      const small = look === "dart" ? 0.65 : 1, core = cube(4 * small, tint[0], 0), shell = new THREE.Mesh(new THREE.BoxGeometry((7 * small) / 32, (7 * small) / 32, (7 * small) / 32), new THREE.MeshBasicMaterial({ color: tint[1], transparent: true, opacity: 0.6, depthWrite: false }));
+      core.name = "core";
+      core.add(shell);
+      const tail = new THREE.Group();
+      for (let i = 0; i < 4; i++) tail.add(cube((4.6 - i) * small, i < 2 ? tint[1] : tint[2], (6 + i * 5) * small));
+      o.add(core, tail);
+      return o;
+    }
+    const mats = look === "knife" ? this.knifeMat : look === "thorn" ? this.thornMat : this.arrowMat;
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(this.arrowGeo[i], mats[i]);
+      if (look === "knife") m.scale.z = 0.62;
+      m.castShadow = true;
+      o.add(m);
+    }
+    o.add(new THREE.Mesh(this.trailGeo, this.trailMat));
+    return o;
+  }
+
   /** 화살을 스냅샷에 맞춘다. alpha만큼 다음 자리로 나아가 그린다. */
   shots(list: ShotState[], alpha: number): void {
     const seen = new Set<number>();
@@ -224,20 +313,17 @@ export class Marks {
       seen.add(s.id);
       let o = this.arrows.get(s.id);
       if (!o) {
-        o = new THREE.Group();
-        for (let i = 0; i < 3; i++) {
-          const m = new THREE.Mesh(this.arrowGeo[i], this.arrowMat[i]);
-          m.castShadow = true;
-          o.add(m);
-        }
-        o.add(new THREE.Mesh(this.trailGeo, this.trailMat));
+        o = this.missile(s.look);
         o.rotation.order = "YXZ";
-        o.rotation.set(Math.atan2(s.dy, Math.hypot(s.dx, s.dz)), Math.atan2(-s.dx, -s.dz), 0);
         this.group.add(o);
         this.arrows.set(s.id, o);
       }
+      // 따라가는 화살은 날아가며 방향이 바뀐다
+      if (!s.stuck) o.rotation.set(Math.atan2(s.dy, Math.hypot(s.dx, s.dz)), Math.atan2(-s.dx, -s.dz), 0);
+      const core = o.getObjectByName("core");
+      if (core) core.rotation.set(performance.now() / 90, performance.now() / 70, 0);
       // 날아가는 동안만 꼬리를 끈다
-      o.children[3].visible = !s.stuck;
+      o.children[o.children.length - 1].visible = !s.stuck;
       const k = s.stuck ? 0 : alpha - 1;
       o.position.set(s.x + s.dx * k, s.y + s.dy * k, s.z + s.dz * k);
     }

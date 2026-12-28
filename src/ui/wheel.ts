@@ -1,0 +1,130 @@
+// 행동 휠: 상호작용 키를 길게 누르면 커서 둘레에 도넛이 열린다. 끌어서 고르고, 떼면 실행한다.
+// 여는 동안에도 게임은 흐르고 걸을 수 있다. 겨눈 자리는 누른 순간의 커서에 묶어 둔다.
+
+import { icon, type IconName } from "../art/icons";
+import type { Action, EntityState } from "../sim/types";
+import { el } from "./dom";
+import { type Act, settings } from "./settings";
+
+interface Pie {
+  name: string;
+  note: string;
+  icon: IconName;
+  action: Action;
+  /** 이 행동에 따로 배정된 키. */
+  act?: Act;
+  count?: number;
+  off?: string;
+}
+/** 이보다 길게 누르면 휠이 열린다 (밀리초). */
+const HOLD = 200;
+const INNER = 46, OUTER = 124, DEAD = 30, GAP = 0.022;
+const NS = "http://www.w3.org/2000/svg";
+
+function pies(me: EntityState): Pie[] {
+  const fight = me.mode === "combat", cool = me.bonusWait > 0 ? `${me.bonusWait.toFixed(1)}초 뒤` : undefined;
+  return [
+    { name: "밀기", note: "가리킨 쪽의 적이나 물건을 밀친다", icon: "shove", action: { kind: "shove" }, act: "shove", off: me.hold ? "손에 든 것이 있다" : cool },
+    me.hold && me.hold !== "flask" ? { name: "내려놓기", note: "발치에 내려놓는다. 던지려면 공격 단추를 누른다", icon: "crate", action: { kind: "interact" } } : { name: "들기", note: "통이나 상자를 머리 위로 든다", icon: "crate", action: { kind: "grab" }, off: me.hold ? "손에 든 것이 있다" : undefined },
+    { name: me.hold === "flask" ? "화염병 넣기" : "화염병", note: "꺼내 들고 겨눈 다음 공격 단추로 던진다", icon: "flask", action: { kind: "flask" }, act: "flask", count: me.flasks, off: me.hold === "flask" ? undefined : me.hold ? "손에 든 것이 있다" : me.flasks ? undefined : "남은 것이 없다" },
+    { name: "회복 물약", note: "2d4+2만큼 회복한다", icon: "potion", action: { kind: "potion" }, act: "potion", count: me.potions, off: me.potions ? cool : "남은 것이 없다" },
+    { name: me.sneak ? "일어서기" : "은신", note: "몸을 낮추고 숨어 다닌다", icon: "sneak", action: { kind: "sneak" }, act: "sneak", off: fight ? "싸우는 중이다" : undefined },
+    { name: "짧은 휴식", note: "체력과 기술을 되찾는다", icon: "rest", action: { kind: "rest" }, act: "rest", count: me.rests, off: fight ? "싸우는 중이다" : me.rests ? undefined : "모두 썼다" },
+    { name: "무기 뽑기 · 넣기", note: "싸울 채비를 한다", icon: "longsword", action: { kind: "draw" }, act: "draw", off: fight ? "싸우는 중이다" : undefined },
+    { name: "뒤지기", note: "가까운 시신에서 쓸 만한 것을 챙긴다", icon: "hand", action: { kind: "loot" }, off: fight ? "싸우는 중이다" : undefined },
+  ];
+}
+
+export class Wheel {
+  readonly root = el("div", "wheel");
+  open = false;
+  /** 누른 순간의 커서. 휠이 열린 동안 겨눈 자리로 쓴다. */
+  from: { x: number; y: number } | null = null;
+  private since = 0;
+  private at = { x: 0, y: 0 };
+  private pick = -1;
+  private key = "";
+  private list: Pie[] = [];
+  private label = el("div", "hub");
+
+  constructor(private act: (a: Action) => void) {}
+
+  press(x: number, y: number): void {
+    this.from = this.at = { x, y };
+    this.since = performance.now();
+  }
+
+  /** 손을 뗐다: 짧게 눌렀으면 곁의 것과 어울리고, 휠이 열려 있으면 고른 것을 한다. */
+  release(): void {
+    if (!this.from) return;
+    const p = this.open ? this.list[this.pick] : null;
+    if (!this.open) this.act({ kind: "interact" });
+    else if (p && !p.off) this.act(p.action);
+    this.close();
+  }
+
+  close(): void {
+    this.open = false;
+    this.from = null;
+    this.key = "";
+    this.root.classList.remove("on");
+    document.body.classList.remove("wheeling");
+  }
+
+  /** 시험 도구와 느린 화면에서도 바로 열 수 있게 한다. */
+  show(): void {
+    this.since = -1e9;
+  }
+
+  update(me: EntityState, mouse: { x: number; y: number }): void {
+    if (!this.from) return;
+    if (me.hp <= 0) return this.close();
+    if (!this.open) {
+      if (performance.now() - this.since < HOLD) return;
+      this.open = true;
+      // 화면 밖으로 나가지 않게 민다
+      const m = OUTER + 20;
+      this.at = { x: Math.max(m, Math.min(innerWidth - m, this.from.x)), y: Math.max(m, Math.min(innerHeight - m, this.from.y)) };
+      this.root.style.left = `${this.at.x}px`;
+      this.root.style.top = `${this.at.y}px`;
+      this.root.classList.add("on");
+      document.body.classList.add("wheeling");
+    }
+    this.list = pies(me);
+    const dx = mouse.x - this.from.x, dy = mouse.y - this.from.y, n = this.list.length;
+    this.pick = Math.hypot(dx, dy) < DEAD ? -1 : Math.round((Math.atan2(dx, -dy) / (2 * Math.PI)) * n + n) % n;
+    const key = JSON.stringify([this.pick, this.list.map((p) => [p.name, p.count, p.off])]);
+    if (key === this.key) return;
+    this.key = key;
+    this.draw();
+  }
+
+  private draw(): void {
+    const n = this.list.length, svg = document.createElementNS(NS, "svg"), R = OUTER + 4;
+    svg.setAttribute("viewBox", `${-R} ${-R} ${2 * R} ${2 * R}`);
+    svg.setAttribute("width", String(2 * R));
+    svg.setAttribute("height", String(2 * R));
+    const parts: Element[] = [svg];
+    this.list.forEach((p, i) => {
+      const a = ((i - 0.5) / n) * 2 * Math.PI + GAP, b = ((i + 0.5) / n) * 2 * Math.PI - GAP, on = i === this.pick, out = on ? OUTER + 3 : OUTER;
+      const at = (r: number, t: number) => `${(Math.sin(t) * r).toFixed(1)} ${(-Math.cos(t) * r).toFixed(1)}`;
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", `M${at(INNER, a)}L${at(out, a)}A${out} ${out} 0 0 1 ${at(out, b)}L${at(INNER, b)}A${INNER} ${INNER} 0 0 0 ${at(INNER, a)}Z`);
+      path.setAttribute("class", `pie${on ? " on" : ""}${p.off ? " off" : ""}`);
+      svg.append(path);
+      const mid = (i / n) * 2 * Math.PI, r = (INNER + OUTER) / 2 + 2, tag = el("div", `pic${p.off ? " off" : ""}`);
+      tag.style.transform = `translate(-50%, -50%) translate(${Math.sin(mid) * r}px, ${-Math.cos(mid) * r}px)`;
+      tag.append(icon(p.icon, 2));
+      if (p.count !== undefined) tag.append(el("b", "", String(p.count)));
+      if (p.act && settings.binds[p.act]) tag.append(el("small", "", settings.short(settings.key(p.act))));
+      parts.push(tag);
+    });
+    const p = this.list[this.pick];
+    this.label.replaceChildren(el("b", "", p ? p.name : "행동"));
+    parts.push(this.label);
+    const tip = el("div", "tip", p ? (p.off ?? p.note) : "끌어서 고르고, 떼면 실행한다");
+    if (p?.off) tip.classList.add("off");
+    parts.push(tip);
+    this.root.replaceChildren(...parts);
+  }
+}

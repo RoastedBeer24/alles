@@ -18,6 +18,9 @@ export class Menu {
   /** 새 키를 기다리는 조작. */
   private asking: Act | null = null;
   private note = "";
+  /** 게임 중일 때만 "메인 화면으로"가 보인다. */
+  playing = false;
+  onHome: () => void = () => {};
   onToggle: (open: boolean) => void = () => {};
   /** 저장하지 않는 시험용 표시. */
   solids = { get: () => false, set: (_on: boolean) => {} };
@@ -109,6 +112,11 @@ export class Menu {
         this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),
       );
     const foot = el("div", "foot", settings.kept ? "설정은 이 브라우저에 저장된다." : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 처음으로 돌아간다.");
+    if (this.playing) {
+      const home = el("button", "home", "메인 화면으로");
+      home.addEventListener("click", () => (this.toggle(false), this.onHome()));
+      foot.append(home);
+    }
     this.box.replaceChildren(head, body, foot);
   }
 

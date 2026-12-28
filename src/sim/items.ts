@@ -1,12 +1,18 @@
 // 장비와 전리품, 레벨. 화면과 무관한 숫자만 둔다 (docs/design.md 8장).
 
 import type { Dice } from "./rng";
+import { type ClassId, CLASSES, SKILLS, type DmgType, type ShotLook, type SkillId } from "./classes";
+import { type Abil, ABILS, type Abils, BACKS, DEFAULT_HERO, type Hero, modOf, type SkillName } from "./hero";
 import { STATS } from "./rules";
 import type { Kind } from "./types";
 
-export type ItemId = "longsword" | "scimitar" | "greatsword" | "chain" | "splint" | "fang";
+export type ItemId =
+  | "longsword" | "scimitar" | "greatsword" | "greataxe" | "shortsword" | "rapier" | "mace" | "staff" | "fists" | "longbow" | "firewand" | "frostorb" | "pactrod"
+  | "robe" | "leather" | "scale" | "chain" | "splint" | "fang";
 export type SlotName = "weapon" | "armor" | "charm";
 export type Gear = Record<SlotName, ItemId | null>;
+/** 손에 쥐는 것의 모양. 모델의 뼈 이름과 같다. fist는 아무것도 쥐지 않는다. */
+export type WeaponModel = "sword" | "axe" | "mace" | "staff" | "bow" | "wand" | "fist";
 
 export interface Item {
   name: string;
@@ -20,37 +26,71 @@ export interface Item {
     rate: number;
     /** 공격 한 번에 드는 스태미나에 곱한다. */
     tire: number;
-    /** 손에 쥔 칼의 크기 (너비, 길이). */
+    /** 손에 쥔 것의 크기 (너비, 길이). */
     look: [number, number];
+    model: WeaponModel;
+    /** 다루는 데 필요한 숙련. */
+    skill: "simple" | "light" | "martial";
+    /** 근력과 민첩 가운데 높은 쪽을 쓴다. */
+    finesse?: boolean;
+    /** 멀리 쏜다. bow는 민첩, focus는 주문 능력치를 쓴다. */
+    shot?: { style: "bow" | "focus"; look: ShotLook; type: DmgType };
   };
+  /** 갑옷: 방어도, 무게 (0 천, 1 가벼움, 2 중간, 3 무거움). 무거울수록 민첩이 덜 더해진다. */
   ac?: number;
+  weight?: 0 | 1 | 2 | 3;
   /** 구르기에 드는 스태미나를 줄인다. */
   rollEase?: number;
 }
 
 export const ITEMS: Record<ItemId, Item> = {
-  longsword: { name: "장검", slot: "weapon", note: "손에 익은 무기. 치우침이 없다.", weapon: { dice: [1, 8], reach: 1.4, rate: 1, tire: 1, look: [1, 1] } },
-  scimitar: { name: "고블린 곡도", slot: "weapon", note: "가볍고 빠르다. 대신 짧다.", weapon: { dice: [1, 6], reach: 1.25, rate: 1.3, tire: 0.75, look: [0.9, 0.78] } },
-  greatsword: { name: "크래그모 대도", slot: "weapon", note: "우두머리의 칼. 느리지만 한 방이 무겁고 멀리 닿는다.", weapon: { dice: [2, 6], reach: 1.6, rate: 0.78, tire: 1.5, look: [1.5, 1.3] } },
-  chain: { name: "사슬 갑옷", slot: "armor", note: "상단에서 받은 갑옷.", ac: 16 },
-  splint: { name: "미늘판 갑옷", slot: "armor", note: "우두머리가 걸치고 있던 쇠 갑옷. 상단의 짐이었던 듯하다.", ac: 17 },
+  longsword: { name: "장검", slot: "weapon", note: "손에 익은 무기. 치우침이 없다.", weapon: { dice: [1, 8], reach: 1.4, rate: 1, tire: 1, look: [1, 1], model: "sword", skill: "martial" } },
+  scimitar: { name: "고블린 곡도", slot: "weapon", note: "가볍고 빠르다. 대신 짧다.", weapon: { dice: [1, 6], reach: 1.25, rate: 1.3, tire: 0.75, look: [0.9, 0.78], model: "sword", skill: "light", finesse: true } },
+  greatsword: { name: "크래그모 대도", slot: "weapon", note: "우두머리의 칼. 느리지만 한 방이 무겁고 멀리 닿는다.", weapon: { dice: [2, 6], reach: 1.6, rate: 0.78, tire: 1.5, look: [1.5, 1.3], model: "sword", skill: "martial" } },
+  greataxe: { name: "큰도끼", slot: "weapon", note: "들쭉날쭉하지만 제대로 맞으면 뼈째 갈린다.", weapon: { dice: [1, 12], reach: 1.5, rate: 0.85, tire: 1.3, look: [1, 1], model: "axe", skill: "martial" } },
+  shortsword: { name: "소검", slot: "weapon", note: "짧고 재빠르다. 품에 숨기기 좋다.", weapon: { dice: [1, 6], reach: 1.2, rate: 1.3, tire: 0.75, look: [0.7, 0.68], model: "sword", skill: "light", finesse: true } },
+  rapier: { name: "레이피어", slot: "weapon", note: "가늘고 곧다. 결투장의 무기.", weapon: { dice: [1, 8], reach: 1.45, rate: 1.1, tire: 0.9, look: [0.45, 1], model: "sword", skill: "light", finesse: true } },
+  mace: { name: "철퇴", slot: "weapon", note: "신전에서 축성받은 쇳덩이.", weapon: { dice: [1, 6], reach: 1.3, rate: 1.05, tire: 0.9, look: [1, 1], model: "mace", skill: "simple" } },
+  staff: { name: "육척봉", slot: "weapon", note: "옹이 진 참나무 지팡이. 길고 고르다.", weapon: { dice: [1, 8], reach: 1.5, rate: 1, tire: 0.9, look: [1, 1], model: "staff", skill: "simple" } },
+  fists: { name: "맨손", slot: "weapon", note: "수도원에서 십 년을 단련한 손.", weapon: { dice: [1, 6], reach: 1.15, rate: 1.45, tire: 0.6, look: [1, 1], model: "fist", skill: "simple", finesse: true } },
+  longbow: { name: "장궁", slot: "weapon", note: "시위를 당기면 숲이 조용해진다.", weapon: { dice: [1, 8], reach: 9, rate: 1, tire: 1, look: [1, 1], model: "bow", skill: "martial", shot: { style: "bow", look: "arrow", type: "물리" } } },
+  firewand: { name: "그을린 지팡이", slot: "weapon", note: "화염 화살을 쏜다. 기름에 불을 붙인다.", weapon: { dice: [1, 10], reach: 9, rate: 1, tire: 1, look: [1, 1], model: "wand", skill: "simple", shot: { style: "focus", look: "fire", type: "불" } } },
+  frostorb: { name: "서리 수정", slot: "weapon", note: "서리 광선을 쏜다. 맞은 적은 느려지고, 물이 언다.", weapon: { dice: [1, 8], reach: 9, rate: 1, tire: 1, look: [1, 1], model: "wand", skill: "simple", shot: { style: "focus", look: "frost", type: "냉기" } } },
+  pactrod: { name: "계약의 막대", slot: "weapon", note: "섬뜩한 방출을 쏜다. 맞은 적을 밀친다.", weapon: { dice: [1, 10], reach: 9, rate: 0.95, tire: 1, look: [1, 1], model: "wand", skill: "simple", shot: { style: "focus", look: "force", type: "역장" } } },
+  robe: { name: "여행자의 로브", slot: "armor", note: "주머니가 많고, 화살은 막지 못한다.", ac: 11, weight: 0 },
+  leather: { name: "가죽 갑옷", slot: "armor", note: "무두질이 잘된 가죽. 소리가 나지 않는다.", ac: 12, weight: 1 },
+  scale: { name: "비늘 갑옷", slot: "armor", note: "쇠 비늘을 가죽에 겹쳐 꿰맸다.", ac: 14, weight: 2 },
+  chain: { name: "사슬 갑옷", slot: "armor", note: "상단에서 받은 갑옷.", ac: 16, weight: 3 },
+  splint: { name: "미늘판 갑옷", slot: "armor", note: "우두머리가 걸치고 있던 쇠 갑옷. 상단의 짐이었던 듯하다.", ac: 17, weight: 3 },
   fang: { name: "늑대 송곳니 목걸이", slot: "charm", note: "몸놀림이 가벼워진다.", rollEase: 8 },
 };
 export const START_GEAR: Gear = { weapon: "longsword", armor: "chain", charm: null };
+export const gearFor = (h: Hero): Gear => ({ ...CLASSES[h.cls].gear, charm: null });
+/** 이 클래스가 다룰 수 있는가. 다룰 수 없는 것은 차지 못한다. */
+export function canUse(h: Hero, id: ItemId): boolean {
+  const it = ITEMS[id], c = CLASSES[h.cls];
+  if (it.weight !== undefined) return it.weight <= c.armor;
+  const w = it.weapon;
+  if (!w) return true;
+  if (w.shot?.style === "focus") return !!c.cast && c.main === c.cast;
+  return w.skill === "simple" || c.weapons === "martial" || c.weapons === w.skill;
+}
 
 /** 이 경험치에 닿으면 레벨이 오른다 (5판의 표). 1막의 상한은 5지만, 지금 규칙을 갖춘 것은 3까지다. */
 export const LEVEL_XP = [0, 300, 900];
 export const levelFor = (xp: number): number => LEVEL_XP.filter((n) => xp >= n).length;
-/** 파이터가 레벨마다 얻는 체력: 10면체의 고정값 6에 건강 보정 2. */
-export const LEVEL_HP = 8;
-/** 레벨이 오를 때 얻는 것. */
-export const LEVEL_GAINS: Record<number, { name: string; note: string }> = {
-  2: { name: "행동 연쇄", note: "5초 동안 빠르게, 지치지 않고 몰아친다. 전투마다 한 번" },
-  3: { name: "향상된 치명타", note: "20면체에서 19가 나와도 치명타다" },
-};
+/** 레벨이 오를 때 느는 체력: 히트 다이스의 고정값에 건강 보정. */
+export const levelHp = (h: Hero): number => Math.max(1, CLASSES[h.cls].die / 2 + 1 + modOf(h.abil.con)) + (h.race === "dwarf" ? 1 : 0);
+export const LEVEL_HP = levelHp(DEFAULT_HERO);
+/** 1레벨에는 히트 다이스가 작은 클래스도 이만큼은 받는다. 처음에 혼자 싸워야 하기 때문이다. */
+const FIRST_HP = 10;
+export const maxHpOf = (h: Hero, level: number): number => Math.max(FIRST_HP, CLASSES[h.cls].die) + modOf(h.abil.con) + (h.race === "dwarf" ? 1 : 0) + (level - 1) * levelHp(h);
 /** 행동 연쇄: 이어지는 시간(틱)과 빠르기. */
 export const SURGE = { ticks: 150, rate: 1.35 };
 
+/** 클래스가 처음부터 익힌 기술 가운데 지금 판정에 쓰이는 것. */
+const CLASS_SKILLS: Partial<Record<ClassId, SkillName[]>> = { barbarian: ["운동"], rogue: ["은신", "지각"], ranger: ["은신", "지각"], monk: ["운동"], paladin: ["운동"], druid: ["지각"] };
+const SKILL_LEVEL: Partial<Record<SkillId, number>> = Object.fromEntries(Object.entries(SKILLS).map(([k, v]) => [k, v.level ?? 1]));
 /** 레벨과 장비를 모두 셈한 싸움의 숫자. */
 export interface Sheet {
   ac: number;
@@ -63,15 +103,60 @@ export interface Sheet {
   /** 이 눈부터 치명타다. */
   crit: number;
   rollEase: number;
+  /** 무기의 피해 종류와, 멀리 쏘는 무기면 그 모양. */
+  type: DmgType;
+  shot: { style: "bow" | "focus"; look: ShotLook } | null;
+  mods: Abils;
+  saves: Abils;
+  /** 주문의 명중, 난이도, 더해지는 능력치 보정. */
+  magic: { hit: number; dc: number; mod: number };
+  /** 판정에 더하는 값: 밀기, 은신, 찾아보기. */
+  brawn: number;
+  stealth: number;
+  seek: number;
+  pace: number;
+  /** 히트 다이스. */
+  die: number;
+  slots: number;
+  ki: number;
+  sneakDice: number;
+  skills: SkillId[];
+  bonus: SkillId | null;
 }
-export function sheetOf(kind: Kind, level: number, gear: Gear | null): Sheet {
-  const s = STATS[kind], w = gear?.weapon ? ITEMS[gear.weapon].weapon! : null;
+const zero = (): Abils => Object.fromEntries(ABILS.map((a) => [a, 0])) as Abils;
+export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | null = kind === "player" ? DEFAULT_HERO : null): Sheet {
+  const s = STATS[kind], w = gear?.weapon ? ITEMS[gear.weapon].weapon! : null, armor = gear?.armor ? ITEMS[gear.armor] : null;
+  if (!h) {
+    const mods = { ...zero(), ...s.mods };
+    return { ac: s.ac, hit: s.hit, mod: s.mod, dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: "물리", shot: null, mods, saves: mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null };
+  }
+  const c = CLASSES[h.cls], prof = 2, mods = Object.fromEntries(ABILS.map((a) => [a, modOf(h.abil[a])])) as Abils, dex = mods.dex;
+  const knows = (n: SkillName) => (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls]?.includes(n) ? prof : 0);
+  const spell = c.cast ? mods[c.cast] : 0;
+  // 무기에 쓰는 능력치. 드루이드는 지팡이에 지혜를 싣는다 (떡갈나무 몽둥이).
+  const by: Abil = w?.shot?.style === "bow" ? "dex" : w?.shot ? c.cast! : w?.model === "staff" && h.cls === "druid" ? "wis" : w?.finesse && dex > mods.str ? "dex" : "str";
+  const focus = w?.shot?.style === "focus";
+  const bare = 10 + dex + (h.cls === "barbarian" ? mods.con : h.cls === "monk" ? mods.wis : 0);
+  const worn = armor ? armor.ac! + [dex, dex, Math.min(2, dex), 0][armor.weight!] : bare;
+  const list = c.skills.filter((k) => (SKILL_LEVEL[k] ?? 1) <= level);
   return {
-    ac: (gear?.armor && ITEMS[gear.armor].ac) || s.ac,
-    hit: s.hit, mod: s.mod,
+    ac: worn + (h.cls === "paladin" && level >= 2 ? 1 : 0),
+    hit: prof + mods[by] + (h.cls === "ranger" && level >= 2 && w?.shot ? 2 : 0),
+    // 캔트립에는 보정이 붙지 않는다. 워락은 2레벨부터 붙는다.
+    mod: focus ? (h.cls === "warlock" && level >= 2 ? spell : 0) : mods[by],
     dice: w?.dice ?? s.dice, reach: w?.reach ?? s.reach, rate: w?.rate ?? 1, tire: w?.tire ?? 1,
-    crit: level >= 3 ? 19 : 20,
+    crit: h.cls === "fighter" && level >= 3 ? 19 : 20,
     rollEase: (gear?.charm && ITEMS[gear.charm].rollEase) || 0,
+    type: w?.shot?.type ?? "물리", shot: w?.shot ? { style: w.shot.style, look: w.shot.look } : null,
+    mods, saves: Object.fromEntries(ABILS.map((a) => [a, mods[a] + (c.saves.includes(a) ? prof : 0)])) as Abils,
+    magic: { hit: prof + spell, dc: 8 + prof + spell, mod: spell },
+    brawn: mods.str + knows("운동"),
+    stealth: dex + knows("은신") + (h.race === "drow" ? 2 : h.race === "gnome" || h.race === "halfelf" ? 1 : 0),
+    seek: mods.wis + knows("지각") + (h.race === "elf" ? 2 : h.race === "halfelf" ? 1 : 0),
+    pace: h.cls === "monk" && level >= 2 ? 1.15 : 1,
+    die: c.die, slots: c.slots?.[level - 1] ?? 0, ki: c.ki?.[level - 1] ?? 0,
+    sneakDice: h.cls === "rogue" ? (level >= 3 ? 2 : 1) : 0,
+    skills: h.race === "dragonborn" ? [...list, "breath"] : list, bonus: c.bonus,
   };
 }
 
@@ -79,6 +164,7 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null): Sheet {
 export interface Loot {
   gold: number;
   potions: number;
+  flasks: number;
   items: ItemId[];
 }
 /** 금화는 주사위로, 물약은 확률로 정한다. 장비는 맵에서 누가 지니는지 정해 둔다. */
@@ -90,10 +176,18 @@ const PURSE: Record<Kind, { gold: [number, number] | null; potion: number }> = {
   boss: { gold: [4, 6], potion: 1 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
-  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, items: [...carry] };
-  return loot.gold || loot.potions || loot.items.length ? loot : null;
+  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, items: [...carry] };
+  return loot.gold || loot.potions || loot.flasks || loot.items.length ? loot : null;
 }
 /** 이미 가진 장비를 또 주우면 금화로 친다. */
 export const SPARE_GOLD = 10;
 /** 시신을 뒤질 수 있는 거리. */
 export const LOOT_REACH = 1.5;
+
+/** 부서진 통과 상자에서 나온 것. 대개는 비어 있다. */
+export function rollCrate(dice: Dice): Loot | null {
+  const n = dice.d(20);
+  if (n >= 19) return { gold: 0, potions: 1, flasks: 0, items: [] };
+  if (n >= 17) return { gold: 0, potions: 0, flasks: 1, items: [] };
+  return n >= 12 ? { gold: dice.d(6), potions: 0, flasks: 0, items: [] } : null;
+}

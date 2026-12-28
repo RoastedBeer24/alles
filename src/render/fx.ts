@@ -10,6 +10,24 @@ import * as smite from "pixelfx/fx/holy/smite";
 import * as frostNova from "pixelfx/fx/ice/frost-nova";
 import * as lightningStrike from "pixelfx/fx/lightning/lightning-strike";
 import * as healingBloom from "pixelfx/fx/nature/healing-bloom";
+import * as smokeBomb from "pixelfx/fx/explosions/smoke-bomb";
+import * as barrelExplosion from "pixelfx/fx/explosions/barrel-explosion";
+import * as vineWhip from "pixelfx/fx/nature/vine-whip";
+import * as rootSnare from "pixelfx/fx/nature/root-snare";
+import * as thunderclap from "pixelfx/fx/lightning/thunderclap";
+import * as hitFlash from "pixelfx/fx/impacts/hit-flash";
+import * as hexSigil from "pixelfx/fx/shadow/hex-sigil";
+import * as fireBreath from "pixelfx/fx/fire/fire-breath";
+import * as shadowTendrils from "pixelfx/fx/shadow/shadow-tendrils";
+import * as shieldBlock from "pixelfx/fx/impacts/shield-block";
+import * as blessing from "pixelfx/fx/holy/blessing";
+import * as rage from "pixelfx/fx/status/rage";
+import * as blinkIn from "pixelfx/fx/arcane/blink-in";
+import * as blinkOut from "pixelfx/fx/arcane/blink-out";
+import * as manaBurst from "pixelfx/fx/arcane/mana-burst";
+import * as iceShatter from "pixelfx/fx/ice/ice-shatter";
+import * as zapHit from "pixelfx/fx/lightning/zap-hit";
+import * as bluntHit from "pixelfx/fx/impacts/blunt-hit";
 import * as critHit from "pixelfx/fx/impacts/crit-hit";
 import * as dustPuff from "../art/fx/dust-puff";
 import * as leafBurst from "../art/fx/leaf-burst";
@@ -30,6 +48,24 @@ const REGISTRY: Record<string, FxModule> = {
   "ice/frost-nova": frostNova,
   "lightning/lightning-strike": lightningStrike,
   "nature/healing-bloom": healingBloom,
+  "explosions/smoke-bomb": smokeBomb,
+  "explosions/barrel-explosion": barrelExplosion,
+  "nature/vine-whip": vineWhip,
+  "nature/root-snare": rootSnare,
+  "lightning/thunderclap": thunderclap,
+  "impacts/hit-flash": hitFlash,
+  "shadow/hex-sigil": hexSigil,
+  "fire/fire-breath": fireBreath,
+  "shadow/shadow-tendrils": shadowTendrils,
+  "impacts/shield-block": shieldBlock,
+  "holy/blessing": blessing,
+  "status/rage": rage,
+  "arcane/blink-in": blinkIn,
+  "arcane/blink-out": blinkOut,
+  "arcane/mana-burst": manaBurst,
+  "ice/ice-shatter": iceShatter,
+  "lightning/zap-hit": zapHit,
+  "impacts/blunt-hit": bluntHit,
 };
 export const hasFx = (name: string) => name in REGISTRY;
 
@@ -46,14 +82,14 @@ const FRAG = /* glsl */ `
   uniform sampler2D tColor;
   uniform sampler2D tLight;
   uniform float uBoost;
-  uniform float uLight;
+  uniform float uLight, uFade;
   varying vec2 vUv;
   void main() {
     vec4 c = texture2D(tColor, vUv);
     vec3 l = texture2D(tLight, vUv).rgb;
     if (c.a + l.r + l.g + l.b < 0.004) discard;
     // 색은 덮어 그리고 빛은 더한다 (미리 곱한 알파)
-    gl_FragColor = vec4(c.rgb * c.a * uBoost + l * uLight, c.a);
+    gl_FragColor = vec4(c.rgb * c.a * uBoost + l * uLight, c.a) * uFade;
     #include <colorspace_fragment>
   }`;
 
@@ -92,6 +128,7 @@ interface Live {
   light: THREE.PointLight | null;
   glow: number;
   loop: boolean;
+  left: number;
 }
 
 export interface SpawnOpts {
@@ -102,6 +139,14 @@ export interface SpawnOpts {
   /** 깊이 순서를 미세하게 조정한다. 음수면 같은 자리의 소품 뒤로 간다. */
   zBias?: number;
   seed?: number;
+  /** 되풀이되는 이펙트를 이만큼만 보여 주고 거둔다 (초). */
+  life?: number;
+  /** 화면에서 향하는 각도. 옆을 보고 그려진 이펙트(숨결)를 돌린다. */
+  angle?: number;
+  /** 거두지 않고 계속 되풀이한다 (모닥불). */
+  stay?: boolean;
+  /** 그 이펙트만의 값. */
+  with?: Record<string, unknown>;
 }
 
 export class FxLayer {
@@ -126,22 +171,29 @@ export class FxLayer {
     const mod = REGISTRY[name];
     if (!mod) return;
     const [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin;
-    const fx = createFx(mod, o.seed === undefined ? {} : { seed: o.seed });
+    const fx = createFx(mod, { ...o.with, ...(o.seed === undefined ? {} : { seed: o.seed }) });
     // 이펙트는 자기 기준점(발밑)을 (0, 0)으로 두고 그린다. 프레임의 왼쪽 위를 그만큼 당겨 둔다.
     const frame = createFrame(w, h, -ox, -oy);
     const texC = asTexture(frame.color, w, h), texL = asTexture(frame.light, w, h);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: texC }, tLight: { value: texL }, uBoost: { value: 1.1 }, uLight: { value: 1.25 } },
+      uniforms: { tColor: { value: texC }, tLight: { value: texL }, uBoost: { value: 1.1 }, uLight: { value: 1.25 }, uFade: { value: 1 } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
       premultipliedAlpha: true,
       depthWrite: false,
+      side: o.angle === undefined ? THREE.FrontSide : THREE.DoubleSide,
     });
     const g = foldedPlane(w, h, ox, oy, !o.lift);
     const mesh = new THREE.Mesh(g, mat);
     mesh.position.set(Math.round(x / PX) * PX, y + (o.lift ?? 0), z + (o.zBias ?? 0.02));
     mesh.renderOrder = 2;
+    if (o.angle !== undefined) {
+      // 왼쪽을 향하면 뒤집어 위아래가 거꾸로 서지 않게 한다
+      const left = Math.cos(o.angle) < 0;
+      mesh.rotation.set(-PITCH, 0, left ? o.angle + Math.PI : o.angle);
+      if (left) mesh.scale.x = -1;
+    }
     this.group.add(mesh);
 
     let light: THREE.PointLight | null = null;
@@ -151,7 +203,7 @@ export class FxLayer {
       // 불빛은 불보다 조금 앞, 조금 위에 둔다. 너무 가까우면 바로 옆의 그림이 하얗게 날아간다.
       light.position.set(x, y + (o.lift ?? 0) + 1.5, z + 1.4);
     }
-    const it: Live = { fx, frame, mesh, texC, texL, acc: FRAME_TIME, light, glow, loop: mod.meta.loop };
+    const it: Live = { fx, frame, mesh, texC, texL, acc: FRAME_TIME, light, glow, loop: mod.meta.loop, left: o.life ?? (mod.meta.loop && !o.stay ? mod.meta.duration : Infinity) };
     this.live.push(it);
     this.redraw(it);
   }
@@ -178,12 +230,20 @@ export class FxLayer {
     it.light.intensity += (it.glow * 15 * level - it.light.intensity) * 0.5;
   }
 
+  /** 늘 켜 두는 것 말고는 모두 끝낸다. */
+  clear(): void {
+    for (const it of this.live) if (!it.loop || it.left !== Infinity) it.left = 0;
+  }
+
   update(dt: number): void {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const it = this.live[i];
       it.fx.update(dt);
       it.acc += dt;
-      if (it.fx.done()) {
+      it.left -= dt;
+      // 거둘 때는 잠깐 옅어진다
+      if (it.left < 0.25) (it.mesh.material as THREE.ShaderMaterial).uniforms.uFade.value = Math.max(0, it.left / 0.25);
+      if (it.fx.done() || it.left <= 0) {
         this.group.remove(it.mesh);
         it.mesh.geometry.dispose();
         (it.mesh.material as THREE.Material).dispose();

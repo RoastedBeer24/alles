@@ -1,9 +1,13 @@
 // 효과음. 소리 파일 없이 잡음과 파형을 섞어 그 자리에서 만든다.
 // 브라우저는 누르기 전에는 소리를 막으므로, 첫 입력에서 켠다.
 
+import { SKILLS } from "../sim/classes";
 import type { Kind, SimEvent } from "../sim/types";
 
 const VOLUME = 1.25;
+
+/** 기술의 그림마다 어울리는 소리. */
+const VOICE: Record<string, string> = { sweep: "heavy", heart: "", rage: "surge", knife: "swing", smoke: "dodge", dash: "roll", fist: "swing", arrows: "loose", vine: "leaf", eye: "dark", sun: "holy", shield: "holy", star: "holy", note: "song", drop: "splash", snow: "ice", flame: "fire", claw: "dark", wave: "thunder", bolt: "zap" };
 
 type Ear = { x: number; z: number };
 
@@ -114,6 +118,24 @@ export class Synth {
       case "heal": return [523, 659, 784, 1047].forEach((f, i) => this.tone(to, at + i * 0.06, "sine", f, f, 0.2, 0.01, 0.3));
       case "alarm": return this.tone(to, at, "sine", 82, 55, 0.3, 0.004, 0.45), this.tone(to, at + 0.16, "sine", 82, 50, 0.36, 0.004, 0.6), this.tone(to, at + 0.16, "sawtooth", 147, 145, 0.08, 0.05, 0.6);
       case "win": return [392, 494, 587, 784].forEach((f, i) => this.tone(to, at + i * 0.11, "triangle", f, f, 0.24, 0.01, i === 3 ? 0.9 : 0.28));
+      case "shove": return this.hiss(to, at, "lowpass", 800, 260, 0.8, 0.7, 0.02, 0.12), this.tone(to, at + 0.02, "sine", 120, 50, 0.6, 0.003, 0.14);
+      case "grab": return this.hiss(to, at, "bandpass", 700 * r, 400, 1.2, 0.4, 0.02, 0.1), this.tone(to, at + 0.05, "triangle", 170 * r, 130, 0.4, 0.004, 0.08);
+      case "toss": return this.hiss(to, at, "bandpass", 420 * r, 1300, 1, 0.6, 0.07, 0.18);
+      case "knock": return this.tone(to, at, "triangle", 160 * r, 80, 0.8, 0.001, 0.12), this.hiss(to, at, "lowpass", 900, 300, 1, 0.4, 0.002, 0.08);
+      case "shatter": return [0, 0.03, 0.07, 0.12].forEach((t, i) => (this.tone(to, at + t, "triangle", (300 - i * 40) * r, 90, 0.6 - i * 0.1, 0.001, 0.08), this.hiss(to, at + t, "bandpass", (1500 + i * 500) * r, 600, 1.4, 0.5 - i * 0.08, 0.001, 0.07)));
+      case "glass": return [2600, 3400, 4300, 5200].forEach((f, i) => this.tone(to, at + i * 0.018, "triangle", f * r, f * 0.9, 0.2, 0.001, 0.12)), this.hiss(to, at, "highpass", 4200, 6500, 0.8, 0.4, 0.001, 0.12);
+      case "explode": return this.tone(to, at, "sine", 95, 26, 1.3, 0.004, 0.8), this.hiss(to, at, "lowpass", 2400, 90, 0.6, 1.3, 0.004, 0.75), this.hiss(to, at + 0.05, "bandpass", 500, 160, 0.8, 0.6, 0.05, 0.6);
+      case "fire": return this.hiss(to, at, "bandpass", 420 * r, 1500, 0.7, 0.75, 0.06, 0.4), this.tone(to, at, "sawtooth", 95, 60, 0.18, 0.05, 0.3);
+      case "ice": return [1900, 2500, 3300].forEach((f, i) => this.tone(to, at + i * 0.03, "sine", f * r, f * 1.05, 0.16, 0.003, 0.24)), this.hiss(to, at, "highpass", 3800, 6000, 0.9, 0.35, 0.01, 0.2);
+      case "zap": return this.tone(to, at, "sawtooth", 1700 * r, 90, 0.4, 0.001, 0.12), this.hiss(to, at, "highpass", 2200, 900, 0.9, 0.7, 0.001, 0.14), this.tone(to, at + 0.08, "sawtooth", 1200 * r, 120, 0.25, 0.001, 0.1);
+      case "thunder": return this.tone(to, at, "sine", 120, 32, 1.1, 0.004, 0.6), this.hiss(to, at, "lowpass", 1300, 80, 0.6, 1.1, 0.004, 0.7);
+      case "holy": return [659, 880, 1319].forEach((f, i) => this.tone(to, at + i * 0.04, "sine", f, f, 0.2, 0.01, 0.6)), this.hiss(to, at, "highpass", 5000, 7000, 0.8, 0.12, 0.05, 0.4);
+      case "dark": return this.tone(to, at, "sawtooth", 140 * r, 62, 0.26, 0.04, 0.4), this.tone(to, at, "sine", 233, 110, 0.3, 0.03, 0.5), this.hiss(to, at, "bandpass", 300, 900, 2, 0.3, 0.1, 0.3);
+      case "arcane": return this.tone(to, at, "triangle", 440 * r, 1175, 0.22, 0.02, 0.18), this.tone(to, at + 0.05, "sine", 880, 1760, 0.16, 0.02, 0.24);
+      case "leaf": return this.hiss(to, at, "bandpass", 1500 * r, 3000, 0.9, 0.5, 0.05, 0.2), this.hiss(to, at + 0.1, "bandpass", 1100, 2300, 0.9, 0.4, 0.04, 0.2);
+      case "song": return [587, 740, 880].forEach((f, i) => this.tone(to, at + i * 0.07, "triangle", f, f, 0.22, 0.008, 0.28));
+      case "splash": return this.hiss(to, at, "bandpass", 1300, 500, 0.8, 0.6, 0.01, 0.25), this.hiss(to, at + 0.06, "highpass", 2600, 1400, 0.8, 0.2, 0.02, 0.2);
+      case "refuse": return this.tone(to, at, "triangle", 196, 185, 0.22, 0.004, 0.09);
       case "die-roll": {
         // 주사위: 튀는 간격이 점점 벌어진다
         for (let i = 0, t = 0; t < 1.25; i++, t += 0.05 + i * 0.013) this.tone(to, at + t, "triangle", 1500 * (0.85 + Math.random() * 0.3), 700, 0.24 * (1 - t * 0.5), 0.001, 0.035);
@@ -156,8 +178,28 @@ export class Sound {
     setTimeout(() => p.disconnect(), 2500);
   }
 
+  /** 상호작용과 기술의 소리. 맡은 것이면 true. */
+  private craft(ev: SimEvent, me: number, ear: Ear): boolean {
+    switch (ev.kind) {
+      case "art": return this.at(VOICE[SKILLS[ev.id].glyph] ?? "arcane", ev, ear), true;
+      case "harm": return ev.dmg > 0 && this.at(ev.to === me ? "hurt" : "hit", ev, ear), true;
+      case "shove": case "grab": case "toss": case "knock": case "explode": return this.at(ev.kind, ev, ear), true;
+      case "putDown": return this.at("land", ev, ear), true;
+      case "shatter": return this.at(ev.what === "flask" ? "glass" : "shatter", ev, ear), true;
+      case "burst": return this.at(ev.look === "frost" ? "ice" : "thunk", ev, ear), true;
+      case "react": return this.at({ ignite: "fire", douse: "dodge", freeze: "ice", melt: "dodge", electrify: "zap", spill: "splash", blast: "" }[ev.what], ev, ear), true;
+      case "slip": return this.at("drop", ev, ear), true;
+      case "refuse": return ev.by === me && this.at("refuse", null, ear), true;
+      case "broke": return ev.by === me && this.at("save-bad", null, ear), true;
+      case "endure": return this.at("surge", ev, ear), true;
+      case "buff": return true;
+    }
+    return false;
+  }
+
   event(ev: SimEvent, me: number, ear: Ear, kindOf: (id: number) => Kind | undefined): void {
     const foe = (id: number) => kindOf(id) !== "player";
+    if (this.craft(ev, me, ear)) return;
     if (ev.kind === "swing") {
       const k = kindOf(ev.by);
       this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "boss" && ev.blow === 2 ? "slam" : k === "archer" && ev.blow !== 1 ? "" : k === "boss" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);

@@ -10,6 +10,8 @@ export class Keys {
   private down = new Set<string>();
   /** 조작 키를 눌렀을 때 한 번 불린다. */
   onAct: (act: Act) => void = () => {};
+  /** 조작 키에서 손을 뗐을 때. */
+  onUp: (act: Act) => void = () => {};
   /** 아무 조작에도 배정하지 않은 키를 눌렀을 때. */
   onOther: (code: string) => void = () => {};
   private runSince = 0;
@@ -56,7 +58,8 @@ export class Keys {
   }
 
   private release(code: string): void {
-    const had = this.down.delete(code);
+    const had = this.down.delete(code), act = had && (Object.keys(ACTS) as Act[]).find((a) => settings.binds[a] === code);
+    if (act && this.enabled) this.onUp(act);
     // 달리기 키를 짧게 눌렀다 떼면 구르기다. 길게 누르면 달리기일 뿐이다.
     if (had && this.enabled && settings.opt.tapRoll && code === settings.binds.run && performance.now() - this.runSince < TAP_MS) this.onAct("roll");
   }

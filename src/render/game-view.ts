@@ -4,14 +4,19 @@ import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
+import { SKILLS } from "../sim/classes";
+import { tossFar } from "../sim/fight";
 import { sheetOf } from "../sim/items";
-import { lockOf, STATS } from "../sim/rules";
-import type { EntityState, Kind, ShotState, Snapshot } from "../sim/types";
+import { HAND } from "../sim/things";
+import { lockOf, STATS, THROW } from "../sim/rules";
+import type { DmgType } from "../sim/classes";
+import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Debris } from "./debris";
 import { Post } from "./post";
 import { ActorModel } from "./hero-model";
-import { PropModels } from "./prop-models";
+import { GroundLayer } from "./ground";
+import { LooseModels, PropModels } from "./prop-models";
 import { NatureModels } from "./nature-models";
 import { Marks } from "./marks";
 import { PropLayer } from "./sprites";
@@ -44,6 +49,12 @@ interface Actor {
 const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"] };
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
+/** 피해의 종류마다 튀는 조각의 색. */
+const TINT: Record<DmgType, string[]> = {
+  물리: ["#ffffff", "#d8dde2"], 불: ["#fff3a6", "#ff8a2a", "#c9281f"], 냉기: ["#ffffff", "#8cd4f8"], 번개: ["#ffffff", "#9ed8ff"], 천둥: ["#e4f6ff", "#5a62f0"], 독: ["#cce040", "#96aa30"],
+  산성: ["#dcff6a", "#6aae1c"], 광휘: ["#ffffff", "#ffd25e"], 사령: ["#cfa6ff", "#461a84"], 역장: ["#ecc8ff", "#9a48ec"], 정신: ["#ffd0ff", "#d890e0"],
+};
+
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** 해가 지는 쪽. 그림자는 화면 오른쪽 위로 길게 눕는다. */
 const SUN = new THREE.Vector3(-12, 11, 8);
@@ -55,6 +66,8 @@ export class GameView {
   private terrain: Terrain;
   private props: PropLayer;
   readonly propModels: PropModels;
+  private loose = new LooseModels();
+  private ground: GroundLayer;
   readonly nature: NatureModels;
   private bushes: Solid[] = [];
   private marks: Marks;
@@ -86,7 +99,7 @@ export class GameView {
     return this.solids.visible;
   }
   set showSolids(on: boolean) {
-    this.solids.visible = this.bodyRing.visible = on;
+    this.solids.visible = this.bodyRing.visible = this.loose.lines = on;
   }
   /** 화면 흔들림의 세기 (0..1). */
   shake = 1;
@@ -131,35 +144,44 @@ export class GameView {
     this.props = new PropLayer(map, buildCatalog());
     this.scene.add(...this.props.meshes);
     this.propModels = new PropModels(map);
-    this.scene.add(this.propModels.group);
+    this.ground = new GroundLayer(map);
+    this.scene.add(this.propModels.group, this.loose.group, this.ground.group);
     this.nature = new NatureModels(map);
     this.scene.add(this.nature.group, fallingLeaves(map));
     this.bushes = map.props.flatMap((p) => (p.solid?.shape.soft ? [p.solid] : []));
 
     const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
-    this.fx = new FxLayer(glowing + 2);
+    this.fx = new FxLayer(glowing + 3);
     this.marks = new Marks(map);
     this.debris = new Debris(map);
     this.scene.add(this.fx.group, this.marks.group, this.debris.mesh);
     map.ambient.forEach((a, i) => {
       const y = heightAt(map, a.x, a.z);
-      this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1 });
+      this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1, stay: true });
     });
 
     // 충돌 범위: 물건의 높이를 촘촘히 재어, 걸어서 못 넘는 자리의 테두리를 그 높이에 그린다.
     // 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강, 헤치고 가는 덤불은 초록.
     const pts: number[] = [], cols: number[] = [];
-    for (const { solid: s } of map.props) {
-      if (!s) continue;
-      const y = heightAt(map, s.x, s.z), c = s.shape.soft ? [0.4, 1, 0.4] : s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], R = s.shape.reach * s.scale, N = 72;
-      const ring = Array.from({ length: N }, (_, i) => {
+    const outline = (s: Solid, y: number) => {
+      const R = s.shape.reach * s.scale, N = 72;
+      return Array.from({ length: N }, (_, i) => {
         const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
         let d = R;
         while (d > 0 && solidTop(s, s.x + dx * d, s.z + dz * d) < 0.12) d -= 0.01;
         const x = s.x + dx * d, z = s.z + dz * d;
         return [x, y + Math.min(1, Math.max(0, solidTop(s, x, z))), z];
       });
-      ring.forEach((p, i) => (pts.push(...p, ...ring[(i + 1) % N]), cols.push(...c, ...c)));
+    };
+    for (const { solid: s, loose, kind, variant } of map.props) {
+      if (!s) continue;
+      // 움직이는 물건의 선은 물건에 붙여 함께 움직인다
+      if (loose) {
+        this.loose.outline(kind, variant, outline({ ...s, x: 0, z: 0, yaw: 0 }, 0));
+        continue;
+      }
+      const y = heightAt(map, s.x, s.z), c = s.shape.soft ? [0.4, 1, 0.4] : s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], ring = outline(s, y);
+      ring.forEach((p, i) => (pts.push(...p, ...ring[(i + 1) % ring.length]), cols.push(...c, ...c)));
     }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
@@ -233,6 +255,9 @@ export class GameView {
         this.actors.delete(id);
       }
     this.shots = s.shots;
+    this.things = s.things;
+    this.loose.push(s.things);
+    this.ground.push(s.patches, s.drops);
     for (const ev of s.events) {
       if (ev.kind === "cast") {
         if (hasFx(ev.fx)) this.fx.spawn(ev.fx, ev.x, ev.y, ev.z, { glow: 1 });
@@ -244,7 +269,7 @@ export class GameView {
         const a = this.actors.get(ev.by), st = a && STATS[a.curr.kind];
         const b = st?.blows[ev.blow];
         if (!a || !st || !b || (st.foe && !a.seen)) continue;
-        const fx = -Math.sin(ev.yaw), fz = -Math.cos(ev.yaw), reach = b.reach ?? sheetOf(a.curr.kind, a.curr.level, a.curr.gear).reach;
+        const fx = -Math.sin(ev.yaw), fz = -Math.cos(ev.yaw), reach = b.reach ?? sheetOf(a.curr.kind, a.curr.level, a.curr.gear, a.curr.hero).reach;
         const at = (d: number): [number, number, number] => [ev.x + fx * d, ev.y + 0.55, ev.z + fz * d + 0.3];
         if (b.trail === "bite") {
           // 위아래 이빨이 맞물린다
@@ -270,6 +295,7 @@ export class GameView {
         }
         continue;
       }
+      if (this.spell(ev)) continue;
       if (ev.kind === "hit") {
         const a = this.actors.get(ev.to), mine = a?.curr.kind === "player", graze = ev.quality === "graze", crit = ev.quality === "crit";
         if (!a || !(mine || a.seen)) continue;
@@ -338,6 +364,129 @@ export class GameView {
     }
   }
 
+  /** 화면에서 (dx, dz) 쪽을 가리키는 각도. */
+  private slant(dx: number, dz: number): number {
+    return Math.atan2(-dz * Math.sin(PITCH), dx);
+  }
+
+  /** 기술, 밀기, 던지기, 바닥 효과가 남기는 그림. 그린 것이 있으면 true. */
+  private spell(ev: SimEvent): boolean {
+    const seed = ev.tick;
+    switch (ev.kind) {
+      case "art": {
+        const d = SKILLS[ev.id], f = d.form, l = Math.hypot(ev.ax - ev.x, ev.az - ev.z) || 1;
+        this.marks.cut(ev.x, ev.y + 0.8, ev.z + 0.35, 0, 0.9, 0.9, ["#ffffff", d.tint], true);
+        if (f.kind === "burst") {
+          if (f.fx === "nature/vine-whip") this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { seed });
+          else if (f.fx) this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { glow: 1, seed, lift: f.fx === "impacts/hit-flash" ? 0.5 : 0 });
+          this.nature.shake(ev.ax, ev.az, f.r + 1.5, 0.05);
+        } else if (f.kind === "cone") {
+          this.fx.spawn(f.fx, ev.x + ((ev.ax - ev.x) / l) * 0.35, ev.y, ev.z + ((ev.az - ev.z) / l) * 0.35, { lift: 0.55, zBias: 0.2, angle: this.slant(ev.ax - ev.x, ev.az - ev.z), life: 0.85, glow: 1, with: { speed: 70 * f.r, spread: f.arc * 0.55 } });
+          this.jolt = Math.max(this.jolt, 0.05);
+        } else if (f.kind === "ring") {
+          this.fx.spawn(f.fx, ev.x, ev.y, ev.z, { glow: 0.8, seed, ...(f.fx === "lightning/thunderclap" ? { with: { reach: f.r * 32 } } : {}) });
+          this.nature.shake(ev.x, ev.z, f.r + 2, 0.09);
+          if (f.push) (this.jolt = Math.max(this.jolt, 0.14)), (this.punch = Math.max(this.punch, 0.6));
+        } else if (f.kind === "dash") {
+          if (f.blink) this.fx.spawn("arcane/blink-out", ev.x, ev.y, ev.z, { glow: 0.6, seed }), this.fx.spawn("arcane/blink-in", ev.ax, ev.ay, ev.az, { glow: 0.6, seed });
+          else this.fx.spawn("alles/dust-big", ev.x, ev.y, ev.z, { seed });
+        }
+        return true;
+      }
+      case "buff": {
+        const fx = { rage: "status/rage", reckless: "status/rage", bless: "holy/blessing", inspire: "holy/blessing", faith: "holy/blessing", smite: "holy/blessing", shield: "impacts/shield-block", mark: "shadow/hex-sigil", held: "nature/root-snare" }[ev.id as string];
+        if (fx) this.fx.spawn(fx, ev.x, ev.y, ev.z, { glow: 0.4, seed, life: fx === "shadow/hex-sigil" ? 1.6 : 1.4 });
+        return true;
+      }
+      case "burst": {
+        const cold = ev.look === "frost";
+        this.fx.spawn(cold ? "ice/ice-shatter" : "impacts/blunt-hit", ev.x, heightAt(this.map, ev.x, ev.z), ev.z, { glow: cold ? 0.7 : 0, seed });
+        this.debris.burst(ev.x, ev.y, ev.z, 0, 0, 18, 3.6, cold ? ["#ffffff", "#8cd4f8", "#62c8f4"] : ["#c8e070", "#6a7a34", "#a8c860"]);
+        return true;
+      }
+      case "harm": {
+        const a = this.actors.get(ev.to), mine = a?.curr.kind === "player";
+        if (!a || !(mine || a.seen) || ev.dmg <= 0) return true;
+        const w = Math.min(1, 0.25 + ev.dmg / 14) + (ev.kill ? 0.25 : 0), tint = TINT[ev.type];
+        a.sprite.flash(0.25);
+        a.sprite.knock(ev.dx, ev.dz, w * 0.8);
+        this.jolt = Math.max(this.jolt, mine ? 0.07 : 0.05 * w);
+        this.debris.burst(ev.x, ev.y, ev.z, ev.dx, ev.dz, Math.round(6 + 10 * w), 2 + 2 * w, [...tint, CHIPS[a.curr.kind][0]]);
+        return true;
+      }
+      case "shove": {
+        this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
+        if (ev.ok) (this.jolt = Math.max(this.jolt, 0.07)), (this.punch = Math.max(this.punch, 0.35)), this.marks.cut(ev.x, ev.y + 0.6, ev.z + 0.35, 0, 1, 1, ["#ffffff", "#ffe0a0"], true);
+        return true;
+      }
+      case "knock":
+        this.debris.burst(ev.x, ev.y + 0.3, ev.z, ev.dx, ev.dz, 6, 2, WOOD);
+        return true;
+      case "grab":
+      case "putDown":
+        this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
+        return true;
+      case "shatter":
+        this.debris.burst(ev.x, ev.y + 0.3, ev.z, 0, 0, ev.what === "flask" ? 9 : 26, 3.6, ev.what === "flask" ? ["#7a9a7a", "#e8a040", "#c8e0c8"] : ev.what === "oil" ? ["#4a3222", "#6b4a30", "#ce5c28"] : ev.what === "water" ? [...WOOD, "#62a8d0"] : WOOD);
+        if (ev.what !== "flask") this.fx.spawn("alles/dust-big", ev.x, ev.y, ev.z, { seed });
+        this.jolt = Math.max(this.jolt, 0.05);
+        return true;
+      case "explode":
+        this.fx.spawn("explosions/barrel-explosion", ev.x, ev.y, ev.z, { glow: 1.6, seed });
+        this.debris.burst(ev.x, ev.y + 0.3, ev.z, 0, 0, 40, 6, ["#ffc23d", "#ff8a2a", "#4a3222", "#6b4a30"]);
+        this.nature.shake(ev.x, ev.z, 6, 0.12);
+        this.jolt = Math.max(this.jolt, 0.26);
+        this.punch = 1;
+        return true;
+      case "react":
+        if (ev.what === "spill") this.fx.spawn("alles/splash", ev.x, ev.y + 0.03, ev.z, { seed });
+        else if (ev.what === "freeze") this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 12, 2, ["#ffffff", "#a6ecff"]);
+        else if (ev.what === "electrify") this.fx.spawn("lightning/zap-hit", ev.x, ev.y, ev.z, { lift: 0.3, glow: 0.8, seed });
+        else if (ev.what === "douse" || ev.what === "melt") this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 10, 1.6, ["#dfe7ee", "#a8b0b8", "#c8d0d8"]);
+        return true;
+      case "slip":
+        this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
+        return true;
+      case "endure":
+        this.fx.spawn("status/rage", ev.x, ev.y, ev.z, { seed, glow: 0.6 });
+        this.punch = 1;
+        return true;
+    }
+    return false;
+  }
+
+  /** 가까이에 놓인 들 수 있는 물건. */
+  thingNear(x: number, z: number, y: number, reach: number): { x: number; y: number; z: number } | null {
+    let best: { x: number; y: number; z: number } | null = null, near = reach;
+    for (const t of this.things) {
+      const d = Math.hypot(t.x - x, t.z - z);
+      if (t.by || t.kind === "flask" || d > near || Math.abs(t.y - y) > 0.9) continue;
+      (best = t), (near = d);
+    }
+    return best;
+  }
+  private things: ThingState[] = [];
+
+  /** 메인 화면과 캐릭터 만들기의 카메라. 조종하는 캐릭터를 이렇게 세워 보여 준다. */
+  stage: { yaw: number; armed: boolean; zoom: number; shift: number; lift: number } | null = null;
+  private zoomed = 1;
+
+  /** 새 게임을 시작할 때 앞 판의 캐릭터를 치운다. */
+  clear(): void {
+    for (const [id, a] of this.actors) {
+      this.scene.remove(a.sprite.mesh, a.cone);
+      a.cone.geometry.dispose();
+      this.marks.endDanger(id);
+      this.marks.endSight(id);
+    }
+    this.actors.clear();
+    this.fx.clear();
+    this.hasTarget = false;
+  }
+
+  /** 던지려고 겨눈 자리. 손에 든 것이 있을 때만 곡선이 보인다. */
+  aimAt: { x: number; z: number } | null = null;
+
   /** 화면의 한 점이 가리키는 바닥. */
   pick(clientX: number, clientY: number): { x: number; z: number } | null {
     const r = this.canvas.getBoundingClientRect();
@@ -381,7 +530,8 @@ export class GameView {
       a.cone.visible = this.showSolids && a.curr.hp > 0;
       a.cone.position.set(x, y + 0.3, z);
       a.cone.rotation.y = a.curr.yaw;
-      a.sprite.update(dt, x, y, z, a.curr, inWater ? wl : null,
+      const st0 = this.stage, pose = st0 && id === focusId ? { ...a.curr, yaw: st0.yaw, speed: 0, act: "none" as const, mode: st0.armed ? ("combat" as const) : ("adventure" as const) } : a.curr;
+      a.sprite.update(dt, x, y, z, pose, inWater ? wl : null,
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
         a.curr.kind === "player" || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
@@ -437,8 +587,10 @@ export class GameView {
       }
     }
 
+    const stage = this.stage, wide = (this.canvas.height / (32 * this.zoom)) * this.camera.aspect;
+    this.zoomed += ((stage?.zoom ?? 1) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
     if (found) {
-      const v = this.map.view, goal = new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
+      const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + stage.lift, fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
       if (this.hasTarget) this.target.lerp(goal, 1 - Math.exp(-dt * 5));
       else this.target.copy(goal);
       this.hasTarget = true;
@@ -446,7 +598,7 @@ export class GameView {
     const extent = this.canvas.height / (32 * this.zoom);
     // 전투 상태에 들면 0.5초쯤에 걸쳐 카메라가 살짝 당겨진다
     this.tense += ((fighting ? 1 : 0) - this.tense) * (1 - Math.exp(-dt * 6));
-    const dist = (extent / 2 / Math.tan((FOV * Math.PI) / 360)) * (1 - 0.1 * this.tense) * (1 - 0.05 * this.punch * this.shake);
+    const dist = (extent / 2 / Math.tan((FOV * Math.PI) / 360)) * (1 - 0.1 * this.tense) * (1 - 0.05 * this.punch * this.shake) * this.zoomed;
     this.punch *= Math.exp(-dt * 7);
     this.camera.position.set(this.target.x, this.target.y + dist * Math.sin(PITCH), this.target.z + dist * Math.cos(PITCH));
     this.camera.lookAt(this.target);
@@ -472,6 +624,17 @@ export class GameView {
     this.marks.update(dt);
     this.debris.update(dt);
     this.marks.shots(this.shots, alpha);
+    this.loose.update(alpha, this.time, (id) => {
+      const a = this.actors.get(id);
+      return a ? { x: a.x, y: a.y, z: a.z, yaw: a.sprite.facing, act: a.curr.act, actT: a.curr.actT } : null;
+    });
+    this.ground.update(dt, { x: fx, z: fz });
+    // 든 것을 던질 곡선
+    const me = this.actors.get(focusId), aim = this.aimAt;
+    if (me?.curr.hold && aim && me.curr.act !== "throw" && me.curr.hp > 0) {
+      const flask = me.curr.hold === "flask", far = tossFar(sheetOf("player", me.curr.level, me.curr.gear, me.curr.hero).mods.str, flask), l = Math.hypot(aim.x - me.x, aim.z - me.z) || 1, k = Math.min(1, far / l);
+      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, THROW.splash, flask || me.curr.hold === "oil", this.time);
+    } else this.marks.arc(null, { x: 0, z: 0 }, 0, false, 0);
   }
 
   draw(): void {

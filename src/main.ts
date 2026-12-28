@@ -2,7 +2,9 @@ import { heroReady } from "./render/hero-model";
 import { createAmbushSite } from "./maps/ambush-site";
 import { HostSession } from "./net/session";
 import { GameView } from "./render/game-view";
-import { DT, type EntityState, type InputCmd } from "./sim/types";
+import { DEFAULT_HERO, type Hero } from "./sim/hero";
+import { gearFor } from "./sim/items";
+import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
 import { Bag } from "./ui/bag";
 import { Hud } from "./ui/hud";
 import { Keys } from "./ui/input";
@@ -10,18 +12,24 @@ import { Menu } from "./ui/menu";
 import { Overlay } from "./ui/overlay";
 import { settings } from "./ui/settings";
 import { Sound } from "./ui/sound";
-import { SLOTS } from "./ui/spells";
+import { Title } from "./ui/title";
+import { Wheel } from "./ui/wheel";
+
+/** 메인 화면에서 캐릭터가 서 있는 자리: 야영지의 모닥불 곁. */
+const STAGE = { x: 18.3, z: 30.9 };
 
 function start(): void {
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const map = createAmbushSite();
-  const session = new HostSession(map);
+  const shot = new URLSearchParams(location.search).has("shot");
+  let session = new HostSession(map);
   const view = new GameView(canvas, map);
   const hud = new Hud(document.getElementById("hud")!, map.name);
-  const bag = new Bag((item) => session.sendAction({ kind: "equip", item }));
+  const bag = new Bag((a) => session.sendAction(a));
   document.getElementById("hud")!.append(bag.root);
   const keys = new Keys(canvas), menu = new Menu();
-  document.getElementById("hud")!.append(menu.root);
+  const wheel = new Wheel((a) => session.sendAction(a)), title = new Title();
+  document.getElementById("hud")!.append(wheel.root, title.root, menu.root);
   const sound = new Sound();
   const overlay = new Overlay(document.getElementById("marks")!, view);
   const mouse = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -30,7 +38,7 @@ function start(): void {
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;
 
-  session.onSnapshot = (s) => {
+  const listen = (s: Snapshot) => {
     ticks++;
     view.pushSnapshot(s);
     me = s.entities.find((e) => e.id === session.playerId) ?? null;
@@ -42,13 +50,25 @@ function start(): void {
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
     }
   };
+  /** 새 판을 연다. */
+  const open = (hero: Hero) => {
+    session = new HostSession(map, hero);
+    session.onSnapshot = listen;
+    view.clear();
+    overlay.clear();
+    wheel.close();
+    bag.toggle(false);
+    keys.clear();
+  };
+  const gate = () => (keys.enabled = !menu.open && !title.open);
+  open(DEFAULT_HERO);
   session.advance(DT);
 
   menu.onToggle = (open) => {
-    keys.enabled = !open;
+    gate();
     keys.clear();
-    session.paused = open;
-    if (open) bag.toggle(false);
+    session.paused = open && !title.open;
+    if (open) bag.toggle(false), wheel.close();
   };
   menu.solids = { get: () => view.showSolids, set: (on) => (view.showSolids = on) };
   hud.onMenu = () => menu.toggle();
@@ -64,37 +84,72 @@ function start(): void {
     bag.sync();
   });
 
+  // ---- 메인 화면
+  const front = () => {
+    menu.playing = false;
+    // 메인 화면의 장면: 적이 없는 야영지에 캐릭터만 서 있다
+    open(title.roster.list[0] ?? DEFAULT_HERO);
+    session.world.fight.clearFoes();
+    session.world.teleport(session.playerId, STAGE.x, STAGE.z);
+    document.body.classList.add("titled");
+    title.show();
+    gate();
+  };
+  title.onStart = (hero) => {
+    title.hide();
+    document.body.classList.remove("titled");
+    view.stage = null;
+    menu.playing = true;
+    open(hero);
+    gate();
+    sound.wake();
+    canvas.focus();
+  };
+  title.onShow = (hero, making, armed) => {
+    const e = session.world.ents.get(session.playerId);
+    if (e) (e.hero = hero), (e.gear = gearFor(hero));
+    view.stage = making ? { yaw: view.stage?.yaw ?? Math.PI, armed, zoom: 0.36, shift: 0.045, lift: 0.5 } : { yaw: Math.PI + 0.45, armed: false, zoom: 0.45, shift: 0.15, lift: 0.75 };
+  };
+  title.onTurn = (by) => view.stage && (view.stage.yaw += by);
+  title.onOptions = () => menu.toggle(true);
+  menu.onHome = front;
+
+  keys.onUp = (act) => act === "interact" && wheel.release();
   keys.onAct = (act) => {
     sound.wake();
+    // 휠이 열린 채 공격 단추를 누르면 고른 것을 바로 한다
+    if (wheel.open && act === "attack") return (keys.clicked = false), wheel.release();
+    hud.tried = act;
     if (act === "bag") bag.toggle();
     else if (act === "restart") session.sendAction({ kind: "reset" });
-    else if (act === "interact") session.sendAction({ kind: "loot" });
-    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "surge" || act === "potion" || act === "draw" || act === "rest") session.sendAction({ kind: act });
+    else if (act === "interact") wheel.press(mouse.x, mouse.y);
+    else if (act.startsWith("skill")) session.sendAction({ kind: "skill", n: Number(act.slice(5)) - 1 });
+    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "bonus" || act === "shove" || act === "flask" || act === "potion" || act === "draw" || act === "rest") session.sendAction({ kind: act });
   };
   keys.onOther = (code) => {
     sound.wake();
-    if (code === "Escape") bag.open ? bag.toggle(false) : menu.toggle(true);
-    else if (code.startsWith("Digit")) {
-      // 이펙트 시험: 가리키는 자리에 바로 터뜨린다
-      const i = Number(code.slice(5)) - 1, p = SLOTS[i] && view.pick(mouse.x, mouse.y);
-      if (p) session.sendAction({ kind: "cast", fx: SLOTS[i].fx, x: p.x, z: p.z });
-    }
+    if (code === "Escape") wheel.from ? wheel.close() : bag.open ? bag.toggle(false) : menu.toggle(true);
   };
+  window.addEventListener("keydown", (e) => e.code === "Escape" && title.open && !menu.open && title.back());
   for (const kind of ["pointermove", "pointerdown"] as const) window.addEventListener(kind, (e) => ((mouse.x = e.clientX), (mouse.y = e.clientY)), true);
   window.addEventListener("resize", () => view.resize());
 
   const frame = (dt: number) => {
     // 겨눈 자리는 캐릭터의 몸통 높이에서 잰다. 그래야 커서로 적의 몸을 가리킨 대로 맞는다.
-    const at = view.aim(mouse.x, mouse.y, (me?.y ?? 0) + 0.4);
-    session.sendInput(forced ?? { ...keys.cmd(), ...(at ? { ax: at.x, az: at.z } : {}) });
+    const to = wheel.from && wheel.open ? wheel.from : mouse, at = view.aim(to.x, to.y, (me?.y ?? 0) + 0.4), cmd = keys.cmd();
+    if (wheel.open) cmd.attack = false;
+    if (forced) view.aimAt = forced.ax === undefined ? null : { x: forced.ax, z: forced.az! };
+    else view.aimAt = me && !title.open ? view.aim(to.x, to.y, me.y) : null;
+    session.sendInput(forced ?? { ...cmd, ...(at ? { ax: at.x, az: at.z } : {}) });
     const before = ticks;
     session.advance(dt);
     // 짧게 눌렀다 뗀 클릭도 적어도 한 틱은 전한다
     if (ticks !== before) keys.clicked = false;
     if (session.paused) dt = 0;
     view.update(dt, session.alpha, session.playerId);
+    if (title.open) return;
     overlay.update(dt, session.playerId);
-    if (me) hud.update(dt, me, foes), bag.update(me);
+    if (me) hud.update(dt, me, foes), bag.update(me), wheel.update(me, mouse);
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다
@@ -111,7 +166,7 @@ function start(): void {
 
   document.getElementById("loading")?.remove();
 
-  if (new URLSearchParams(location.search).has("shot")) {
+  if (shot) {
     // 스크린샷 도구용: 스스로 돌지 않고, 밖에서 시키는 만큼만 나아간다
     (window as unknown as { __game: unknown }).__game = {
       step(n: number, dt = DT) {
@@ -137,10 +192,18 @@ function start(): void {
       },
       /** 적을 치운다 (전투와 상관없는 장면을 찍을 때). */
       peace: () => session.world.fight.clearFoes(),
-      world: session.world,
-      act(kind: "jump" | "roll" | "draw" | "potion" | "reset" | "surge" | "loot" | "sneak" | "parry" | "rest") {
-        session.sendAction({ kind });
+      get world() {
+        return session.world;
       },
+      act(a: Action["kind"] | Action) {
+        session.sendAction(typeof a === "string" ? ({ kind: a } as Action) : a);
+      },
+      /** 이 캐릭터로 새 판을 연다. */
+      play: (h: Partial<Hero>) => (open({ ...DEFAULT_HERO, ...h }), session.advance(DT)),
+      front,
+      title,
+      wheel,
+      bag,
       set(o: { post?: boolean; scale?: number; solids?: boolean }) {
         if (o.post !== undefined) view.postOn = o.post;
         if (o.solids !== undefined) view.showSolids = o.solids;
@@ -159,6 +222,7 @@ function start(): void {
     return;
   }
 
+  front();
   let last = performance.now();
   const loop = (now: number) => {
     requestAnimationFrame(loop);

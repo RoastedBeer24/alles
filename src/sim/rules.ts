@@ -1,5 +1,6 @@
 // 전투의 숫자. D&D 5판의 값을 그대로 쓴다 (docs/design.md 8장).
 
+import type { Abils } from "./hero";
 import type { Kind } from "./types";
 
 /** 공격 한 번의 흐름. 단위는 틱. */
@@ -66,6 +67,8 @@ export interface Stat {
   /** 사람의 걸음을 1로 본 빠르기. */
   pace: number;
   xp: number;
+  /** 내성과 밀기에 쓰는 능력치 보정. 적지 않은 것은 0이다. */
+  mods?: Partial<Abils>;
   sight: Sight;
   /** 한 공격을 마치고 쉬는 틱: 적어도 이만큼, 거기에 이만큼까지 더. */
   rest?: [number, number];
@@ -73,14 +76,16 @@ export interface Stat {
 }
 
 export const STATS: Record<Kind, Stat> = {
-  // 1레벨 파이터: 사슬 갑옷과 장검. 클래스를 고르게 되기 전까지의 주인공이다.
+  // 플레이어의 숫자는 클래스와 장비가 정한다 (items.ts의 sheetOf). 여기 값은 아무것도 고르지 않은 파이터의 것이다.
   player: {
     name: "주인공", foe: false, hp: 12, ac: 16, dex: 1, hit: 5, dice: [1, 8], mod: 3, reach: 1.4, arc: 1.15, ranged: false, pace: 1, xp: 0, sight: { range: 13, half: deg(80), near: 3 },
-    blows: [{ len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 24, hit: 10, chain: 21, push: 0.8 }],
+    blows: [{ len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 24, hit: 10, chain: 21, push: 0.8 },
+      // 활과 캔트립은 무기가 정한다 (3: 활, 4: 캔트립)
+      { len: 28, hit: 16, chain: 26, push: 0.2, shot: true }, { len: 28, hit: 14, chain: 26, push: 0.3, shot: true }],
   },
   // 근접병은 가까운 데를 넓게, 궁수는 먼 데를 좁게 살핀다
   goblin: {
-    name: "고블린", foe: true, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, sight: { range: 6.5, half: deg(70), near: 0.8 }, rest: [8, 30],
+    name: "고블린", foe: true, mods: { str: -1, dex: 2, wis: -1, cha: -1 }, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, sight: { range: 6.5, half: deg(70), near: 0.8 }, rest: [8, 30],
     blows: [
       // 치켜들어 베고, 가끔 곧바로 되벤다
       { len: 30, hit: 16, chain: 21, push: 0.3, use: [0, 1.02], then: [1, 0.35], trail: "chop" },
@@ -90,7 +95,7 @@ export const STATS: Record<Kind, Stat> = {
     ],
   },
   archer: {
-    name: "고블린 궁수", foe: true, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, sight: { range: 9.5, half: deg(42), near: 0.8 }, rest: [14, 30],
+    name: "고블린 궁수", foe: true, mods: { str: -1, dex: 2, wis: -1, cha: -1 }, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, sight: { range: 9.5, half: deg(42), near: 0.8 }, rest: [14, 30],
     blows: [
       { len: 36, hit: 26, chain: 36, push: 0.15, use: [0, 7.2], shot: true },
       // 붙으면 활대로 밀쳐 내고 물러난다
@@ -103,7 +108,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 늑대는 멀리 못 보는 대신 귀가 밝다. 빠르게 돌다가 뛰어들어 문다.
   wolf: {
-    name: "늑대", foe: true, hp: 11, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 0.85, arc: 1, ranged: false, pace: 1.3, xp: 50, sight: { range: 7, half: deg(65), near: 1.4, ears: 1.5 }, rest: [50, 60],
+    name: "늑대", foe: true, mods: { str: 1, dex: 2, con: 1, int: -4, wis: 1, cha: -2 }, hp: 11, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 0.85, arc: 1, ranged: false, pace: 1.3, xp: 50, sight: { range: 7, half: deg(65), near: 1.4, ears: 1.5 }, rest: [50, 60],
     blows: [
       // 웅크렸다가 뛰어들어 문다. 빗나가면 미끄러져 한참 돌아서지 못한다
       { len: 54, hit: 27, chain: 54, push: 0.3, use: [1.1, 2.5], cool: 130, leap: { dist: 1.9, air: 6, keep: 0.5 }, arc: 0.8, trip: true, trail: "bite" },
@@ -114,7 +119,7 @@ export const STATS: Record<Kind, Stat> = {
     ],
   },
   boss: {
-    name: "고블린 우두머리", foe: true, hp: 21, ac: 17, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.35, arc: 0.85, ranged: false, pace: 0.9, xp: 200, sight: { range: 8, half: deg(75), near: 0.8 }, rest: [16, 28],
+    name: "고블린 우두머리", foe: true, mods: { str: 1, dex: 2, wis: -1 }, hp: 21, ac: 17, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.35, arc: 0.85, ranged: false, pace: 0.9, xp: 200, sight: { range: 8, half: deg(75), near: 0.8 }, rest: [16, 28],
     blows: [
       // 휘두르고 이어서 내려찍는다. 둘째가 묵직하다
       { len: 30, hit: 18, chain: 24, push: 0.35, use: [0, 1.15], then: [1, 1], trail: "left" },
@@ -167,7 +172,7 @@ export const REMEMBER_TICKS = 24;
  * roll: 구르기 한 번. run, regen: 1초에. blows: 공격 셋. rest: 쓰고 나서 차오르기 시작할 때까지의 틱.
  * again: 바닥난 뒤 다시 달릴 수 있는 양. 모자란 채로 휘두르면 1.5배 느리다.
  */
-export const STAMINA = { max: 100, roll: 30, run: 12, blows: [6, 6, 12], rest: 18, regen: 35, calm: 90, again: 20 };
+export const STAMINA = { max: 100, roll: 30, run: 12, blows: [6, 6, 12, 8, 6], rest: 18, regen: 35, calm: 90, again: 20 };
 export const POTIONS = 2;
 /**
  * 은신. 적의 눈이 닿을 만한 데에 들면 무리마다 한 번 d20 + bonus를 굴려, 그 무리에서 가장 밝은 눈치(WITS)와 견준다.
@@ -187,3 +192,13 @@ export const PARRY = { window: 9, daze: 42, miss: 45, pose: 12 };
 export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
 /** 이만큼(10피트) 떨어질 때마다 1d6. */
 export const FALL_UNIT = 2;
+/**
+ * 밀기: d20 + 근력(운동)을 10 + 상대의 근력과 민첩 가운데 높은 쪽과 견준다. 보조 행동이라 한 라운드에 한 번이다.
+ * dist만큼 밀려나고, 못 이기면 fail만큼만 비틀거린다. 턱 너머로도 밀린다. 우두머리는 brace만큼 더 버틴다.
+ */
+export const SHOVE = { reach: 1.35, dist: 2.3, fail: 0.35, air: 8, len: 16, hit: 6, daze: 26, brace: 2, slide: 1.9 };
+/** 던지기: 드는 거리, 가장 먼 거리(근력 보정마다 plus칸 더), 빠르기(초당 칸), 둘레까지 맞는 반지름, 피해. */
+export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1, dice: [2, 4] as [number, number], len: 14, hit: 6, slow: 0.7 };
+/** 바닥 효과가 다시 작용하는 간격(틱)과 피해. */
+export const SURFACE = { every: 30, fire: [1, 4] as [number, number], poison: [1, 4] as [number, number], shock: [1, 6] as [number, number], oilSlow: 0.6, iceSlow: 0.8, burn: 8 * 30, ice: 14 * 30, shocked: 4 * 30, slip: 11 };
+export const FLASKS = 1;

@@ -55,6 +55,8 @@ export interface PropInst {
   place?: Place;
   /** 없으면 지나갈 수 있다. */
   solid?: Solid;
+  /** 밀고 들고 부술 수 있다. 시작한 뒤로는 things.ts가 맡는다. */
+  loose?: boolean;
 }
 
 export interface FxSpot {
