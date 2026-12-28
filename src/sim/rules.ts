@@ -62,8 +62,8 @@ export const STATS: Record<Kind, Stat> = {
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
 export type Quality = "graze" | "hit" | "crit";
-export function qualityOf(die: number, bonus: number, ac: number): Quality {
-  return die === 20 ? "crit" : die + bonus >= ac ? "hit" : "graze";
+export function qualityOf(die: number, bonus: number, ac: number, crit = 20): Quality {
+  return die >= crit ? "crit" : die + bonus >= ac ? "hit" : "graze";
 }
 
 /** 닿는 순간 때린 쪽과 맞은 쪽이 함께 굳는 시간(틱). 묵직한 공격일수록 길다. */

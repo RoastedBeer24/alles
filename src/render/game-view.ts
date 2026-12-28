@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
+import { sheetOf } from "../sim/items";
 import { STATS } from "../sim/rules";
 import type { EntityState, Kind, ShotState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
@@ -239,7 +240,7 @@ export class GameView {
           // 위아래 이빨이 맞물린다
           const bx = ev.x - Math.sin(ev.yaw) * 0.6, bz = ev.z - Math.cos(ev.yaw) * 0.6 + 0.3;
           for (const s of [1, -1]) this.marks.cut(bx, ev.y + 0.55 + s * 0.09, bz, s * 0.5, 0.8, 0.1, ["#ffffff", "#ffb8a0"]);
-        } else if (st && !st.ranged && (!st.foe || a!.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, st.reach, st.foe);
+        } else if (st && !st.ranged && (!st.foe || a!.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, sheetOf(a!.curr.kind, a!.curr.level, a!.curr.gear).reach, st.foe);
         // 내려치기는 빗나가도 땅을 울린다
         if (st && ((!st.foe && ev.blow === 2) || (a!.curr.kind === "boss" && ev.blow === 1 && a!.seen))) {
           this.fx.spawn("alles/dust-big", ev.x - Math.sin(ev.yaw) * 0.9, ev.y, ev.z - Math.cos(ev.yaw) * 0.9, { seed: ev.tick });
@@ -271,6 +272,16 @@ export class GameView {
       if (ev.kind === "trip") {
         this.fx.spawn("alles/dust-big", ev.x, ev.y - 0.55, ev.z, { seed: ev.tick });
         this.jolt = Math.max(this.jolt, 0.08);
+        continue;
+      }
+      if (ev.kind === "level") {
+        this.fx.spawn("nature/healing-bloom", ev.x, ev.y, ev.z, { glow: 0.9 });
+        continue;
+      }
+      if (ev.kind === "surge") {
+        this.fx.spawn("alles/dust-big", ev.x, ev.y, ev.z, { seed: ev.tick });
+        this.actors.get(ev.by)?.sprite.flash(0.5);
+        this.punch = Math.max(this.punch, 0.5);
         continue;
       }
       if (ev.kind === "heal") {

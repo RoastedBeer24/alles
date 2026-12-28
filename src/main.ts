@@ -3,6 +3,7 @@ import { createAmbushSite } from "./maps/ambush-site";
 import { HostSession } from "./net/session";
 import { GameView } from "./render/game-view";
 import { DT, type EntityState, type InputCmd } from "./sim/types";
+import { Bag } from "./ui/bag";
 import { Hud } from "./ui/hud";
 import { Keys } from "./ui/input";
 import { Overlay } from "./ui/overlay";
@@ -15,6 +16,8 @@ function start(): void {
   const session = new HostSession(map);
   const view = new GameView(canvas, map);
   const hud = new Hud(document.getElementById("hud")!, map.name);
+  const bag = new Bag((item) => session.sendAction({ kind: "equip", item }));
+  document.getElementById("hud")!.append(bag.root);
   const keys = new Keys();
   const sound = new Sound();
   const overlay = new Overlay(document.getElementById("marks")!, view);
@@ -48,6 +51,9 @@ function start(): void {
     } else if (code === "Space") session.sendAction({ kind: "jump" });
     else if (code === "KeyX") session.sendAction({ kind: "draw" });
     else if (code === "KeyQ") session.sendAction({ kind: "potion" });
+    else if (code === "KeyF") session.sendAction({ kind: "surge" });
+    else if (code === "KeyE") session.sendAction({ kind: "loot" });
+    else if (code === "KeyI" || (code === "Escape" && bag.open)) bag.toggle();
     else if (code === "KeyR") session.sendAction({ kind: "reset" });
     else if (code === "KeyM") sound.toggle();
     else if (code === "KeyP") view.postOn = !view.postOn;
@@ -80,7 +86,7 @@ function start(): void {
     if (ticks !== before) clicked = false;
     view.update(dt, session.alpha, session.playerId);
     overlay.update(dt, session.playerId);
-    if (me) hud.update(dt, me);
+    if (me) hud.update(dt, me), bag.update(me);
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다
@@ -124,7 +130,7 @@ function start(): void {
       /** 적을 치운다 (전투와 상관없는 장면을 찍을 때). */
       peace: () => session.world.fight.clearFoes(),
       world: session.world,
-      act(kind: "jump" | "roll" | "draw" | "potion" | "reset") {
+      act(kind: "jump" | "roll" | "draw" | "potion" | "reset" | "surge" | "loot") {
         session.sendAction({ kind });
       },
       set(o: { post?: boolean; scale?: number; solids?: boolean }) {

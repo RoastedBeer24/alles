@@ -1,6 +1,7 @@
 // 장면 위에 떠 있는 표시: 적의 체력, 낌새(?)와 발각(!), 튀어 오르는 피해 숫자.
 
 import type { GameView } from "../render/game-view";
+import { LOOT_REACH } from "../sim/items";
 import { STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 
@@ -31,6 +32,9 @@ export class Overlay {
 
   /** 발밑의 스태미나. 싸우는 동안 눈을 떼지 않고 볼 수 있게, 닳았을 때만 뜬다. */
   private stam = document.createElement("div");
+
+  /** 뒤질 것이 남은 시신의 표시. 가까이 가면 누를 키가 뜬다. */
+  private spoils = new Map<number, HTMLElement>();
 
   constructor(private root: HTMLElement, private view: GameView) {
     this.stam.className = "stam";
@@ -91,8 +95,24 @@ export class Overlay {
       if (p) el.style.transform = `translate(${Math.round(p.x + dx)}px, ${Math.round(p.y + dy)}px)`;
       return !!p;
     };
-    const seen = new Set<number>();
-    for (const { e, x, y, z, seen: visible } of this.view.shown()) {
+    const seen = new Set<number>(), all = [...this.view.shown()], self = all.find((q) => q.e.id === me);
+    // 싸우는 동안에는 시신 표시를 감춘다. 가장 가까운 하나에만 키를 띄운다.
+    const calm = !!self && self.e.mode !== "combat" && self.e.hp > 0, far = (q: { x: number; z: number }) => (self ? Math.hypot(q.x - self.x, q.z - self.z) : 1e9);
+    const left = calm ? all.filter((q) => q.e.loot && far(q) < 14) : [], near = left.filter((q) => far(q) < LOOT_REACH).sort((a, b) => far(a) - far(b))[0];
+    for (const [id, el] of this.spoils) if (!left.some((q) => q.e.id === id)) el.remove(), this.spoils.delete(id);
+    for (const q of left) {
+      let el = this.spoils.get(q.e.id);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "spoil";
+        el.innerHTML = "<i></i><span>E 뒤지기</span>";
+        this.root.append(el);
+        this.spoils.set(q.e.id, el);
+      }
+      el.classList.toggle("near", q === near);
+      put(el, q.x, q.y + 0.6, q.z, 0, -10);
+    }
+    for (const { e, x, y, z, seen: visible } of all) {
       if (e.id === me) {
         if (e.mode === "combat" && e.hp > 0 && e.stamina < STAMINA.max - 0.5) {
           put(this.stam, x, y, z, 0, 12);

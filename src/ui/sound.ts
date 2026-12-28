@@ -92,6 +92,10 @@ export class Synth {
       case "boss-yelp": return this.tone(to, at, "sawtooth", 260 * r, 105 * r, 0.42, 0.015, 0.24), this.tone(to, at, "square", 131 * r, 70 * r, 0.16, 0.015, 0.22);
       case "boss-die": return this.tone(to, at, "sawtooth", 300 * r, 48, 0.5, 0.03, 0.9), this.tone(to, at, "square", 152 * r, 40, 0.18, 0.03, 0.8);
       case "howl": return this.tone(to, at, "triangle", 300, 610, 0.2, 0.25, 0.15), this.tone(to, at + 0.3, "triangle", 610, 420, 0.24, 0.12, 0.8);
+      case "loot": return this.hiss(to, at, "lowpass", 1400, 500, 0.8, 0.35, 0.02, 0.12), [0.08, 0.13, 0.2].forEach((t, i) => this.clang(to, at + t, (2300 + i * 420) * r, 0.2, 0.14));
+      case "equip": return this.clang(to, at, 760 * r, 0.32, 0.22), this.hiss(to, at, "bandpass", 1200, 2600, 1.2, 0.35, 0.05, 0.12);
+      case "level": return [392, 523, 659, 784, 1047].forEach((f, i) => (this.tone(to, at + i * 0.09, "triangle", f, f, 0.24, 0.01, i === 4 ? 1.2 : 0.3), this.tone(to, at + i * 0.09, "sine", f / 2, f / 2, 0.16, 0.01, 0.4)));
+      case "surge": return this.tone(to, at, "sawtooth", 90, 230, 0.26, 0.12, 0.3), this.hiss(to, at, "bandpass", 400, 2800, 0.9, 0.5, 0.16, 0.25);
       case "loose": return this.tone(to, at, "triangle", 330 * r, 120, 0.9, 0.002, 0.1), this.hiss(to, at, "bandpass", 2400, 4200, 1.5, 0.25, 0.01, 0.13);
       case "thunk": return this.tone(to, at, "triangle", 240 * r, 110, 0.9, 0.001, 0.07), this.hiss(to, at, "lowpass", 1800, 500, 1, 0.35, 0.001, 0.04);
       case "dodge": return this.hiss(to, at, "bandpass", 1900, 600, 0.9, 0.35, 0.02, 0.14);
@@ -164,6 +168,8 @@ export class Sound {
     else if (!("by" in ev) || ev.by !== me) return;
     else if (ev.kind === "tired") this.at("tired", null, ear);
     else if (ev.kind === "initiative") this.at("alarm", null, ear);
+    else if (ev.kind === "loot" || ev.kind === "equip" || ev.kind === "surge") this.at(ev.kind, null, ear);
+    else if (ev.kind === "level") setTimeout(() => this.at("level", null, ear), 1100);
     else if (ev.kind === "end" && ev.won) this.at("win", null, ear);
     else if (ev.kind === "save") {
       this.at("die-roll", null, ear);

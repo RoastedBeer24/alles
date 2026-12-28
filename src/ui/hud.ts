@@ -1,6 +1,8 @@
 // 화면 위 UI: 장소 이름, 속도 표시, 조작 안내, 체력과 전투 칸, 알림.
 
-import { SAVE_ROLL_TICKS, STAMINA, STATS } from "../sim/rules";
+import { icon, type IconName } from "../art/icons";
+import { ITEMS, LEVEL_GAINS, LEVEL_HP, LEVEL_XP, sheetOf } from "../sim/items";
+import { SAVE_ROLL_TICKS, STAMINA } from "../sim/rules";
 import { DT, type EntityState, type SimEvent } from "../sim/types";
 
 export interface HudStats {
@@ -45,9 +47,12 @@ export class Hud {
   private windFill = el("i", "");
   private info = el("span", "info");
   private bar = el("div", "bar");
-  private slots: Record<"attack" | "roll" | "potion", Slot>;
+  private slots: Record<"attack" | "roll" | "surge" | "potion", Slot>;
   private toast = el("div", "toast");
   private toastFor = 0;
+  /** 앞의 알림이 끝나면 띄울 것. */
+  private later: (() => void) | null = null;
+  private finds = el("div", "finds");
   private down = false;
   private verdict = el("div", "verdict");
   private wait = el("div", "wait");
@@ -69,7 +74,7 @@ export class Hud {
       this.bar.append(r);
       return { root: r, shade, count };
     };
-    this.slots = { attack: slot("클릭", "공격", "#cfe6f4"), roll: slot("Shift", "구르기", "#9ad06a"), potion: slot("Q", "회복 물약", "#e0503c") };
+    this.slots = { attack: slot("클릭", "공격", "#cfe6f4"), roll: slot("Shift", "구르기", "#9ad06a"), surge: slot("F", "행동 연쇄", "#ffa040"), potion: slot("Q", "회복 물약", "#e0503c") };
 
     const track = el("div", "track");
     track.append(this.lifeLag, this.lifeFill, this.lifeText);
@@ -78,7 +83,7 @@ export class Hud {
     this.life.append(track, this.wind, this.info);
 
     const help = el("div", "panel help");
-    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기 (전투에서는 스태미나를 쓴다)"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["M", "소리 끄기 · 켜기"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
+    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기 (전투에서는 스태미나를 쓴다)"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["E", "쓰러진 적 뒤지기"], ["I", "가방"], ["Q", "회복 물약"], ["R", "처음부터 다시 (레벨과 장비는 남는다)"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["M", "소리 끄기 · 켜기"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
       const row = el("div", "row");
       row.append(el("kbd", "", k), el("span", "", v));
       help.append(row);
@@ -90,7 +95,7 @@ export class Hud {
     this.fallen.append(this.verdict, this.die, this.wait);
     const dock = el("div", "dock");
     dock.append(this.life, this.bar);
-    root.append(this.ouch, title, this.stats, help, dock, this.toast, this.fallen);
+    root.append(this.ouch, title, this.stats, help, dock, this.finds, this.toast, this.fallen);
   }
 
   private say(text: string, sub: string, tone: string, seconds: number): void {
@@ -106,16 +111,24 @@ export class Hud {
     this.ouch.classList.toggle("low", me.hp > 0 && me.hp <= me.maxHp / 4 && !this.ouch.classList.contains("hit"));
     this.life.classList.toggle("low", me.hp <= me.maxHp / 3);
     this.lifeText.textContent = `${me.hp} / ${me.maxHp}`;
-    this.info.textContent = `방어도 ${STATS[me.kind].ac} · 경험치 ${me.xp}`;
+    const s = sheetOf(me.kind, me.level, me.gear), next = LEVEL_XP[me.level];
+    this.info.textContent = `레벨 ${me.level} · 방어도 ${s.ac} · 경험치 ${me.xp}${next ? ` / ${next}` : ""}`;
+    this.slots.surge.root.style.display = me.level >= 2 ? "" : "none";
+    this.slots.surge.root.classList.toggle("empty", !me.surgeReady && me.surge <= 0);
+    this.slots.surge.root.classList.toggle("on", me.surge > 0);
     this.slots.roll.shade.style.height = `${Math.min(1, me.rollWait) * 100}%`;
     this.windFill.style.width = `${(100 * me.stamina) / STAMINA.max}%`;
     this.wind.classList.toggle("winded", me.winded);
-    this.slots.roll.root.classList.toggle("empty", me.mode === "combat" && me.stamina < STAMINA.roll);
+    this.slots.roll.root.classList.toggle("empty", me.mode === "combat" && me.stamina < STAMINA.roll - s.rollEase);
     this.slots.potion.shade.style.height = `${Math.min(1, me.bonusWait / 6) * 100}%`;
     this.slots.potion.count.textContent = String(me.potions);
     this.slots.potion.root.classList.toggle("empty", me.potions === 0);
     this.tumble(dt, me);
-    if (this.toastFor > 0 && (this.toastFor -= dt) <= 0) this.toast.classList.remove("on");
+    if (this.toastFor > 0 && (this.toastFor -= dt) <= 0) {
+      this.toast.classList.remove("on");
+      this.later?.();
+      this.later = null;
+    }
 
     this.down = me.hp <= 0;
     this.fallen.classList.toggle("on", this.down);
@@ -192,6 +205,21 @@ export class Hud {
     } else if (ev.kind === "end") {
       if (ev.won) this.say("승리", `경험치 +${ev.xp}`, "good", 3);
       else if (!this.down) this.say("적이 물러났다", "더는 쫓아오지 않는다", "", 2.4);
+    } else if (ev.kind === "level") {
+      const g = LEVEL_GAINS[ev.level], show = () => this.say(`레벨 ${ev.level}`, `최대 체력 +${LEVEL_HP}${g ? ` · ${g.name}` : ""}`, "good", 3.6);
+      // 승리 알림을 덮지 않고 이어서 띄운다
+      if (this.toastFor > 0) (this.later = show), (this.toastFor = Math.min(this.toastFor, 1.8));
+      else show();
+    } else if (ev.kind === "loot") {
+      const add = (i: IconName, text: string, rare = false) => {
+        const d = el("div", rare ? "rare" : "");
+        d.append(icon(i, 2), text);
+        d.addEventListener("animationend", () => d.remove());
+        this.finds.append(d);
+      };
+      for (const i of ev.items) add(i, `${ITEMS[i].name} · I로 바꿔 찬다`, true);
+      if (ev.potions) add("potion", `회복 물약 +${ev.potions}`);
+      if (ev.gold) add("gold", `금화 +${ev.gold}`);
     } else if (ev.kind === "save") {
       this.rolling = { t: 0, ev, shown: -1 };
       this.die.className = "die";

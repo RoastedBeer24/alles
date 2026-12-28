@@ -1,5 +1,6 @@
 // 시뮬레이션이 주고받는 데이터. 나중에 네트워크로 그대로 보낼 수 있게 평범한 객체만 쓴다.
 
+import type { Gear, ItemId } from "./items";
 import type { Quality } from "./rules";
 
 export const TICK_HZ = 30;
@@ -32,6 +33,12 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** 무기를 뽑거나 넣는다. */
   | { kind: "draw" }
   | { kind: "potion" }
+  /** 행동 연쇄 (2레벨부터). */
+  | { kind: "surge" }
+  /** 가까운 시신을 뒤진다. 모험 상태에서만 된다. */
+  | { kind: "loot" }
+  /** 가방에 든 장비로 바꾼다. 모험 상태에서만 된다. */
+  | { kind: "equip"; item: ItemId }
   /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
   | { kind: "reset" };
 
@@ -75,6 +82,16 @@ export interface EntityState {
   bonusWait: number;
   potions: number;
   xp: number;
+  level: number;
+  gold: number;
+  /** 플레이어만 갖는다. */
+  gear: Gear | null;
+  bag: ItemId[];
+  /** 행동 연쇄가 이어지는 남은 시간 (초)과, 이번 전투에서 아직 쓸 수 있는가. */
+  surge: number;
+  surgeReady: boolean;
+  /** 쓰러진 적: 뒤질 것이 남아 있다. */
+  loot: boolean;
   /** 쓰러진 뒤의 죽음 내성: [성공, 실패]. 실패 셋이면 죽는다. */
   saves: [number, number];
   /** 다음 죽음 내성까지 남은 시간 (초). */
@@ -122,6 +139,11 @@ export type SimEvent =
   | { kind: "shield"; tick: number; by: number; to: number; x: number; y: number; z: number }
   /** 우두머리가 쓰러져 졸개들이 얼어붙었다. by는 싸우던 플레이어. */
   | { kind: "rout"; tick: number; by: number }
+  | { kind: "level"; tick: number; by: number; level: number; x: number; y: number; z: number }
+  | { kind: "surge"; tick: number; by: number; x: number; y: number; z: number }
+  /** 시신을 뒤져 얻은 것. items는 새로 얻은 장비, spare는 이미 있어서 금화로 친 장비다. */
+  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
+  | { kind: "equip"; tick: number; by: number; item: ItemId }
   | { kind: "reset"; tick: number; by: number };
 
 export interface Snapshot {

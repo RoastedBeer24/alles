@@ -1,6 +1,7 @@
 // 맵 데이터와 지형 질의. 길이 1은 D&D의 5피트이고 좌표는 x가 동쪽, z가 남쪽(화면 아래), y가 높이다.
 // 지형은 칸이 아니라 연속인 높이로 나타낸다: 완만한 바탕 높이에, 곡선을 따라 솟는 절벽을 더한다.
 
+import type { ItemId } from "./items";
 import { shapeTop, type Shape } from "./shape";
 import { Field } from "./field";
 import type { Kind } from "./types";
@@ -80,7 +81,9 @@ export interface GameMap {
   props: PropInst[];
   spawn: { x: number; z: number };
   /** 적이 서 있는 자리. 같은 group끼리 한꺼번에 싸움에 뛰어든다. yaw는 보는 각도. */
-  foes?: { kind: Kind; x: number; z: number; yaw: number; group: number }[];
+  foes?: { kind: Kind; x: number; z: number; yaw: number; group: number;
+    /** 쓰러뜨리면 나오는 장비. */
+    carry?: ItemId[] }[];
   /** 항상 켜져 있는 이펙트. */
   ambient: FxSpot[];
   /** 바닥 그림을 정하는 값들. */

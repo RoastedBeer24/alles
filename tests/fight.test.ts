@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { Field } from "../src/sim/field";
 import type { GameMap, PropInst } from "../src/sim/map";
+import { type ItemId, LEVEL_HP, SPARE_GOLD } from "../src/sim/items";
 import { Nav } from "../src/sim/nav";
 import { qualityOf, ROUND_TICKS, SAVE_ROLL_TICKS, STAMINA, STATS, SURPRISE_TICKS, TURN } from "../src/sim/rules";
 import { makeShape, uprightBox } from "../src/sim/shape";
 import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
 import { turnGap, World } from "../src/sim/world";
 
-type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number };
+type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number; carry?: ItemId[] };
 /** 24 x 24 평지. 플레이어는 (12, 12)에서 시작한다. */
 function field(foes: Foe[], props: PropInst[] = [], ledge = 0): GameMap {
   const w = 24, h = 24, zero = Field.constant(w, h, 0);
@@ -355,6 +356,114 @@ describe("고블린 우두머리", () => {
     expect(g.foes().slice(1).every((e) => e.stunned)).toBe(true);
     g.run(100);
     expect(g.foes().slice(1).every((e) => !e.stunned)).toBe(true);
+  });
+});
+
+describe("전리품", () => {
+  const slain = (carry: ItemId[], seed = 1) => {
+    const g = play(field([{ ...foe(12, 11, NORTH), carry }]), seed);
+    g.foes()[0].hp = 1;
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(10);
+    g.hold({});
+    return g;
+  };
+
+  it("쓰러진 적을 뒤져 한 번만 얻는다. 싸우는 동안에는 안 된다", () => {
+    const g = slain(["scimitar"]);
+    g.w.act(g.id, { kind: "loot" });
+    expect(g.me().bag).toEqual([]);
+    g.run(90);
+    expect(g.me().mode).toBe("adventure");
+    const dead = g.foes()[0];
+    g.w.teleport(g.id, dead.x, dead.z + 1);
+    g.w.act(g.id, { kind: "loot" });
+    g.w.act(g.id, { kind: "loot" });
+    g.run(1);
+    expect(g.of("loot")).toHaveLength(1);
+    expect(g.me().bag).toEqual(["scimitar"]);
+    expect(g.me().gold).toBeGreaterThan(0);
+  });
+
+  it("시신을 눌러도 뒤진다. 멀면 안 된다", () => {
+    const g = slain(["scimitar"]), dead = g.foes()[0];
+    g.run(90);
+    g.w.teleport(g.id, dead.x, dead.z + 3);
+    g.hold({ attack: true, ax: dead.x, az: dead.z });
+    g.run(2);
+    expect(g.of("loot")).toHaveLength(0);
+    g.w.teleport(g.id, dead.x, dead.z + 1);
+    g.run(2);
+    expect(g.of("loot")).toHaveLength(1);
+  });
+
+  it("장비를 바꾸면 숫자가 바뀌고, 이미 가진 것은 금화가 된다", () => {
+    const g = slain(["greatsword", "longsword"]);
+    g.run(90);
+    g.w.teleport(g.id, g.foes()[0].x, g.foes()[0].z + 1);
+    g.w.act(g.id, { kind: "loot" });
+    expect(g.me().bag).toEqual(["greatsword"]);
+    expect(g.me().gold).toBeGreaterThan(SPARE_GOLD);
+    g.w.act(g.id, { kind: "equip", item: "greatsword" });
+    expect(g.me().gear!.weapon).toBe("greatsword");
+    expect(g.me().bag).toEqual(["longsword"]);
+    expect(g.me().sheet.dice).toEqual([2, 6]);
+    g.w.act(g.id, { kind: "equip", item: "splint" });
+    expect(g.me().gear!.armor).toBe("chain");
+  });
+
+  it("가벼운 칼은 빠르고 무거운 칼은 느리다", () => {
+    const count = (item: ItemId) => {
+      const g = play(field([foe(12, 11, NORTH)]), 3);
+      g.me().bag = ["scimitar", "greatsword", "longsword"];
+      g.w.act(g.id, { kind: "equip", item });
+      g.foes()[0].hp = 99999;
+      g.me().hp = g.me().maxHp = 99999;
+      g.hold({ attack: true, ax: 12, az: 11 });
+      g.run(60);
+      return g.of("windup").filter((e) => e.by === g.id).length;
+    };
+    expect(count("scimitar")).toBeGreaterThan(count("longsword"));
+    expect(count("longsword")).toBeGreaterThan(count("greatsword"));
+  });
+});
+
+describe("레벨", () => {
+  it("경험치가 차면 오르고 체력이 가득 찬다. 다시 시작해도 남는다", () => {
+    const g = play(field([foe(12, 11, NORTH, "boss")]));
+    g.me().xp = 100;
+    g.me().hp = 5;
+    g.foes()[0].hp = 1;
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(10);
+    g.hold({});
+    expect(g.of("level")).toHaveLength(1);
+    expect(g.me()).toMatchObject({ level: 2, maxHp: STATS.player.hp + LEVEL_HP, hp: STATS.player.hp + LEVEL_HP });
+    g.run(90);
+    g.w.act(g.id, { kind: "reset" });
+    g.run(1);
+    expect(g.me()).toMatchObject({ level: 2, hp: STATS.player.hp + LEVEL_HP });
+  });
+
+  it("행동 연쇄는 2레벨부터 전투마다 한 번, 더 빠르고 지치지 않는다", () => {
+    const go = (level: number) => {
+      const g = play(field([foe(12, 11, NORTH)]), 3);
+      g.w.fight.gain(g.me(), level > 1 ? 300 : 0);
+      g.foes()[0].hp = 99999;
+      g.me().hp = g.me().maxHp = 99999;
+      g.hold({ attack: true, ax: 12, az: 11 });
+      g.run(3);
+      g.w.act(g.id, { kind: "surge" });
+      g.w.act(g.id, { kind: "surge" });
+      g.run(100);
+      return g;
+    };
+    const one = go(1), two = go(2), blows = (g: typeof one) => g.of("windup").filter((e) => e.by === g.id).length;
+    expect(one.of("surge")).toHaveLength(0);
+    expect(two.of("surge")).toHaveLength(1);
+    expect(blows(two)).toBeGreaterThan(blows(one));
+    expect(two.me().stamina).toBe(STAMINA.max);
+    expect(one.me().stamina).toBeLessThan(STAMINA.max);
   });
 });
 

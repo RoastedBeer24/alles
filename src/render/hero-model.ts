@@ -7,6 +7,7 @@ import bossGltf from "../art/model/boss.gltf?raw";
 import goblinGltf from "../art/model/goblin.gltf?raw";
 import heroGltf from "../art/model/hero.gltf?raw";
 import wolfGltf from "../art/model/wolf.gltf?raw";
+import { ITEMS } from "../sim/items";
 import type { EntityState, Kind } from "../sim/types";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, SEEN } from "./models";
 import { ORDER } from "./sprites";
@@ -96,6 +97,8 @@ export class ActorModel {
   private ghosts: THREE.Mesh[] = [];
   private inHand: THREE.Object3D[] = [];
   private onBack: THREE.Object3D[] = [];
+  /** 손에 쥔 칼의 뼈. 무기에 따라 크기가 달라진다. */
+  private grip: THREE.Object3D | undefined;
   private armed = false;
   private drawing = 0;
   private body: THREE.MeshLambertMaterial | null = null;
@@ -156,6 +159,7 @@ export class ActorModel {
           if (/^blade_\d+$/.test(o.name)) this.inHand.push(o);
           if (/^hilt_\d+$/.test(o.name)) this.onBack.push(o);
         });
+      if (kind === "player") this.grip = root.getObjectByName("blade");
       this.pivot.add(root);
       this.mixer = new THREE.AnimationMixer(root);
       for (const clip of t.clips) {
@@ -215,9 +219,15 @@ export class ActorModel {
     for (const g of this.ghosts) g.visible = ghost && show === 1;
     if (this.body) {
       this.glow = Math.max(0, this.glow - dt * 5);
-      this.body.emissive.setScalar(this.glow);
+      // 행동 연쇄 동안은 몸이 달아오른 듯 빛난다
+      const heat = e.surge > 0 ? 0.13 + 0.05 * Math.sin(e.surge * 14) : 0;
+      this.body.emissive.setRGB(this.glow + heat * 1.6, this.glow + heat * 0.7, this.glow);
     }
     if (!this.mixer) return;
+    if (this.grip && e.gear?.weapon) {
+      const [w, l] = ITEMS[e.gear.weapon].weapon!.look;
+      this.grip.scale.set(1, w, l);
+    }
 
     const armed = e.mode === "combat" || e.act === "attack";
     if (armed !== this.armed) {

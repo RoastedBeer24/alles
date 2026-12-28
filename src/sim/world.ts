@@ -135,7 +135,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, ...freshBody(kind),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, ...freshBody(kind),
     };
   }
 
@@ -165,6 +165,9 @@ export class World {
     if (e.hp <= 0) return;
     if (a.kind === "draw") return this.fight.draw(e);
     if (a.kind === "potion") return this.fight.potion(e);
+    if (a.kind === "surge") return this.fight.surge(e);
+    if (a.kind === "loot") return void this.fight.loot(e);
+    if (a.kind === "equip") return this.fight.equip(e, a.item);
     if (a.kind === "cast") {
       if (!Number.isFinite(a.x) || !Number.isFinite(a.z)) return;
       const x = Math.max(0, Math.min(this.map.w - 0.001, a.x)), z = Math.max(0, Math.min(this.map.h - 0.001, a.z));
@@ -184,8 +187,9 @@ export class World {
       // 넘어졌으면 굴러서 일찍 일어난다
       if (e.prone > TRIP.ticks - TRIP.rollAfter) return;
       if (e.mode === "combat") {
-        if (e.stamina < STAMINA.roll) return void this.events.push({ kind: "tired", tick: this.tick, by: id });
-        this.fight.spend(e, STAMINA.roll);
+        const cost = STAMINA.roll - e.sheet.rollEase;
+        if (e.stamina < cost) return void this.events.push({ kind: "tired", tick: this.tick, by: id });
+        this.fight.spend(e, cost);
       }
       // 누르고 있는 방향으로, 없으면 보는 방향으로 구른다
       let dx = e.input.mx, dz = e.input.mz;
@@ -457,7 +461,7 @@ export class World {
       e.actT = e.vy > 0 ? 0 : 1;
     } else if (e.swing) {
       e.act = "attack";
-      e.actT = e.swing.t / e.swing.len;
+      e.actT = Math.min(1, (e.swing.t + e.swing.part) / e.swing.len);
       e.blow = e.swing.n;
     } else if (e.hurt > 0) {
       e.act = "hurt";
@@ -473,7 +477,7 @@ export class World {
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
+        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
       });
     const events = this.events;
     this.events = [];
