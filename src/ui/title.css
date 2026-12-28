@@ -98,10 +98,24 @@
   display: flex;
   gap: 4px;
 }
-.front .saved .drop {
+/* 고르기: 진행까지 한눈에 보이게 칸을 넓힌다 */
+.title-screen[data-page="pick"] .front {
+  width: min(600px, 100vw);
+}
+.title-screen[data-page="pick"] .front nav {
+  width: min(440px, 100%);
+}
+.front nav button {
+  word-break: keep-all;
+}
+.saved .row {
+  display: grid;
   flex: none;
-  width: 58px;
-  padding: 0;
+  width: 104px;
+  gap: 4px;
+}
+.front .saved .drop {
+  padding: 3px 0;
   font-size: 13px;
   text-align: center;
   color: var(--dim);
@@ -115,6 +129,7 @@
   margin-top: auto;
   padding-top: 20px;
   font-size: 12px;
+  word-break: keep-all;
   color: var(--dim);
 }
 /* 만들기: 왼쪽에서 고르고, 가운데에 서 있고, 오른쪽에 모아 보여 준다 */

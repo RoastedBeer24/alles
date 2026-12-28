@@ -1130,6 +1130,7 @@ kbd {
 }
 .menu .home {
   float: right;
+  margin-left: 8px;
   padding: 4px 14px;
 }
 /* 주문 슬롯, 기, 걸린 효과 */

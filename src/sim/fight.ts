@@ -9,6 +9,7 @@ import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Allies } from "./ally";
 import type { Bot } from "./party";
+import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
@@ -272,6 +273,42 @@ export class Fight {
       const e = this.world.addFoe(f.kind, f.x, f.z, f.yaw);
       this.arm(e, g, f.hide);
       e.carry = f.carry ?? [];
+    }
+  }
+
+  /** 싸움이 없고, 적 가운데 누구도 낌새를 채지 않았다. */
+  calm(): boolean {
+    return this.groups.every((g) => g.state !== "fight" && g.foes.every((e) => e.hp <= 0 || (e.wary < 0.3 && !e.lifted)));
+  }
+
+  /** 적을 모두 적는다 (save.ts). */
+  pack(): SavedFoe[] {
+    return this.groups.flatMap((g, group) =>
+      g.foes.map((e) => {
+        const m = e.mind!, at = e.hp > 0 ? { x: m.homeX, z: m.homeZ, yaw: m.homeYaw } : { x: e.x, z: e.z, yaw: e.yaw };
+        return { kind: e.kind, group, ...at, hp: Math.max(0, e.hp), pace: e.pace, hidden: e.hp > 0 ? m.hidden : 0, carry: [...e.carry], spoils: e.spoils && { ...e.spoils, items: [...e.spoils.items] } };
+      }),
+    );
+  }
+
+  /** 적어 둔 적을 다시 세운다. 맵에 적힌 적은 치운다. */
+  unpack(list: SavedFoe[]): void {
+    this.clearFoes();
+    const byId = new Map<number, Group>();
+    for (const f of list) {
+      const w = this.world, e = w.addFoe(f.kind, w.map.spawn.x, w.map.spawn.z, f.yaw);
+      let g = byId.get(f.group);
+      if (!g) byId.set(f.group, (g = this.newGroup()));
+      w.settleAt(e, f.x, f.z);
+      this.arm(e, g);
+      e.mind!.hidden = f.hidden;
+      e.carry = [...f.carry];
+      e.pace = f.pace;
+      e.hp = f.hp;
+      if (f.hp > 0) continue;
+      // 쓰러진 지 오래다
+      e.downFor = 1000;
+      e.spoils = f.spoils && { ...f.spoils, items: [...f.spoils.items] };
     }
   }
 
@@ -665,8 +702,13 @@ export class Fight {
     const slot = ITEMS[item].slot, old = p.gear[slot], i = p.bag.indexOf(item);
     p.bag = old ? p.bag.map((q, n) => (n === i ? old : q)) : p.bag.filter((q) => q !== item);
     p.gear = { ...p.gear, [slot]: item };
-    p.sheet = sheetOf(p.kind, p.level, p.gear, p.hero);
+    this.dress(p);
     this.world.events.push({ kind: "equip", tick: this.world.tick, by: p.id, item });
+  }
+
+  /** 차고 있는 것으로 싸움의 숫자를 다시 셈한다. */
+  dress(p: Ent): void {
+    p.sheet = sheetOf(p.kind, p.level, p.gear, p.hero);
   }
 
   /** 경험치를 얻는다. 넘치면 레벨이 오르고 체력이 가득 찬다. */

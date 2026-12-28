@@ -79,7 +79,7 @@ export class Hud {
 
   constructor(private root: HTMLElement, place: string) {
     const title = el("div", "panel title");
-    title.append(el("div", "place", place), el("div", "sub", "4단계 · 대화와 동료 시험"));
+    title.append(el("div", "place", place), el("div", "sub", "5단계 · 이어하기 시험"));
     const gear = el("button", "gear", "설정 Esc");
     gear.addEventListener("click", () => (gear.blur(), this.onMenu()));
     title.append(gear);
@@ -176,12 +176,17 @@ export class Hud {
     this.help.style.display = o.help ? "" : "none";
     this.stats.style.display = o.fps ? "" : "none";
     this.help.replaceChildren(
-      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "말 걸기 · 들기 · 뒤지기 · 일으키기 / 길게 누르면 행동 휠"], [k("shove"), "밀기 (적, 통, 상자)"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술 / 누르고 있으면 겨누기"], [k("order"), "가리킨 적부터 치게 한다 / 길게 누르면 지시 휠"], [k("swap"), "조종 바꾸기"], [k("flask"), "화염병 · 든 것은 공격으로 던진다"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "처음부터 다시 (레벨과 장비는 남는다)"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
+      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "말 걸기 · 들기 · 뒤지기 · 일으키기 / 길게 누르면 행동 휠"], [k("shove"), "밀기 (적, 통, 상자)"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술 / 누르고 있으면 겨누기"], [k("order"), "가리킨 적부터 치게 한다 / 길게 누르면 지시 휠"], [k("swap"), "조종 바꾸기"], [k("flask"), "화염병 · 든 것은 공격으로 던진다"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "쓰러졌을 때 싸우기 전으로"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
         const row = el("div", "row");
         row.append(el("kbd", "", key), el("span", "", v));
         return row;
       }),
     );
+  }
+
+  /** 화면 밖에서 알릴 일. */
+  tell(text: string, sub: string): void {
+    this.say(text, sub, "", 2.4);
   }
 
   private say(text: string, sub: string, tone: string, seconds: number): void {
@@ -248,7 +253,7 @@ export class Hud {
         };
         const row = el("div", "saves");
         row.append(el("span", "", "성공"), pips(me.saves[0], "ok"), el("span", "", "실패"), pips(me.saves[1], "bad"));
-        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", pals ? `${settings.by("swap")} 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}` : dead ? `${settings.by("restart")} 처음부터 다시 시작한다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.by("restart")} 바로 다시 시작`));
+        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", pals ? `${settings.by("swap")} 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}` : dead ? `${settings.by("restart")} 싸우기 전으로 돌아간다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.by("restart")} 싸우기 전으로`));
       }
     }
   }

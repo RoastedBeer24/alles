@@ -1,11 +1,12 @@
 // 밀고 들고 던지고 부술 수 있는 물건: 상자, 통, 기름통, 물통, 화염병.
 // 가만히 있을 때는 다른 소품과 똑같이 부딪히는 블록이고, 움직이는 동안에는 블록에서 빠져 스스로 날아간다.
 
-import { type PropInst } from "./map";
+import { inBounds, type PropInst } from "./map";
 import { HOIST, liftOf, PARRY, THROW } from "./rules";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
 import type { Loot } from "./items";
+import type { SavedDrop, SavedThing } from "./save";
 import type { Block, Ent, World } from "./world";
 
 const G = 16;
@@ -40,6 +41,8 @@ export interface Thing {
   block: Block | null;
   /** 들린 몸이면 그 사람의 id. */
   ent: number;
+  /** 맵에 적힌 물건 가운데 몇 번째인가. 나중에 생긴 것은 -1. */
+  n: number;
 }
 
 /** 손에서 (dx, dz)만큼 떨어지고 rise만큼 높은 곳에 닿는 첫 속도와 걸리는 시간(초). 미리 보는 곡선도 같은 식을 쓴다. */
@@ -57,20 +60,58 @@ export class Things {
 
   constructor(private world: World) {}
 
-  spawn(props: PropInst[]): void {
-    for (const p of props) if (p.loose && p.solid) this.add(p.kind as ThingKind, p.variant, p.solid.x, p.solid.z, p.solid.yaw, p.solid.shape);
+  /** 맵에 적힌 움직이는 물건. 저장은 이 순서로 물건을 가리킨다. */
+  private listed(): PropInst[] {
+    return this.world.map.props.filter((p) => p.loose && p.solid);
+  }
+
+  spawn(): void {
+    this.listed().forEach((p, n) => this.add(p.kind as ThingKind, p.variant, p.solid!.x, p.solid!.z, p.solid!.yaw, p.solid!.shape, n));
+  }
+
+  /** 모두 멈춰 있거나 손에 들려 있다. */
+  still(): boolean {
+    return [...this.all.values()].every((t) => (t.state === "rest" || t.state === "held") && !t.fuse);
+  }
+
+  /** 물건을 모두 적는다 (save.ts). 들고 있는 것은 내려놓은 것으로 친다. 쌓인 것은 아래부터 적는다. */
+  pack(): { of: number; list: SavedThing[] } {
+    const list = [...this.all.values()].filter((t) => t.n >= 0).map((t) => {
+      const e = t.state === "held" ? this.world.ents.get(t.by) : null, at = e ? (this.spot(e) ?? e) : t;
+      return { y: at.y, row: [t.n, at.x, at.z, t.yaw, t.hp] as SavedThing };
+    });
+    return { of: this.listed().length, list: list.sort((a, b) => a.y - b.y || a.row[0] - b.row[0]).map((q) => q.row) };
+  }
+
+  unpack({ of, list }: { of: number; list: SavedThing[] }, drops: SavedDrop[]): void {
+    const props = this.listed(), inside = (x: number, z: number) => inBounds(this.world.map, x, z);
+    this.drops = drops.filter((d) => inside(d.x, d.z)).map((d) => ({ id: this.nextId++, x: d.x, y: this.world.floor(d.x, d.z), z: d.z, loot: { ...d.loot, items: [...d.loot.items] } }));
+    if (of !== props.length) return;
+    this.empty();
+    const seen = new Set<number>();
+    for (const [n, x, z, yaw, hp] of list) {
+      const p = props[n];
+      if (!p || seen.has(n) || !inside(x, z) || hp <= 0) continue;
+      seen.add(n);
+      const t = this.add(p.kind as ThingKind, p.variant, x, z, yaw, p.solid!.shape, n);
+      t.hp = Math.min(t.hp, hp);
+    }
+  }
+
+  private empty(): void {
+    for (const t of this.all.values()) this.lift(t);
+    this.all.clear();
   }
 
   /** 처음 놓인 대로 되돌린다. */
   reset(): void {
-    for (const t of this.all.values()) this.lift(t);
-    this.all.clear();
+    this.empty();
     this.drops = [];
-    this.spawn(this.world.map.props);
+    this.spawn();
   }
 
-  add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape): Thing {
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.world.floor(x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0 };
+  add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.world.floor(x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0, n };
     this.all.set(t.id, t);
     if (kind !== "flask" && kind !== "body") this.settle(t);
     return t;
@@ -170,6 +211,15 @@ export class Things {
     this.world.events.push({ kind: "grab", tick: this.world.tick, by: e.id, what: t.kind, x: e.x, y: e.y, z: e.z });
   }
 
+  /** 발치에 물건을 놓을 자리. */
+  private spot(e: Ent): { x: number; y: number; z: number } | null {
+    for (const turn of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
+      const a = e.yaw + turn, x = e.x - Math.sin(a) * 0.72, z = e.z - Math.cos(a) * 0.72, y = this.world.floor(x, z);
+      if (Math.abs(y - e.y) <= 0.6 && this.world.clear(x, z, y)) return { x, y, z };
+    }
+    return null;
+  }
+
   /** 발치에 내려놓는다. 놓을 자리가 없으면 놓지 않는다. force면 어디든 놓는다. */
   putDown(e: Ent, force = false): boolean {
     const t = this.held(e), w0 = this.world;
@@ -189,13 +239,12 @@ export class Things {
       e.hold = 0;
       return true;
     }
-    for (const turn of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
-      const a = e.yaw + turn, x = e.x - Math.sin(a) * 0.72, z = e.z - Math.cos(a) * 0.72, y = this.world.floor(x, z);
-      if (Math.abs(y - e.y) > 0.6 || !this.world.clear(x, z, y)) continue;
-      (t.x = x), (t.z = z), (t.y = y), (t.yaw = e.yaw);
+    const at = this.spot(e);
+    if (at) {
+      Object.assign(t, at, { yaw: e.yaw });
       e.hold = 0;
       this.settle(t);
-      this.world.events.push({ kind: "putDown", tick: this.world.tick, by: e.id, what: t.kind, x, y, z });
+      this.world.events.push({ kind: "putDown", tick: this.world.tick, by: e.id, what: t.kind, ...at });
       return true;
     }
     if (force) {

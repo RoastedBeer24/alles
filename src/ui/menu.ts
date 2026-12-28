@@ -22,6 +22,10 @@ export class Menu {
   /** 게임 중일 때만 "메인 화면으로"가 보인다. */
   playing = false;
   onHome: () => void = () => {};
+  /** 진행이 언제 저장됐는지 알리는 한 줄. */
+  saved: () => string = () => "";
+  onRestore: () => void = () => {};
+  private sure = false;
   onToggle: (open: boolean) => void = () => {};
   /** 저장하지 않는 시험용 표시. */
   solids = { get: () => false, set: (_on: boolean) => {} };
@@ -67,6 +71,7 @@ export class Menu {
     this.open = on;
     this.asking = null;
     this.note = "";
+    this.sure = false;
     this.root.classList.toggle("on", on);
     if (on) this.draw(), this.box.querySelector<HTMLElement>(".tabs button.on")?.focus();
     this.onToggle(on);
@@ -113,11 +118,14 @@ export class Menu {
         this.check("속도 표시 보이기", "fps"),
         this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),
       );
-    const foot = el("div", "foot", settings.kept ? "설정은 이 브라우저에 저장된다." : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 처음으로 돌아간다.");
+    const foot = el("div", "foot", this.playing ? this.saved() : settings.kept ? "설정은 이 브라우저에 저장된다." : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 처음으로 돌아간다.");
     if (this.playing) {
       const home = el("button", "home", "메인 화면으로");
       home.addEventListener("click", () => (this.toggle(false), this.onHome()));
-      foot.append(home);
+      const back = el("button", "home", this.sure ? "정말 되돌린다" : "현장을 처음으로");
+      back.title = "레벨, 장비, 동료는 그대로 두고 적과 물건을 되살린다";
+      back.addEventListener("click", () => (this.sure ? (this.toggle(false), this.onRestore()) : ((this.sure = true), this.draw())));
+      foot.append(home, back);
     }
     this.box.replaceChildren(head, body, foot);
   }

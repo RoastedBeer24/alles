@@ -100,6 +100,7 @@ export class ActorModel {
   readonly mesh = new THREE.Group();
   private pivot = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
+  private fresh = true;
   private actions = new Map<Clip, THREE.AnimationAction>();
   private weight = new Map<Clip, number>();
   private now: Clip = "idle";
@@ -291,7 +292,7 @@ export class ActorModel {
     // 모델의 앞은 -Z다
     let d = e.yaw - this.yaw;
     d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-    if (e.lifted) this.yaw = e.yaw;
+    if (e.lifted || this.fresh) this.yaw = e.yaw;
     else if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : 14));
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
@@ -337,7 +338,9 @@ export class ActorModel {
     if (this.actions.has("sneak")) this.actions.get("sneak")!.timeScale = Math.max(0.6, e.speed / (PACE.walk * 0.55));
     this.actions.get("run")!.timeScale = Math.max(0.6, e.speed / PACE.run);
     // 동작 사이는 짧게 섞어 넘어간다. 구르기는 곧바로 들어간다.
-    const k = Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 0.04 : 0.11));
+    // 처음 나타날 때는 섞지 않는다. 이어서 할 때 쓰러져 있던 적이 서 있다가 눕지 않게 한다.
+    const k = this.fresh ? 1 : Math.min(1, dt / (next === "roll" || (this.weight.get("roll") ?? 0) > 0.5 || e.act === "attack" || e.act === "hurt" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 0.04 : 0.11));
+    this.fresh = false;
     if (DRIVEN.has(next)) {
       const a = this.actions.get(next)!;
       a.paused = true;

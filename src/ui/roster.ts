@@ -1,60 +1,75 @@
-// 만든 캐릭터의 목록. 이 브라우저에만 저장한다. 레벨과 장비까지 이어지는 저장은 5단계(멀티와 저장)에서 붙인다.
+// 만든 캐릭터의 목록. 이 브라우저에 저장한다. 캐릭터마다 하던 진행은 saves.ts가 id로 찾아 담는다.
 
-import { CLASSES } from "../sim/classes";
-import { tidyLooks } from "../sim/appearance";
-import { ABILS, BACKS, type Hero, RACES, ROLES } from "../sim/hero";
+import type { Hero } from "../sim/hero";
+import { tidyHero } from "../sim/save";
+import { dropSave } from "./saves";
 
 const STORE = "alles.heroes.1";
 export const MOST = 8;
 
-/** 저장된 것이 지금의 규칙에 맞는 캐릭터인가. 손댄 값이면 버린다. */
-function valid(h: unknown): h is Hero {
-  const o = h as Hero;
-  return !!o && typeof o.name === "string" && o.name.length > 0 && o.name.length <= 12 && o.race in RACES && o.cls in CLASSES && o.back in BACKS && o.role in ROLES && (o.sex === "f" || o.sex === "m")
-    && !!o.abil && ABILS.every((a) => Number.isInteger(o.abil[a]) && o.abil[a] >= 3 && o.abil[a] <= 20);
+export interface Slot {
+  id: string;
+  hero: Hero;
 }
-/** 외형은 버리지 않고 고쳐서 받는다. 외형 칸이 없던 때의 캐릭터는 머리 모양만 이어받고 나머지는 종족의 첫 모습이 된다. */
-function mend(h: Hero): Hero {
-  const { hair, skin: _s, hairColor: _c, ...rest } = h as Hero & { hair?: string; skin?: number; hairColor?: number };
-  return { ...rest, looks: tidyLooks(h.looks ?? (h.race === "dragonborn" ? {} : { hair }), h.race, h.sex, RACES[h.race].skins.length) };
-}
+const newId = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join("");
 
 export class Roster {
-  list: Hero[] = [];
+  /** 맨 앞이 마지막으로 한 캐릭터다. */
+  list: Slot[] = [];
   /** 저장이 막힌 곳이면 false. */
   kept = true;
 
   constructor() {
+    let fresh = false;
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) ?? "[]") as unknown;
-      if (Array.isArray(raw)) this.list = raw.filter(valid).slice(0, MOST).map(mend);
+      for (const r of Array.isArray(raw) ? raw.slice(0, MOST) : []) {
+        const hero = tidyHero(r), id = (r as { id?: unknown } | null)?.id, known = typeof id === "string" && /^[a-z0-9]{4,20}$/.test(id) && !this.list.some((s) => s.id === id);
+        if (!hero) continue;
+        // 진행을 저장하기 전에 만든 캐릭터에는 id가 없다
+        fresh ||= !known;
+        this.list.push({ id: known ? (id as string) : newId(), hero });
+      }
     } catch {
       this.kept = false;
     }
+    if (fresh) this.save();
+  }
+
+  get full(): boolean {
+    return this.list.length >= MOST;
   }
 
   private save(): void {
     try {
-      localStorage.setItem(STORE, JSON.stringify(this.list));
+      localStorage.setItem(STORE, JSON.stringify(this.list.map((s) => ({ ...s.hero, id: s.id }))));
     } catch {
       this.kept = false;
     }
   }
 
-  /** 맨 앞에 둔다. 맨 앞이 마지막으로 한 캐릭터다. */
-  use(h: Hero): void {
-    this.list = [h, ...this.list.filter((q) => q !== h)].slice(0, MOST);
+  add(hero: Hero): Slot {
+    const s = { id: newId(), hero };
+    this.list = [s, ...this.list];
+    this.save();
+    return s;
+  }
+
+  /** 맨 앞에 둔다. */
+  use(s: Slot): void {
+    this.list = [s, ...this.list.filter((q) => q !== s)];
     this.save();
   }
 
   /** 고친 모습으로 바꾼다. */
-  change(from: Hero, to: Hero): void {
-    this.list = this.list.map((q) => (q === from ? to : q));
+  change(s: Slot, hero: Hero): void {
+    s.hero = hero;
     this.save();
   }
 
-  drop(h: Hero): void {
-    this.list = this.list.filter((q) => q !== h);
+  drop(s: Slot): void {
+    this.list = this.list.filter((q) => q !== s);
+    dropSave(s.id);
     this.save();
   }
 }

@@ -128,7 +128,7 @@ export class World {
       if (s && !p.loose) this.addBlock({ ...s, baseY: heightAt(map, s.x, s.z) }, false);
     }
     this.things = new Things(this);
-    this.things.spawn(map.props);
+    this.things.spawn();
     this.ground = new Ground(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
@@ -320,6 +320,18 @@ export class World {
     e.vy = 0;
     e.grounded = true;
     e.roll = 0;
+  }
+
+  /** 저장된 자리에 세운다. 그 사이 맵이 바뀌어 설 수 없으면 가까운 곳에, 그것도 안 되면 시작 지점에 세운다. */
+  settleAt(e: Ent, x: number, z: number): void {
+    const s = this.map.spawn, ok = (px: number, pz: number) => inBounds(this.map, px, pz) && this.clear(px, pz, this.floor(px, pz));
+    if (inBounds(this.map, x, z))
+      for (const r of [0, 0.1, 0.3, 0.6, 1, 1.6])
+        for (let i = 0; i < (r ? 8 : 1); i++) {
+          const px = x + Math.cos((i * Math.PI) / 4) * r, pz = z + Math.sin((i * Math.PI) / 4) * r;
+          if (ok(px, pz)) return this.teleport(e.id, px, pz);
+        }
+    this.teleport(e.id, s.x, s.z);
   }
 
   blocks(x: number, z: number): Block[] | undefined {

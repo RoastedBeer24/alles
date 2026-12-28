@@ -5,6 +5,7 @@
 import type { Hero } from "../sim/hero";
 import type { GameMap } from "../sim/map";
 import { DT, type Action, type InputCmd, type Snapshot } from "../sim/types";
+import { restful, restore, type Save, saveOf } from "../sim/save";
 import { World } from "../sim/world";
 
 export interface Session {
@@ -30,9 +31,15 @@ export class HostSession implements Session {
   private acc = 0;
   paused = false;
 
-  constructor(readonly map: GameMap, hero?: Hero) {
+  /** save가 있으면 거기서 잇는다. hero의 이름과 외형은 그 뒤에 고친 것일 수 있어 hero를 따른다. */
+  constructor(readonly map: GameMap, hero?: Hero, save?: Save | null) {
     this.world = new World(map);
-    this.playerId = this.world.addPlayer(hero);
+    this.playerId = save ? restore(this.world, save, hero && { name: hero.name, looks: hero.looks }) : this.world.addPlayer(hero);
+  }
+
+  /** 지금까지의 진행. 싸우거나 이야기하는 중이라 적을 수 없으면 null. */
+  save(): Save | null {
+    return restful(this.world) ? saveOf(this.world, this.playerId) : null;
   }
 
   sendInput(cmd: InputCmd): void {

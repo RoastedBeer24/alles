@@ -84,7 +84,7 @@ export class Touch {
     };
     const top = el("div", "touch-top");
     top.append((this.squad = key("order", "지시")), (this.full = btn("full", "전체 화면", fullscreen)), btn("", "가방", onBag), btn("", "설정", onMenu));
-    this.again = btn("touch-again", "처음부터 다시", onAgain);
+    this.again = btn("touch-again", "싸우기 전으로", onAgain);
     root.prepend(this.zone);
     root.append(key("jump", "점프"), (this.hand = key("interact", "행동")), top, this.again, this.quit);
 

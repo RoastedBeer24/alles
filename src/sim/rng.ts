@@ -2,6 +2,13 @@
 
 export class Dice {
   constructor(private s: number) {}
+  /** 지금의 씨앗. 적어 두었다가 되돌리면 같은 눈이 이어진다. */
+  get state(): number {
+    return this.s;
+  }
+  set state(s: number) {
+    this.s = s | 0;
+  }
   /** 0..1 (1은 나오지 않는다). */
   next(): number {
     this.s = (this.s + 0x6d2b79f5) | 0;

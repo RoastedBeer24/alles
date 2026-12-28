@@ -32,7 +32,7 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   interact: { name: "상호작용 (길게: 행동 휠)", key: "KeyF", group: "모험" },
   bag: { name: "가방", key: "KeyI", group: "모험" },
   rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
-  restart: { name: "처음부터 다시", key: "KeyR", group: "모험" },
+  restart: { name: "쓰러졌을 때: 싸우기 전으로", key: "KeyR", group: "모험" },
 };
 const IDS = Object.keys(ACTS) as Act[];
 

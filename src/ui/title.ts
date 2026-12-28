@@ -4,11 +4,15 @@ import { glyph } from "../art/icons";
 import { BANGS, BEARDS, BROWS, BUILDS, CHARMS, DYES, EYE_COLORS, EYES, firstLooks, HAIR_COLORS, HAIRS, HEIGHTS, HORN_COLORS, HORNS, type Looks, MARKS, SCALE_COLORS } from "../sim/appearance";
 import { type ClassId, CLASSES, SKILLS, type SkillId } from "../sim/classes";
 import { type Abil, ABIL_NAME, ABIL_NOTE, ABILS, type Abils, type BackId, BACKS, BUDGET, DEFAULT_HERO, type Hero, MAX_SCORE, MIN_SCORE, modOf, type RaceId, RACES, type RoleId, ROLES, rollScores, spent } from "../sim/hero";
-import { gearFor, ITEMS, maxHpOf, sheetOf } from "../sim/items";
+import { type Gear, gearFor, ITEMS, levelFor, maxHpOf, sheetOf } from "../sim/items";
 import { Dice } from "../sim/rng";
+import type { Save } from "../sim/save";
+import { PEOPLE } from "../story/cast";
+import { DT } from "../sim/types";
 import type { Mood } from "../story/types";
 import { btn, el, signed } from "./dom";
-import { MOST, Roster } from "./roster";
+import { MOST, Roster, type Slot } from "./roster";
+import { dropSave, readSave } from "./saves";
 
 const STEPS = ["종족", "클래스", "배경", "능력치", "외형"] as const;
 type Step = (typeof STEPS)[number];
@@ -23,6 +27,8 @@ export interface Stand {
   /** 얼굴을 가까이 본다. */
   near: boolean;
   mood: Mood | null;
+  /** 하던 진행이 있으면 그때 찬 장비. */
+  gear?: Gear;
 }
 const NAMES: Partial<Record<RaceId, string[]>> & { any: string[] } = {
   any: ["아렌", "미라", "토빈", "세라", "다린", "엘로웬", "카엘", "리아", "로완나", "베릭"],
@@ -63,10 +69,12 @@ export class Title {
   /** 외형을 손댔으면 종족이나 성별을 바꿔도 그대로 둔다. */
   private dressed = false;
   /** 이미 만든 캐릭터의 외형만 고치는 중이면 그 캐릭터. */
-  private editing: Hero | null = null;
+  private editing: Slot | null = null;
   private swap: Abil | null = null;
-  private asked: Hero | null = null;
-  onStart: (h: Hero) => void = () => {};
+  /** 한 번 더 누르면 하는 일. */
+  private asked: { slot: Slot; what: "drop" | "anew" } | null = null;
+  /** save가 있으면 거기서 잇는다. */
+  onStart: (s: Slot, save: Save | null) => void = () => {};
   /** 보여 줄 캐릭터가 바뀌었다. */
   onShow: (h: Hero, how: Stand) => void = () => {};
   onTurn: (by: number) => void = () => {};
@@ -112,16 +120,20 @@ export class Title {
   }
   private tell(): void {
     const making = this.page === "make", dressing = making && this.step === "외형";
-    this.onShow(making ? this.made() : (this.roster.list[0] ?? DEFAULT_HERO), { making, armed: this.armed, near: dressing && (this.part === "얼굴" || this.part === "머리" || this.part === "뿔과 비늘"), mood: dressing ? FACES[this.mood][0] : null });
+    const last = this.roster.list[0], save = !making && last ? readSave(last.id) : null;
+    this.onShow(making ? this.made() : (last?.hero ?? DEFAULT_HERO), { making, gear: save?.crew.find((c) => !c.who)?.gear, armed: this.armed, near: dressing && (this.part === "얼굴" || this.part === "머리" || this.part === "뿔과 비늘"), mood: dressing ? FACES[this.mood][0] : null });
   }
   /** 지금까지 고른 캐릭터. 고치는 중이면 이름과 외형만 바뀐다. */
   private made(): Hero {
-    return this.editing ? { ...this.editing, name: this.draft.name.trim() || this.editing.name, looks: this.draft.looks } : finish(this.draft);
+    const old = this.editing?.hero;
+    return old ? { ...old, name: this.draft.name.trim() || old.name, looks: this.draft.looks } : finish(this.draft);
   }
 
-  private start(h: Hero): void {
-    this.roster.use(h);
-    this.onStart(h);
+  /** 이 캐릭터로 떠난다. 하던 것이 있으면 이어서, anew면 처음부터. */
+  private start(s: Slot, anew = false): void {
+    if (anew) dropSave(s.id);
+    this.roster.use(s);
+    this.onStart(s, readSave(s.id));
   }
 
   private make(): void {
@@ -134,9 +146,9 @@ export class Title {
     this.go("make");
   }
 
-  private edit(h: Hero): void {
-    this.draft = { ...draftFor(h), looks: { ...h.looks } };
-    this.editing = h;
+  private edit(s: Slot): void {
+    this.draft = { ...draftFor(s.hero), looks: { ...s.hero.looks } };
+    this.editing = s;
     this.dressed = true;
     this.armed = false;
     this.mood = 0;
@@ -160,6 +172,12 @@ export class Title {
     return `${RACES[h.race].name} ${CLASSES[h.cls].name} · ${BACKS[h.back].name}`;
   }
 
+  /** 어디까지 왔는가. */
+  private far(s: Save): string {
+    const pals = s.crew.filter((c) => c.who).map((c) => PEOPLE[c.who!].name), min = Math.floor((s.tick * DT) / 60);
+    return [`레벨 ${levelFor(Math.max(...s.crew.map((c) => c.xp)))}`, s.site.split(" · ").pop(), min ? `${min}분` : "1분 안팎", ...(pals.length ? [`${pals.join(", ")} 동행`] : [])].join(" · ");
+  }
+
   private front(): HTMLElement {
     const box = el("div", "front"), list = this.roster.list, last = list[0];
     const logo = el("div", "logo");
@@ -167,28 +185,36 @@ export class Title {
     box.append(logo);
     const nav = el("nav", "");
     if (this.page === "menu") {
+      const save = last && readSave(last.id);
       if (last) {
         const b = btn("main", "", () => this.start(last));
-        b.append(el("b", "", "모험을 떠난다"), el("small", "", `${last.name} · ${this.who(last)}`));
+        b.append(el("b", "", save ? "이어하기" : "모험을 떠난다"), el("small", "", `${last.hero.name} · ${this.who(last.hero)}`), ...(save ? [el("small", "", this.far(save))] : []));
         nav.append(b);
       }
-      nav.append(btn(last ? "" : "main", "새 캐릭터 만들기", () => this.make()));
-      if (list.length > 1 || last) nav.append(btn("", "캐릭터 고르기", () => this.go("pick")));
-      if (!last) nav.append(btn("", "준비된 캐릭터로 바로 시작", () => this.onStart(DEFAULT_HERO)));
+      const make = btn(last ? "" : "main", "새 캐릭터 만들기", () => this.make());
+      make.disabled = this.roster.full;
+      if (this.roster.full) make.append(el("small", "", `${MOST}명이 다 찼다. 캐릭터 고르기에서 하나를 지운다`));
+      nav.append(make);
+      if (last) nav.append(btn("", "캐릭터 고르기", () => this.go("pick")));
+      else nav.append(btn("", "준비된 캐릭터로 바로 시작", () => this.start(this.roster.add(DEFAULT_HERO))));
       nav.append(btn("", "설정", () => this.onOptions()));
     } else {
-      for (const h of list) {
-        const r = el("div", "saved"), go = btn("", "", () => this.start(h)), sure = this.asked === h;
-        go.append(el("b", "", h.name), el("small", "", this.who(h)));
-        r.append(go, btn("drop", "외형", () => this.edit(h)), btn(`drop${sure ? " sure" : ""}`, sure ? "정말 지운다" : "지우기", () => {
-          if (sure) this.roster.drop(h), this.roster.list.length ? this.go("pick") : this.go("menu");
-          else (this.asked = h), this.draw();
-        }));
+      for (const s of list) {
+        const r = el("div", "saved"), go = btn("", "", () => this.start(s)), save = readSave(s.id);
+        const sure = (what: "drop" | "anew", name: string, ask: string, act: () => void) => {
+          const on = this.asked?.slot === s && this.asked.what === what, b = btn(`drop${on ? " sure" : ""}`, on ? ask : name, () => (on ? act() : ((this.asked = { slot: s, what }), this.draw())));
+          b.dataset.f = `${what}-${s.id}`;
+          return b;
+        };
+        go.append(el("b", "", s.hero.name), el("small", "", this.who(s.hero)), el("small", "", save ? this.far(save) : "아직 떠나지 않았다"));
+        const row = el("div", "row");
+        row.append(btn("drop", "외형", () => this.edit(s)), ...(save ? [sure("anew", "처음부터", "정말 처음부터", () => this.start(s, true))] : []), sure("drop", "지우기", "정말 지운다", () => (this.roster.drop(s), this.go(this.roster.list.length ? "pick" : "menu"))));
+        r.append(go, row);
         nav.append(r);
       }
       nav.append(btn("", "돌아가기", () => this.go("menu")));
     }
-    box.append(nav, el("p", "fine", this.roster.kept ? `캐릭터는 이 브라우저에 ${MOST}명까지 저장된다. 레벨과 장비는 아직 이어지지 않는다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
+    box.append(nav, el("p", "fine", this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
     return box;
   }
 
@@ -227,7 +253,7 @@ export class Title {
       b.dataset.f = "next";
       foot.append(b);
     }
-    left.append(...(old ? [el("h4", "", `${old.name}의 외형`)] : [tabs]), body, foot);
+    left.append(...(old ? [el("h4", "", `${old.hero.name}의 외형`)] : [tabs]), body, foot);
 
     const right = el("section", "card-panel right"), h = this.made(), c = CLASSES[d.cls], gear = gearFor(h), s = sheetOf("player", 1, gear, h);
     const name = el("input", "name");
@@ -247,7 +273,7 @@ export class Title {
     const arts = el("div", "arts");
     for (const id of [...s.skills, s.bonus!] as SkillId[]) arts.append(this.skill(id, id === s.bonus));
     right.append(arts);
-    const go = btn("main", old ? "이 모습으로 바꾼다" : "이 캐릭터로 떠난다", () => (old ? (this.roster.change(old, this.made()), this.go("pick")) : !over && this.start(this.made())));
+    const go = btn("main", old ? "이 모습으로 바꾼다" : "이 캐릭터로 떠난다", () => (old ? (this.roster.change(old, this.made()), this.go("pick")) : !over && this.start(this.roster.add(this.made()))));
     go.disabled = over && !old;
     right.append(go);
 

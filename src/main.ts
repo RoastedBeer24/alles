@@ -3,6 +3,7 @@ import { createAmbushSite } from "./maps/ambush-site";
 import { HostSession } from "./net/session";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
+import type { Save } from "./sim/save";
 import { gearFor } from "./sim/items";
 import { STATS } from "./sim/rules";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
@@ -13,6 +14,7 @@ import { Keys } from "./ui/input";
 import { Menu } from "./ui/menu";
 import { Overlay } from "./ui/overlay";
 import { PartyPanel } from "./ui/party";
+import { Keeper } from "./ui/saves";
 import { settings, TOUCH } from "./ui/settings";
 import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
@@ -41,7 +43,7 @@ function start(): void {
   const wheel = new Wheel(send, { kind: "interact" }, "행동"), command = new Wheel(send, { kind: "command", order: "focus" }, "지시"), title = new Title();
   const talk = new TalkBox(send, (e, mood) => view.face(e, mood)), party = new PartyPanel(send, (e) => view.face(e)), aim = new Aim(send);
   document.getElementById("hud")!.append(party.root, wheel.root, command.root, aim.root, talk.root, title.root, menu.root);
-  const sound = new Sound();
+  const sound = new Sound(), keeper = new Keeper();
   const overlay = new Overlay(document.getElementById("marks")!, view);
   const mouse = { x: innerWidth / 2, y: innerHeight / 2 };
   /** 시험용 터치 조작. PC에서는 없다. */
@@ -61,7 +63,7 @@ function start(): void {
           }
           return best;
         },
-      }, () => bag.toggle(), () => menu.toggle(true), () => session.sendAction({ kind: "reset" }))
+      }, () => bag.toggle(), () => menu.toggle(true), () => again())
     : null;
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
@@ -81,12 +83,13 @@ function start(): void {
     for (const ev of s.events) {
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
+      keeper.event(ev);
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
     }
   };
-  /** 새 판을 연다. */
-  const open = (hero: Hero) => {
-    session = new HostSession(map, hero);
+  /** 판을 연다. save가 있으면 거기서 잇는다. */
+  const open = (hero: Hero, save: Save | null = null) => {
+    session = new HostSession(map, hero, save);
     session.onSnapshot = listen;
     view.clear();
     overlay.clear();
@@ -97,6 +100,15 @@ function start(): void {
     keys.clear();
     touch?.clear();
     session.sendAction({ kind: "friendly", on: settings.opt.friendly });
+  };
+  /** 쓰러졌을 때: 마지막으로 저장된 때로 돌아간다. 저장된 것이 없으면 현장을 처음으로 되돌린다. */
+  const again = () => {
+    if (!me || me.hp > 0 || title.open) return;
+    const save = keeper.last(), hero = title.roster.list[0]?.hero;
+    if (!save || !hero) return session.sendAction({ kind: "reset" });
+    open(hero, save);
+    session.advance(DT);
+    hud.tell("되돌아왔다", "싸우기 전으로");
   };
   const gate = () => (keys.enabled = !menu.open && !title.open);
   open(DEFAULT_HERO);
@@ -126,9 +138,11 @@ function start(): void {
 
   // ---- 메인 화면
   const front = () => {
+    keeper.flush(session);
+    keeper.follow(null);
     menu.playing = false;
     // 메인 화면의 장면: 적이 없는 야영지에 캐릭터만 서 있다
-    open(title.roster.list[0] ?? DEFAULT_HERO);
+    open(title.roster.list[0]?.hero ?? DEFAULT_HERO);
     session.world.fight.clearFoes();
     session.world.clearFolk();
     session.world.teleport(session.playerId, STAGE.x, STAGE.z);
@@ -136,27 +150,34 @@ function start(): void {
     title.show();
     gate();
   };
-  title.onStart = (hero) => {
+  title.onStart = (slot, save) => {
     if (touch) fullscreen();
     title.hide();
     document.body.classList.remove("titled");
     view.stage = null;
     menu.playing = true;
-    open(hero);
+    open(slot.hero, save);
+    keeper.follow(slot.id);
     gate();
     session.advance(DT);
-    session.sendAction({ kind: "wake" });
+    if (save) hud.tell("이어서 떠난다", map.name);
+    else session.sendAction({ kind: "wake" });
     sound.wake();
     canvas.focus();
   };
   title.onShow = (hero, how) => {
     const e = session.world.ents.get(session.playerId);
-    if (e) (e.hero = hero), (e.gear = gearFor(hero));
+    if (e) (e.hero = hero), (e.gear = how.gear ?? gearFor(hero));
     view.stage = how.making ? { yaw: view.stage?.yaw ?? Math.PI, ...how, zoom: how.near ? 0.15 : 0.32, shift: 0.045, lift: 0.5 } : { yaw: Math.PI + 0.45, armed: false, zoom: 0.45, shift: 0.15, lift: 0.75 };
   };
   title.onTurn = (by) => view.stage && (view.stage.yaw += by);
   title.onOptions = () => menu.toggle(true);
   menu.onHome = front;
+  menu.onRestore = () => (me && me.hp > 0 && me.mode === "combat" ? hud.tell("지금은 되돌릴 수 없다", "싸움이 끝난 뒤에 한다") : session.sendAction({ kind: "reset" }));
+  menu.saved = () => keeper.says();
+  // 창을 닫거나 다른 앱으로 넘어가면 그 자리에서 적는다. 폰에서는 닫혔다고 알려 주지 않을 때가 많다
+  window.addEventListener("pagehide", () => keeper.flush(session));
+  document.addEventListener("visibilitychange", () => document.hidden && keeper.flush(session));
 
   // 대화하는 동안에는 숫자로 고르고, 공격이나 점프로 넘긴다. 걷는 키는 눌린 채로 두어 대화가 끝나면 이어 걷는다.
   keys.grab = (code) => {
@@ -182,7 +203,7 @@ function start(): void {
     if (aim.open && act === "parry") return aim.cancel();
     hud.tried = act;
     if (act === "bag") bag.toggle();
-    else if (act === "restart") session.sendAction({ kind: "reset" });
+    else if (act === "restart") again();
     else if (act === "interact") wheel.press(mouse.x, mouse.y);
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
     else if (act === "swap") session.sendAction({ kind: "control" });
@@ -210,6 +231,7 @@ function start(): void {
     // 짧게 눌렀다 뗀 클릭도 적어도 한 틱은 전한다
     if (ticks !== before) keys.clicked = false;
     if (session.paused) dt = 0;
+    else keeper.update(dt, session);
     if (me && !title.open) {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
       aim.update(me, foes, spot, forced ?? cmd, mouse);
@@ -274,6 +296,7 @@ function start(): void {
       /** 이 캐릭터로 새 판을 연다. */
       play: (h: Partial<Hero>) => (open({ ...DEFAULT_HERO, ...h }), session.advance(DT)),
       front,
+      keeper,
       title,
       wheel,
       command,
