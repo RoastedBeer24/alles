@@ -77,3 +77,18 @@ wait
 - 대본은 `src/story/`에 적는다. 형식은 `types.ts`이고, 장면마다 비트(beat)를 이름으로 잇는다. 테스트가 끊어진 이름과 막다른 길을 찾아 준다.
 - 동료를 새로 넣으면 `PEOPLE`과 `BARKS`(`src/story/cast.ts`), 대본, 맵의 `folk`에 자리를 적는다. AI는 고치지 않아도 된다.
 - 새 기술 모양(`form`)을 만들면 `src/sim/aim.ts`(겨누기 표시)와 `src/sim/ally.ts`(동료의 판단)에도 넣는다.
+
+## 티저 영상 만들기
+
+장면은 `tools/teaser/clips.js`에 있다. 놓인 상황과 카메라, 누르는 조작만 적고 싸움은 실제 규칙이 돌린다.
+
+```
+npx vite build
+node tools/teaser/film.mjs boss --draft --port 4401      # 초당 네 장짜리 표. 한 장면에 15초쯤
+node tools/teaser/film.mjs boss,final --fps 30 --port 4402   # 1080p 본 촬영. 한 장면에 3~5분. 포트를 달리해 넷까지 나란히
+node tools/teaser/edit.mjs                              # 음악, 효과음, 자막을 얹어 records/teaser.mp4로
+```
+
+- 자막 글꼴은 `.cache/font`에서 읽는다: `npm pack @fontsource/nanum-myeongjo@6.0.0`으로 받아 `.cache/font/fontsource-nanum-myeongjo-6.0.0/`에 푼다.
+- 영상과 찍은 조각은 저장소에 올리지 않는다 (`records/`, `.cache/`).
+- 음악은 분당 96박이다. 장면의 길이를 박(0.625초)의 배수로 두면 편집점이 저절로 박에 맞는다.

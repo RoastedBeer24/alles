@@ -68,5 +68,5 @@ src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리)
 src/ui/       화면 위 UI와 효과음 (touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
-tools/        렌더, 스크린샷, 모델 조립 도구
+tools/        렌더, 스크린샷, 모델 조립 도구. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
 ```

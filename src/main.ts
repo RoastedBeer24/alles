@@ -4,6 +4,7 @@ import { HostSession } from "./net/session";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
 import { gearFor } from "./sim/items";
+import { STATS } from "./sim/rules";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
 import { Aim } from "./ui/aim";
 import { Bag } from "./ui/bag";
@@ -293,6 +294,8 @@ function start(): void {
       view,
       menu,
       settings,
+      sound,
+      STATS,
     };
     return;
   }
