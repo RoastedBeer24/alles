@@ -6,6 +6,7 @@ import { CLASSES, type ClassId, SKILLS, type SkillId } from "../src/sim/classes"
 import { DEFAULT_HERO, type Hero } from "../src/sim/hero";
 import { CLASS_SKILLS, LEVEL_XP, skillBonus } from "../src/sim/items";
 import type { GameMap } from "../src/sim/map";
+import { recall } from "../src/sim/log";
 import { HOIST, liftOf, ROUND_TICKS, TALK } from "../src/sim/rules";
 import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
 import { World } from "../src/sim/world";
@@ -124,7 +125,9 @@ describe("대화", () => {
       const r = g.state().talk!.roll!;
       expect(r.skill).toBe("의학");
       expect(r.bonus).toBe(skillBonus(g.me().hero!, "의학"));
-      expect(r.ok).toBe(r.die === 20 || (r.die !== 1 && r.die + r.bonus >= r.dc));
+      // 의학에 서툴러 난이도는 보이지 않는다
+      expect(r.dc).toBe(0);
+      expect(r.ok).toBe(r.die === 20 || (r.die !== 1 && r.die + r.bonus >= 10));
       // 주사위가 멈추기 전에는 넘어가지 않는다
       g.act({ kind: "say", n: -1 });
       expect(g.state().talk!.roll).not.toBeNull();
@@ -170,6 +173,65 @@ describe("대화", () => {
       expect(g.w.party.luck).toBe(false);
     }
     expect(tried).toBe(3);
+  });
+  it("난이도와 싸움이 날 것은 알맞은 능력이 있어야 보인다", () => {
+    const look = (abil: Partial<Record<"wis" | "cha", number>>) => {
+      const g = play(field([], [folk("nib", 13, 12, true)]), { ...DEFAULT_HERO, back: "folk", cls: "wizard", abil: { ...DEFAULT_HERO.abil, wis: 10, cha: 10, ...abil } });
+      g.w.talks.open(g.me(), "nib", g.who("nib"));
+      while (!g.state().talk!.opts.length) g.act({ kind: "say", n: -1 });
+      const o = g.state().talk!.opts, by = (s: string) => o.find((q) => q.text.startsWith(s))!;
+      return { insight: skillBonus(g.me().hero!, "통찰"), threat: by("말하지 않으면"), kill: by("여기서 끝내"), leave: by("내버려") };
+    };
+    const dull = look({ wis: 8 }), keen = look({ wis: 14, cha: 14 });
+    expect(dull.insight).toBeLessThan(TALK.sense);
+    expect([dull.threat.dc, dull.threat.fight, dull.kill.fight]).toEqual([0, "", ""]);
+    expect(keen.insight).toBeGreaterThanOrEqual(TALK.sense);
+    expect([keen.threat.dc, keen.threat.fight, keen.kill.fight]).toEqual([11, "fail", "sure"]);
+    // 대화가 끝나는 것은 누구에게나 보인다
+    for (const q of [dull, keen]) expect([q.leave.ends, q.threat.ends, q.kill.ends]).toEqual([true, false, true]);
+  });
+  it("이미 물어본 것은 흐려진 채 남고, 다시 물어도 결과를 또 치르지 않는다", () => {
+    const g = play(field([], [folk("vistra", 13, 12), folk("nib", 11, 12, true)]), { ...DEFAULT_HERO, back: "urchin" }), list = () => g.state().talk!.opts;
+    const ask = (s: string) => { while (!list().length) g.act({ kind: "say", n: -1 }); g.act({ kind: "say", n: list().findIndex((o) => o.text.startsWith(s)) }); while (g.me().talk && !list().length) g.act({ kind: "say", n: -1 }); };
+    g.w.talks.open(g.me(), "nib", g.who("nib"));
+    ask("나도 버림받은");
+    const xp = g.me().xp;
+    expect(xp).toBeGreaterThan(0);
+    g.act({ kind: "leave" });
+    g.w.talks.open(g.me(), "nib", g.who("nib"));
+    while (!list().length) g.act({ kind: "say", n: -1 });
+    expect(list().find((o) => o.text.startsWith("나도 버림받은"))!.old).toBe(true);
+    ask("나도 버림받은");
+    expect(g.me().xp).toBe(xp);
+    expect(g.state().talk!.beat).toBe("talk");
+  });
+  it("판정을 지켜본 동료가 성패에 따라 한마디 한다", () => {
+    const seen = new Set<boolean>();
+    for (let seed = 1; seed < 30 && seen.size < 2; seed++) {
+      const g = play(field([], [folk("surina", 13, 12), folk("vistra", 11, 12)]), undefined, seed);
+      g.recruit("vistra");
+      g.w.talks.open(g.me(), "surina", g.who("surina"));
+      while (!g.state().talk!.opts.length) g.act({ kind: "say", n: -1 });
+      g.act({ kind: "say", n: 0 });
+      const r = g.state().talk!.roll!, quip = (SCENES.surina.beats.meet as Beat).opts![0].check!.react!.vistra![r.ok ? 0 : 1];
+      seen.add(r.ok);
+      expect(r.react).toEqual({ by: "vistra", text: quip[0], mood: quip[1] });
+      g.run(TALK.roll);
+      g.act({ kind: "say", n: -1 });
+      const said = g.w.party.log.map((q) => recall(q.say)!);
+      expect(said).not.toContain(null);
+      expect(said.slice(-4).map((q) => q.kind)).toEqual(["pick", "roll", "line", "line"]);
+      expect(said.at(-2)).toMatchObject({ by: "vistra", text: quip[0] });
+    }
+    expect(seen.size).toBe(2);
+  });
+  it("모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
+    const all = Object.entries(SCENES).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
+    expect(all.length).toBe(13);
+    for (const { id, who } of all) {
+      expect(who.length).toBe(id === "wake" ? 0 : id === "nib" ? 2 : 1);
+      expect(who).not.toContain(id);
+    }
   });
   it("싸움이 나면 대화가 끊긴다", () => {
     const g = play(field([foe(16, 12, "goblin", 0, Math.PI / 2)], [folk("surina", 12, 13)]));

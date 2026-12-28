@@ -1,48 +1,111 @@
-// 대화 창: 얼굴과 대사, 선택지, 그리고 한가운데서 구르는 d20. 진행은 sim/talk.ts가 맡고, 여기서는 보여 주고 고르기만 한다.
+// 대화 창: 양옆에 선 두 사람과 대사, 선택지, 그리고 한가운데서 구르는 d20. 진행은 sim/talk.ts가 맡고, 여기서는 보여 주고 고르기만 한다.
+// 사람은 3D 모델이고 render/busts.ts가 그린다. 스탠딩 일러스트가 있는 인물은 그 그림이 대신 선다 (stands.ts).
 
-import { paintFace } from "../render/portrait";
+import { type Bust, column, type Side, standOf } from "../render/busts";
 import { PEOPLE } from "../story/cast";
-import type { Mood } from "../story/types";
+import type { Mood, Npc } from "../story/types";
 import { TALK } from "../sim/rules";
-import { type Action, DT, type EntityState, type TalkState } from "../sim/types";
+import { type Action, DT, type EntityState, type TalkOpt, type TalkState } from "../sim/types";
 import { btn, el, signed } from "./dom";
 import { D20 } from "./hud";
-import { TOUCH } from "./settings";
+import { settings, TOUCH } from "./settings";
+import { standArt } from "./stands";
 
-/** 1초에 나타나는 글자 수. */
+/** 보통 빠르기에서 1초에 나타나는 글자 수. */
 const SPEED = 48;
+/** 휠을 이만큼 굴리면 한 칸. 마우스의 한 칸은 100쯤이고, 터치패드는 잘게 나눠 온다. */
+const NOTCH = 60;
+/** 동료의 한마디가 적어도 이만큼은 보인다 (초). */
+const LINGER = 2.6;
+
+interface Hooks {
+  /** 지난 대화를 연다. */
+  log: () => void;
+  /** 글자 하나가 나타났다. */
+  speak: (who: Npc, text: string, at: number, mood: Mood) => void;
+}
 
 export class TalkBox {
   readonly root = el("div", "talk");
   open = false;
   /** 창이 화면의 어디부터 가리는가 (0은 맨 위, 1은 맨 아래). 카메라가 그 위로 두 사람을 올린다. */
   top = 1;
-  private box = el("div", "panel box");
-  private face = el("canvas", "face");
+  /** 양옆에 세울 3D 반신. */
+  cast: { left: Bust | null; right: Bust | null } = { left: null, right: null };
+  /** 지금 말하고 있는 인물과 표정. 서 있는 모델의 얼굴도 이것을 따른다. */
+  saying: { by: Npc; mood: Mood } | null = null;
+  private box = el("div", "box");
   private name = el("div", "name");
+  private hint = el("div", "hint");
+  private past = btn("leave", "", () => this.hooks.log());
   private text = el("p", "text");
   private opts = el("div", "opts");
   private more = el("div", "more", "▼");
   private stage = el("div", "check");
+  private quip = el("div", "quip");
+  private art = { left: el("img", "stand left"), right: el("img", "stand right") };
   private key = "";
-  private faceKey = "";
-  private mood: Mood = "calm";
   private full = "";
   private shown = 0;
   private state: TalkState | null = null;
+  /** 휠로 짚은 선택지. 굴리기 전에는 -1이고 아무것도 짚지 않는다. */
+  private pick = -1;
+  private turned = 0;
+  private turnedAt = 0;
+  /** 상대가 마지막으로 지은 표정. 지문과 내 차례에도 남는다. */
+  private mood: Mood = "calm";
   /** 구르고 있는 판정: 굴린 틱과 흐른 시간. */
   private roll = { since: -1, t: 0, done: false };
+  /** 지켜본 동료의 한마디. */
+  private aside: { by: Npc; text: string; mood: Mood; shown: number; t: number } | null = null;
 
-  constructor(private act: (a: Action) => void, private portrait: (e: EntityState, mood?: Mood) => HTMLCanvasElement | null) {
-    const side = el("div", "side"), main = el("div", "main"), head = el("div", "head");
+  constructor(private act: (a: Action) => void, private hooks: Hooks) {
+    const main = el("div", "main"), head = el("div", "head");
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-label", "대화");
-    side.append(this.face);
-    head.append(this.name, btn("leave", TOUCH ? "자리를 뜬다" : "자리를 뜬다 Esc", () => this.act({ kind: "leave" })));
+    this.art.left.alt = this.art.right.alt = "";
+    head.append(this.name, this.hint, this.past, btn("leave", TOUCH ? "자리를 뜬다" : "자리를 뜬다 Esc", () => this.act({ kind: "leave" })));
     main.append(head, this.text, this.opts, this.more);
-    this.box.append(side, main);
+    this.box.append(main);
     main.addEventListener("click", (e) => (e.target as HTMLElement).closest("button") || this.next());
-    this.root.append(this.stage, this.box);
+    // 마우스로 짚기 시작하면 휠로 짚은 것은 놓는다
+    this.opts.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && this.point(-1));
+    this.root.append(this.art.left, this.art.right, this.stage, this.quip, this.box);
+  }
+
+  /** 조작이 바뀌었다. */
+  sync(): void {
+    const k = (a: "interact" | "log") => settings.short(settings.key(a));
+    this.past.textContent = TOUCH ? "지난 대화" : `지난 대화 ${k("log")}`;
+    this.hint.textContent = TOUCH ? "" : `휠로 고르고 ${settings.by("interact")} 정한다`;
+  }
+
+  private point(i: number): void {
+    this.pick = i;
+    const list = [...this.opts.children];
+    this.opts.classList.toggle("wheeling", i >= 0);
+    list.forEach((b, n) => b.classList.toggle("on", n === i));
+    list[i]?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** 휠을 굴리면 선택지를 옮겨 짚는다. */
+  spin(e: { deltaY: number; deltaMode: number; timeStamp: number }): void {
+    const n = this.state?.opts.length ?? 0;
+    if (!n || !this.opts.classList.contains("ready")) return void (this.turned = 0);
+    const d = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? 400 : 1);
+    if (e.timeStamp - this.turnedAt > 250 || d * this.turned < 0) this.turned = 0;
+    this.turnedAt = e.timeStamp;
+    this.turned += d;
+    if (Math.abs(this.turned) < NOTCH) return;
+    const by = Math.sign(this.turned);
+    this.turned = 0;
+    this.point(this.pick < 0 ? (by > 0 ? 0 : n - 1) : (this.pick + by + n) % n);
+  }
+
+  /** 짚어 둔 것을 정한다. 짚은 것이 없으면 다음으로 넘긴다. */
+  decide(): void {
+    if (this.pick >= 0 && this.state?.opts.length && this.shown >= this.full.length) this.choose(this.pick);
+    else this.next();
   }
 
   /** 다음으로: 글자가 덜 나왔으면 마저 보여 주고, 다 나왔으면 넘긴다. */
@@ -66,59 +129,110 @@ export class TalkBox {
       this.open = on;
       this.root.classList.toggle("on", on);
       document.body.classList.toggle("talking", on);
-      this.key = this.faceKey = "";
+      this.key = this.full = "";
       this.top = 1;
+      this.mood = "calm";
       this.roll.since = -1;
+      this.aside = this.saying = null;
+      this.cast = { left: null, right: null };
     }
     if (!t) return;
-    // 얼굴: 말하는 사람. 지문에서는 상대의 얼굴을 흐리게 남긴다
-    const by = t.line?.by === "n" ? t.who : t.line?.by, who = by ? all.find((e) => e.who === by) : me, mood = t.line && t.line.by !== "n" ? (this.mood = t.line.mood) : by && this.faceKey.startsWith(`${by}/`) ? this.mood : "calm", faceKey = `${by}/${mood}/${t.line?.by === "n"}`;
-    if (faceKey !== this.faceKey) {
-      if (who && paintFace(this.face, this.portrait(who, mood))) this.faceKey = faceKey;
-      // 모델을 읽는 동안 앞서 말한 사람의 얼굴이 남지 않게 한다
-      else if (this.faceKey.split("/")[0] !== String(by)) this.face.width = this.face.height, (this.faceKey = `${by}/`);
-    }
-    this.root.classList.toggle("telling", t.line?.by === "n" && !!t.who);
+    const by = t.line?.by === "n" ? null : (t.line?.by ?? null), named = by ?? t.who;
+    if (by && by === t.who) this.mood = t.line!.mood;
     const key = `${t.beat}|${t.line?.text}|${t.opts.map((o) => o.text).join()}|${t.roll?.since}`;
     if (key !== this.key) {
       this.key = key;
-      if (t.line && t.line.text !== this.full) (this.full = t.line.text), (this.shown = 0);
+      if (t.line && t.line.text !== this.full) (this.full = t.line.text), (this.shown = settings.opt.pace ? 0 : this.full.length);
       // 지문에서는 이야기하는 상대의 이름을 흐리게 남긴다
-      this.name.replaceChildren(by ? PEOPLE[by].name : "", by ? el("small", "", PEOPLE[by].title) : "");
-      this.text.classList.toggle("prose", t.line?.by === "n");
+      this.name.replaceChildren(named ? PEOPLE[named].name : "", named ? el("small", "", PEOPLE[named].title) : "");
+      this.root.classList.toggle("telling", !by && !!t.who);
+      this.text.classList.toggle("prose", !by);
       this.opts.replaceChildren(...t.opts.map((o, i) => this.option(o, i)));
+      this.point(-1);
       if (t.roll && t.roll.since !== this.roll.since) this.start(t.roll);
+      this.box.style.setProperty("--col", `${Math.round(column(innerWidth))}px`);
       // 한 대화에서 가장 높았던 창에 맞춘다. 마디마다 카메라가 오르내리지 않게
-      this.top = Math.min(this.top, this.box.getBoundingClientRect().top / innerHeight);
+      this.top = Math.min(this.top, this.name.getBoundingClientRect().top / innerHeight);
     }
-    this.shown = Math.min(this.full.length, this.shown + dt * SPEED);
+    if (!t.roll) this.shown = this.type(dt, this.full, this.shown, by, t.line?.mood ?? "calm");
     this.text.textContent = this.full.slice(0, Math.floor(this.shown));
     const ready = this.shown >= this.full.length && !t.roll;
     this.opts.classList.toggle("ready", ready);
+    this.hint.classList.toggle("on", ready && t.opts.length > 0);
     this.more.style.visibility = ready && !t.opts.length ? "" : "hidden";
     this.stage.classList.toggle("on", !!t.roll);
     if (t.roll) this.tumble(dt, t.roll);
     else this.roll.since = -1;
+    this.murmur(dt, !!t.roll);
+    this.place(t, me, all, by);
   }
 
-  private option(o: TalkState["opts"][number], i: number): HTMLElement {
-    const b = btn("", "", () => this.choose(i)), need = o.dc - o.bonus;
+  /** 글자를 하나씩 내보내며 말소리를 낸다. 지문은 소리가 없다. */
+  private type(dt: number, text: string, from: number, by: Npc | null, mood: Mood): number {
+    const pace = settings.opt.pace, to = pace ? Math.min(text.length, from + dt * SPEED * pace) : text.length;
+    if (by) for (let i = Math.ceil(from); i < to; i++) this.hooks.speak(by, text, i, mood);
+    return to;
+  }
+
+  /** 누가 양옆에 서는가. 오른쪽은 상대, 왼쪽은 나. 끼어든 동료는 내 자리에 잠깐 선다. */
+  private place(t: TalkState, me: EntityState, all: EntityState[], by: Npc | null): void {
+    const a = this.aside, guest = a?.by ?? (by && by !== t.who ? by : null), pal = guest && all.find((e) => e.who === guest), to = t.who && all.find((e) => e.id === t.to);
+    const rolled = t.roll && this.roll.done ? (t.roll.ok ? "smile" : "sad") : null;
+    this.saying = a ? { by: a.by, mood: a.mood } : by && t.line ? { by, mood: t.line.mood } : null;
+    const calm = (m: Mood): Mood | null => (m === "calm" ? null : m);
+    const left: Bust = pal ? { e: pal, mood: calm(a?.mood ?? t.line?.mood ?? "calm"), lit: true } : { e: me, mood: rolled, lit: !by && (!t.who || t.opts.length > 0 || !!t.roll) };
+    const right: Bust | null = to ? { e: to, mood: calm(this.mood), lit: !a && by === t.who } : null;
+    this.cast = { left: this.hang("left", left), right: this.hang("right", right) };
+  }
+
+  /** 일러스트가 있으면 그것을 세우고 3D 모델은 비운다. */
+  private hang(side: Side, b: Bust | null): Bust | null {
+    const img = this.art[side], at = b && standOf(side, innerWidth, innerHeight), url = at ? standArt(b!.e.who, b!.mood ?? "calm", side) : null;
+    img.classList.toggle("on", !!url);
+    if (!url) return b;
+    if (img.getAttribute("src") !== url) img.src = url;
+    img.classList.toggle("dim", !b!.lit);
+    Object.assign(img.style, { left: `${at!.x}px`, width: `${at!.w}px`, height: `${at!.h}px` });
+    return null;
+  }
+
+  /** 판정을 지켜본 동료의 한마디. 주사위가 멈춘 뒤에 나온다. */
+  private murmur(dt: number, rolling: boolean): void {
+    const a = this.aside;
+    if (a) {
+      a.t += dt;
+      a.shown = this.type(dt, a.text, a.shown, a.by, a.mood);
+      if (!rolling && a.t > LINGER) this.aside = null;
+    }
+    const q = this.aside;
+    this.quip.classList.toggle("on", !!q);
+    if (!q) return;
+    const at = standOf("left", innerWidth, innerHeight);
+    this.quip.replaceChildren(el("b", "", PEOPLE[q.by].name), el("span", "", q.text.slice(0, Math.floor(q.shown))));
+    Object.assign(this.quip.style, at ? { left: `${Math.max(12, at.x + at.w * 0.52)}px`, bottom: `${at.h * 0.97}px` } : { left: "12px", bottom: "62%" });
+  }
+
+  private option(o: TalkOpt, i: number): HTMLElement {
+    const b = btn(o.old ? "old" : "", "", () => this.choose(i)), marks = el("small", "");
     b.append(el("i", "", String(i + 1)));
     if (o.skill) {
       // 20은 언제나 성공, 1은 언제나 실패
-      const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20)), chance = o.adv ? 1 - (1 - p) ** 2 : p;
+      const p = Math.min(0.95, Math.max(0.05, (21 - o.dc + o.bonus) / 20)), chance = o.adv ? 1 - (1 - p) ** 2 : p;
       b.append(el("em", "skill", `${o.skill} ${signed(o.bonus)}`));
-      b.append(el("span", "", o.text), el("small", o.adv ? "adv" : "", `난이도 ${o.dc}${o.adv ? " · 유리함" : ""} · ${Math.round(chance * 100)}%`));
-    } else {
-      if (o.tag) b.append(el("em", "tag", o.tag));
-      b.append(el("span", "", o.text));
-    }
+      if (o.adv) marks.append(el("span", "adv", "유리함"));
+      marks.append(el("span", "", o.dc ? `난이도 ${o.dc}` : "난이도 ?"), ...(o.dc ? [el("span", "", `${Math.round(chance * 100)}%`)] : []));
+    } else if (o.tag) b.append(el("em", "tag", o.tag));
+    if (o.fight) marks.append(el("span", "fight", o.fight === "sure" ? "싸움이 난다" : "실패하면 싸움"));
+    else if (o.ends) marks.append(el("span", "ends", "대화 끝"));
+    if (o.old) b.title = "이미 물어보았다";
+    b.append(el("span", "t", o.text), marks);
     return b;
   }
 
   private dice: { root: HTMLElement; body: HTMLElement; num: HTMLElement; to: number }[] = [];
   private start(r: NonNullable<TalkState["roll"]>): void {
     this.roll = { since: r.since, t: 0, done: false };
+    this.aside = null;
     this.dice = r.dice.map((to) => {
       const root = el("div", "die"), body = el("div", "body"), num = el("b", "");
       body.innerHTML = D20;
@@ -127,7 +241,7 @@ export class TalkBox {
     });
     const row = el("div", "dice");
     row.append(...this.dice.map((d) => d.root));
-    this.stage.replaceChildren(el("div", "what", `${r.skill} 판정`), el("div", "goal", `난이도 ${r.dc}`), row, el("div", "sum"), el("div", "act"));
+    this.stage.replaceChildren(el("div", "what", `${r.skill} 판정`), el("div", "goal", r.dc ? `난이도 ${r.dc}` : "난이도 ?"), row, el("div", "sum"), el("div", "act"));
     this.stage.dataset.tone = "";
   }
 
@@ -142,6 +256,7 @@ export class TalkBox {
     });
     if (k < 1) return;
     this.roll.done = true;
+    if (r.react) this.aside = { ...r.react, shown: settings.opt.pace ? 0 : r.react.text.length, t: 0 };
     let used = false;
     for (const d of this.dice) {
       const top: boolean = d.to === r.die && !used;

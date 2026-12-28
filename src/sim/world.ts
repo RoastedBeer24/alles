@@ -636,6 +636,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift }, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift }, log: this.party.log, events };
   }
 }

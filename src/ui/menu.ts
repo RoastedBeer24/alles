@@ -146,11 +146,12 @@ export class Menu {
     const guest = this.playing && this.room.state().role === "guest";
     if (this.tab === "조작") this.keys(body);
     else if (this.tab === "함께") this.together(body);
-    else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"));
+    else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"), this.slide("말소리 크기", "voice", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("대화할 때 말소리", "voiced", "인물마다 높낮이가 다른 짧은 소리. 지문에서는 나지 않는다"));
     else
       body.append(
         this.pick("해상도", "scale", [[0.5, "50%"], [0.67, "67%"], [0.75, "75%"], [1, "100%"]], "낮추면 빨라진다"),
         this.check("후처리", "post", "먼 곳의 흐림과 빛 번짐"),
+        this.pick("대화의 글자 속도", "pace", [[0.5, "느리게"], [1, "보통"], [2, "빠르게"], [0, "바로"]]),
         this.pick("화면 흔들림", "shake", [[0, "없음"], [0.5, "약하게"], [1, "보통"]]),
         this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
         this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
@@ -187,7 +188,7 @@ export class Menu {
   private check(name: string, k: { [K in keyof Options]: Options[K] extends boolean ? K : never }[keyof Options], sub = ""): HTMLElement {
     return this.row(name, this.box2(settings.opt[k], (on) => settings.set(k, on)), sub);
   }
-  private slide(name: string, k: "volume", min: number, max: number, step: number, show: (v: number) => string): HTMLElement {
+  private slide(name: string, k: "volume" | "voice", min: number, max: number, step: number, show: (v: number) => string): HTMLElement {
     const w = el("span", "slide"), i = el("input", ""), v = el("output", "", show(settings.opt[k]));
     i.type = "range";
     Object.assign(i, { min, max, step, value: settings.opt[k] });
@@ -195,7 +196,7 @@ export class Menu {
     w.append(i, v);
     return this.row(name, w);
   }
-  private pick(name: string, k: "scale" | "shake" | "danger", list: [number, string][], sub = ""): HTMLElement {
+  private pick(name: string, k: "scale" | "shake" | "danger" | "pace", list: [number, string][], sub = ""): HTMLElement {
     const w = el("span", "pick"), r = el("div", "opt"), t = el("span", "", name);
     if (sub) t.append(el("small", "", sub));
     for (const [v, label] of list) {

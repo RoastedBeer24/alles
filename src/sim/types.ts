@@ -190,9 +190,31 @@ export interface TalkState {
   line: { by: Npc | "n"; name: string; text: string; mood: Mood } | null;
   /** 이 마디의 마지막 줄이다. */
   last: boolean;
-  opts: { text: string; tag: string; skill: SkillName | null; dc: number; bonus: number; adv: boolean }[];
-  /** 굴린 판정. since는 굴린 틱. luck이면 한 번 더 굴릴 수 있다. */
-  roll: { skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; since: number; luck: boolean } | null;
+  opts: TalkOpt[];
+  /** 굴린 판정. since는 굴린 틱, dc가 0이면 난이도를 모른다. luck이면 한 번 더 굴릴 수 있다. react는 지켜본 동료의 반응. */
+  roll: { skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; since: number; luck: boolean; react: { by: Npc; text: string; mood: Mood } | null } | null;
+}
+export interface TalkOpt {
+  text: string;
+  tag: string;
+  skill: SkillName | null;
+  /** 0이면 말하는 사람이 난이도를 가늠하지 못한다. */
+  dc: number;
+  bonus: number;
+  adv: boolean;
+  /** 이미 물어본 것. */
+  old: boolean;
+  /** 고르면 대화가 끝난다. */
+  ends: boolean;
+  /** 고르면 싸움이 난다 (fail이면 판정에 실패했을 때). 말하는 사람이 눈치챌 때만 적힌다. */
+  fight: "" | "sure" | "fail";
+}
+/** 지난 대화의 한 줄. 글은 담지 않고 대본의 자리만 적는다 (src/sim/log.ts). */
+export interface LogRow {
+  id: number;
+  say: string;
+  /** 이야기한 사람의 이름. */
+  by: string;
 }
 export interface PartyState {
   order: Order;
@@ -342,6 +364,8 @@ export interface Snapshot {
   patches: PatchState[];
   drops: DropState[];
   party: PartyState;
+  /** 지난 대화. */
+  log: LogRow[];
   /** 이 틱에 일어난 일. */
   events: SimEvent[];
 }

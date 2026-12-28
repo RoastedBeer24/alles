@@ -10,10 +10,12 @@ mkdirSync(OUT, { recursive: true });
 const srv = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => srv.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+// 이름을 주면 그 크기만 찍는다: node tools/talk-shot.mjs records/talk 1920
+const only = process.argv[3];
 const br = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 let bad = 0;
 const SIZES = [[1899, 819], [1920, 1080], [1366, 650], [1280, 560], [844, 390, true]];
-await Promise.all(SIZES.map(async ([w, h, touch]) => {
+await Promise.all(SIZES.filter(([w]) => !only || String(w) === only).map(async ([w, h, touch]) => {
   const p = await br.newPage({ viewport: { width: w, height: h }, isMobile: !!touch, hasTouch: !!touch });
   p.on("pageerror", (e) => (bad++, console.log("오류", String(e))));
   await p.goto(`http://localhost:${PORT}/?shot`);
@@ -27,11 +29,14 @@ await Promise.all(SIZES.map(async ([w, h, touch]) => {
       w.talks.open(me, who, to); g.step(60);
       return !!me.talk;
     }, who);
+    // 반신의 모델이 서기를 기다린다
+    await p.waitForTimeout(200);
+    await p.evaluate(() => window.__game.step(20));
     if (!m) { bad++; console.log("대화가 열리지 않았다", who); continue; }
     for (const at of ["line", "opts"]) {
       if (at === "opts") await p.evaluate(() => { const g = window.__game, me = g.world.ents.get(g.session.playerId); for (let i = 0; i < 12 && me.talk && !(g.talk.state?.opts.length); i++) { g.talk.next(); g.step(4); g.talk.next(); g.step(4); } g.talk.next(); g.step(80); });
       const r = await p.evaluate(() => {
-        const q = (s) => document.querySelector(`.talk ${s}`), box = q(".box").getBoundingClientRect(), over = [...document.querySelectorAll(".talk .main, .talk .opts, .talk .box")].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== "visible").map((e) => `${e.className} +${e.scrollHeight - e.clientHeight}`);
+        const q = (s) => document.querySelector(`.talk ${s}`), box = q(".main").getBoundingClientRect(), over = [...document.querySelectorAll(".talk .main, .talk .opts, .talk .box")].filter((e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== "visible").map((e) => `${e.className} +${e.scrollHeight - e.clientHeight}`);
         const l = q(".leave").getBoundingClientRect(), hit = [...document.querySelectorAll(".talk .text, .talk .opts button")].some((e) => { const b = e.getBoundingClientRect(); return b.width && b.right > l.left && b.left < l.right && b.bottom > l.top && b.top < l.bottom; });
         return { n: document.querySelectorAll(".talk .opts button").length, top: Math.round(box.top), h: Math.round(box.height), over, hit };
       });

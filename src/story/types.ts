@@ -44,15 +44,17 @@ export type Effect =
   | { leave: true }
   /** 숨어 있는 적의 자리를 알게 된다. */
   | { unveil: true };
+/** 판정을 지켜본 동료의 한마디와 표정. */
+export type Quip = [text: string, mood: Mood];
 export interface Opt {
   text: string;
   /** 이 선택지가 나온 까닭: 클래스, 배경 따위. */
   tag?: string;
   if?: Cond;
-  /** 한 번 고르면 사라진다. 판정이 있는 것은 언제나 그렇다. */
+  /** 한 번이면 되는 물음. 물어본 뒤에는 흐려진다. 판정이 있는 것은 한 번 굴리면 사라진다. */
   once?: boolean;
-  /** 판정. adv의 조건이 맞으면 유리함을 받는다. */
-  check?: { skill: SkillName; dc: number; adv?: Cond; ok: string; no: string };
+  /** 판정. adv의 조건이 맞으면 유리함을 받는다. react는 곁에서 지켜본 동료의 반응: [성공했을 때, 실패했을 때]. */
+  check?: { skill: SkillName; dc: number; adv?: Cond; ok: string; no: string; react?: Partial<Record<Npc, [Quip, Quip]>> };
   do?: Effect[];
   /** 다음 마디. 없으면 대화가 끝난다. */
   to?: string;

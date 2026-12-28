@@ -300,17 +300,9 @@
   min-height: 0;
 }
 .touch .talk .box {
-  bottom: calc(5vh + 6px);
-  gap: 12px;
-  max-height: 74vh;
-  padding: 10px 12px;
-}
-.touch .talk::before, .touch .talk::after {
-  height: 5vh;
-}
-.touch .talk .face {
-  width: 92px;
-  height: 92px;
+  max-height: 80vh;
+  padding: 26px 12px 8px;
+  --rise: 26px;
 }
 .touch .talk .main {
   min-height: 92px;

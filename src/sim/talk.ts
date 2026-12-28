@@ -2,12 +2,13 @@
 
 import { SCENES, type SceneId } from "../story/ambush";
 import { PEOPLE } from "../story/cast";
-import type { Beat, Cond, Effect, Npc, Opt } from "../story/types";
+import type { Beat, Cond, Effect, Npc, Opt, Quip } from "../story/types";
 import type { SkillName } from "./hero";
 import { skillBonus } from "./items";
+import { stamp } from "./log";
 import { newBot } from "./party";
 import { TALK } from "./rules";
-import type { TalkState } from "./types";
+import type { TalkOpt, TalkState } from "./types";
 import { turnTo, yawOf, type Ent, type World } from "./world";
 
 export interface Talk {
@@ -21,7 +22,28 @@ export interface Talk {
   opts: [number, Opt][];
   /** 이 마디의 결과를 아직 치르지 않았다. */
   due: boolean;
-  roll: { opt: Opt; skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; tick: number; again: boolean } | null;
+  /** 이번 대화에서 이미 적은 자리. 되돌아온 물음을 지난 대화에 거듭 적지 않는다. */
+  told: Set<string>;
+  roll: { no: number; opt: Opt; react: { by: Npc; quip: Quip } | null; skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; tick: number; again: boolean } | null;
+}
+
+const beatOf = (scene: SceneId, id: string): Beat => (SCENES[scene].beats as Record<string, Beat>)[id];
+const turns = (list?: Effect[]): boolean => !!list?.some((e) => "turn" in e);
+/** 이 마디로 들어서면 끝내 어떻게 되는가: 싸움이 나거나, 고를 것 없이 끝나거나, 이어진다. */
+function fate(scene: SceneId, to?: string): "fight" | "end" | "on" {
+  for (let i = 0; to && i < 20; i++) {
+    const b = beatOf(scene, to);
+    if (turns(b.do)) return "fight";
+    if (b.opts) return "on";
+    to = b.to;
+  }
+  return to ? "on" : "end";
+}
+/** 고르면 벌어질 일. */
+export function outcome(scene: SceneId, o: Opt): Pick<TalkOpt, "ends" | "fight"> {
+  if (turns(o.do)) return { ends: true, fight: "sure" };
+  const c = o.check, [ok, no] = c ? [fate(scene, c.ok), fate(scene, c.no)] : [fate(scene, o.to), fate(scene, o.to)];
+  return { ends: ok !== "on" && no !== "on", fight: ok === "fight" && no === "fight" ? "sure" : no === "fight" ? "fail" : "" };
 }
 
 export class Talks {
@@ -50,9 +72,22 @@ export class Talks {
     p.swing = p.task = null;
     p.input = { mx: 0, mz: 0, run: false };
     if (to) p.yaw = yawOf(to.x - p.x, to.z - p.z);
-    p.talk = { to: to?.id ?? 0, scene, beat: "", lines: [], at: 0, opts: [], due: false, roll: null };
+    p.talk = { to: to?.id ?? 0, scene, beat: "", lines: [], at: 0, opts: [], due: false, told: new Set(), roll: null };
     this.world.events.push({ kind: "talk", tick: this.world.tick, by: p.id, on: true });
     this.enter(p, start.to);
+  }
+
+  /** 지난 대화에 적는다. */
+  private note(p: Ent, mark: string): void {
+    const t = p.talk!, say = stamp(t.scene, t.beat, mark);
+    if (t.told.has(say)) return;
+    t.told.add(say);
+    this.world.party.note(say, p.hero!.name);
+  }
+  /** 지금 보이는 줄을 적는다. */
+  private heard(p: Ent): void {
+    const t = p.talk!, l = t.lines[t.at];
+    if (l) this.note(p, `.${beatOf(t.scene, t.beat).lines.indexOf(l)}`);
   }
 
   close(p: Ent): void {
@@ -72,15 +107,21 @@ export class Talks {
     this.world.events.push({ kind: "talk", tick: this.world.tick, by: p.id, on: false });
   }
 
-  private enter(p: Ent, id: string): void {
-    const t = p.talk!, b: Beat = (SCENES[t.scene].beats as Record<string, Beat>)[id];
+  /** 마디로 들어선다. again이면 이미 물어본 것이라 결과를 다시 치르지 않는다. */
+  private enter(p: Ent, id: string, again = false): void {
+    const t = p.talk!, b = beatOf(t.scene, id);
     t.beat = id;
     t.at = 0;
     t.roll = null;
-    t.due = !!b.do;
+    t.due = !!b.do && !again;
     t.lines = b.lines.filter((l) => this.meets(p, l.if));
-    t.opts = (b.opts ?? []).map((o, i): [number, Opt] => [i, o]).filter(([i, o]) => this.meets(p, o.if) && !this.world.party.done.has(`${t.scene}.${id}.${i}`));
+    t.opts = (b.opts ?? []).map((o, i): [number, Opt] => [i, o]).filter(([i, o]) => this.meets(p, o.if) && !(o.check && this.asked(t, i)));
+    this.heard(p);
     this.shown(p);
+  }
+
+  private asked(t: Talk, i: number): boolean {
+    return this.world.party.done.has(`${t.scene}.${t.beat}.${i}`);
   }
 
   /** 고를 것이 있는 마디는 마지막 줄이 보일 때 결과를 치른다. */
@@ -93,12 +134,12 @@ export class Talks {
     const t = p.talk!;
     if (!t.due) return;
     t.due = false;
-    this.run(p, (SCENES[t.scene].beats as Record<string, Beat>)[t.beat].do ?? []);
+    this.run(p, beatOf(t.scene, t.beat).do ?? []);
   }
 
-  private go(p: Ent, to?: string): void {
+  private go(p: Ent, to?: string, again = false): void {
     if (!p.talk) return;
-    if (to) this.enter(p, to);
+    if (to) this.enter(p, to, again);
     else this.close(p);
   }
 
@@ -106,21 +147,25 @@ export class Talks {
   say(p: Ent, n: number): void {
     const t = p.talk;
     if (!t) return;
-    const beat = (SCENES[t.scene].beats as Record<string, Beat>)[t.beat], party = this.world.party;
+    const beat = beatOf(t.scene, t.beat), party = this.world.party;
     if (t.roll) {
       const r = t.roll;
       if (this.world.tick - r.tick < TALK.roll) return;
       if (n === 0 && this.lucky(p)) {
         party.luck = false;
         r.again = true;
-        return this.toss(p, r.opt);
+        return this.toss(p, r.no, r.opt);
       }
-      if (n < 0) this.go(p, r.ok ? r.opt.check!.ok : r.opt.check!.no);
-      return;
+      if (n >= 0) return;
+      const sign = r.ok ? "+" : "-";
+      this.note(p, `=${r.no}${sign}${Math.max(0, r.die + r.bonus)}`);
+      if (r.react) this.note(p, `!${r.no}${sign}${r.react.by}`);
+      return this.go(p, r.ok ? r.opt.check!.ok : r.opt.check!.no);
     }
     if (t.at < t.lines.length - 1) {
       if (n >= 0) return;
       t.at++;
+      this.heard(p);
       return this.shown(p);
     }
     if (!t.opts.length) {
@@ -130,11 +175,13 @@ export class Talks {
     }
     const o = t.opts[n];
     if (!o) return;
+    const again = !!o[1].once && this.asked(t, o[0]);
+    this.note(p, `>${o[0]}`);
     if (o[1].once || o[1].check) party.done.add(`${t.scene}.${t.beat}.${o[0]}`);
-    if (o[1].do) this.run(p, o[1].do);
+    if (o[1].do && !again) this.run(p, o[1].do);
     if (!p.talk) return;
-    if (o[1].check) this.toss(p, o[1]);
-    else this.go(p, o[1].to);
+    if (o[1].check) this.toss(p, o[0], o[1]);
+    else this.go(p, o[1].to, again);
   }
 
   private lucky(p: Ent): boolean {
@@ -142,10 +189,18 @@ export class Talks {
     return !!r && !r.ok && !r.again && this.world.party.luck && (p.who === "vistra" || !!this.beside(p, "vistra"));
   }
 
-  private toss(p: Ent, opt: Opt): void {
+  /** 판정을 지켜본 동료의 반응. 여럿이면 나온 눈이 고른다. */
+  private react(p: Ent, opt: Opt, ok: boolean, die: number): { by: Npc; quip: Quip } | null {
+    const all = opt.check!.react ?? {}, list = (Object.keys(all) as Npc[]).filter((who) => this.beside(p, who));
+    if (!list.length) return null;
+    const by = list[die % list.length];
+    return { by, quip: all[by]![ok ? 0 : 1] };
+  }
+
+  private toss(p: Ent, no: number, opt: Opt): void {
     const c = opt.check!, f = this.world.fight, again = !!p.talk!.roll?.again;
-    const dice = this.meets(p, c.adv) && c.adv ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = Math.max(...dice), bonus = skillBonus(p.hero!, c.skill);
-    p.talk!.roll = { opt, skill: c.skill, dice, die, bonus, dc: c.dc, ok: die === 20 || (die !== 1 && die + bonus >= c.dc), tick: this.world.tick, again };
+    const dice = this.meets(p, c.adv) && c.adv ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = Math.max(...dice), bonus = skillBonus(p.hero!, c.skill), ok = die === 20 || (die !== 1 && die + bonus >= c.dc);
+    p.talk!.roll = { no, opt, react: this.react(p, opt, ok, die), skill: c.skill, dice, die, bonus, dc: c.dc, ok, tick: this.world.tick, again };
     this.world.events.push({ kind: "check", tick: this.world.tick, by: p.id, die, ok: p.talk!.roll.ok });
   }
 
@@ -224,12 +279,17 @@ export class Talks {
   state(p: Ent): TalkState | null {
     const t = p.talk;
     if (!t) return null;
-    const last = t.at >= t.lines.length - 1, r = t.roll;
+    const last = t.at >= t.lines.length - 1, r = t.roll, bonus = (n: SkillName) => skillBonus(p.hero!, n);
+    // 서툰 기술은 난이도를 가늠하지 못하고, 눈치가 없으면 싸움이 날 것을 모른다
+    const seen = (n: SkillName, dc: number) => (bonus(n) >= TALK.sense ? dc : 0), wary = bonus("통찰") >= TALK.sense;
     return {
       who: t.scene === "wake" ? null : t.scene, to: t.to, beat: t.beat, last,
       line: t.lines[t.at] ? { by: t.lines[t.at].by, name: t.lines[t.at].by === "n" ? "" : PEOPLE[t.lines[t.at].by as Npc].name, text: t.lines[t.at].text, mood: t.lines[t.at].mood ?? "calm" } : null,
-      opts: last && !r ? t.opts.map(([, o]) => ({ text: o.text, tag: o.tag ?? "", skill: o.check?.skill ?? null, dc: o.check?.dc ?? 0, bonus: o.check ? skillBonus(p.hero!, o.check.skill) : 0, adv: !!o.check?.adv && this.meets(p, o.check.adv) })) : [],
-      roll: r && { skill: r.skill, dice: r.dice, die: r.die, bonus: r.bonus, dc: r.dc, ok: r.ok, since: r.tick, luck: this.lucky(p) },
+      opts: last && !r ? t.opts.map(([i, o]) => {
+        const c = o.check, f = outcome(t.scene, o);
+        return { text: o.text, tag: o.tag ?? "", skill: c?.skill ?? null, dc: c ? seen(c.skill, c.dc) : 0, bonus: c ? bonus(c.skill) : 0, adv: !!c?.adv && this.meets(p, c.adv), old: !!o.once && this.asked(t, i), ends: f.ends, fight: wary ? f.fight : "" };
+      }) : [],
+      roll: r && { skill: r.skill, dice: r.dice, die: r.die, bonus: r.bonus, dc: seen(r.skill, r.dc), ok: r.ok, since: r.tick, luck: this.lucky(p), react: r.react && { by: r.react.by, text: r.react.quip[0], mood: r.react.quip[1] } },
     };
   }
 }

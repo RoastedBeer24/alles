@@ -41,7 +41,7 @@ const ASK_SURINA: Opt[] = [
   { text: "무엇이 우리를 습격한 거죠?", once: true, to: "who" },
   { text: "짐은 어디로 갔습니까?", once: true, to: "cargo" },
   { text: "장화 자국을 봤어요. 사람이 섞여 있었습니다.", if: { flag: "boots" }, once: true, to: "boots" },
-  { text: "숨기는 게 있군요.", check: { skill: "통찰", dc: 12, ok: "crack", no: "wall" } },
+  { text: "숨기는 게 있군요.", check: { skill: "통찰", dc: 12, ok: "crack", no: "wall", react: { vistra: [["오, 방금 눈이 흔들렸어. 나도 봤어.", "surprise"], ["음… 저 얼굴이랑은 카드 치면 안 되겠다.", "blink"]] } } },
   { text: "마차에 실려 있던 상자가 따뜻했어요. 채굴 장비가 따뜻할 리 없죠.", tag: "짐꾼", if: { role: ["porter"], not: "surina_truth" }, once: true, to: "truth" },
   { text: "장부의 무게가 매일 달랐어요. 산 것의 무게였죠.", tag: "상인의 조수", if: { role: ["clerk"], not: "surina_truth" }, once: true, to: "truth" },
 ];
@@ -59,7 +59,7 @@ const surina: Scene = {
       ],
       do: [{ flag: "surina_met" }],
       opts: [
-        { text: "상처부터 봅시다.", check: { skill: "의학", dc: 10, ok: "tended", no: "clumsy" } },
+        { text: "상처부터 봅시다.", check: { skill: "의학", dc: 10, ok: "tended", no: "clumsy", react: { vistra: [["손끝이 야무지네! 우리 성소에 와서 일할래?", "laugh"], ["괜찮아, 괜찮아. 붕대도 처음엔 다 낯을 가려.", "wink"]] } } },
         { text: "이걸 마셔요. (회복 물약을 건넨다)", if: { potion: true }, do: [{ potion: -1 }, { flag: "surina_kind" }], to: "potion" },
         { text: "여기서 무슨 일이 있었던 거죠?", to: "who" },
         { text: "호위대장이 살아 있는데 상단은 없군요.", to: "blame" },
@@ -83,7 +83,7 @@ const surina: Scene = {
       do: [{ flag: "surina_truth" }],
       opts: [
         { text: "그걸 알고도 맡았어요?", to: "shame" },
-        { text: "빼앗기면 어떻게 하라던가요?", check: { skill: "통찰", dc: 14, adv: { flag: "surina_kind" }, ok: "order", no: "hush" } },
+        { text: "빼앗기면 어떻게 하라던가요?", check: { skill: "통찰", dc: 14, adv: { flag: "surina_kind" }, ok: "order", no: "hush", react: { vistra: [["…말하게 둬. 오래 들고 있던 말이야.", "sad"], ["그만하자. 저건 아파서 다문 입이야.", "sad"]] } } },
         { text: "살아 있다면 찾으면 됩니다.", to: "ask" },
       ],
     },
@@ -120,7 +120,7 @@ const surina: Scene = {
         { text: "불을 뿜을 때 어떤 느낌이에요?", once: true, to: "fire" },
         { text: "비스트라를 어떻게 생각해요?", if: { with: "vistra" }, once: true, to: "ofVistra" },
         { text: "니브라는 고블린이 '반지 낀 손'을 봤다고 했어요.", if: { flag: "nib_ring" }, once: true, to: "ring" },
-        { text: "그 상자에 대해 아직 말하지 않은 게 있죠.", if: { not: "surina_truth" }, check: { skill: "설득", dc: 13, adv: { flag: "surina_kind" }, ok: "campTruth", no: "campWall" } },
+        { text: "그 상자에 대해 아직 말하지 않은 게 있죠.", if: { not: "surina_truth" }, check: { skill: "설득", dc: 13, adv: { flag: "surina_kind" }, ok: "campTruth", no: "campWall", react: { vistra: [["봐, 물어보면 대답하는 사람이라니까.", "smile"], ["천천히 해. 문은 두드리는 거지 부수는 게 아니잖아.", "wink"]] } } },
         { text: "우두머리는 쓰러졌어요. 이제 어쩌죠?", if: { flag: "won_boss" }, once: true, to: "next" },
         { text: "아무것도 아니에요. 갑시다." },
       ],
@@ -173,10 +173,10 @@ const vistra: Scene = {
     toss: {
       lines: [v("좋은 제안이야. 하지만 큰일은 여쭤봐야지. 앞면이면 같이 가고, 뒷면이면… 뒷면이면 뭐, 슬프겠지?", "smile"), n("동전이 빙글빙글 떠오른다. 낮은 햇빛이 여신의 얼굴에서 반짝인다.")],
       opts: [
-        { text: "그냥 지켜본다.", check: { skill: "종교", dc: 11, adv: { flag: "vistra_faith" }, ok: "heads", no: "tails" } },
-        { text: "떨어지기 직전에 소매로 바람을 일으킨다.", check: { skill: "손재주", dc: 13, ok: "sleight", no: "caught" } },
-        { text: "'세 번 중에 두 번이죠?'", check: { skill: "기만", dc: 12, ok: "bestof", no: "tails" } },
-        { text: "동전을 허공에서 낚아챈다. '당신은 어느 쪽을 바랐어요?'", check: { skill: "설득", dc: 13, ok: "want", no: "tails" } },
+        { text: "그냥 지켜본다.", check: { skill: "종교", dc: 11, adv: { flag: "vistra_faith" }, ok: "heads", no: "tails", react: { surina: [["…동전이 옳을 때도 있군요.", "smile"], ["동전 하나에 사람을 세워 두는 겁니까.", "blink"]] } } },
+        { text: "떨어지기 직전에 소매로 바람을 일으킨다.", check: { skill: "손재주", dc: 13, ok: "sleight", no: "caught", react: { surina: [["못 본 것으로 하겠습니다.", "blink"], ["소매가 너무 컸습니다.", "blink"]] } } },
+        { text: "'세 번 중에 두 번이죠?'", check: { skill: "기만", dc: 12, ok: "bestof", no: "tails", react: { surina: [["그런 셈법은 처음 듣습니다.", "surprise"], ["세 번이면 충분히 조르셨습니다.", "blink"]] } } },
+        { text: "동전을 허공에서 낚아챈다. '당신은 어느 쪽을 바랐어요?'", check: { skill: "설득", dc: 13, ok: "want", no: "tails", react: { surina: [["…좋은 물음이었습니다.", "smile"], ["대답하기 어려운 것을 물으셨군요.", "sad"]] } } },
       ],
     },
     heads: { lines: [n("앞면. 여신이 웃고 있다."), v("봐, 분명하시다니까!", "laugh")], do: [{ xp: 25 }], to: "join" },
@@ -228,10 +228,10 @@ const nib: Scene = {
     ask: {
       lines: [n("고블린의 노란 눈이 당신의 손과 야영지 쪽을 번갈아 본다. 소리를 지르면 거기까지 들릴 것이다.")],
       opts: [
-        { text: "말하지 않으면 다른 쪽 다리도 같은 꼴이 될 거다.", check: { skill: "위협", dc: 11, adv: { with: "surina" }, ok: "scared", no: "scream" } },
-        { text: "화살을 뽑아 주지. 대신 이야기를 해.", check: { skill: "의학", dc: 11, adv: { with: "vistra" }, ok: "healed", no: "ouch" } },
-        { text: "네 대장이 널 버리라고 했다. 들었어.", check: { skill: "기만", dc: 12, ok: "bitter", no: "scream" } },
-        { text: "숨을 낮추고, 다친 짐승을 대하듯 천천히 다가앉는다.", check: { skill: "조련", dc: 13, ok: "calm", no: "ouch" } },
+        { text: "말하지 않으면 다른 쪽 다리도 같은 꼴이 될 거다.", check: { skill: "위협", dc: 11, adv: { with: "surina" }, ok: "scared", no: "scream", react: { surina: [["잘하셨습니다. 겁먹은 놈은 거짓말할 틈이 없습니다.", "fight"], ["입을 막으십시오! 어서!", "shout"]], vistra: [["무섭게도 말하네. 나까지 대답할 뻔했어.", "surprise"], ["아이고, 목청 좋은 것 봐!", "surprise"]] } } },
+        { text: "화살을 뽑아 주지. 대신 이야기를 해.", check: { skill: "의학", dc: 11, adv: { with: "vistra" }, ok: "healed", no: "ouch", react: { vistra: [["그래, 아픈 데 편이 어디 있어.", "smile"], ["살살! 화살은 들어간 길로 나와야 해.", "hurt"]], surina: [["…적의 상처까지 보시는군요.", "surprise"], ["손을 물리기 전에 물러서십시오.", "fight"]] } } },
+        { text: "네 대장이 널 버리라고 했다. 들었어.", check: { skill: "기만", dc: 12, ok: "bitter", no: "scream", react: { vistra: [["너 방금 그거, 진짜인 줄 알았잖아.", "wink"], ["안 속네. 대장 욕은 저희끼리만 하나 봐.", "surprise"]], surina: [["거짓말이 능숙하시군요. 기억해 두겠습니다.", "blink"], ["들켰습니다. 칼을 드십시오!", "shout"]] } } },
+        { text: "숨을 낮추고, 다친 짐승을 대하듯 천천히 다가앉는다.", check: { skill: "조련", dc: 13, ok: "calm", no: "ouch", react: { vistra: [["와, 진짜로 얌전해졌어.", "surprise"], ["눈높이는 맞췄는데 말이야. 아깝다.", "sad"]], surina: [["군마를 달래는 솜씨입니다.", "smile"], ["짐승이라면 냄새부터 맡게 하셨어야지요.", "blink"]] } } },
         { text: "나도 버림받은 적이 있다. 어떤 기분인지 알아.", tag: "거리의 아이", if: { back: ["urchin", "outlander"] }, once: true, to: "calm" },
         { text: "여기서 끝내 주지. (무기를 든다)", do: [{ turn: true }] },
         { text: "내버려 둔다." },

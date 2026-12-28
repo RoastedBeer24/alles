@@ -1,0 +1,52 @@
+// 지난 대화. 글 대신 대본의 자리만 적으므로 저장이 가볍고, 대본의 글을 고치면 지난 대화도 함께 바뀐다.
+//
+// 한 줄은 "장면/마디"에 표를 붙인 것이다: ".2" 세 번째 줄, ">1" 고른 것, "=1+17" 판정의 합과 성패, "!1-vistra" 지켜본 동료의 말.
+
+import { SCENES, type SceneId } from "../story/ambush";
+import type { Beat, Mood, Npc } from "../story/types";
+import type { SkillName } from "./hero";
+import type { LogRow } from "./types";
+
+const FORM = /^([a-z]{1,20})\/([A-Za-z]{1,20})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
+export const stamp = (scene: SceneId, beat: string, mark: string): string => `${scene}/${beat}${mark}`;
+
+/** 화면에 보일 지난 대화의 한 줄. */
+export type Said =
+  | { kind: "line"; by: Npc | "n"; text: string; mood: Mood }
+  | { kind: "pick"; text: string }
+  | { kind: "roll"; skill: SkillName; sum: number; ok: boolean };
+
+/** 적어 둔 것을 대본에서 찾아 읽는다. 대본이 바뀌어 없어진 줄은 null. */
+export function recall(say: string): (Said & { scene: SceneId }) | null {
+  const m = FORM.exec(say);
+  if (!m || !Object.hasOwn(SCENES, m[1])) return null;
+  const scene = m[1] as SceneId, beats = SCENES[scene].beats as Record<string, Beat>, b = Object.hasOwn(beats, m[2]) ? beats[m[2]] : null, i = Number(m[4]);
+  if (m[3] === ".") return b?.lines[i] ? { scene, kind: "line", by: b.lines[i].by, text: b.lines[i].text, mood: b.lines[i].mood ?? "calm" } : null;
+  const o = b?.opts?.[i];
+  if (!o) return null;
+  if (m[3] === ">") return { scene, kind: "pick", text: o.text };
+  if (!o.check || !m[5]) return null;
+  const ok = m[5] === "+";
+  if (m[3] === "=") return /^\d+$/.test(m[6]) ? { scene, kind: "roll", skill: o.check.skill, sum: Number(m[6]), ok } : null;
+  const all = o.check.react ?? {}, quip = Object.hasOwn(all, m[6]) ? all[m[6] as Npc]![ok ? 0 : 1] : null;
+  return quip && { scene, kind: "line", by: m[6] as Npc, text: quip[0], mood: quip[1] };
+}
+
+/** 저장하는 꼴: 이야기한 사람의 이름들과, "이름의 번호 자리"들. */
+export interface SavedLog {
+  names: string[];
+  rows: string[];
+}
+export function packLog(log: LogRow[]): SavedLog {
+  const names = [...new Set(log.map((r) => r.by))];
+  return { names, rows: log.map((r) => `${names.indexOf(r.by)} ${r.say}`) };
+}
+/** 저장된 것에서 읽을 수 있는 줄만 [자리, 이름]으로 돌려준다. */
+export function unpackLog(v: unknown): [string, string][] {
+  const o = (v && typeof v === "object" ? v : {}) as { names?: unknown; rows?: unknown };
+  const names = (Array.isArray(o.names) ? o.names : []).slice(0, 40), rows = Array.isArray(o.rows) ? o.rows : [];
+  return rows.flatMap((r): [string, string][] => {
+    const m = typeof r === "string" ? /^(\d{1,2}) (\S{3,60})$/.exec(r) : null, by = m && names[Number(m[1])];
+    return m && typeof by === "string" && by && by.length <= 12 && recall(m[2]) ? [[m[2], by]] : [];
+  });
+}

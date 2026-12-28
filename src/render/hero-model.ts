@@ -136,6 +136,8 @@ export class ActorModel {
   private lookAs = "";
   /** 물건을 머리 위로 든 정도. 다리의 동작에 덧댄다. */
   private lift = 0;
+  /** 외곽선을 함께 그린다. 바짝 당겨 그릴 때는 너무 굵어서 끄고 따로 두른다. */
+  lined = true;
   private armed = false;
   private drawing = 0;
   /** 번쩍임과 달아오름의 빛. */
@@ -232,6 +234,7 @@ export class ActorModel {
     if (hull) {
       const h = new THREE.Mesh(hull, this.line!);
       h.renderOrder = ORDER.actor + 0.5;
+      h.visible = this.lined;
       m.add(h);
     }
     this.blocks.push(m);

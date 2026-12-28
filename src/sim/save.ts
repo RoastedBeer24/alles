@@ -11,8 +11,9 @@ import { usesOf } from "./cast";
 import { CLASSES, type SkillId, SKILLS } from "./classes";
 import { ABILS, BACKS, type Hero, RACES, ROLES } from "./hero";
 import { canUse, type Gear, gearFor, type ItemId, ITEMS, levelFor, type Loot, type SlotName } from "./items";
+import { packLog, type SavedLog, unpackLog } from "./log";
 import { newBot, type Order } from "./party";
-import { STATS } from "./rules";
+import { STATS, TALK } from "./rules";
 import type { Kind } from "./types";
 import type { Ent, World } from "./world";
 
@@ -72,6 +73,8 @@ export interface Save {
   /** of는 맵에 놓인 물건의 수. 맵이 바뀌어 수가 다르면 물건은 처음대로 둔다. */
   things: { of: number; list: SavedThing[] };
   drops: SavedDrop[];
+  /** 지난 대화. */
+  log?: SavedLog;
   /** 손님의 캐릭터. 그 손님이 다시 들어와야 나타난다. */
   away?: (SavedHero & { key: string })[];
   /** 판을 연 사람의 열쇠 (만든 캐릭터의 id). 다른 사람이 이어서 열면 바뀐다. */
@@ -102,6 +105,7 @@ export function saveOf(w: World, id: number, own = ""): Save {
     folk: Object.fromEntries([...w.ents.values()].filter((e) => e.npc).map((e) => [e.npc!, e.hp])),
     things: w.things.pack(),
     drops: w.things.drops.map(({ x, z, loot }) => ({ x, z, loot: { ...loot, items: [...loot.items] } })),
+    ...(p.log.length ? { log: packLog(p.log) } : {}),
     ...(away.length ? { away } : {}),
     ...(own ? { own } : {}),
   };
@@ -132,6 +136,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   const p = w.party;
   for (const f of s.party.flags) p.flags.add(f);
   for (const d of s.party.done) p.done.add(d);
+  for (const [say, by] of unpackLog(s.log)) p.note(say, by);
   w.things.unpack(s.things, s.drops);
   w.fight.unpack(s.foes);
   const ids = s.crew.map((c) => unpackHero(w, c, look));
@@ -223,6 +228,7 @@ export function tidySave(v: unknown): Save | null {
     if (typeof kind !== "string" || !Object.hasOwn(STATS, kind) || !STATS[kind].foe) continue;
     foes.push({ kind, group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, STATS[kind].hp), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils) });
   }
+  const log = unpackLog(o.log).slice(-TALK.log);
   const heads: Save["folk"] = {};
   for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);
   const order = ORDERS.find((q) => q === party.order) ?? "free";
@@ -232,6 +238,7 @@ export function tidySave(v: unknown): Save | null {
     foes, folk: heads,
     things: { of: whole(things.of, 0, 1e4), list: list(things.list).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n))) },
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
+    ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),
   };

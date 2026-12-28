@@ -12,7 +12,7 @@ import type { HostSession } from "./session";
 import { type Opener, OPENERS, type Wire } from "./wire";
 
 /** 규칙이나 형식이 바뀌면 올린다. 다른 판끼리는 잇지 않는다. */
-export const VERSION = 1;
+export const VERSION = 2;
 export type No = "full" | "old" | "closed" | "same";
 /** 이만큼 조용하면 손을 놓은 것으로 보고, 더 지나면 떠난 것으로 본다 (틱). */
 const HUSH = TICK_HZ / 2, GONE = TICK_HZ * 12;

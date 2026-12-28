@@ -3,17 +3,34 @@
 
 import { SKILLS } from "../sim/classes";
 import type { Kind, SimEvent } from "../sim/types";
+import type { Mood, Npc } from "../story/types";
 
 const VOLUME = 1.25;
 
 /** 기술의 그림마다 어울리는 소리. */
 const VOICE: Record<string, string> = { sweep: "heavy", heart: "", rage: "surge", knife: "swing", smoke: "dodge", dash: "roll", fist: "swing", arrows: "loose", vine: "leaf", eye: "dark", sun: "holy", shield: "holy", star: "holy", note: "song", drop: "splash", snow: "ice", flame: "fire", claw: "dark", wave: "thunder", bolt: "zap" };
 
+/** 인물의 목소리: 높이(Hz), 파형, 울림의 높이, 한 음절의 길이. */
+const THROAT: Record<Npc, { pitch: number; wave: OscillatorType; size: number; len: number }> = {
+  surina: { pitch: 196, wave: "sawtooth", size: 0.95, len: 0.085 },
+  vistra: { pitch: 300, wave: "sawtooth", size: 1.18, len: 0.07 },
+  nib: { pitch: 236, wave: "square", size: 1.42, len: 0.055 },
+};
+/** 표정에 따라 달라지는 [높이, 크기]. */
+const TEMPER: Partial<Record<Mood, [number, number]>> = { laugh: [1.14, 1.1], smile: [1.05, 1], surprise: [1.2, 1.1], shout: [1.16, 1.4], fight: [0.95, 1.15], sad: [0.88, 0.75], shy: [1.04, 0.7], hurt: [1.08, 0.8] };
+/** 한글 가운뎃소리 스물하나의 입 모양: 첫째와 둘째 울림의 높이. */
+const VOWELS: [number, number][] = [
+  [800, 1300], [580, 1850], [800, 1500], [580, 1950], [560, 1000], [500, 1900], [560, 1200], [480, 2050], [430, 800], [700, 1200], [560, 1700],
+  [470, 1700], [430, 1000], [330, 850], [500, 950], [480, 1650], [330, 1900], [330, 1100], [360, 1400], [330, 1900], [300, 2250],
+];
+
 type Ear = { x: number; z: number };
 
 /** 소리를 만드는 부분. 시험할 때는 OfflineAudioContext를 넣어 파형을 잰다. */
 export class Synth {
   readonly out: GainNode;
+  /** 말소리의 길. 효과음의 크기와 따로 움직인다. */
+  readonly mouth: GainNode;
   private noise: AudioBuffer;
 
   constructor(readonly ctx: BaseAudioContext) {
@@ -25,6 +42,8 @@ export class Synth {
     comp.ratio.value = 6;
     comp.attack.value = 0.002;
     comp.release.value = 0.12;
+    this.mouth = ctx.createGain();
+    this.mouth.connect(comp);
     this.out.connect(comp).connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -75,6 +94,26 @@ export class Synth {
     this.tone(to, at, "sine", 170 - 40 * w, 42, 0.9 + 0.5 * w, 0.003, 0.13 + 0.12 * w);
     this.hiss(to, at, "lowpass", 2600, 260, 0.8, 0.8 + 0.3 * w, 0.001, 0.07 + 0.05 * w);
     this.hiss(to, at, "bandpass", 3400, 1500, 1.2, 0.35, 0.001, 0.045);
+  }
+
+  /** 말소리 한 토막: 목청의 떨림을 글자의 모음에 맞는 울림 둘로 거른다. rise는 말끝의 높낮이. */
+  syllable(who: Npc, char: string, mood: Mood, vol: number, rise = 0, at = this.ctx.currentTime): void {
+    const v = THROAT[who], n = char.charCodeAt(0) - 0xac00, [k, loud] = TEMPER[mood] ?? [1, 1];
+    const [f1, f2] = VOWELS[n >= 0 && n < 11172 ? Math.floor(n / 28) % 21 : 18], f = v.pitch * k * (0.94 + ((char.charCodeAt(0) * 7) % 13) / 100), o = this.ctx.createOscillator(), end = at + v.len + 0.05;
+    o.type = v.wave;
+    o.frequency.setValueAtTime(f, at);
+    o.frequency.linearRampToValueAtTime(f * (1 + rise), end);
+    const g = this.env(this.mouth, at, vol * loud, 0.012, v.len + 0.03);
+    for (const [hz, gain, q] of [[f1, 1, 5], [f2, 0.55, 8]]) {
+      const b = this.ctx.createBiquadFilter(), a = this.ctx.createGain();
+      b.type = "bandpass";
+      b.frequency.value = hz * v.size;
+      b.Q.value = q;
+      a.gain.value = gain;
+      o.connect(b).connect(a).connect(g);
+    }
+    o.start(at);
+    o.stop(end);
   }
 
   play(name: string, to: AudioNode = this.out, at = this.ctx.currentTime): void {
@@ -166,6 +205,21 @@ export class Sound {
     if (!this.synth && typeof AudioContext !== "undefined") (this.synth = new Synth(new AudioContext())), (this.level = this.power);
     const c = this.synth?.ctx as AudioContext | undefined;
     if (c?.state === "suspended") void c.resume();
+  }
+
+  /** 말소리의 크기 (0이면 내지 않는다). 효과음의 크기와는 따로다. */
+  voice = 0;
+  private spoke = 0;
+  /** 글자가 나타날 때마다 부른다. 잇달아 불러도 음절은 겹치지 않을 만큼만 낸다. */
+  speak(who: Npc, text: string, at: number, mood: Mood): void {
+    const s = this.synth, c = text[at];
+    if (!s || !this.voice || s.ctx.state !== "running" || !/[가-힣]/.test(c)) return;
+    const now = s.ctx.currentTime;
+    if (now - this.spoke < 0.082) return;
+    this.spoke = now;
+    // 말끝: 물음은 올라가고 마침은 내려간다
+    const tail = /^.{0,2}([.!?…])/.exec(text.slice(at + 1))?.[1];
+    s.syllable(who, c, mood, 0.6 * this.voice, tail === "?" ? 0.28 : tail ? -0.14 : 0);
   }
 
   /** 화면에서 누른 것의 소리. */

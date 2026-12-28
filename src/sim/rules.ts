@@ -203,7 +203,7 @@ export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1,
 export const SURFACE = { every: 30, fire: [1, 4] as [number, number], poison: [1, 4] as [number, number], shock: [1, 6] as [number, number], oilSlow: 0.6, iceSlow: 0.8, burn: 8 * 30, ice: 14 * 30, shocked: 4 * 30, slip: 11 };
 export const FLASKS = 1;
 /** 대화: 말을 걸 수 있는 거리, 곁의 일행이 끼어드는 거리, 주사위가 구르는 틱. */
-export const TALK = { reach: 1.8, near: 9, roll: 42 };
+export const TALK = { reach: 1.8, near: 9, roll: 42, sense: 2, log: 300 };
 /** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률. */
 export const ALLY = { near: 1.6, lost: 14, guard: 3.6, aid: 1.3, aidTicks: 60, rest: 16, parry: 0.3 };
 /**

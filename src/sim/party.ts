@@ -3,6 +3,8 @@
 import { BARKS } from "../story/cast";
 import type { ItemId } from "./items";
 import type { SavedHero } from "./save";
+import { TALK } from "./rules";
+import type { LogRow } from "./types";
 import type { Ent, World } from "./world";
 
 /** 동료에게 내리는 지시. free 알아서, focus 가리킨 적부터, guard 내 곁에서, hold 제자리에서. */
@@ -48,6 +50,9 @@ export class Party {
   readonly flags = new Set<string>();
   /** 이미 고른 선택지. */
   readonly done = new Set<string>();
+  /** 지난 대화. 오래된 것부터 잊는다. */
+  log: LogRow[] = [];
+  private lines = 0;
   /** 자리를 비운 손님의 캐릭터. 열쇠는 손님의 캐릭터마다 다르다. */
   readonly away = new Map<string, SavedHero>();
   /** 광역 주문과 폭발이 일행도 다치게 한다. */
@@ -55,6 +60,11 @@ export class Party {
   private quiet = 0;
 
   constructor(private world: World) {}
+
+  /** 지난 대화에 한 줄을 적는다. */
+  note(say: string, by: string): void {
+    this.log = [...this.log.slice(1 - TALK.log), { id: ++this.lines, say, by }];
+  }
 
   /** e의 짐을 함께 쓰는 짐으로 잇는다. 이미 지닌 것은 보탠다. */
   share(e: Ent): void {

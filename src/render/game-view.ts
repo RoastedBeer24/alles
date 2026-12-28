@@ -11,6 +11,7 @@ import { lockOf, STATS, THROW } from "../sim/rules";
 import type { DmgType } from "../sim/classes";
 import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
+import { Busts } from "./busts";
 import { Debris } from "./debris";
 import { Post } from "./post";
 import { ActorModel, PERSONAL } from "./hero-model";
@@ -86,6 +87,8 @@ export class GameView {
   talkTop = 1;
   /** 말하고 있는 사람과 그 표정. */
   speaking: { id: number; mood: Mood } | null = null;
+  /** 대화할 때 양옆에 서는 두 사람. */
+  readonly busts = new Busts();
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
@@ -604,7 +607,7 @@ export class GameView {
     }
 
     const stage = this.stage, wide = (this.canvas.height / (32 * this.zoom)) * this.camera.aspect;
-    this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.52 : 1)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
+    this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.38 : 1)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
     if (found) {
       const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + (stage.near ? this.actors.get(focusId)!.sprite.headAt : stage.lift), fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
       const with_ = this.talkTo ? this.actors.get(this.talkTo) : null;
@@ -642,6 +645,8 @@ export class GameView {
     this.sun.target.position.set(sx, 0, sz);
     this.sun.position.set(sx + SUN.x * 2.4, SUN.y * 2.4, sz + SUN.z * 2.4);
 
+    this.busts.dim = this.talkTo !== null ? 0.34 : 0;
+    this.busts.update(dt);
     this.fx.update(dt);
     this.marks.update(dt);
     this.debris.update(dt);
@@ -675,6 +680,7 @@ export class GameView {
     this.renderer.info.reset();
     if (this.postOn) this.post.render(this.scene, this.camera, this.focus);
     else this.renderer.render(this.scene, this.camera);
+    this.busts.draw(this.renderer, this.canvas.width, this.canvas.height, this.canvas.width / Math.max(1, this.canvas.clientWidth));
   }
 
   stats(): { calls: number; triangles: number; fx: number; props: number } {

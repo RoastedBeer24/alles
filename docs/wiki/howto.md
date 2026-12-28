@@ -91,6 +91,11 @@ wait
 ## 대화와 동료
 
 - 대화 창을 고치면 `npx vite build` 뒤에 `node tools/talk-shot.mjs`로 화면 크기 다섯을 한 번에 찍고 넘침을 잰다 (`records/talk/`).
+- 조작은 `node tools/talk-test.mjs`로 진짜 마우스와 키보드를 눌러 본다: 휠, 판정, 동료의 한마디, 지난 대화, 말소리, 첫 장면 (30초쯤). 화면 하나만 찍으려면 `node tools/talk-shot.mjs records/talk 1366`.
+- 스탠딩 일러스트는 `src/art/stand/`에 `<인물>.png`, `<인물>-<표정>.png`로 넣으면 저절로 나온다. 규격은 그 폴더의 `README.md`에 있다. 사용자가 받아 온 그림만 넣는다.
+- 판정(`check`)을 새로 적으면 그 자리에 있을 수 있는 동료의 `react`도 적는다: `{ vistra: [[성공의 말, 표정], [실패의 말, 표정]] }`. 테스트가 빠진 것을 찾는다.
+- 지난 대화는 `장면/비트.줄`로 자리를 적는다 (`src/sim/log.ts`). 비트의 이름을 바꾸거나 줄의 순서를 바꾸면 예전 기록의 그 줄이 사라지거나 다른 글로 보인다.
+- 새 인물이 말하게 되면 `src/ui/sound.ts`의 `THROAT`에 목소리를 적는다.
 - 대본은 `src/story/`에 적는다. 형식은 `types.ts`이고, 장면마다 비트(beat)를 이름으로 잇는다. 테스트가 끊어진 이름과 막다른 길을 찾아 준다.
 - 동료를 새로 넣으면 `PEOPLE`과 `BARKS`(`src/story/cast.ts`), 대본, 맵의 `folk`에 자리를 적는다. AI는 고치지 않아도 된다.
 - 새 기술 모양(`form`)을 만들면 `src/sim/aim.ts`(겨누기 표시)와 `src/sim/ally.ts`(동료의 판단)에도 넣는다.

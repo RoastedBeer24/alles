@@ -2,7 +2,7 @@
 //
 // 한 줄은 [id, 칸 번호, 값, 칸 번호, 값, ...]이다. 소수는 화면에서 티가 나지 않을 만큼만 남긴다.
 
-import type { DropState, EntityState, PartyState, PatchState, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
+import type { DropState, EntityState, LogRow, PartyState, PatchState, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 
 /** 칸마다 소수점 아래 몇 자리까지 보내는가. 여기 적힌 순서가 곧 칸 번호다. */
 type Digits<T> = Record<keyof T, number>;
@@ -14,7 +14,8 @@ const THING: Digits<ThingState> = { id: 0, kind: 0, variant: 0, x: 3, y: 3, z: 3
 const PATCH: Digits<PatchState> = { id: 0, kind: 0, x: 2, y: 3, z: 2, r: 2, left: 1 };
 const SHOT: Digits<ShotState> = { id: 0, x: 3, y: 3, z: 3, dx: 3, dy: 3, dz: 3, stuck: 0, look: 0 };
 const DROP: Digits<DropState> = { id: 0, x: 2, y: 3, z: 2 };
-const LISTS = [["entities", ENTITY], ["things", THING], ["patches", PATCH], ["shots", SHOT], ["drops", DROP]] as const;
+const LOG: Digits<LogRow> = { id: 0, say: 0, by: 0 };
+const LISTS = [["entities", ENTITY], ["things", THING], ["patches", PATCH], ["shots", SHOT], ["drops", DROP], ["log", LOG]] as const;
 const COLS = LISTS.map(([, d]) => Object.entries(d) as [string, number][]);
 
 /** 값을 글로. 소수는 자리를 줄인다. */

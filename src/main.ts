@@ -19,6 +19,7 @@ import { Keys } from "./ui/input";
 import { Menu } from "./ui/menu";
 import { Overlay } from "./ui/overlay";
 import { PartyPanel } from "./ui/party";
+import { LogPanel } from "./ui/log";
 import { Keeper } from "./ui/saves";
 import { settings, TOUCH } from "./ui/settings";
 import { Sound } from "./ui/sound";
@@ -53,8 +54,8 @@ function start(): void {
     session.sendAction(a);
   };
   const wheel = new Wheel(send, { kind: "interact" }, "행동"), command = new Wheel(send, { kind: "command", order: "focus" }, "지시"), title = new Title();
-  const talk = new TalkBox(send, (e, mood) => view.face(e, mood)), party = new PartyPanel(send, (e) => view.face(e)), aim = new Aim(send);
-  document.getElementById("hud")!.append(party.root, wheel.root, command.root, aim.root, talk.root, title.root, menu.root);
+  const talk = new TalkBox(send, { log: () => past.toggle(), speak: (who, text, at, mood) => sound.speak(who, text, at, mood) }), past = new LogPanel(), party = new PartyPanel(send, (e) => view.face(e)), aim = new Aim(send);
+  document.getElementById("hud")!.append(party.root, wheel.root, command.root, aim.root, talk.root, past.root, title.root, menu.root);
   const sound = new Sound(), keeper = new Keeper();
   const overlay = new Overlay(document.getElementById("marks")!, view);
   const mouse = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -80,6 +81,7 @@ function start(): void {
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
   let ticks = 0;
+  let history: Snapshot["log"] = [];
   let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
@@ -93,6 +95,7 @@ function start(): void {
     me = s.entities.find((e) => e.id === session.playerId) ?? null;
     foes = s.entities;
     squad = s.party;
+    history = s.log;
     const kinds = new Map(s.entities.map((e) => [e.id, e.kind]));
     for (const ev of s.events) keeper.event(ev);
     for (const ev of events) {
@@ -119,6 +122,7 @@ function start(): void {
     command.close();
     aim.cancel();
     bag.toggle(false);
+    past.toggle(false);
     keys.clear();
     touch?.clear();
   };
@@ -143,13 +147,15 @@ function start(): void {
     gate();
     keys.clear();
     hold();
-    if (open) bag.toggle(false), wheel.close(), command.close(), aim.cancel();
+    if (open) bag.toggle(false), past.toggle(false), wheel.close(), command.close(), aim.cancel();
   };
   menu.solids = { get: () => view.showSolids, set: (on) => (view.showSolids = on) };
   hud.onMenu = () => menu.toggle();
   settings.watch(() => {
     const o = settings.opt;
     sound.level = o.muted ? 0 : o.volume;
+    sound.voice = o.muted || !o.voiced ? 0 : o.voice;
+    talk.sync();
     view.postOn = o.post;
     view.shake = o.shake;
     view.dangerPower = o.danger;
@@ -266,15 +272,20 @@ function start(): void {
   window.addEventListener("pagehide", () => (keep(), host?.close(), (host = null), session === home || (session as GuestSession).leave()));
   document.addEventListener("visibilitychange", () => document.hidden && keep());
 
-  // 대화하는 동안에는 숫자로 고르고, 공격이나 점프로 넘긴다. 걷는 키는 눌린 채로 두어 대화가 끝나면 이어 걷는다.
+  // 대화하는 동안에는 휠이나 숫자로 고르고, 상호작용이나 점프로 정하거나 넘긴다. 걷는 키는 눌린 채로 두어 대화가 끝나면 이어 걷는다.
   keys.grab = (code) => {
-    if (!me?.talk || title.open) return false;
-    sound.wake();
+    if (title.open) return false;
     const b = settings.binds;
+    if (past.open && (code === "Escape" || code === b.log)) return past.toggle(false), true;
+    if (!me?.talk) return false;
+    sound.wake();
     if ([b.up, b.down, b.left, b.right, b.run].includes(code) || code.startsWith("Arrow")) return false;
-    if (/^(Digit|Numpad)[1-9]$/.test(code)) talk.choose(Number(code.slice(-1)) - 1);
+    if (code === b.log) past.toggle(true);
+    else if (past.open) return true;
+    else if (/^(Digit|Numpad)[1-9]$/.test(code)) talk.choose(Number(code.slice(-1)) - 1);
     else if (code === "Escape") send({ kind: "leave" });
-    else if ([b.attack, b.jump, b.interact, "Enter", "Space"].includes(code)) talk.next();
+    else if ([b.jump, b.interact, "Enter", "Space"].includes(code)) talk.decide();
+    else if (code === b.attack) talk.next();
     return true;
   };
   keys.onUp = (act) => {
@@ -290,6 +301,7 @@ function start(): void {
     if (aim.open && act === "parry") return aim.cancel();
     hud.tried = act;
     if (act === "bag") bag.toggle();
+    else if (act === "log") past.toggle();
     else if (act === "restart") again();
     else if (act === "interact") wheel.press(mouse.x, mouse.y);
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
@@ -301,6 +313,9 @@ function start(): void {
     sound.wake();
     if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : bag.open ? bag.toggle(false) : menu.toggle(true);
   };
+  window.addEventListener("wheel", (e) => {
+    if (me?.talk && !title.open && !menu.open && !past.open) talk.spin(e);
+  }, { passive: true });
   window.addEventListener("keydown", (e) => e.code === "Escape" && title.open && !menu.open && title.back());
   for (const kind of ["pointermove", "pointerdown"] as const) window.addEventListener(kind, (e) => touch || ((mouse.x = e.clientX), (mouse.y = e.clientY)), true);
   window.addEventListener("resize", () => view.resize());
@@ -329,12 +344,14 @@ function start(): void {
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));
     view.talkTop = talk.top;
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
-    const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? foes.find((e) => e.who === line.by) : null;
-    view.speaking = line && teller ? { id: teller.id, mood: line.mood } : null;
+    const said = title.open || !me?.talk ? null : talk.saying, teller = said && foes.find((e) => e.who === said.by);
+    view.speaking = said && teller ? { id: teller.id, mood: said.mood } : null;
+    view.busts.left = title.open ? null : talk.cast.left;
+    view.busts.right = title.open ? null : talk.cast.right;
     view.update(dt, session.alpha, session.playerId);
     if (title.open) return;
     overlay.update(dt, session.playerId);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => e.kind === "player" && !e.npc)), wheel.update(me, mouse, () => pies(me!)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes);
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => e.kind === "player" && !e.npc)), wheel.update(me, mouse, () => pies(me!)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined);
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다
@@ -407,6 +424,7 @@ function start(): void {
       command,
       aim,
       talk,
+      past,
       bag,
       set(o: { post?: boolean; scale?: number; solids?: boolean }) {
         if (o.post !== undefined) view.postOn = o.post;
