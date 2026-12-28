@@ -90,6 +90,7 @@ wait
 
 ## 대화와 동료
 
+- 대화 창을 고치면 `npx vite build` 뒤에 `node tools/talk-shot.mjs`로 화면 크기 다섯을 한 번에 찍고 넘침을 잰다 (`records/talk/`).
 - 대본은 `src/story/`에 적는다. 형식은 `types.ts`이고, 장면마다 비트(beat)를 이름으로 잇는다. 테스트가 끊어진 이름과 막다른 길을 찾아 준다.
 - 동료를 새로 넣으면 `PEOPLE`과 `BARKS`(`src/story/cast.ts`), 대본, 맵의 `folk`에 자리를 적는다. AI는 고치지 않아도 된다.
 - 새 기술 모양(`form`)을 만들면 `src/sim/aim.ts`(겨누기 표시)와 `src/sim/ally.ts`(동료의 판단)에도 넣는다.

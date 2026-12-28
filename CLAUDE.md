@@ -72,5 +72,5 @@ src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리)
 src/ui/       화면 위 UI와 효과음 (만든 캐릭터는 roster.ts, 진행을 브라우저에 담는 일은 saves.ts. touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
-tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. emu.sh 안에서 돌리는 rules-test.mjs 와 cloud-test.mjs 는 로그인과 서버의 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
+tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. talk-shot.mjs 는 대화 창을 여러 크기로 재고 찍는 시험. emu.sh 안에서 돌리는 rules-test.mjs 와 cloud-test.mjs 는 로그인과 서버의 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
 ```

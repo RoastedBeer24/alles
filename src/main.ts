@@ -327,6 +327,7 @@ function start(): void {
     }
     if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));
+    view.talkTop = talk.top;
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
     const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? foes.find((e) => e.who === line.by) : null;
     view.speaking = line && teller ? { id: teller.id, mood: line.mood } : null;

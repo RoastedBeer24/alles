@@ -15,6 +15,9 @@ const SPEED = 48;
 export class TalkBox {
   readonly root = el("div", "talk");
   open = false;
+  /** 창이 화면의 어디부터 가리는가 (0은 맨 위, 1은 맨 아래). 카메라가 그 위로 두 사람을 올린다. */
+  top = 1;
+  private box = el("div", "panel box");
   private face = el("canvas", "face");
   private name = el("div", "name");
   private text = el("p", "text");
@@ -31,14 +34,15 @@ export class TalkBox {
   private roll = { since: -1, t: 0, done: false };
 
   constructor(private act: (a: Action) => void, private portrait: (e: EntityState, mood?: Mood) => HTMLCanvasElement | null) {
-    const box = el("div", "panel box"), side = el("div", "side"), main = el("div", "main");
+    const side = el("div", "side"), main = el("div", "main"), head = el("div", "head");
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-label", "대화");
     side.append(this.face);
-    main.append(this.name, this.text, this.opts, this.more);
-    box.append(side, main, btn("leave", TOUCH ? "자리를 뜬다" : "자리를 뜬다 Esc", () => this.act({ kind: "leave" })));
+    head.append(this.name, btn("leave", TOUCH ? "자리를 뜬다" : "자리를 뜬다 Esc", () => this.act({ kind: "leave" })));
+    main.append(head, this.text, this.opts, this.more);
+    this.box.append(side, main);
     main.addEventListener("click", (e) => (e.target as HTMLElement).closest("button") || this.next());
-    this.root.append(this.stage, box);
+    this.root.append(this.stage, this.box);
   }
 
   /** 다음으로: 글자가 덜 나왔으면 마저 보여 주고, 다 나왔으면 넘긴다. */
@@ -63,22 +67,29 @@ export class TalkBox {
       this.root.classList.toggle("on", on);
       document.body.classList.toggle("talking", on);
       this.key = this.faceKey = "";
+      this.top = 1;
       this.roll.since = -1;
     }
     if (!t) return;
     // 얼굴: 말하는 사람. 지문에서는 상대의 얼굴을 흐리게 남긴다
     const by = t.line?.by === "n" ? t.who : t.line?.by, who = by ? all.find((e) => e.who === by) : me, mood = t.line && t.line.by !== "n" ? (this.mood = t.line.mood) : by && this.faceKey.startsWith(`${by}/`) ? this.mood : "calm", faceKey = `${by}/${mood}/${t.line?.by === "n"}`;
-    if (faceKey !== this.faceKey && who && paintFace(this.face, this.portrait(who, mood))) this.faceKey = faceKey;
+    if (faceKey !== this.faceKey) {
+      if (who && paintFace(this.face, this.portrait(who, mood))) this.faceKey = faceKey;
+      // 모델을 읽는 동안 앞서 말한 사람의 얼굴이 남지 않게 한다
+      else if (this.faceKey.split("/")[0] !== String(by)) this.face.width = this.face.height, (this.faceKey = `${by}/`);
+    }
     this.root.classList.toggle("telling", t.line?.by === "n" && !!t.who);
     const key = `${t.beat}|${t.line?.text}|${t.opts.map((o) => o.text).join()}|${t.roll?.since}`;
     if (key !== this.key) {
       this.key = key;
       if (t.line && t.line.text !== this.full) (this.full = t.line.text), (this.shown = 0);
-      this.name.replaceChildren(t.line?.name ?? "");
-      if (t.line && t.line.by !== "n") this.name.append(el("small", "", PEOPLE[t.line.by].title));
+      // 지문에서는 이야기하는 상대의 이름을 흐리게 남긴다
+      this.name.replaceChildren(by ? PEOPLE[by].name : "", by ? el("small", "", PEOPLE[by].title) : "");
       this.text.classList.toggle("prose", t.line?.by === "n");
       this.opts.replaceChildren(...t.opts.map((o, i) => this.option(o, i)));
       if (t.roll && t.roll.since !== this.roll.since) this.start(t.roll);
+      // 한 대화에서 가장 높았던 창에 맞춘다. 마디마다 카메라가 오르내리지 않게
+      this.top = Math.min(this.top, this.box.getBoundingClientRect().top / innerHeight);
     }
     this.shown = Math.min(this.full.length, this.shown + dt * SPEED);
     this.text.textContent = this.full.slice(0, Math.floor(this.shown));

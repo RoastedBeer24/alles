@@ -82,6 +82,8 @@ export class GameView {
   plan: (AimPlan & { tint: string }) | null = null;
   /** 이야기하는 상대. 0이면 혼자만의 장면, null이면 대화하지 않는다. */
   talkTo: number | null = null;
+  /** 대화 창이 시작하는 높이 (화면에서의 비율). */
+  talkTop = 1;
   /** 말하고 있는 사람과 그 표정. */
   speaking: { id: number; mood: Mood } | null = null;
   private fx: FxLayer;
@@ -606,8 +608,11 @@ export class GameView {
     if (found) {
       const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + (stage.near ? this.actors.get(focusId)!.sprite.headAt : stage.lift), fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
       const with_ = this.talkTo ? this.actors.get(this.talkTo) : null;
-      // 이야기할 때는 두 사람 사이로 다가간다. 아래는 대화 창이 가리므로 조금 위로 둔다
-      if (!stage && this.talkTo !== null) goal.set(with_ ? (fx + with_.x) / 2 : fx, fy + 0.2, (with_ ? (fz + with_.z) / 2 : fz) + 1.1);
+      // 이야기할 때는 두 사람 사이로 다가가, 위의 띠와 대화 창 사이의 빈 곳 한가운데에 둔다
+      if (!stage && this.talkTo !== null) {
+        const up = (0.5 - (0.07 + this.talkTop) / 2) * (this.canvas.height / (32 * this.zoom)) * this.zoomed;
+        goal.set(with_ ? (fx + with_.x) / 2 : fx, fy + 0.55, (with_ ? (fz + with_.z) / 2 : fz) + up / Math.sin(PITCH));
+      }
       if (this.hasTarget) this.target.lerp(goal, 1 - Math.exp(-dt * 5));
       else this.target.copy(goal);
       this.hasTarget = true;
