@@ -256,6 +256,62 @@ describe("겨누기", () => {
   });
 });
 
+describe("적의 오인사격", () => {
+  it("겨누는 사이에 끼어든 제 편이 화살에 맞는다", () => {
+    let friend = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = play(field([foe(12, 6.5, SOUTH, "archer"), foe(9, 8, SOUTH)]), seed);
+      g.me().hp = g.me().maxHp = 900;
+      g.run(400, () => g.foes()[0].swing?.t === 22);
+      g.w.teleport(g.foes()[1].id, 12, 9);
+      g.run(20);
+      const h = g.of("hit").filter((e) => e.arrow);
+      friend += h.length === 1 && h[0].friend && h[0].to === g.foes()[1].id ? 1 : 0;
+    }
+    expect(friend).toBeGreaterThan(7);
+  });
+
+  it("근접병이 휘두르는 앞에 제 편이 끼면 그쪽이 맞는다", () => {
+    const g = play(field([foe(12, 10, SOUTH), foe(8, 8, SOUTH)]), 2);
+    g.me().hp = g.me().maxHp = 900;
+    g.run(400, () => g.foes()[0].swing?.t === 14);
+    const [a, b] = g.foes(), s = a.swing!;
+    g.w.teleport(b.id, a.x + s.dx * 0.5, a.z + s.dz * 0.5);
+    b.swing = null;
+    g.run(3);
+    expect(g.of("hit").some((e) => e.friend && e.by === a.id && e.to === b.id)).toBe(true);
+  });
+
+  it("제 편이 앞을 막고 있으면 대개 비켜서서 쏜다", () => {
+    let own = 0, all = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = play(field([foe(12, 6.5, SOUTH, "archer"), foe(11, 8, SOUTH), foe(13, 8, SOUTH)]), seed);
+      g.me().hp = g.me().maxHp = 9000;
+      g.foes().forEach((e) => (e.hp = e.maxHp = 9000));
+      g.run(1500);
+      const h = g.of("hit").filter((e) => e.arrow);
+      all += h.length;
+      own += h.filter((e) => e.friend).length;
+    }
+    expect(own).toBeGreaterThan(0);
+    expect(own / all).toBeLessThan(0.35);
+  });
+});
+
+describe("타격의 멈춤", () => {
+  it("닿는 순간 때린 쪽과 맞은 쪽이 함께 굳고, 구르기로 풀 수 있다", () => {
+    const g = play(field([foe(12, 11, NORTH)]));
+    g.foes()[0].hp = g.foes()[0].maxHp = 90;
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(20, () => g.of("hit").length > 0);
+    expect(g.me().still && g.foes()[0].still).toBe(true);
+    g.w.act(g.id, { kind: "roll" });
+    g.run(1);
+    expect(g.me().still).toBe(false);
+    expect(g.me().act).toBe("roll");
+  });
+});
+
 describe("시야", () => {
   const seen = (f: Foe, props: PropInst[] = []) => {
     const g = play(field([f], props));

@@ -58,6 +58,14 @@ export function qualityOf(die: number, bonus: number, ac: number): Quality {
   return die === 20 ? "crit" : die + bonus >= ac ? "hit" : "graze";
 }
 
+/** 닿는 순간 때린 쪽과 맞은 쪽이 함께 굳는 시간(틱). 묵직한 공격일수록 길다. */
+export const stillOf = (q: Quality, heavy: boolean, kill: boolean): number => ({ graze: 1, hit: 3, crit: 5 })[q] + (heavy && q !== "graze" ? 1 : 0) + (kill ? 1 : 0);
+/** 제 편이 앞을 막으면 적은 비켜서지만, 이만큼(틱) 참다가는 그냥 공격한다. */
+export const PATIENCE_TICKS = { melee: 24, ranged: 90 };
+
+/** 겨누는 사이에 제 편이 끼어들어도 그냥 쏴 버릴 확률. */
+export const CARELESS = 0.35;
+
 /** D&D의 한 라운드. 보조 행동과 죽음 내성의 간격이다. */
 export const ROUND_TICKS = 180;
 /** 기습당한 쪽이 아무것도 못 하는 시간. */

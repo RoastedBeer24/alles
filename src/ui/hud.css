@@ -379,10 +379,39 @@ kbd {
   background: #1a0f14;
   border: 1px solid #000;
 }
-.hpbar i {
-  display: block;
+.hpbar i,
+.hpbar em {
+  position: absolute;
+  left: 0;
+  top: 0;
   height: 100%;
   background: #d8503e;
+}
+.hpbar em,
+.life .fill.lag {
+  background: #ffe9c8;
+  transition: width 0.35s ease-in 0.28s;
+}
+/* 맞는 순간 화면 가장자리가 붉게 번쩍인다. 체력이 바닥나면 계속 맥박친다. */
+.ouch {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(transparent 52%, rgba(190, 24, 16, 0.7));
+}
+.ouch.hit {
+  animation: ouch 0.42s ease-out;
+}
+.ouch.low {
+  animation: pulse 1.1s ease-in-out infinite;
+}
+@keyframes ouch {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.16; }
+  50% { opacity: 0.42; }
 }
 .sign {
   width: 40px;
@@ -407,6 +436,14 @@ kbd {
   color: #fff;
   text-shadow: 0 0 2px #000, 0 2px 0 #000, 0 0 6px rgba(0, 0, 0, 0.6);
 }
+.num-pop {
+  animation: smack 0.2s ease-out;
+}
+@keyframes smack {
+  0% { scale: 1.9; }
+  55% { scale: 0.88; }
+  100% { scale: 1; }
+}
 .num-pop small {
   display: block;
   font-size: 11px;
@@ -423,6 +460,9 @@ kbd {
 }
 .num-pop.mine {
   color: #ff6a52;
+}
+.num-pop.friend {
+  color: #b8d8a0;
 }
 .num-pop.heal {
   color: #96e070;

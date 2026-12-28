@@ -135,7 +135,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, ...freshBody(kind),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, ...freshBody(kind),
     };
   }
 
@@ -173,6 +173,7 @@ export class World {
       // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
       if (!e.grounded || e.roll > 0) return;
       e.swing = null;
+      e.stop = 0;
       e.vy = JUMP_SPEED;
       e.grounded = false;
       e.peak = e.y;
@@ -187,6 +188,7 @@ export class World {
       else (dx /= len), (dz /= len);
       // 구르기는 휘두르던 것을 끊고 언제든 나간다
       e.swing = null;
+      e.stop = 0;
       e.roll = ROLL_TICKS;
       e.yaw = yawOf(dx, dz);
       e.rollX = dx;
@@ -329,6 +331,14 @@ export class World {
     for (const e of this.ents.values()) {
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
+      e.still = e.stop > 0;
+      if (e.stop > 0) {
+        // 타격의 충격으로 굳었다. 떠 있어도 그 자리에 멈춘다.
+        e.stop--;
+        e.speed = 0;
+        this.pose(e, e.roll > 0);
+        continue;
+      }
 
       // ---- 가려는 방향과 속도
       let dx = 0, dz = 0;
@@ -411,26 +421,7 @@ export class World {
 
       // ---- 화면에 알릴 상태
       e.speed = Math.hypot(e.x - ox, e.z - oz) / DT;
-      if (e.hp <= 0) {
-        e.act = "down";
-        e.actT = Math.min(1, e.downFor / 14);
-      } else if (rolling) {
-        e.act = "roll";
-        e.actT = 1 - e.roll / ROLL_TICKS;
-      } else if (!e.grounded) {
-        e.act = "jump";
-        e.actT = e.vy > 0 ? 0 : 1;
-      } else if (e.swing) {
-        e.act = "attack";
-        e.actT = e.swing.t / e.swing.len;
-        e.blow = e.swing.n;
-      } else if (e.hurt > 0) {
-        e.act = "hurt";
-        e.actT = 1 - e.hurt / HURT_TICKS;
-      } else {
-        e.act = "none";
-        e.actT = 0;
-      }
+      this.pose(e, rolling);
       e.safe = e.roll > ROLL_TICKS - ROLL_SAFE_TICKS;
       // 납작한 그림 위에 올라섰으면, 그 그림보다 앞에 그려지도록 앞으로 당길 거리를 알린다. 3D 모델은 앞뒤가 저절로 맞는다.
       e.front = 0;
@@ -439,12 +430,36 @@ export class World {
     this.fight.settle();
   }
 
+  /** 화면에 알릴 동작을 고른다. */
+  private pose(e: Ent, rolling: boolean): void {
+    if (e.hp <= 0) {
+      e.act = "down";
+      e.actT = Math.min(1, e.downFor / 14);
+    } else if (rolling) {
+      e.act = "roll";
+      e.actT = 1 - e.roll / ROLL_TICKS;
+    } else if (!e.grounded) {
+      e.act = "jump";
+      e.actT = e.vy > 0 ? 0 : 1;
+    } else if (e.swing) {
+      e.act = "attack";
+      e.actT = e.swing.t / e.swing.len;
+      e.blow = e.swing.n;
+    } else if (e.hurt > 0) {
+      e.act = "hurt";
+      e.actT = 1 - e.hurt / HURT_TICKS;
+    } else {
+      e.act = "none";
+      e.actT = 0;
+    }
+  }
+
   snapshot(): Snapshot {
     const entities: EntityState[] = [];
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
+        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
       });
     const events = this.events;
     this.events = [];

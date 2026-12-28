@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { heightAt, type GameMap } from "../sim/map";
 import type { ShotState } from "../sim/types";
+import { PITCH } from "./view";
 
 const VERT = /* glsl */ `
 varying vec2 vP;
@@ -24,10 +25,24 @@ void main() {
   float k = (a - tail) / max(0.001, head - tail);
   if (a > head || a < tail) discard;
   // 초승달: 가운데가 두껍고 양 끝이 가늘다
-  float thick = 0.36 * sin(3.14159 * clamp(k * 0.92 + 0.04, 0.0, 1.0)) * (1.0 - 0.5 * uT);
+  float thick = 0.42 * sin(3.14159 * clamp(k * 0.92 + 0.04, 0.0, 1.0)) * (1.0 - 0.5 * uT);
   if (r > 1.0 || r < 1.0 - thick) discard;
   float edge = (1.0 - r) / thick, heat = k * (1.0 - uT) * 1.5 - edge * 0.35;
-  gl_FragColor = vec4(heat > 0.5 ? uHot : heat > 0.12 ? uMid : uCold, 0.95);
+  // 날이 지나간 바깥 테두리는 희게 타올라 빛이 번진다
+  gl_FragColor = vec4(heat > 0.5 ? uHot * 1.05 : heat > 0.12 ? uMid : uCold, heat > 0.12 ? 0.95 : 0.95 - 0.6 * edge);
+  #include <colorspace_fragment>
+}`;
+
+// 맞은 자리를 가르는 섬광. vP.x는 가르는 방향, vP.y는 두께 쪽 (-1..1)
+const CUT = /* glsl */ `
+varying vec2 vP;
+uniform float uT, uStar;
+uniform vec3 uHot, uMid;
+void main() {
+  float x = abs(vP.x), y = abs(vP.y), w = (1.0 - x) * (1.0 - uT);
+  float k = uStar > 0.5 ? max(w - y * 7.0, (1.0 - y) * (1.0 - uT) - x * 7.0) : w * (0.5 + 0.5 * step(-0.6 + 2.2 * uT, vP.x + 1.0)) - y;
+  if (k <= 0.0) discard;
+  gl_FragColor = vec4(k > 0.22 ? uHot * 1.15 : uMid, 0.95);
   #include <colorspace_fragment>
 }`;
 
@@ -95,6 +110,8 @@ export class Marks {
   private arrows = new Map<number, THREE.Object3D>();
   private arrowGeo: THREE.BufferGeometry[];
   private arrowMat: THREE.Material[];
+  private trailGeo = new THREE.BoxGeometry(1 / 32, 1 / 32, 1.1).translate(0, 0, 0.8);
+  private trailMat = new THREE.MeshBasicMaterial({ color: "#ffe6c0", transparent: true, opacity: 0.4, depthWrite: false });
 
   constructor(private map: GameMap) {
     const box = (r: number, l: number, at: number) => new THREE.BoxGeometry(r / 32, r / 32, l / 32).translate(0, 0, at / 32);
@@ -111,7 +128,21 @@ export class Marks {
     mesh.position.set(x, y + (foe ? 0.42 : 0.55), z);
     mesh.renderOrder = 3;
     this.group.add(mesh);
-    this.slashes.push({ mesh, t, life: 0.24, by: 0 });
+    this.slashes.push({ mesh, t, life: 0.28, by: 0 });
+  }
+
+  /** 카메라를 보고 서는 섬광. angle은 화면에서 가르는 각도. star면 네 갈래로 반짝인다. */
+  cut(x: number, y: number, z: number, angle: number, length: number, thick: number, colors: [string, string], star = false): void {
+    const t = { value: 0 }, g = new THREE.PlaneGeometry(length, thick), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 - 1, uv.getY(i) * 2 - 1);
+    const mat = flat(CUT, { uT: t, uStar: { value: star ? 1 : 0 }, uHot: { value: new THREE.Color(colors[0]) }, uMid: { value: new THREE.Color(colors[1]) } });
+    mat.depthTest = star;
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.rotation.set(-PITCH, 0, angle);
+    mesh.position.set(x, y, z);
+    mesh.renderOrder = 4;
+    this.group.add(mesh);
+    this.slashes.push({ mesh, t, life: star ? 0.2 : 0.16, by: 0 });
   }
 
   /** 적이 노리는 범위를 바닥에 깐다. 땅의 굴곡을 따라간다. */
@@ -163,11 +194,14 @@ export class Marks {
           m.castShadow = true;
           o.add(m);
         }
+        o.add(new THREE.Mesh(this.trailGeo, this.trailMat));
         o.rotation.order = "YXZ";
         o.rotation.set(Math.atan2(s.dy, Math.hypot(s.dx, s.dz)), Math.atan2(-s.dx, -s.dz), 0);
         this.group.add(o);
         this.arrows.set(s.id, o);
       }
+      // 날아가는 동안만 꼬리를 끈다
+      o.children[3].visible = !s.stuck;
       const k = s.stuck ? 0 : alpha - 1;
       o.position.set(s.x + s.dx * k, s.y + s.dy * k, s.z + s.dz * k);
     }

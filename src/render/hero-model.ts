@@ -98,6 +98,10 @@ export class ActorModel {
   private drawing = 0;
   private body: THREE.MeshLambertMaterial | null = null;
   private glow = 0;
+  private lean = 0;
+  private leanX = 0;
+  private leanZ = 0;
+  private shiver = 0;
 
   constructor(readonly kind: Kind, waterColor: THREE.Color, foamColor: THREE.Color) {
     this.pivot.rotation.y = this.yaw;
@@ -166,6 +170,13 @@ export class ActorModel {
     });
   }
 
+  /** 맞은 쪽으로 몸이 확 꺾였다가 돌아온다. */
+  knock(dx: number, dz: number, power: number): void {
+    this.lean = power;
+    this.leanX = dx;
+    this.leanZ = dz;
+  }
+
   /** 얻어맞아 하얗게 번쩍인다. */
   flash(power = 1): void {
     this.glow = power;
@@ -181,6 +192,17 @@ export class ActorModel {
     if (show > 0.5 !== was > 0.5) for (const b of this.blocks) b.castShadow = show > 0.5;
     // 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다 (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다)
     this.mesh.position.set(x, y + e.front * TAN_PITCH, z + e.front);
+    // 충격: 굳어 있는 동안은 꺾인 채로 떨고, 풀리면 한 번 출렁이며 돌아온다
+    if (this.lean > 0.01) {
+      if (e.still) this.mesh.position.x += (Math.floor((this.shiver += dt) * 40) % 2 ? 1 : -1) * PX * Math.min(2, 0.6 + this.lean * 1.6);
+      else this.lean *= Math.exp(-dt * 11);
+      this.mesh.rotation.set(this.leanZ * this.lean * 0.42, 0, -this.leanX * this.lean * 0.42);
+      this.mesh.scale.set(1 + this.lean * 0.1, 1 - this.lean * 0.14, 1 + this.lean * 0.1);
+    } else if (this.lean) {
+      this.lean = 0;
+      this.mesh.rotation.set(0, 0, 0);
+      this.mesh.scale.setScalar(1);
+    }
     this.water.value = waterY !== null && e.act !== "jump" ? waterY : -1e6;
 
     // 모델의 앞은 -Z다
@@ -190,7 +212,7 @@ export class ActorModel {
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
     if (this.body) {
-      this.glow = Math.max(0, this.glow - dt * 7);
+      this.glow = Math.max(0, this.glow - dt * 5);
       this.body.emissive.setScalar(this.glow);
     }
     if (!this.mixer) return;

@@ -59,6 +59,8 @@ export interface EntityState {
   front: number;
   hp: number;
   maxHp: number;
+  /** 타격의 충격으로 잠깐 굳어 있다. 때린 쪽과 맞은 쪽이 함께 멈춘다. */
+  still: boolean;
   /** 적: 낌새를 챈 정도 (0..1). 1이면 들켰다. */
   wary: number;
   /** 적: 이 적이 보이는 플레이어들의 id. 여기 없는 플레이어의 화면에는 그리지 않는다. */
@@ -97,14 +99,16 @@ export type SimEvent =
   | { kind: "windup"; tick: number; by: number; blow: number }
   /** 무기가 지나가는 순간. */
   | { kind: "swing"; tick: number; by: number; blow: number; x: number; y: number; z: number; yaw: number }
-  /** die는 d20의 눈. x, y, z는 맞은 자리. */
-  | { kind: "hit"; tick: number; by: number; to: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
+  /** die는 d20의 눈. x, y, z는 맞은 자리, dx, dz는 맞은 방향. friend면 적이 제 편을 맞혔다. */
+  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; friend: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
   | { kind: "dodge" | "fallDamage" | "heal"; tick: number; by: number; dmg: number; x: number; y: number; z: number }
   /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
   | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean }
   | { kind: "end"; tick: number; by: number; won: boolean; xp: number }
   /** 죽음 내성을 굴리기 시작했다. 눈은 정해졌지만 결과는 SAVE_ROLL_TICKS 뒤에 적용된다. */
   | { kind: "save"; tick: number; by: number; die: number; ok: boolean; result: "" | "up" | "dead" }
+  /** 화살을 놓았다. 화살이 땅이나 물건에 꽂혔다. */
+  | { kind: "loose" | "thunk"; tick: number; by: number; x: number; y: number; z: number }
   | { kind: "reset"; tick: number; by: number };
 
 export interface Snapshot {

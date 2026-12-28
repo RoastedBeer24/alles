@@ -6,6 +6,7 @@ import { DT, type EntityState, type InputCmd } from "./sim/types";
 import { Hud } from "./ui/hud";
 import { Keys } from "./ui/input";
 import { Overlay } from "./ui/overlay";
+import { Sound } from "./ui/sound";
 import { SLOTS } from "./ui/spells";
 
 function start(): void {
@@ -15,6 +16,7 @@ function start(): void {
   const view = new GameView(canvas, map);
   const hud = new Hud(document.getElementById("hud")!, map.name);
   const keys = new Keys();
+  const sound = new Sound();
   const overlay = new Overlay(document.getElementById("marks")!, view);
   /** 마우스가 있는 자리와, 공격 단추를 누르고 있는지. */
   const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false };
@@ -27,15 +29,18 @@ function start(): void {
     ticks++;
     view.pushSnapshot(s);
     me = s.entities.find((e) => e.id === session.playerId) ?? null;
+    const kinds = new Map(s.entities.map((e) => [e.id, e.kind]));
     for (const ev of s.events) {
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
+      if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id) !== "player");
     }
   };
   session.advance(DT);
 
   const SCALES = [0.5, 0.67, 0.75, 1];
   keys.onPress = (code) => {
+    sound.wake();
     if (code.startsWith("Digit")) {
       // 이펙트 시험: 가리키는 자리에 바로 터뜨린다
       const i = Number(code.slice(5)) - 1, p = SLOTS[i] && view.pick(mouse.x, mouse.y);
@@ -44,6 +49,7 @@ function start(): void {
     else if (code === "KeyX") session.sendAction({ kind: "draw" });
     else if (code === "KeyQ") session.sendAction({ kind: "potion" });
     else if (code === "KeyR") session.sendAction({ kind: "reset" });
+    else if (code === "KeyM") sound.toggle();
     else if (code === "KeyP") view.postOn = !view.postOn;
     else if (code === "KeyC") view.showSolids = !view.showSolids;
     else if (code === "BracketLeft" || code === "BracketRight") {
@@ -54,6 +60,7 @@ function start(): void {
   };
   keys.onTapRun = () => session.sendAction({ kind: "roll" });
   canvas.addEventListener("pointerdown", (e) => {
+    sound.wake();
     if (e.button !== 0) return;
     (mouse.x = e.clientX), (mouse.y = e.clientY);
     mouse.down = clicked = true;

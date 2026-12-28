@@ -38,6 +38,8 @@ export class Hud {
   private stats = el("div", "panel stats");
   private life = el("div", "life");
   private lifeFill = el("div", "fill");
+  private lifeLag = el("div", "fill lag");
+  private ouch = el("div", "ouch");
   private lifeText = el("span", "num");
   private info = el("span", "info");
   private bar = el("div", "bar");
@@ -68,22 +70,23 @@ export class Hud {
     this.slots = { attack: slot("클릭", "공격", "#cfe6f4"), roll: slot("Shift", "구르기", "#9ad06a"), potion: slot("Q", "회복 물약", "#e0503c") };
 
     const track = el("div", "track");
-    track.append(this.lifeFill, this.lifeText);
+    track.append(this.lifeLag, this.lifeFill, this.lifeText);
     this.life.append(track, this.info);
 
     const help = el("div", "panel help");
-    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
+    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["M", "소리 끄기 · 켜기"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
       const row = el("div", "row");
       row.append(el("kbd", "", k), el("span", "", v));
       help.append(row);
     }
+    this.ouch.addEventListener("animationend", () => this.ouch.classList.remove("hit"));
     this.dieBody.innerHTML = D20;
     this.die.append(this.dieBody, this.dieNum);
     this.wait.append(el("i", ""));
     this.fallen.append(this.verdict, this.die, this.wait);
     const dock = el("div", "dock");
     dock.append(this.life, this.bar);
-    root.append(title, this.stats, help, dock, this.toast, this.fallen);
+    root.append(this.ouch, title, this.stats, help, dock, this.toast, this.fallen);
   }
 
   private say(text: string, sub: string, tone: string, seconds: number): void {
@@ -95,7 +98,8 @@ export class Hud {
   /** 조종하는 캐릭터의 상태를 비춘다. */
   update(dt: number, me: EntityState): void {
     this.root.classList.toggle("combat", me.mode === "combat");
-    this.lifeFill.style.width = `${(100 * me.hp) / me.maxHp}%`;
+    this.lifeLag.style.width = this.lifeFill.style.width = `${(100 * me.hp) / me.maxHp}%`;
+    this.ouch.classList.toggle("low", me.hp > 0 && me.hp <= me.maxHp / 4 && !this.ouch.classList.contains("hit"));
     this.life.classList.toggle("low", me.hp <= me.maxHp / 3);
     this.lifeText.textContent = `${me.hp} / ${me.maxHp}`;
     this.info.textContent = `방어도 ${STATS[me.kind].ac} · 경험치 ${me.xp}`;
@@ -161,6 +165,12 @@ export class Hud {
       this.die.className = "die idle";
       this.die.style.transform = this.dieBody.style.transform = "";
       this.dieNum.textContent = "20";
+    }
+    if ((ev.kind === "hit" && ev.to === me) || (ev.kind === "fallDamage" && ev.by === me)) {
+      // 잇달아 맞아도 처음부터 다시 번쩍이게 한다
+      this.ouch.classList.remove("hit", "low");
+      void this.ouch.offsetWidth;
+      this.ouch.classList.add("hit");
     }
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");

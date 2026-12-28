@@ -1,0 +1,157 @@
+// 효과음. 소리 파일 없이 잡음과 파형을 섞어 그 자리에서 만든다.
+// 브라우저는 누르기 전에는 소리를 막으므로, 첫 입력에서 켠다.
+
+import type { SimEvent } from "../sim/types";
+
+const VOLUME = 1.25;
+
+type Ear = { x: number; z: number };
+
+/** 소리를 만드는 부분. 시험할 때는 OfflineAudioContext를 넣어 파형을 잰다. */
+export class Synth {
+  readonly out: GainNode;
+  private noise: AudioBuffer;
+
+  constructor(readonly ctx: BaseAudioContext) {
+    this.out = ctx.createGain();
+    this.out.gain.value = VOLUME;
+    // 여러 소리가 겹쳐도 찢어지지 않게 눌러 준다
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.12;
+    this.out.connect(comp).connect(ctx.destination);
+    this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  /** 음량이 확 올랐다가 사그라드는 단. */
+  private env(to: AudioNode, at: number, vol: number, rise: number, fall: number): GainNode {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + rise);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + rise + fall);
+    g.connect(to);
+    return g;
+  }
+
+  /** 걸러 낸 잡음: 바람 가르는 소리, 둔탁한 타격, 먼지. */
+  hiss(to: AudioNode, at: number, type: BiquadFilterType, f0: number, f1: number, q: number, vol: number, rise: number, fall: number): void {
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter();
+    s.buffer = this.noise;
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, at);
+    f.frequency.exponentialRampToValueAtTime(f1, at + rise + fall);
+    s.connect(f).connect(this.env(to, at, vol, rise, fall));
+    s.start(at, Math.random() * 0.5);
+    s.stop(at + rise + fall + 0.02);
+  }
+
+  /** 높이가 미끄러지는 음. */
+  tone(to: AudioNode, at: number, type: OscillatorType, f0: number, f1: number, vol: number, rise: number, fall: number): void {
+    const o = this.ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, at);
+    o.frequency.exponentialRampToValueAtTime(f1, at + rise + fall);
+    o.connect(this.env(to, at, vol, rise, fall));
+    o.start(at);
+    o.stop(at + rise + fall + 0.02);
+  }
+
+  /** 쇠가 부딪히는 소리: 서로 어긋난 높은 음 여럿. */
+  clang(to: AudioNode, at: number, base: number, vol: number, fall: number): void {
+    [1, 1.52, 2.17, 2.94, 3.71].forEach((k, i) => this.tone(to, at, "triangle", base * k, base * k * 0.985, vol / (i + 1.4), 0.002, fall / (1 + i * 0.35)));
+  }
+
+  /** 살을 파고드는 묵직한 타격. w는 무게 (0..1). */
+  thud(to: AudioNode, at: number, w: number): void {
+    this.tone(to, at, "sine", 170 - 40 * w, 42, 0.9 + 0.5 * w, 0.003, 0.13 + 0.12 * w);
+    this.hiss(to, at, "lowpass", 2600, 260, 0.8, 0.8 + 0.3 * w, 0.001, 0.07 + 0.05 * w);
+    this.hiss(to, at, "bandpass", 3400, 1500, 1.2, 0.35, 0.001, 0.045);
+  }
+
+  play(name: string, to: AudioNode = this.out, at = this.ctx.currentTime): void {
+    const r = 0.92 + Math.random() * 0.16;
+    switch (name) {
+      case "swing": return this.hiss(to, at, "bandpass", 700 * r, 2600 * r, 1.4, 0.5, 0.05, 0.1);
+      case "heavy": return this.hiss(to, at, "bandpass", 380 * r, 1700 * r, 1.1, 0.75, 0.08, 0.15);
+      case "foe-swing": return this.hiss(to, at, "bandpass", 520 * r, 1500 * r, 1.3, 0.4, 0.05, 0.1);
+      case "graze": return this.clang(to, at, 940 * r, 0.5, 0.16), this.hiss(to, at, "highpass", 3000, 5200, 0.7, 0.2, 0.001, 0.05);
+      case "hit": return this.thud(to, at, 0.35);
+      case "hit-heavy": return this.thud(to, at, 0.8);
+      case "crit": return this.thud(to, at, 1), this.clang(to, at, 620 * r, 0.3, 0.42), this.tone(to, at + 0.02, "sine", 70, 34, 0.45, 0.01, 0.38);
+      case "hurt": return this.thud(to, at, 0.6), this.tone(to, at + 0.01, "square", 190 * r, 96, 0.12, 0.005, 0.14);
+      case "yelp": return this.tone(to, at, "sawtooth", 620 * r, 210 * r, 0.36, 0.012, 0.2), this.tone(to, at, "square", 930 * r, 300 * r, 0.11, 0.012, 0.16);
+      case "die": return this.tone(to, at, "sawtooth", 540 * r, 95 * r, 0.42, 0.015, 0.42), this.tone(to, at, "square", 805 * r, 140 * r, 0.13, 0.015, 0.36);
+      case "loose": return this.tone(to, at, "triangle", 330 * r, 120, 0.9, 0.002, 0.1), this.hiss(to, at, "bandpass", 2400, 4200, 1.5, 0.25, 0.01, 0.13);
+      case "thunk": return this.tone(to, at, "triangle", 240 * r, 110, 0.9, 0.001, 0.07), this.hiss(to, at, "lowpass", 1800, 500, 1, 0.35, 0.001, 0.04);
+      case "dodge": return this.hiss(to, at, "bandpass", 1900, 600, 0.9, 0.35, 0.02, 0.14);
+      case "roll": return this.hiss(to, at, "lowpass", 900, 320, 0.8, 0.7, 0.04, 0.22);
+      case "land": return this.tone(to, at, "sine", 95, 45, 0.45, 0.002, 0.09), this.hiss(to, at, "lowpass", 700, 250, 0.7, 0.3, 0.002, 0.08);
+      case "drop": return this.tone(to, at, "sine", 85, 38, 0.8, 0.003, 0.16), this.hiss(to, at, "lowpass", 600, 180, 0.7, 0.5, 0.003, 0.16);
+      case "heal": return [523, 659, 784, 1047].forEach((f, i) => this.tone(to, at + i * 0.06, "sine", f, f, 0.2, 0.01, 0.3));
+      case "alarm": return this.tone(to, at, "sine", 82, 55, 0.3, 0.004, 0.45), this.tone(to, at + 0.16, "sine", 82, 50, 0.36, 0.004, 0.6), this.tone(to, at + 0.16, "sawtooth", 147, 145, 0.08, 0.05, 0.6);
+      case "win": return [392, 494, 587, 784].forEach((f, i) => this.tone(to, at + i * 0.11, "triangle", f, f, 0.24, 0.01, i === 3 ? 0.9 : 0.28));
+      case "die-roll": {
+        // 주사위: 튀는 간격이 점점 벌어진다
+        for (let i = 0, t = 0; t < 1.25; i++, t += 0.05 + i * 0.013) this.tone(to, at + t, "triangle", 1500 * (0.85 + Math.random() * 0.3), 700, 0.24 * (1 - t * 0.5), 0.001, 0.035);
+        return;
+      }
+      case "save-ok": return this.tone(to, at, "triangle", 587, 587, 0.25, 0.005, 0.2), this.tone(to, at + 0.09, "triangle", 880, 880, 0.25, 0.005, 0.4);
+      case "save-bad": return this.tone(to, at, "triangle", 220, 208, 0.2, 0.005, 0.25), this.tone(to, at + 0.11, "triangle", 156, 147, 0.24, 0.005, 0.5);
+    }
+  }
+}
+
+export class Sound {
+  private synth: Synth | null = null;
+  muted = false;
+
+  /** 첫 입력에서 부른다. */
+  wake(): void {
+    if (!this.synth && typeof AudioContext !== "undefined") this.synth = new Synth(new AudioContext());
+    const c = this.synth?.ctx as AudioContext | undefined;
+    if (c?.state === "suspended") void c.resume();
+  }
+
+  toggle(): boolean {
+    this.muted = !this.muted;
+    if (this.synth) this.synth.out.gain.value = this.muted ? 0 : VOLUME;
+    return this.muted;
+  }
+
+  /** 듣는 사람에게서 멀수록 작게, 옆에서 나면 그쪽 귀로. */
+  private at(name: string, ev: { x: number; z: number } | null, ear: Ear): void {
+    const s = this.synth;
+    if (!s || this.muted || s.ctx.state !== "running") return;
+    if (!ev) return s.play(name);
+    const d = Math.hypot(ev.x - ear.x, ev.z - ear.z);
+    if (d > 16) return;
+    const g = s.ctx.createGain(), p = s.ctx.createStereoPanner();
+    g.gain.value = 1 / (1 + (d / 5) ** 2);
+    p.pan.value = Math.max(-0.7, Math.min(0.7, (ev.x - ear.x) / 9));
+    g.connect(p).connect(s.out);
+    s.play(name, g);
+    setTimeout(() => p.disconnect(), 2500);
+  }
+
+  event(ev: SimEvent, me: number, ear: Ear, foe: (id: number) => boolean): void {
+    if (ev.kind === "swing") this.at(foe(ev.by) ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+    else if (ev.kind === "hit") {
+      this.at(ev.to === me && ev.quality !== "graze" ? "hurt" : ev.quality === "hit" ? (ev.blow === 2 ? "hit-heavy" : "hit") : ev.quality, ev, ear);
+      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at(ev.kill ? "die" : "yelp", ev, ear);
+    } else if (ev.kind === "loose" || ev.kind === "thunk" || ev.kind === "dodge" || ev.kind === "roll" || ev.kind === "heal") this.at(ev.kind, ev, ear);
+    else if (ev.kind === "fallDamage") this.at("hurt", ev, ear);
+    else if (ev.kind === "land") this.at(ev.hard ? "drop" : "land", ev, ear);
+    else if (!("by" in ev) || ev.by !== me) return;
+    else if (ev.kind === "initiative") this.at("alarm", null, ear);
+    else if (ev.kind === "end" && ev.won) this.at("win", null, ear);
+    else if (ev.kind === "save") {
+      this.at("die-roll", null, ear);
+      setTimeout(() => this.at(ev.ok ? "save-ok" : "save-bad", null, ear), 1333);
+    }
+  }
+}

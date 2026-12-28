@@ -4,7 +4,7 @@
 import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Dice } from "./rng";
-import { FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, POTIONS, qualityOf, REMEMBER_TICKS, ROUND_TICKS, SAVE_ROLL_TICKS, SLOW_START_TICKS, STATS, SURPRISE_TICKS, TURN } from "./rules";
+import { CARELESS, FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, PATIENCE_TICKS, POTIONS, qualityOf, REMEMBER_TICKS, ROUND_TICKS, SAVE_ROLL_TICKS, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TURN } from "./rules";
 import { DT, type Kind, type ShotState } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -57,6 +57,8 @@ interface Mind {
   spotted: Map<number, number>;
   /** 다시 물러날 수 있을 때까지 남은 틱. */
   hop: number;
+  /** 제 편에 막혀 공격을 참은 시간. */
+  fuss: number;
   /** 한눈팔 때까지 남은 틱. */
   idle: number;
 }
@@ -78,6 +80,8 @@ export interface Body {
   blow: number;
   hurt: number;
   mercy: number;
+  /** 타격의 충격으로 굳어 있는 남은 틱. */
+  stop: number;
   /** 밀리는 속도 (틱당 칸). */
   kx: number;
   kz: number;
@@ -103,7 +107,7 @@ export interface Body {
 export function freshBody(kind: Kind): Body {
   const s = STATS[kind];
   return {
-    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0,
+    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0,
     drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
   };
 }
@@ -138,7 +142,7 @@ export class Fight {
         this.groups.push(g);
       }
       const e = this.world.addFoe(f.kind, f.x, f.z, f.yaw);
-      e.mind = { group: g, homeX: f.x, homeZ: f.z, homeYaw: f.yaw, delay: 0, wait: 0, side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120) };
+      e.mind = { group: g, homeX: f.x, homeZ: f.z, homeYaw: f.yaw, delay: 0, wait: 0, side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, fuss: 0, idle: 60 + this.dice.d(120) };
       g.foes.push(e);
     }
   }
@@ -232,12 +236,22 @@ export class Fight {
     for (const p of this.players()) this.think1(p);
     for (const g of this.groups) this.thinkGroup(g);
     for (const e of this.world.ents.values()) {
+      if (e.stop > 0) continue;
       if (e.hurt > 0) e.hurt--;
       if (e.mercy > 0) e.mercy--;
       if (e.bonus > 0) e.bonus--;
       if (e.hp <= 0) e.downFor++;
       if (e.swing) this.advance(e, e.swing);
     }
+  }
+
+  /** e에서 (dx, dz) 쪽 d까지의 길을 제 편이 막고 있는가. */
+  private fouled(e: Ent, dx: number, dz: number, d: number): boolean {
+    return e.mind!.group.foes.some((q) => {
+      if (q === e || q.hp <= 0) return false;
+      const qx = q.x - e.x, qz = q.z - e.z, along = qx * dx + qz * dz;
+      return along > 0 && along < d && Math.abs(qx * dz - qz * dx) < 0.42;
+    });
   }
 
   /** 막 굴러서 눈으로 따라가지 못하는 상대인가. */
@@ -259,6 +273,11 @@ export class Fight {
         s.dz = -Math.cos(e.yaw);
       }
     }
+    // 방향을 굳히려는데 제 편이 끼어들었으면 대개는 시위를 늦춘다. 가끔은 못 보고 쏜다.
+    if (e.mind && st.ranged && s.t === b.hit - 7) {
+      const t = this.targetOf(e);
+      if (t && this.fouled(e, s.dx, s.dz, gap(e, t)) && this.dice.next() > CARELESS) return (e.swing = null), void (e.mind.wait = 10);
+    }
     // 휘두르며 한 걸음 내디딘다
     if (s.t === b.hit - 2 && !st.ranged) (e.kx += s.dx * 0.07), (e.kz += s.dz * 0.07);
     if (s.t === b.hit) {
@@ -266,7 +285,7 @@ export class Fight {
       if (st.ranged) this.shoot(e, s);
       else {
         const t = this.reached(e, s);
-        if (t) this.strike(e, t, s.dx, s.dz, b.push);
+        if (t) this.strike(e, t, s.dx, s.dz, s.n, false);
       }
     }
     if (s.more && s.t >= b.chain) {
@@ -277,12 +296,12 @@ export class Fight {
     }
   }
 
-  /** 휘두른 자리에 있는 상대 하나. 기본 공격은 한 대상만 노리고 아군은 지나친다. 겨눈 쪽에 가까운 상대가 먼저다. */
+  /** 휘두른 자리에 있는 상대 하나. 플레이어의 기본 공격은 아군을 지나치지만, 적의 공격은 제 편도 맞는다. 겨눈 쪽에 가까운 상대가 먼저다. */
   private reached(e: Ent, s: Swing): Ent | null {
     const st = STATS[e.kind];
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (t.hp <= 0 || !t.mind === !e.mind || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      if (t === e || t.hp <= 0 || (!t.mind && !e.mind) || Math.abs(t.y - e.y) > SWING_TALL) continue;
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz), a = Math.acos(Math.max(-1, Math.min(1, (dx * s.dx + dz * s.dz) / (d || 1))));
       if (d > st.reach || (a > st.arc && d > 0.45)) continue;
       const v = d + a * 0.7;
@@ -292,13 +311,13 @@ export class Fight {
   }
 
   /** 닿은 공격의 결과. 닿으면 맞고, d20은 타격의 질을 정한다. */
-  private strike(a: Ent, t: Ent, dx: number, dz: number, push: number): void {
+  private strike(a: Ent, t: Ent, dx: number, dz: number, blow: number, arrow: boolean): void {
     const w = this.world, at = { x: t.x, y: t.y + 0.55, z: t.z };
     if (t.safe) return void w.events.push({ kind: "dodge", tick: w.tick, by: t.id, dmg: 0, ...at });
     if (t.mercy > 0) return;
     const s = STATS[a.kind], ac = STATS[t.kind].ac;
     // 눈치채지 못했거나 기습당한 상대에게는 유리함: 두 번 굴려 높은 눈을 쓴다
-    const g = t.mind?.group, unaware = !!g && (g.state !== "fight" || t.stunned);
+    const g = t.mind?.group, friend = !!a.mind && !!t.mind, unaware = !!g && !friend && (g.state !== "fight" || t.stunned);
     let die = this.dice.d(20);
     if (unaware) die = Math.max(die, this.dice.d(20));
     const quality = qualityOf(die, s.hit, ac);
@@ -307,15 +326,22 @@ export class Fight {
     if (g && g.state !== "fight" && !a.mind) this.engage(g, a, g.state === "calm");
     t.hp = Math.max(0, t.hp - dmg);
     // push만큼 밀려나도록 처음 속도를 정한다 (틱마다 0.7배로 줄어든다)
-    const k = push * 0.3 * (quality === "graze" ? 0.4 : 1);
+    const b = s.blows[blow], kill = t.hp <= 0, k = b.push * 0.3 * (quality === "graze" ? 0.4 : quality === "crit" ? 1.6 : 1) * (kill ? 2.2 : 1);
+    // 닿는 순간 둘 다 잠깐 굳는다. 화살은 맞은 쪽만.
+    t.stop = stillOf(quality, b.push > 0.5, kill);
+    if (!arrow) a.stop = t.stop;
     t.kx += dx * k;
     t.kz += dz * k;
     if (t.mind) {
       // 제대로 맞으면 하던 공격이 끊긴다. 스치면 버틴다.
-      if (quality !== "graze") (t.swing = null), (t.hurt = HURT_TICKS), (t.mind.wait = Math.max(t.mind.wait, 18));
+      if (quality !== "graze") (t.swing = null), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
+      // 싸움을 모르던 무리도 제 편의 화살에 맞으면 두리번거린다
+      if (friend && g!.state === "calm") t.wary = 0.9;
     } else t.mercy = MERCY_TICKS;
-    w.events.push({ kind: "hit", tick: w.tick, by: a.id, to: t.id, die, bonus: s.hit, ac, quality, dmg, kill: t.hp <= 0, ...at });
-    if (t.hp <= 0) this.fell(t);
+    // 쓰러지는 몸은 붕 떠서 날아간다
+    if (kill && t.grounded) (t.vy = 3), (t.grounded = false), (t.peak = t.y);
+    w.events.push({ kind: "hit", tick: w.tick, by: a.id, to: t.id, blow, arrow, friend, dx, dz, die, bonus: s.hit, ac, quality, dmg, kill, ...at });
+    if (kill) this.fell(t);
   }
 
   private fell(t: Ent): void {
@@ -344,6 +370,7 @@ export class Fight {
   private shoot(e: Ent, s: Swing): void {
     const t = this.targetOf(e), d = t ? Math.max(1, gap(e, t)) : 6, y = e.y + 0.55;
     const v = ARROW_SPEED * DT, rise = t ? ((t.y + 0.5 - y) / d) * v : 0;
+    this.world.events.push({ kind: "loose", tick: this.world.tick, by: e.id, x: e.x, y, z: e.z });
     this.shots.push({ id: this.nextShot++, by: e.id, x: e.x + s.dx * 0.4, y, z: e.z + s.dz * 0.4, dx: s.dx * v, dy: rise, dz: s.dz * v, stuck: false, left: 60 });
   }
 
@@ -357,17 +384,19 @@ export class Fight {
         s.y += s.dy / 2;
         s.z += s.dz / 2;
         for (const t of w.ents.values()) {
-          if (t.mind || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
+          // 화살은 편을 가리지 않는다. 쏜 이만 빼고 먼저 닿는 몸에 맞는다.
+          if (t.id === s.by || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + (t.mind ? 0.9 : 1.05)) continue;
           // 구르는 사람은 빗나가고 화살은 계속 날아간다
           if (t.safe) continue;
           const by = w.ents.get(s.by), l = Math.hypot(s.dx, s.dz) || 1;
-          if (by) this.strike(by, t, s.dx / l, s.dz / l, STATS[by.kind].blows[0].push);
+          if (by) this.strike(by, t, s.dx / l, s.dz / l, 0, true);
           s.left = 0;
           break;
         }
         if (s.left > 0 && (s.y <= heightAt(w.map, s.x, s.z) || w.blocks(s.x, s.z)?.some((b) => !b.shape.soft && topAt(b, s.x, s.z) > s.y))) {
           s.stuck = true;
           s.left = ARROW_STAY;
+          w.events.push({ kind: "thunk", tick: w.tick, by: s.by, x: s.x, y: s.y, z: s.z });
         }
       }
     }
@@ -528,7 +557,7 @@ export class Fight {
     }
     if (m.wait > 0) m.wait--;
     if (m.hop > 0) m.hop--;
-    if (e.swing || e.hurt > 0 || !e.grounded) return;
+    if (e.swing || e.hurt > 0 || e.stop > 0 || !e.grounded) return;
     if (--m.sideFor <= 0) {
       m.sideFor = 30 + this.dice.d(50);
       m.side = this.dice.d(2) === 1 ? 1 : -1;
@@ -549,10 +578,18 @@ export class Fight {
       if (!this.world.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) (m.side = -m.side), (m.sideFor = 40);
       e.input = { mx: (mx / l) * speed, mz: (mz / l) * speed, run: false };
     };
+    /** 공격할 길을 제 편이 막고 있으면 비켜선다. 참을 만큼 참았으면 그냥 공격한다. */
+    const blocked = (patience: number) => {
+      const foul = this.fouled(e, dx / d, dz / d, d);
+      if (!foul || ++m.fuss > patience) return (m.fuss = 0), false;
+      circle(0, 0.9);
+      return true;
+    };
     if (st.ranged) {
       if (!see || d > 7.2) this.walk(e, t.x, t.z, d > 9, t.id);
       else if (m.wait <= 0 && !facing) face();
       else if (m.wait <= 0) {
+        if (blocked(PATIENCE_TICKS.ranged)) return;
         this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), 0);
         m.wait = st.blows[0].len + 14 + this.dice.d(30);
       } else if (d < 3.4) circle(1.6, 0.95);
@@ -563,6 +600,7 @@ export class Fight {
     if (m.wait <= 0 && busy < CROWD) {
       if (d < st.reach * 0.85 && Math.abs(t.y - e.y) < SWING_TALL) {
         if (!facing) return face();
+        if (blocked(PATIENCE_TICKS.melee)) return;
         this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), 0);
         m.wait = st.blows[0].len + 6 + this.dice.d(28);
       } else this.walk(e, t.x, t.z, d > 4, t.id);

@@ -14,6 +14,8 @@ interface Pop {
 interface Plate {
   bar: HTMLElement;
   fill: HTMLElement;
+  /** 깎인 만큼 잠깐 남았다가 따라 줄어드는 흰 막대. */
+  lag: HTMLElement;
   sign: HTMLElement;
 }
 const POP_LIFE = 0.95;
@@ -45,7 +47,9 @@ export class Overlay {
   event(ev: SimEvent, me: number): void {
     if (ev.kind === "hit") {
       const mine = ev.to === me;
-      this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}`, ev.x, ev.y + 0.5, ev.z);
+      // 보이지 않는 적끼리 맞은 것은 알리지 않는다
+      if (!mine && ![...this.view.shown()].some((q) => q.e.id === ev.to && q.seen)) return;
+      this.pop(`${ev.quality} ${mine ? "mine" : ""} ${ev.friend ? "friend" : ""}`, (ev.friend ? "오인 " : "") + WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}`, ev.x, ev.y + 0.5, ev.z);
     } else if (ev.kind === "dodge") this.pop("dodge", "피함", "", ev.x, ev.y + 0.5, ev.z);
     else if (ev.kind === "heal") this.pop("heal", `+${ev.dmg}`, "", ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "fallDamage") this.pop("mine", `낙하 ${ev.dmg}`, "", ev.x, ev.y + 0.5, ev.z);
@@ -54,9 +58,9 @@ export class Overlay {
   private plate(id: number): Plate {
     let p = this.plates.get(id);
     if (!p) {
-      p = { bar: document.createElement("div"), fill: document.createElement("i"), sign: document.createElement("div") };
+      p = { bar: document.createElement("div"), fill: document.createElement("i"), lag: document.createElement("em"), sign: document.createElement("div") };
       p.bar.className = "hpbar";
-      p.bar.append(p.fill);
+      p.bar.append(p.lag, p.fill);
       p.sign.className = "sign";
       this.root.append(p.bar, p.sign);
       this.plates.set(id, p);
@@ -82,7 +86,7 @@ export class Overlay {
       this.found.set(e.id, left);
       if (fighting && visible) {
         put(p.bar, x, y + 1.06, z);
-        p.fill.style.width = `${(100 * e.hp) / e.maxHp}%`;
+        p.fill.style.width = p.lag.style.width = `${(100 * e.hp) / e.maxHp}%`;
       } else p.bar.style.display = "none";
       // 낌새를 챈 적은 보이지 않아도 물음표가 뜬다. 어디선가 이쪽을 보고 있다는 경고다.
       const sign = e.hp <= 0 ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";

@@ -7,6 +7,7 @@ import { PROP_RADIUS } from "../sim/world";
 import { STATS } from "../sim/rules";
 import type { EntityState, Kind, ShotState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
+import { Debris } from "./debris";
 import { Post } from "./post";
 import { ActorModel } from "./hero-model";
 import { PropModels } from "./prop-models";
@@ -32,9 +33,15 @@ interface Actor {
   z: number;
   /** 조종하는 캐릭터의 눈에 보이는가. */
   seen: boolean;
+  /** 마지막으로 무기가 반짝인 순간의 상태. */
+  glint: EntityState | null;
   /** 시야를 보여 주는 선 (C 키). */
   cone: THREE.LineLoop;
 }
+
+/** 맞았을 때 튀는 조각의 색. */
+const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"] };
+const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** 해가 지는 쪽. 그림자는 화면 오른쪽 위로 길게 눕는다. */
@@ -58,6 +65,10 @@ export class GameView {
   private post: Post;
   private sun: THREE.DirectionalLight;
   private actors = new Map<number, Actor>();
+  private debris: Debris;
+  /** 때린 쪽으로 쏠린 카메라 (x, z)와 당겨진 정도. */
+  private kick = new THREE.Vector2();
+  private punch = 0;
   private target = new THREE.Vector3();
   private hasTarget = false;
   private time = 0;
@@ -122,7 +133,8 @@ export class GameView {
     const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
     this.fx = new FxLayer(glowing + 2);
     this.marks = new Marks(map);
-    this.scene.add(this.fx.group, this.marks.group);
+    this.debris = new Debris(map);
+    this.scene.add(this.fx.group, this.marks.group, this.debris.mesh);
     map.ambient.forEach((a, i) => {
       const y = heightAt(map, a.x, a.z);
       this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1 });
@@ -202,7 +214,7 @@ export class GameView {
       } else {
         const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, cone: this.sightCone(e.kind) });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, glint: null, cone: this.sightCone(e.kind) });
       }
     }
     for (const [id, a] of this.actors)
@@ -224,13 +236,32 @@ export class GameView {
       if (ev.kind === "swing") {
         const a = this.actors.get(ev.by), st = a && STATS[a.curr.kind];
         if (st && !st.ranged && (!st.foe || a.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, st.reach, st.foe);
+        // 내려치기는 빗나가도 땅을 울린다
+        if (st && !st.foe && ev.blow === 2) {
+          this.fx.spawn("alles/dust-big", ev.x - Math.sin(ev.yaw) * 0.9, ev.y, ev.z - Math.cos(ev.yaw) * 0.9, { seed: ev.tick });
+          this.jolt = Math.max(this.jolt, 0.04);
+        }
         continue;
       }
       if (ev.kind === "hit") {
-        const a = this.actors.get(ev.to);
-        a?.sprite.flash(ev.quality === "graze" ? 0.25 : 0.6);
-        if (ev.quality !== "graze") this.fx.spawn(ev.quality === "crit" ? "impacts/crit-hit" : "impacts/hit-spark", ev.x, ev.y, ev.z, { lift: 0.02, zBias: 0.3, seed: ev.tick });
-        this.jolt = Math.max(this.jolt, ev.quality === "crit" ? 0.12 : a?.curr.kind === "player" ? 0.08 : ev.quality === "hit" ? 0.035 : 0);
+        const a = this.actors.get(ev.to), mine = a?.curr.kind === "player", graze = ev.quality === "graze", crit = ev.quality === "crit";
+        if (!a || !(mine || a.seen)) continue;
+        // 무게: 스침은 가볍게, 온전히 맞으면 묵직하게, 치명타와 마지막 일격은 크게
+        const w = (graze ? 0.25 : crit ? 1 : ev.blow === 2 ? 0.75 : 0.55) + (ev.kill ? 0.25 : 0);
+        a.sprite.flash(graze ? 0.12 : 0.32);
+        a.sprite.knock(ev.dx, ev.dz, w);
+        this.kick.set(ev.dx, ev.dz).multiplyScalar(0.16 * w);
+        this.jolt = Math.max(this.jolt, graze ? 0.012 : mine || crit ? 0.1 : 0.045 * (1 + w));
+        if (crit || (ev.kill && !mine)) this.punch = crit ? 1 : 0.6;
+        // 베인 방향으로 섬광이 지나가고, 조각이 튄다
+        const slant = ev.arrow ? Math.atan2(-ev.dz, ev.dx) : ev.blow === 2 || mine || ev.friend ? 1.25 : ev.blow === 0 ? 0.35 : -0.35;
+        this.marks.cut(ev.x, ev.y, ev.z + 0.35, slant, graze ? 0.7 : 1.1 + w * 0.9, graze ? 0.08 : 0.08 + w * 0.1, graze ? ["#ffffff", "#ffd890"] : mine ? ["#fff0e0", "#ff7a50"] : ["#ffffff", crit ? "#ffd23e" : "#ffc890"]);
+        this.debris.burst(ev.x, ev.y, ev.z, ev.dx, ev.dz, graze ? 6 : Math.round(9 + 16 * w), 2.2 + 2.6 * w, graze ? SPARKS : CHIPS[a.curr.kind]);
+        if (crit) this.fx.spawn("impacts/crit-hit", ev.x, ev.y, ev.z, { lift: 0.02, zBias: 0.3, seed: ev.tick });
+        continue;
+      }
+      if (ev.kind === "thunk") {
+        this.debris.burst(ev.x, ev.y, ev.z, 0, 0.5, 5, 1.6, WOOD);
         continue;
       }
       if (ev.kind === "heal") {
@@ -242,7 +273,7 @@ export class GameView {
       const wl = this.map.waterLevel, wet = wl !== null && waterDepth(this.map, ev.x, ev.z) > 0.04, seed = ev.tick + ev.by * 7;
       if (wet) this.fx.spawn(ev.kind === "land" ? "alles/splash" : "alles/ripple", ev.x, wl + 0.02, ev.z, { seed });
       else if (ev.kind === "land") {
-        if (ev.drop > 0.25) this.fx.spawn(ev.hard ? "alles/dust-big" : "alles/dust", ev.x, ev.y, ev.z, { seed });
+        if (ev.drop > 0.25 || (this.actors.get(ev.by)?.curr.hp ?? 1) <= 0) this.fx.spawn(ev.hard ? "alles/dust-big" : "alles/dust", ev.x, ev.y, ev.z, { seed });
       } else this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
     }
   }
@@ -301,6 +332,12 @@ export class GameView {
           // 겨누는 방향이 정해질 때까지는 범위도 따라 돈다
           if (a.prev.act !== "attack" || !this.marks.hasDanger(id) || a.prev.yaw !== a.curr.yaw) this.marks.danger(id, a.curr.x, a.curr.z, a.curr.yaw, st.reach, st.arc, st.ranged);
           this.marks.setDanger(id, a.curr.actT / hit);
+          // 방향이 굳는 순간 무기 끝이 반짝인다. 지금 비키라는 신호다.
+          const lock = (st.blows[0].hit - (st.ranged ? 7 : 8)) / st.blows[0].len;
+          if (a.prev.actT < lock && a.curr.actT >= lock && a.glint !== a.curr) {
+            a.glint = a.curr;
+            this.marks.cut(x - Math.sin(a.curr.yaw) * (st.ranged ? 0.4 : -0.1), y + (st.ranged ? 0.6 : 1.05), z - Math.cos(a.curr.yaw) * (st.ranged ? 0.4 : -0.1) + 0.2, 0, 0.75, 0.75, ["#ffffff", "#ffb070"], true);
+          }
         } else this.marks.endDanger(id);
       }
       // 물속을 걸으면 발목 둘레로 물둘레가 퍼진다
@@ -339,9 +376,14 @@ export class GameView {
     const extent = this.canvas.height / (32 * this.zoom);
     // 전투 상태에 들면 0.5초쯤에 걸쳐 카메라가 살짝 당겨진다
     this.tense += ((fighting ? 1 : 0) - this.tense) * (1 - Math.exp(-dt * 6));
-    const dist = (extent / 2 / Math.tan((FOV * Math.PI) / 360)) * (1 - 0.1 * this.tense);
+    const dist = (extent / 2 / Math.tan((FOV * Math.PI) / 360)) * (1 - 0.1 * this.tense) * (1 - 0.05 * this.punch);
+    this.punch *= Math.exp(-dt * 7);
     this.camera.position.set(this.target.x, this.target.y + dist * Math.sin(PITCH), this.target.z + dist * Math.cos(PITCH));
     this.camera.lookAt(this.target);
+    // 때린 방향으로 화면이 밀렸다가 돌아온다
+    this.camera.position.x += this.kick.x;
+    this.camera.position.z += this.kick.y;
+    this.kick.multiplyScalar(Math.exp(-dt * 13));
     if (this.jolt > 0.002) {
       this.camera.position.x += Math.sin(this.time * 91) * this.jolt;
       this.camera.position.y += Math.sin(this.time * 113) * this.jolt;
@@ -358,6 +400,7 @@ export class GameView {
 
     this.fx.update(dt);
     this.marks.update(dt);
+    this.debris.update(dt);
     this.marks.shots(this.shots, alpha);
   }
 
