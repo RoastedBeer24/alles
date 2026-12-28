@@ -19,13 +19,13 @@ export interface Mood {
 export const MOODS = {
   calm: { eyes: [0, 0], brow: [0, -4], mouth: "soft" },
   blink: { eyes: "blink", brow: [-0.1, -4], mouth: "soft" },
-  smile: { eyes: "smile", brow: [0.3, -8], mouth: "soft", blush: true },
+  smile: { eyes: "smile", brow: [0.3, -8], mouth: "smile", blush: true },
   laugh: { eyes: "smile", brow: [0.5, -10], mouth: "laugh", blush: true },
   wink: { eyes: { left: [0, 0], right: "smile" }, brow: [0.3, -6], mouth: "cat", blush: true },
-  shy: { eyes: [2, 2], brow: [0, -14], mouth: "wave", blush: true },
+  shy: { eyes: [2, 2], brow: [0, -14], mouth: "shy", blush: true },
   fight: { eyes: [0, 3], brow: [-0.5, 16], mouth: "firm" },
   shout: { eyes: [0, 3], brow: [-0.4, 20], mouth: "shout" },
-  hurt: { eyes: "squeeze", brow: [-0.4, 14], mouth: "grit", sweat: true },
+  hurt: { eyes: { left: [3, 4], right: "squeeze" }, brow: [-0.3, -12], mouth: "hurt", sweat: true },
   surprise: { eyes: "wide", brow: [0.8, -6], mouth: "oh" },
   sad: { eyes: [3, 0], brow: [0, -20], mouth: "frown", tear: true },
 } satisfies Record<string, Mood>;
@@ -46,6 +46,21 @@ const EYE = [
   "...gghhhhgg.",
   "....eeeeee..",
 ];
+// 날카로운 눈: 눈꼬리가 치켜 올라가고 동공이 세로로 가늘다
+const SHARP = [
+  "KK..........",
+  ".KKKKKKKKK..",
+  "..KKKKKKKKKK",
+  "..KKDDDDDDDK",
+  "..WDDDPPDDDW",
+  "..WDDDPPDDDW",
+  "..WGGGPPGGGW",
+  "..WGGGPPGGGW",
+  "...gggPPggg.",
+  "....ghhhhg..",
+  "....eeeeee..",
+  "............",
+];
 const WIDE = [
   "....KKKKKK..",
   "..KKWWWWWKK.",
@@ -63,23 +78,31 @@ const WIDE = [
 const SHUT = {
   smile: ["............", "............", "............", "............", "...KKKKKK...", ".KKKKKKKKKK.", "KKK......KKK", "KK........KK"],
   blink: ["............", "............", "............", "............", "............", "............", "KK........KK", "KKKK....KKKK", "..KKKKKKKK..", "....kkkk...."],
-  squeeze: ["............", "............", "KKK.........", "..KKKK......", ".....KKKK...", "........KKKK", ".....KKKK...", "..KKKK......", "KKK........."],
+  // 질끈 감은 눈: 눈꼬리 쪽이 내려간 굵은 선과 그 위의 주름
+  squeeze: ["............", "............", "............", "............", ".......kkk..", "....KKKKKKKK", "..KKKKKKKK..", "KKKKK.......", "KK..k.......", "...k........"],
 };
+// 입: m은 입술 선, n은 살빛에 가까운 옅은 선(끝을 부드럽게 푼다), L은 입 안, l은 혀, t는 이, f는 송곳니 자리
 const MOUTHS = {
-  // 다문 입: 양 끝만 살짝 올라간다
-  soft: ["m......m", ".mmmmmm.", "...ll..."],
-  cat: ["m...mm...m", ".mmm..mmm."],
-  firm: [".mmmmmm.", "m......."],
-  wave: [".mm..mm.", "m..mm..m"],
-  laugh: ["mmmmmmmmmmmm", "mttttttttttm", ".mLLLLLLLLm.", "..mLllllLm..", "...mmmmmm..."],
-  shout: [".mmmmmmmm.", "mttttttttm", "mLLLLLLLLm", "mLLllllLLm", ".mLllllLm.", "..mttttm..", "...mmmm..."],
-  grit: ["mmmmmmmmmm", "mttmttmttm", "mttmttmttm", ".mmmmmmmm."],
-  oh: ["..mm..", ".mLLm.", ".mLLm.", "..mm.."],
-  frown: ["..mmmm..", ".m....m.", "m......m"],
+  soft: ["n......n", ".mmmmmm."],
+  smile: ["n........n", ".mm....mm.", "...mmmm..."],
+  cat: ["n..mm..n", ".mm..mm."],
+  shy: ["n....n", ".mmmm."],
+  firm: [".mmmmmm.", "n......n"],
+  laugh: ["n..........n", ".mmmmmmmmmm.", ".mfttttttfm.", "..mLLLLLLm..", "..mLllllLm..", "...mmmmmm..."],
+  shout: ["..mmmmmm..", ".mttttttm.", ".mfLLLLfm.", ".mLLLLLLm.", "..mllllm..", "...mmmm..."],
+  hurt: ["..mmmm..", ".mttttm.", "mLLLLLLm", ".mmmmmm."],
+  oh: [".mm.", "mLLm", "mLLm", "mLLm", ".mm."],
+  frown: ["..mmmm..", "nm....mn"],
 };
 
 export interface FaceColors {
-  skin: RGBA; shade: RGBA; lash: RGBA; brow: RGBA; freckle?: RGBA;
+  skin: RGBA; shade: RGBA; lash: RGBA; brow: RGBA;
+  /** 볼의 주근깨나 비늘처럼 살갗에 찍힌 점. */
+  marks?: (number | RGBA)[][];
+  /** 날카로운 눈매와 세로 동공. */
+  sharp?: boolean;
+  /** 웃거나 외칠 때 보이는 송곳니. */
+  fang?: boolean;
   /** 눈동자: 위(짙음), 가운데, 아래(밝음), 맨 아래의 빛. */
   iris: [RGBA, RGBA, RGBA, RGBA];
 }
@@ -89,9 +112,10 @@ const W = 40, H = 40;
 function draw(m: Mood, c: FaceColors): RGBA[] {
   const px: RGBA[] = Array.from({ length: W * H }, (_, i) => (i < W * 12 ? c.shade : c.skin));
   const set = (x: number, y: number, q: RGBA) => void (x >= 0 && x < W && y >= 0 && y < H && (px[y * W + x] = q));
+  const glint = (x: number, y: number, q: RGBA) => px[y * W + x] !== c.lash && set(x, y, q);
   const INK: Record<string, RGBA> = {
     K: c.lash, k: c.shade, D: c.iris[0], G: c.iris[1], g: c.iris[2], h: c.iris[3], P: hex("#0b1f2a"), W: hex("#f4f5ff"), e: hex("#eba893"),
-    m: hex("#a24a50"), l: hex("#f7b09e"), t: hex("#fffaf6"), L: hex("#8a2f42"),
+    m: hex("#a8505a"), n: hex("#dc9488"), f: c.fang ? hex("#fffaf6") : hex("#93354a"), l: hex("#ee8580"), t: hex("#fff4ee"), L: hex("#93354a"),
   };
   const stamp = (art: string[], x: number, y: number, flip = false) =>
     art.forEach((row, j) => [...row].forEach((ch, i) => ch !== "." && set(x + (flip ? row.length - 1 - i : i), y + j, INK[ch])));
@@ -99,7 +123,7 @@ function draw(m: Mood, c: FaceColors): RGBA[] {
   const pink = m.blush ? hex("#ffa292") : hex("#ffc4b0");
   for (const x of [4, 29]) for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) if (!((i === 0 || i === 6) && j !== 1)) set(x + i, 26 + j, pink);
   if (m.blush) for (const x of [6, 8, 31, 33]) set(x, 27, hex("#f07c78")), set(x + 1, 26, hex("#f07c78"));
-  if (c.freckle) for (const [x, y] of [[6, 28], [8, 26], [10, 28], [29, 28], [31, 26], [33, 28]]) set(x, y, c.freckle);
+  for (const [x, y, q] of c.marks ?? []) set(x as number, y as number, q as RGBA);
   set(19, 28, c.shade);
   set(20, 28, c.shade);
   const pair = typeof m.eyes === "object" && !Array.isArray(m.eyes) ? m.eyes : { left: m.eyes as Eye, right: m.eyes as Eye };
@@ -109,11 +133,11 @@ function draw(m: Mood, c: FaceColors): RGBA[] {
       stamp(SHUT[eye], x, y + 1, flip);
       continue;
     }
-    const art = (eye === "wide" ? WIDE : EYE).map((r) => [...r]);
+    const art = (eye === "wide" ? WIDE : c.sharp ? SHARP : EYE).map((r) => [...r]);
     if (Array.isArray(eye))
       // 눈꺼풀: 칸마다 내려온 만큼 위를 지우고 그 자리에 속눈썹을 다시 긋는다
       for (let i = 0; i < 12; i++) {
-        const drop = Math.round(eye[0] + ((eye[1] - eye[0]) * i) / 11), top = art.findIndex((r) => r[i] !== "."), thick = EYE.filter((r) => r[i] === "K").length;
+        const drop = Math.round(eye[0] + ((eye[1] - eye[0]) * i) / 11), top = art.findIndex((r) => r[i] !== "."), thick = (c.sharp ? SHARP : EYE).filter((r) => r[i] === "K").length;
         if (!drop || top < 0) continue;
         for (let j = 0; j < 12; j++) if (j < top + drop) art[j][i] = ".";
         for (let j = 0; j < thick; j++) if (top + drop + j < 11) art[top + drop + j][i] = "K";
@@ -121,8 +145,8 @@ function draw(m: Mood, c: FaceColors): RGBA[] {
     stamp(art.map((r) => r.join("")), x, y, flip);
     // 빛: 왼쪽 위에 크게, 오른쪽 아래에 작게
     const ix = flip ? x + 1 : x + 3, white = hex("#ffffff"), low = Array.isArray(eye) ? Math.round((eye[0] + eye[1]) / 2) : 0;
-    for (const [i, j] of eye === "wide" ? [[2, 4], [3, 4], [2, 5]] : [[1, 4], [2, 4], [3, 4], [1, 5], [2, 5], [3, 5], [1, 6], [2, 6]]) set(ix + i, y + j + Math.min(1, low), white);
-    if (eye !== "wide") set(ix + 6, y + 8, white), set(ix + 5, y + 9, c.iris[3]);
+    for (const [i, j] of eye === "wide" ? [[2, 4], [3, 4], [2, 5]] : c.sharp ? [[1, 4], [2, 4], [1, 5], [2, 5], [1, 6]] : [[1, 4], [2, 4], [3, 4], [1, 5], [2, 5], [3, 5], [1, 6], [2, 6]]) glint(ix + i, y + j + Math.min(2, low), white);
+    if (eye !== "wide") glint(ix + 6, y + 8, white), glint(ix + 5, y + 9, c.iris[3]);
   }
   const mouth = MOUTHS[m.mouth];
   stamp(mouth, 20 - mouth[0].length / 2, 31);

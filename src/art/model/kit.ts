@@ -56,7 +56,7 @@ export const scaly = (r: Ramp = R.scale, lift = 0): Paint => (t) => {
 /** 배와 목의 넓은 비늘판. */
 export const plates: Paint = (t) => pick(R.belly, light(t, 0.06) + ((((on(t).v * 2) | 0) % 3) === 0 ? -0.26 : 0.06), on(t).odd);
 /** 쇠판: 비스듬히 흐르는 윤, 잔흠집, 가장자리의 금테. trim은 테의 폭(단위). */
-export const steel = (o: { trim?: number; rivet?: boolean; lift?: number } = {}): Paint => (t) => {
+export const steel = (o: { trim?: number; rivet?: boolean; lift?: number; ramp?: Ramp } = {}): Paint => (t) => {
   const p = on(t);
   if (o.trim && p.n !== 1 && p.low < o.trim) return pick(R.gold, light(t, 0.1) + 0.12, p.odd);
   if (o.rivet && p.n !== 1 && Math.abs(p.side - 1.25) < 0.26 && Math.abs(p.top - 1.25) < 0.26) return R.gold[3];
@@ -64,7 +64,7 @@ export const steel = (o: { trim?: number; rivet?: boolean; lift?: number } = {})
   const at = p.w * 0.3 + p.v * 0.5, d = p.u - at;
   let v = light(t, 0.14) - 0.02 + (o.lift ?? 0) + (p.n === 1 ? 0.08 : 0.2 * (p.v / p.h - 0.5));
   if (p.n !== 1 && p.w > 2.8 && p.h > 2 && d > 0 && d < 1) v += 0.2;
-  return pick(R.steel, v);
+  return pick(o.ramp ?? R.steel, v);
 };
 export const mail: Paint = (t) => {
   const p = on(t), a = Math.floor(p.u * 2), b = Math.floor(p.v * 2);
@@ -87,6 +87,27 @@ export const gold = mat(R.gold, { edge: 0.26 });
 export const horn = (from: number, to: number): Paint => (t) => {
   const ring = Math.floor(t.fz * (t.box.to[2] - t.box.from[2]) * 2) % 3 === 0;
   return pick(R.horn, light(t, 0.1) * 0.5 + from + (to - from) * t.fz - (ring ? 0.17 : 0));
+};
+
+// ---- 서브컬처풍 인물에 쓰는 매끈한 칠. 얼룩을 넣지 않고 위아래 명암과 몇 줄의 결만 쓴다
+/** 천: 위에서 아래로 가라앉는 명암에 부드러운 주름 몇 줄. trim은 금단의 폭. */
+export const silk = (r: Ramp, o: { trim?: number; fold?: number; lift?: number; gold?: Ramp } = {}): Paint => (t) => {
+  const p = on(t);
+  if (o.trim && p.n !== 1 && p.low < o.trim) return pick(o.gold ?? R.gold, p.low < o.trim / 2 ? 0.45 : 0.72);
+  const fold = Math.sin(p.u * 2.1 + 0.6) * (o.fold ?? 0.07);
+  return pick(r, 0.62 + 0.14 * t.ny - 0.06 * t.nz + 0.03 * t.nx + (o.lift ?? 0) + (p.n === 1 ? 0 : fold + 0.16 * (p.v / p.h - 0.6)));
+};
+/** 결이 흐르는 머리카락: 뿌리는 짙고 끝은 밝다. 정수리 둘레에 윤기가 톱니처럼 한 줄 걸린다. N은 목의 높이. */
+export const strands = (r: Ramp, N: number) => (lift = 0): Paint => (t) => {
+  const p = on(t), s = Math.floor((t.nx !== 0 && p.n === 0 ? t.z : t.x) * 3 + 40), h = hash(s, Math.round(t.nx * 3 + t.nz * 5), 7);
+  let v = 0.5 + 0.16 * t.ny + lift + (h > 0.8 ? 0.1 : h < 0.16 ? -0.15 : 0);
+  if (p.n !== 1) {
+    v += Math.max(0, N + 3 - t.y) * 0.022;
+    const ring = t.y - (N + 8.9) - Math.abs((s % 6) - 3) * 0.2;
+    if (ring > -0.5 && ring < 0.35) v += 0.27;
+    if (p.low < 0.34) v -= 0.14;
+  }
+  return pick(r, v);
 };
 
 /** 블록을 놓는 손. add는 하나, pair는 좌우로, bar는 두 점을 잇는 막대. */

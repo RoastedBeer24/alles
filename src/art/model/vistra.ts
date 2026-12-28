@@ -3,7 +3,7 @@
 // 1단위에 3픽셀을 쓰고, 얼굴만 4픽셀이다.
 
 import { hero } from "./hero";
-import { flex, hash, hex, leather, light, mat, on, type Paint, pick, R, ramp, scaly, sculpt } from "./kit";
+import { flex, hex, leather, mat, on, type Paint, pick, R, ramp, scaly, sculpt, silk as cloth, strands } from "./kit";
 import { placeFaces } from "./faces";
 import type { BoneDef, ModelDef, RGBA, V3 } from "./types";
 
@@ -19,13 +19,7 @@ const C = {
   green: ramp("#1d6a44", "#35a05a", "#6cd07a", "#b8f0a0"),
   navy: ramp("#171a38", "#232a54", "#343f74", "#4c5c98"),
 };
-/** 천: 위에서 아래로 가라앉는 명암에 부드러운 주름 몇 줄. 얼룩은 넣지 않는다. trim은 금단의 폭. */
-const silk = (r: RGBA[], o: { trim?: number; fold?: number; lift?: number } = {}): Paint => (t) => {
-  const p = on(t);
-  if (o.trim && p.n !== 1 && p.low < o.trim) return pick(C.gold, p.low < o.trim / 2 ? 0.45 : 0.72);
-  const fold = Math.sin(p.u * 2.1 + 0.6) * (o.fold ?? 0.07);
-  return pick(r, 0.62 + 0.14 * t.ny - 0.06 * t.nz + 0.03 * t.nx + (o.lift ?? 0) + (p.n === 1 ? 0 : fold + 0.16 * (p.v / p.h - 0.6)));
-};
+const silk = (r: RGBA[], o: Parameters<typeof cloth>[1] = {}) => cloth(r, { gold: C.gold, ...o });
 /** 주름치마: 고른 간격의 접힌 줄. */
 const pleats = (r: RGBA[]): Paint => (t) => {
   const p = on(t);
@@ -40,25 +34,14 @@ const gold = mat(C.gold, { edge: 0.22, grain: 0 }), silver = mat(C.silver, { edg
 const skin = (lift = 0): Paint => (t) => pick(C.skin, 0.74 + 0.1 * t.ny - 0.04 * t.nz + lift);
 for (const [w, lo, hi, back] of [[5, 3, 10, 3.8], [4.75, 2, 3, 3], [4, 1, 2, 2.2], [2.75, 0.25, 1, 1.2]]) add("head", [-w, N + lo, -4.3], [w, N + hi, back], skin(-0.06));
 const before = boxes.length;
-const faces = placeFaces(add, N, -4.3, { skin: C.skin[3], shade: C.skin[2], lash: hex("#40172c"), brow: hex("#8e2c34"), freckle: hex("#f0a48c"), iris: [hex("#0f5a50"), hex("#1f9a66"), hex("#74e094"), hex("#d8ffc4")] });
+const faces = placeFaces(add, N, -4.3, { skin: C.skin[3], shade: C.skin[2], lash: hex("#40172c"), brow: hex("#8e2c34"), marks: [[6, 28], [8, 26], [10, 28], [29, 28], [31, 26], [33, 28]].map(([x, y]) => [x, y, hex("#f0a48c")]), iris: [hex("#0f5a50"), hex("#1f9a66"), hex("#74e094"), hex("#d8ffc4")] });
 for (const b of boxes.slice(before)) b.density = 4;
 // 귀 끝과 은화 귀걸이
 pair("head", [4.8, N + 3, -0.9], [5.5, N + 5, 0.4], skin(-0.02), [0, -18, 0], [4.8, N + 4, -0.9]);
 pair("head", [5.2, N + 1.4, -0.7], [5.5, N + 2.8, 0.5], silver);
 
 // ---- 머리카락
-/** 결이 흐르는 머리카락: 뿌리는 짙고 끝은 밝다. 정수리 둘레에 윤기가 톱니처럼 한 줄 걸린다. */
-const lock = (lift = 0): Paint => (t) => {
-  const p = on(t), s = Math.floor((t.nx !== 0 && p.n === 0 ? t.z : t.x) * 3 + 40), h = hash(s, Math.round(t.nx * 3 + t.nz * 5), 7);
-  let v = 0.5 + 0.16 * t.ny + lift + (h > 0.8 ? 0.1 : h < 0.16 ? -0.15 : 0);
-  if (p.n !== 1) {
-    v += Math.max(0, N + 3 - t.y) * 0.022;
-    const ring = t.y - (N + 8.9) - Math.abs((s % 6) - 3) * 0.2;
-    if (ring > -0.5 && ring < 0.35) v += 0.27;
-    if (p.low < 0.34) v -= 0.14;
-  }
-  return pick(C.hair, v);
-};
+const lock = strands(C.hair, N);
 /** 땋은 마디: 마디 하나가 한 블록이고, 가운데에서 갈라진다. */
 const plait: Paint = (t) => {
   const p = on(t), c = Math.abs(p.u - p.w / 2);
