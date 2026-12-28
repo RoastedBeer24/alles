@@ -1,49 +1,91 @@
-// 늑대. 어깨 높이 17픽셀, 코끝에서 꼬리까지 40픽셀쯤. 두툼한 목갈기와 낮게 늘어뜨린 꼬리가 윤곽을 정한다.
-// 네 발로 걷는 몸이라 동작을 따로 적는다. 동작 이름은 다른 캐릭터와 같다.
+// 늑대. 어깨 높이 17픽셀, 코끝에서 꼬리까지 45픽셀쯤. 겹겹이 누운 목갈기와 낮게 늘어뜨린 꼬리가 윤곽을 정한다.
+// 네 발로 걷는 몸이라 동작을 따로 적는다. 동작 이름은 다른 캐릭터와 같다. 텍스처는 1단위에 3픽셀, 얼굴만 4픽셀이다.
 
 import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
+import { hash, hex, on, pick, ramp, sculpt, setDensity, type Paint, visage } from "./kit";
 import { type Pose, poses } from "./moves";
-import type { AnimDef, BoneDef, BoxDef, ModelDef, RGBA, Texel } from "./types";
+import type { AnimDef, BoneDef, ModelDef } from "./types";
 
-const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
-const mul = (c: RGBA, k: number): RGBA => [c[0] * k, c[1] * k, c[2] * k, c[3]];
-const hash = (a: number, b: number, c = 0) => {
-  const s = Math.sin(a * 91.7 + b * 247.3 + c * 53.1) * 43758.5453;
-  return s - Math.floor(s);
-};
-const facing = (t: Texel) => (t.ny > 0 ? 1.08 : t.ny < 0 ? 0.66 : t.nz > 0 ? 0.88 : t.nz < 0 ? 1 : 0.92);
 const C = {
-  back: hex("#4a4a58"), backLight: hex("#666674"), fur: hex("#85838a"), furLight: hex("#a5a2a2"), pale: hex("#cdc6b8"), paleDark: hex("#a89f92"),
-  nose: hex("#1d181e"), eye: hex("#ffc23a"), pupil: hex("#22130c"), mouth: hex("#5e1f24"), tooth: hex("#f2ead2"), ear: hex("#8c6660"),
+  back: ramp("#161827", "#262a40", "#3a4160", "#566084", "#8490b2"), mid: ramp("#3a3f58", "#5a627e", "#828ca6", "#aab4c6", "#d4dce4"), pale: ramp("#77748a", "#a6a3b2", "#d2cfd6", "#f0edec", "#ffffff"),
 };
-
-/** 등은 짙고 옆구리는 잿빛, 배는 희다. 경계는 앞뒤로 두 픽셀씩 묶여 들쭉날쭉하다. */
-const fur = (dark: number, light: number) => (t: Texel): RGBA => {
-  const z = Math.floor(t.z / 2), n = hash(Math.floor(t.x + t.nx), z), y = t.y + (hash(z, t.nx * 3 + t.nz) - 0.5) * 2.2;
-  const c = t.ny > 0 && t.y > dark - 1.5 ? (n > 0.88 ? C.backLight : C.back) : y > dark ? C.back : y < light ? C.pale : hash(z, Math.floor(t.y / 2), 4) > 0.86 ? C.furLight : C.fur;
-  return mul(c, facing(t));
+const { boxes, add, pair, bar, bars } = sculpt();
+/** 털: 등은 짙푸르고 배는 희다. 두 색이 만나는 자리는 톱니로 엇갈리고, 누운 털의 결이 짧게 그어진다. */
+const fur = (hi: number, lo: number, lift = 0): Paint => (t) => {
+  const s = Math.floor((Math.abs(t.nx) > 0.5 ? t.z : t.x) * 3 + 90), tooth = Math.abs((s % 6) - 3) * 0.45, y = t.y - tooth;
+  const r = t.ny > 0.6 && t.y > hi - 2 ? C.back : y > hi ? C.back : y > lo ? C.mid : C.pale, p = on(t);
+  const grain = hash(Math.floor(s / 2), Math.floor(t.y * 1.2 + (s % 2) * 0.5), t.nx * 3 + t.nz);
+  return pick(r, 0.56 + lift + 0.15 * t.ny - 0.05 * t.nz + (grain > 0.86 ? (r === C.pale ? 0.1 : 0.2) : grain < 0.12 ? (r === C.pale ? -0.07 : -0.17) : 0) + (p.n === 1 ? 0 : 0.12 * (p.v / p.h - 0.5)));
 };
-const coat = fur(15, 9.5), ruff = fur(16.5, 11);
-const skull = (t: Texel): RGBA => {
-  const x = Math.abs(t.x), y = t.y - 15;
-  if (t.nz < 0) {
-    if (y > 2 && y < 4 && x > 1 && x < 3) return x < 2 && y < 3 ? C.pupil : C.eye;
-    if (y > 4 && y < 5 && x > 0.8 && x < 3.4) return C.back;
-    if (x < 1) return C.back;
-  }
-  return fur(18.6, 16)(t);
-};
-const snout = (t: Texel): RGBA => {
-  if ((t.nz < 0 && t.fy > 0.45) || (t.ny > 0 && t.fz < 0.2)) return C.nose;
-  if (t.ny > 0 && Math.abs(t.x) < 1) return C.back;
-  if (t.ny === 0 && t.fy < 0.34) return Math.floor(t.z + 60) % 2 ? C.tooth : C.mouth;
-  return mul(t.ny > 0 ? C.fur : C.pale, facing(t));
-};
-const jaw = (t: Texel): RGBA => (t.ny > 0 ? C.mouth : mul(C.paleDark, facing(t)));
-const ear = (t: Texel): RGBA => (t.nz < 0 && t.fx > 0.25 && t.fx < 0.75 && t.fy < 0.7 ? C.ear : mul(C.back, facing(t)));
-const leg = (t: Texel): RGBA => mul(t.y < 1.6 ? C.paleDark : t.y > 6 ? C.fur : C.pale, facing(t));
-const tail = (t: Texel): RGBA => mul(t.fz > 0.75 ? C.back : t.ny > 0 ? C.back : C.fur, facing(t));
+const tone = (r: typeof C.back, a = 0.35, b = 0.8): Paint => (t) => pick(r, a + (b - a) * t.fz + 0.1 * t.ny);
+// 몸통: 두툼한 가슴에서 잘록한 허리로
+add("body", [-4.4, 8, -8.8], [4.4, 17, 0], fur(14.6, 10.4));
+add("body", [-3.6, 9.4, -0.4], [3.6, 16.4, 6], fur(14, 10.8));
+add("body", [-3.9, 9.2, 5.6], [3.9, 16.2, 10.6], fur(14, 10.4));
+// 등줄기를 따라 선 털
+for (let i = 0; i < 7; i++) bar("body", [0, 16.2 - i * 0.12, -7 + i * 2.4], [0, 18.6 - i * 0.28, -4.6 + i * 2.5], 2.6 - i * 0.16, 1.1, tone(C.back, 0.25, 0.7));
+for (let i = 0; i < 4; i++) bars("body", [2, 16, -6 + i * 3.4], [3.4, 17.2 - i * 0.2, -3.6 + i * 3.4], 1.4, 0.9, tone(C.back, 0.25, 0.6));
+// 목갈기: 겹겹이 뒤로 누운 뾰족한 털
+add("body", [-5, 9.2, -11.2], [5, 18.6, -5.4], fur(15.8, 12.4));
+for (const [y, x, l] of [[17.2, 3.4, 5], [15.2, 4.7, 5.4], [13, 4.8, 5], [10.9, 4.5, 4.2]]) {
+  bars("body", [x, y, -9.6], [x + 1.4, y - 0.7, -9.6 + l], 1.4, 2.2, tone(y > 15 ? C.back : y > 12 ? C.mid : C.pale));
+  bars("body", [x, y - 1, -7], [x + 1.1, y - 2, -7 + l], 1.2, 1.9, tone(y > 16 ? C.back : y > 13 ? C.mid : C.pale));
+}
+// 가슴의 흰 털
+for (const [x, y] of [[0, 11.4], [1.9, 12.4], [-1.9, 12.4], [0.9, 9.8], [-0.9, 9.8]]) bar("body", [x, y + 1.6, -10.8], [x * 0.7, y - 2, -11.8], 2, 1.2, tone(C.pale, 0.9, 0.55));
+// 목과 머리
+add("head", [-3.5, 12.6, -13], [3.5, 19.2, -8], fur(16.8, 14));
+const ink = { K: hex("#0e0f1c"), Y: hex("#ffb21e"), y: hex("#fff08a"), P: hex("#241008"), W: hex("#ffffff"), w: C.pale[3], b: C.back[1] };
+// 화면 왼쪽 눈: 치켜 올라간 호박빛 눈과 그 위의 흰 눈썹 점
+const EYE = ["..www....", ".wwwww...", "KKK......", "KKKKKK...", ".KYYYKKK.", ".KYWWPPKK", "..KYWPPYK", "..KyyPPyK", "...KKKKK."];
+const at = boxes.length, skull = visage(3.9, 21, fur(18, 16.2), ink, [[EYE, 0, 5], [EYE, 22, 5, true]]);
+add("head", [-3.9, 15, -16], [3.9, 21, -10], skull);
+setDensity(boxes, at, 4);
+add("head", [-3.1, 20.8, -15], [3.1, 21.7, -10.2], fur(10, 5));
+add("head", [-1, 18.6, -16.5], [1, 21.2, -15.8], fur(10, 5, -0.05));
+pair("head", [1, 19.5, -16.6], [3.6, 20.2, -15.8], fur(10, 5), [0, 0, 14]);
+// 볼의 털
+for (const [y, l] of [[17.6, 3.2], [16.2, 3.8], [14.9, 3]]) bars("head", [3.3, y, -14.4], [5, y - 0.9, -14.4 + l], 1.2, 1.5, tone(y > 17 ? C.mid : C.pale));
+// 주둥이
+const muzzle: Paint = (t) => { const p = on(t); if (Math.abs(t.nx) > 0.5 && p.low < 0.36) return ink.K; if (t.ny > 0.5) return pick(Math.abs(t.x) < 0.9 ? C.back : C.mid, 0.6); return pick(C.pale, 0.66 + 0.1 * t.ny + 0.1 * (p.v / p.h - 0.5)); };
+add("head", [-1.9, 15.9, -19], [1.9, 18.2, -15.4], muzzle);
+add("head", [-1.75, 15.9, -21.2], [1.75, 18.1, -18.8], muzzle);
+add("head", [-1, 17.1, -21.9], [1, 18.5, -20.8], (t) => (t.ny > 0.5 && t.fx < 0.5 ? hex("#5c6078") : ink.K));
+pair("head", [1.05, 14.9, -20.9], [1.6, 16.1, -20.3], () => C.pale[4]);
+for (const z of [-19.6, -18.4, -17.2]) pair("head", [1.35, 15.4, z], [1.75, 16.1, z + 0.55], () => C.pale[3]);
+add("jaw", [-1.55, 14.5, -20.3], [1.55, 15.7, -14.5], (t) => (t.ny > 0.5 ? (Math.abs(t.x) < 0.9 ? hex("#d8606a") : hex("#6a1c2c")) : pick(C.pale, 0.55 + 0.1 * t.ny)));
+pair("jaw", [0.95, 15.5, -20.1], [1.4, 16.4, -19.6], () => C.pale[4]);
+add("jaw", [-1.2, 13.6, -16.6], [1.2, 14.7, -13.6], fur(30, 20));
+// 귀: 안쪽이 붉고 끝이 뾰족하다
+const tilt: [number, number, number] = [0, 0, -12], root: [number, number, number] = [2.4, 20.6, -11.6];
+pair("head", [0.6, 20.4, -12.5], [4.3, 22.4, -10.7], fur(10, 5), tilt, root);
+pair("head", [0.95, 22.3, -12.4], [3.85, 24, -10.9], fur(10, 5, 0.04), tilt, root);
+pair("head", [1.35, 23.9, -12.3], [3.3, 25.3, -11.1], fur(10, 5, 0.08), tilt, root);
+pair("head", [1.8, 25.2, -12.1], [2.7, 26.3, -11.3], fur(10, 5, 0.12), tilt, root);
+const rose: Paint = (t) => pick(ramp("#5c3448", "#a4626c", "#dc9a94"), 0.2 + t.fy * 0.6);
+pair("head", [1.3, 20.8, -12.8], [3.6, 22.5, -12.4], rose, tilt, root);
+pair("head", [1.7, 22.4, -12.7], [3.1, 24.2, -12.3], rose, tilt, root);
+// 꼬리: 가운데가 부푼 붓 모양
+add("tail", [-1.3, 13.7, 9.4], [1.3, 16.3, 13], fur(14.6, 5));
+add("tail", [-2, 13.1, 12.4], [2, 17, 17.6], fur(15, 14));
+add("tail", [-2.3, 12.7, 16.8], [2.3, 17.2, 21], fur(15.2, 13.8));
+add("tail", [-1.6, 13.4, 20.6], [1.6, 16.6, 23.4], fur(5, 3));
+add("tail", [-0.8, 14.2, 23], [0.8, 15.9, 25.2], tone(C.back, 0.4, 0.15));
+bars("tail", [1.7, 15.4, 13], [3, 15.8, 16.4], 1, 1.8, tone(C.mid));
+bars("tail", [2, 14.6, 16.6], [3.2, 14.6, 20.2], 1, 1.8, tone(C.mid));
+// 다리: 위는 굵고 아래는 곧다. 발에는 발톱
+const leg = fur(9.6, 6.2), paw: Paint = (t) => pick(C.pale, 0.62 + 0.14 * t.ny);
+const claws = (bone: string, x: number, z: number) => { for (const d of [-0.95, 0, 0.95]) { pair(bone, [x + d - 0.42, 0, z - 0.9], [x + d + 0.42, 1.2, z + 0.2], paw); pair(bone, [x + d - 0.2, 0, z - 1.4], [x + d + 0.2, 0.5, z - 0.8], () => ink.K); } };
+pair("foreR", [1.3, 7, -8.6], [4.7, 13, -4.2], fur(12.6, 9));
+pair("foreR", [1.6, 1, -7.9], [4.1, 7.6, -5.4], leg);
+bars("foreR", [3, 7.6, -5], [3, 5.8, -3.6], 1.4, 1.2, tone(C.mid));
+pair("foreR", [1.4, 0, -8.8], [4.4, 1.6, -5.2], paw); claws("foreR", 2.9, -8.6);
+pair("hindR", [1.2, 6.2, 4.4], [4.7, 13.6, 10.4], fur(12.8, 8.4));
+pair("hindR", [1.5, 4, 7.4], [4.2, 7, 10.8], leg);
+pair("hindR", [1.7, 1, 8], [4, 5, 10.2], leg);
+bars("hindR", [2.9, 7.4, 10], [2.9, 5.6, 11.8], 1.4, 1.2, tone(C.mid));
+pair("hindR", [1.4, 0, 6.6], [4.3, 1.6, 10.2], paw); claws("hindR", 2.85, 6.8);
 
 const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] },
@@ -56,27 +98,6 @@ const bones: BoneDef[] = [
   { name: "foreL", parent: "body", pivot: [-2.8, 10.5, -6.5] },
   { name: "hindR", parent: "tumble", pivot: [2.6, 10.5, 7.5] },
   { name: "hindL", parent: "tumble", pivot: [-2.6, 10.5, 7.5] },
-];
-const side = (s: 1 | -1, b: Omit<BoxDef, "name">, name: string): BoxDef => ({ ...b, name: `${name}_${s > 0 ? "r" : "l"}`, bone: b.bone + (s > 0 ? "R" : "L"), from: [s > 0 ? b.from[0] : -b.to[0], b.from[1], b.from[2]], to: [s > 0 ? b.to[0] : -b.from[0], b.to[1], b.to[2]] });
-const both = (name: string, b: Omit<BoxDef, "name">): BoxDef[] => [side(1, b, name), side(-1, b, name)];
-const ears: BoxDef[] = [1, -1].map((s) => ({ name: `ear_${s}`, bone: "head", from: [s > 0 ? 1.2 : -3.6, 20.4, -11.6], to: [s > 0 ? 3.6 : -1.2, 24.4, -10.2], rot: [0, 0, -10 * s], pivot: [2.4 * s, 20.4, -11], paint: ear }));
-
-const boxes: BoxDef[] = [
-  { name: "chest", bone: "body", from: [-4.6, 7.6, -9], to: [4.6, 17.2, 1.5], paint: coat },
-  { name: "loin", bone: "body", from: [-3.8, 8.8, 1], to: [3.8, 16.2, 10.5], paint: coat },
-  { name: "ruff", bone: "body", from: [-5.2, 8.6, -11.5], to: [5.2, 18.8, -4.5], paint: ruff },
-  { name: "neck", bone: "head", from: [-3.6, 12.2, -13], to: [3.6, 19.4, -8], paint: ruff },
-  { name: "skull", bone: "head", from: [-3.8, 14.8, -16], to: [3.8, 21, -10], paint: skull },
-  { name: "snout", bone: "head", from: [-2, 15.8, -21.5], to: [2, 18.4, -15.6], paint: snout },
-  { name: "jaw", bone: "jaw", from: [-1.7, 14.5, -20.6], to: [1.7, 15.9, -14.5], paint: jaw },
-  ...ears,
-  { name: "tail_base", bone: "tail", from: [-1.6, 13.6, 9.5], to: [1.6, 16.6, 14.5], paint: tail },
-  { name: "tail_end", bone: "tail", from: [-2.2, 13.1, 14], to: [2.2, 17.1, 22], paint: tail },
-  ...both("fore", { bone: "fore", from: [1.5, 0, -8], to: [4.3, 11, -5], paint: leg }),
-  ...both("fore_paw", { bone: "fore", from: [1.3, 0, -9.4], to: [4.5, 1.8, -5], inflate: 0.1, paint: leg }),
-  ...both("thigh", { bone: "hind", from: [1.3, 5.5, 5], to: [4.5, 13, 10.4], paint: coat }),
-  ...both("hind", { bone: "hind", from: [1.5, 0, 7.2], to: [4.2, 6.5, 9.9], paint: leg }),
-  ...both("hind_paw", { bone: "hind", from: [1.3, 0, 5.8], to: [4.4, 1.8, 9.9], inflate: 0.1, paint: leg }),
 ];
 
 const legs = (fr: number, fl: number, hr: number, hl: number) => ({ foreR: [fr, 0, 0], foreL: [fl, 0, 0], hindR: [hr, 0, 0], hindL: [hl, 0, 0] }) as Record<string, [number, number, number]>;
@@ -152,4 +173,4 @@ const down = poses("down", 0.47, "hold", [
   [0.47, { ...legs(22, 4, -20, -4), tumble: [0, 0, 88], head: [8, 0, -14], jaw: [-12, 0, 0], tail: [-34, 0, 0] }],
 ], { tumble: [[0, 0, 0, 0], [0.3, 0, -5, 0], [0.47, 0, -6.3, 0]] });
 
-export const wolf: ModelDef = { name: "wolf", bones, boxes, anims: [idle, walk, run, air("jump", 40), air("fall", 18), guard, prowl, bite, claw, howl, hurt, down] };
+export const wolf: ModelDef = { name: "wolf", bones, boxes, anims: [idle, walk, run, air("jump", 40), air("fall", 18), guard, prowl, bite, claw, howl, hurt, down], density: 3 };

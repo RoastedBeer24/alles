@@ -1,4 +1,4 @@
-// 인물 전용 모델(surina.ts, vistra.ts)이 함께 쓰는 도구: 색띠와 재질의 색칠, 블록 놓기, 관절과 천을 얹은 동작.
+// 새 화풍의 모델(인물과 적)이 함께 쓰는 도구: 색띠와 재질의 색칠, 블록 놓기, 관절과 천을 얹은 동작.
 // 텍스처는 1단위에 2픽셀(ModelDef.density 2)을 전제로 한다.
 
 import type { AnimDef, BoneDef, BoxDef, Key, RGBA, Texel, V3 } from "./types";
@@ -109,6 +109,20 @@ export const strands = (r: Ramp, N: number) => (lift = 0): Paint => (t) => {
   }
   return pick(r, v);
 };
+
+// ---- 적에게 쓰는 칠
+/** 글자 그림을 얼굴 앞면에 붙이는 칠. 1단위 4픽셀. half는 얼굴의 반폭, top은 윗변의 높이. */
+export function visage(half: number, top: number, base: Paint, ink: Record<string, RGBA>, stamps: [string[], number, number, boolean?][]): Paint {
+  const px = new Map<string, RGBA>();
+  for (const [art, x, y, flip] of stamps) art.forEach((row, j) => [...row].forEach((ch, i) => ch !== "." && px.set(`${x + (flip ? row.length - 1 - i : i)},${y + j}`, ink[ch])));
+  return (t) => (t.nz < -0.5 && px.get(`${Math.floor((half - t.x) * 4)},${Math.floor((top - t.y) * 4)}`)) || base(t);
+}
+/** 살갗: 매끈하고 위아래로만 어두워진다. */
+export const flesh = (r: RGBA[]) => (lift = 0): Paint => (t) => { const p = on(t); return pick(r, 0.62 + lift + 0.13 * t.ny - 0.05 * t.nz + (p.n === 1 ? 0 : 0.1 * (p.v / p.h - 0.6))); };
+/** from번째부터 놓은 블록의 텍스처를 d배로 촘촘히 한다. */
+export const setDensity = (boxes: BoxDef[], from: number, d: number) => { for (const b of boxes.slice(from)) b.density = d; };
+/** 이름이 names로 시작하는 동작에서는 bones의 관절을 곧게 편다. */
+export const straight = (names: string[], bones: string[]) => (a: AnimDef): AnimDef => (names.some((n) => a.name.startsWith(n)) ? { ...a, tracks: { ...a.tracks, ...Object.fromEntries(bones.map((b) => [b, { rot: [[0, 0, 0, 0], [a.length, 0, 0, 0]] }])) } } : a);
 
 /** 블록을 놓는 손. add는 하나, pair는 좌우로, bar는 두 점을 잇는 막대. */
 export function sculpt() {

@@ -44,9 +44,13 @@ export class Portraits {
     at.y += 0.24 * m.mesh.children[0].scale.x;
     // 사람이 아니면 머리의 크기와 자리가 제각각이라, 머리를 이루는 블록의 한가운데를 본다
     if (bone && e.kind !== "player") {
+      // 가만히 서서 두리번거리는 중에도 얼굴은 앞을 보게 몸째 돌린다
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()));
+      m.mesh.rotation.y = 0.35 - Math.atan2(dir.x, dir.z);
+      m.mesh.updateMatrixWorld(true);
       const box = new THREE.Box3(), size = new THREE.Vector3();
       bone.traverseVisible((o) => o instanceof THREE.Mesh && box.union(new THREE.Box3().setFromObject(o)));
-      if (!box.isEmpty()) box.getCenter(at), box.getSize(size), (half = Math.max(size.x, size.y) * 0.56);
+      if (!box.isEmpty()) box.getCenter(at), box.getSize(size), (half = Math.min(0.44, Math.max(size.x, size.y) * 0.56));
     }
     Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half });
     this.camera.updateProjectionMatrix();
