@@ -14,6 +14,21 @@ const VOICE: Record<string, string> = { sweep: "heavy", heart: "", rage: "surge"
 const THROAT: Record<Npc, { pitch: number; wave: OscillatorType; size: number; len: number }> = {
   surina: { pitch: 196, wave: "sawtooth", size: 0.95, len: 0.085 },
   vistra: { pitch: 300, wave: "sawtooth", size: 1.18, len: 0.07 },
+  cora: { pitch: 342, wave: "square", size: 1.3, len: 0.056 },
+  naivara: { pitch: 222, wave: "triangle", size: 1.02, len: 0.092 },
+  callista: { pitch: 244, wave: "sawtooth", size: 1.08, len: 0.08 },
+  tomben: { pitch: 118, wave: "sawtooth", size: 0.86, len: 0.08 },
+  eilda: { pitch: 226, wave: "sawtooth", size: 1.02, len: 0.066 },
+  doran: { pitch: 132, wave: "triangle", size: 0.9, len: 0.09 },
+  brum: { pitch: 86, wave: "sawtooth", size: 0.74, len: 0.1 },
+  fibs: { pitch: 318, wave: "square", size: 1.36, len: 0.05 },
+  rask: { pitch: 108, wave: "sawtooth", size: 0.84, len: 0.086 },
+  zhent_a: { pitch: 214, wave: "sawtooth", size: 1, len: 0.072 },
+  zhent_b: { pitch: 96, wave: "sawtooth", size: 0.78, len: 0.08 },
+  zhent_c: { pitch: 124, wave: "square", size: 0.9, len: 0.074 },
+  morgan: { pitch: 188, wave: "sawtooth", size: 0.96, len: 0.082 },
+  thug_a: { pitch: 128, wave: "square", size: 0.92, len: 0.068 },
+  thug_b: { pitch: 206, wave: "square", size: 1.24, len: 0.058 },
   nib: { pitch: 236, wave: "square", size: 1.42, len: 0.055 },
 };
 /** 표정에 따라 달라지는 [높이, 크기]. */

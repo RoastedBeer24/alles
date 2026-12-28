@@ -7,7 +7,7 @@ import { type FaceColors, markDots } from "../art/model/faces";
 import type { RGBA } from "../art/model/types";
 import { DYES, EYE_COLORS, HAIR_COLORS, HORN_COLORS, SCALE_COLORS } from "../sim/appearance";
 import { CLASSES } from "../sim/classes";
-import { DEFAULT_HERO, type Hero, RACES, type RaceId } from "../sim/hero";
+import { DEFAULT_HERO, type Garb, type Hero, RACES, type RaceId } from "../sim/hero";
 import { type Gear, ITEMS } from "../sim/items";
 
 /** 몸의 비율. 사람 모델에 견준 배수다. */
@@ -79,6 +79,13 @@ const STYLE: Record<Hero["cls"], string[]> = {
   fighter: ["coat", ...SCARF], barbarian: ["kilt", "fur"], rogue: ["coat", "hood"], ranger: ["kilt", "hood"], paladin: ["tabard", "coat", "collar", ...CAPE], cleric: ["tabard", "stole", "kilt"],
   druid: ["tabard", "fur"], bard: ["coat", "beret", ...SCARF], monk: ["sash", "kilt", ...SCARF], wizard: ["hat", "collar"], sorcerer: ["collar", "sash", ...CAPE], warlock: ["coat", "hood", ...CAPE],
 };
+/** 맵에 사는 사람들의 차림. 갑옷과 클래스의 것을 대신한다. */
+const GARB: Record<Garb, string[]> = {
+  farmer: ["cuffR", "handR", "shoeR", "apron", "straw"], wife: ["cuffR", "handR", "shoeR", "skirt", "apron", "kerchief"], keeper: ["cuffR", "handR", "shoeR", "vest", "apron"],
+  peddler: ["cuffR", "gloveR", "shoeR", "coat", "beret", "pack", "scarf"],
+  zhent: ["braceR", "gloveR", "shoeR", "vest", "padR", "hood", "strapR", "coat", "serpent"], captain: ["gauntR", "gloveR", "greaveR", "breast", "tasset", "pauldR", "coat", "collar", "serpent", ...CAPE],
+  bandit: ["braceR", "gloveR", "shoeR", "vest", "strapR", "mask", "kilt"], chief: ["braceR", "gloveR", "shoeR", "scales", "padR", "fur", "strapR", "coat"], wounded: ["braceR", "handR", "shoeR", "scales", "strapR", "bandage"],
+};
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
 const mix = (a: RGBA, b: RGBA, k: number): RGBA => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * k)).concat(255) as RGBA;
@@ -109,31 +116,36 @@ export function lookOf(h: Hero = DEFAULT_HERO, gear: Gear | null = CLASSES[h.cls
   if (h.race === "tiefling") put("imp_1", "imp_2", "imp_3");
   if (drake) put("neck_scale", "drake_1", "drake_2", "drake_3");
   if (h.race === "halforc") put("tusks");
-  // ---- 차림: 갑옷이 먼저고, 그 위에 걸치는 것은 클래스를 따른다
-  put(...STYLE[h.cls]);
-  const bare = weight < 0 && (h.cls === "barbarian" || h.cls === "monk");
-  put(bare ? "bareR" : "sleeveR", drake ? "clawR" : weight >= 3 || h.cls === "rogue" || h.cls === "ranger" ? "gloveR" : "handR");
-  put(weight >= 3 ? "greaveR" : "shoeR");
-  if (weight >= 3) put("breast", "tasset", "pauldR", "gauntR");
-  else if (weight === 2) put("scales", "padR", "braceR");
-  else if (weight === 1) put("vest", "braceR", ...(h.cls === "rogue" || h.cls === "ranger" || h.cls === "druid" ? ["padR"] : []));
-  else if (weight === 0) put("robe", "robe_top", "wideR");
-  else put(h.cls === "monk" ? "wrapR" : h.cls === "barbarian" ? "braceR" : "cuffR");
-  // 로브가 덮는 것은 입지 않는다
-  if (weight === 0) for (const n of ["coat", "kilt", "tabard", "sash"]) on.delete(n);
-  if (h.cls === "rogue" || h.cls === "ranger" || h.cls === "fighter" || h.cls === "barbarian") put("strapR");
-  // 어깨판을 두르면 털은 등과 목에만 남기지 않고 벗는다
-  if (weight >= 3) on.delete("fur");
+  // ---- 차림
+  /** 갑옷이 먼저고, 그 위에 걸치는 것은 클래스를 따른다. */
+  const dress = () => {
+    put(...STYLE[h.cls]);
+    const bare = weight < 0 && (h.cls === "barbarian" || h.cls === "monk");
+    put(bare ? "bareR" : "sleeveR", drake ? "clawR" : weight >= 3 || h.cls === "rogue" || h.cls === "ranger" ? "gloveR" : "handR");
+    put(weight >= 3 ? "greaveR" : "shoeR");
+    if (weight >= 3) put("breast", "tasset", "pauldR", "gauntR");
+    else if (weight === 2) put("scales", "padR", "braceR");
+    else if (weight === 1) put("vest", "braceR", ...(h.cls === "rogue" || h.cls === "ranger" || h.cls === "druid" ? ["padR"] : []));
+    else if (weight === 0) put("robe", "robe_top", "wideR");
+    else put(h.cls === "monk" ? "wrapR" : h.cls === "barbarian" ? "braceR" : "cuffR");
+    // 로브가 덮는 것은 입지 않는다
+    if (weight === 0) for (const n of ["coat", "kilt", "tabard", "sash"]) on.delete(n);
+    if (h.cls === "rogue" || h.cls === "ranger" || h.cls === "fighter" || h.cls === "barbarian") put("strapR");
+    // 어깨판을 두르면 털은 등과 목에만 남기지 않고 벗는다
+    if (weight >= 3) on.delete("fur");
+  };
+  if (h.garb) put("sleeveR", ...GARB[h.garb]);
+  else dress();
   // 모자 아래에는 올림머리와 리본이 들어가지 않는다. 뿔이 있으면 모자를 쓰지 않는다
   if (on.has("horn_" + l.horn) || on.has("bun")) on.delete("hat"), on.delete("beret");
-  if (on.has("hat") || on.has("beret")) for (const n of ["charm_ribbon", "charm_band", "tuft", "tuft_wild"]) on.delete(n);
+  if (["hat", "beret", "straw", "kerchief", "bandage"].some((n) => on.has(n))) for (const n of ["charm_ribbon", "charm_band", "tuft", "tuft_wild"]) on.delete(n);
   if (model === "bow") put("quiver");
   if (model === "sword") put("sheath");
   const dye = (i: number, own: string) => (i >= 0 ? DYES[i] : own), hair = HAIR_COLORS[l.hairColor];
   const colors: Record<Slot, string> = { skin: r.skins[l.skin] ?? r.skins[0], hair, tips: l.tips >= 0 ? HAIR_COLORS[l.tips] : hair, main: dye(l.main, c.colors[0]), accent: dye(l.accent, c.colors[1]), scale: SCALE_COLORS[l.scale], horn: HORN_COLORS[l.hornColor] };
   return { colors, frame: frameOf(h), on, hand: IN_HAND[model], back: ON_BACK[model], blade: model === "sword" ? w!.look : [1, 1], face: faceOf(h, colors) };
 }
-export const lookKey = (h: Hero | null, g: Gear | null): string => [h ? [h.race, h.cls, h.sex, ...Object.values(h.looks)] : [], g?.weapon ?? "", g?.armor ?? ""].join();
+export const lookKey = (h: Hero | null, g: Gear | null): string => [h ? [h.race, h.cls, h.sex, h.garb, ...Object.values(h.looks)] : [], g?.weapon ?? "", g?.armor ?? ""].join();
 
 const painted = new Map<string, THREE.Texture>();
 /** 고른 색으로 갈아 칠한 텍스처. 같은 색이면 한 장을 함께 쓰고, 오래 안 쓴 것은 버린다. */

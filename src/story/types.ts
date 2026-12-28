@@ -4,7 +4,9 @@ import type { ClassId } from "../sim/classes";
 import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
 
 /** 말을 걸 수 있는 인물. */
-export type Npc = "surina" | "vistra" | "nib";
+export type Npc = Pal | "nib" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "zhent_a" | "zhent_b" | "zhent_c" | "morgan" | "thug_a" | "thug_b";
+/** 일행이 될 수 있는 사람. */
+export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista";
 
 /** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다. */
 export interface Cond {

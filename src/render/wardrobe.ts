@@ -42,7 +42,7 @@ const press = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
   return g;
 };
 
-const LOWER = new Set(["hips", "coat", "kilt", "robe", "tabard", "tasset"]), WAIST = new Set(["waist", "belt", "sash", "sheath"]);
+const LOWER = new Set(["hips", "coat", "kilt", "robe", "tabard", "tasset", "skirt"]), WAIST = new Set(["waist", "belt", "sash", "sheath"]);
 /** 관절에 딸린 것들이 늘어나는 비율. */
 function scaleOf(joint: string, part: string, f: Frame): [number, number, number] {
   if (["head", "hairA", "hairB", "locksA", "locksB", "braidR", "braidL"].includes(joint)) return [f.head, f.head, f.head];
@@ -70,7 +70,7 @@ export function pose(joints: Map<string, THREE.Object3D>, rest: Map<string, THRE
 export function bake(w: Wardrobe, worn: Iterable<string>, f: Frame, blade: [number, number]): Map<string, { body: THREE.BufferGeometry; hull: THREE.BufferGeometry }> {
   const by = new Map<string, { body: THREE.BufferGeometry[]; hull: THREE.BufferGeometry[] }>();
   const both = [...worn].flatMap((n) => (w.parts.has(n.replace(/R$/, "L")) && n.endsWith("R") ? [n, n.replace(/R$/, "L")] : [n]));
-  const hat = both.includes("hat") || both.includes("beret");
+  const hat = ["hat", "beret", "straw", "kerchief"].some((n) => both.includes(n));
   for (const n of new Set(both)) {
     const p = w.parts.get(n);
     if (!p) throw new Error(`모델에 없는 부품: ${n}`);

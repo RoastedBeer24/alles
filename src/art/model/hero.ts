@@ -17,6 +17,7 @@ const C = {
   linen: ramp("#8a7f92", "#b8aeb4", "#ddd3ce", "#f4ece0", "#fffaf0"),
   boot: ramp("#24161e", "#432a28", "#6a4430", "#93643f", "#c08e5c"),
   fur: ramp("#3c3038", "#66544e", "#94806e", "#c2ae92", "#e8dabe"),
+  straw: ramp("#6a4428", "#a87a3c", "#d8ac58", "#f2d488", "#fff0c0"),
   wood: ramp("#38242a", "#5c3e34", "#865f42", "#ae8558", "#d8b47c"),
   ice: ramp("#2a5aa0", "#4c98dc", "#8cd4f8", "#d4f6ff", "#ffffff"),
 };
@@ -276,6 +277,29 @@ bar("beret", [4.6, N + 11.4, -3], [7.4, N + 15, 1.4], 0.5, 1.6, linen(0.1));
 bar("beret", [7.2, N + 14.6, 1], [8, N + 15.8, 4.4], 0.4, 1.2, linen(0.18));
 add("beret", [3.9, N + 10.6, -4.2], [5.3, N + 12, -2.8], gold);
 
+// ---- 마을 사람과 무뢰배의 차림: 밀짚모자, 머릿수건, 복면, 붕대
+const straw: Paint = (t) => {
+  const p = on(t), k = (Math.floor(p.u * 1.5) + Math.floor(p.v * 1.5)) % 3;
+  return pick(C.straw, 0.56 + 0.14 * t.ny + (k === 0 ? -0.18 : k === 1 ? 0.08 : 0) - (p.n === 1 && p.side < 0.4 ? 0.2 : 0));
+};
+add("straw", [-7.8, N + 9.5, -7.4], [7.8, N + 10.2, 7.8], straw);
+add("straw", [-8.4, N + 9.2, -4], [8.4, N + 9.8, 4.6], straw);
+add("straw", [-5.2, N + 10, -4.9], [5.2, N + 12.4, 5.1], straw);
+add("straw", [-3.9, N + 12.2, -3.7], [3.9, N + 13.4, 4], straw);
+add("straw", [-5.45, N + 10.1, -5.15], [5.45, N + 11.2, 5.35], accent({ fold: 0 }));
+add("kerchief", [-5.7, N + 8.4, -4.6], [5.7, N + 10.9, 5], accent({ fold: 0.05, lift: -0.02 }));
+add("kerchief", [-4.8, N + 10.7, -3.8], [4.8, N + 12, 4.4], accent({ fold: 0.05, lift: 0.02 }));
+add("kerchief", [-3.4, N + 11.8, -2.6], [3.4, N + 12.6, 3.4], accent({ fold: 0, lift: 0.06 }));
+add("kerchief", [-5.3, N + 4.6, 3.4], [5.3, N + 9.6, 5.2], accent({ lift: -0.06 }));
+bars("kerchief", [0.4, N + 5.4, 5.2], [2.6, N + 3, 6.2], 1.5, 0.5, accent({ lift: 0.02 }));
+add("mask", [-5.25, N + 0.4, -4.95], [5.25, N + 3.5, 3.9], accent({ lift: -0.04 }));
+add("mask", [-4.3, N - 0.6, -4.9], [4.3, N + 0.7, 2.4], accent({ lift: -0.1 }));
+add("mask", [-2.6, N - 1.6, -4.7], [2.6, N - 0.3, -2.6], accent({ lift: -0.14 }));
+bars("mask", [0.4, N + 2.2, 5], [2.4, N - 0.4, 6.2], 1.2, 0.45, accent({ lift: 0.02 }));
+add("bandage", [-5.75, N + 7.8, -5.45], [5.75, N + 9.3, 5.1], linen(0.02), [0, 0, 5]);
+add("bandage", [-5.7, N + 8.5, -5.4], [5.7, N + 9.9, 5], linen(-0.06), [0, 0, -7]);
+add("bandage", [2.4, N + 8.5, -5.65], [4.2, N + 9.7, -5.3], () => R.red[2], [0, 0, 8]);
+
 // ==== 몸통
 add("neck", [-1.4, N - 1.6, -1.3], [1.4, N + 0.6, 1.4], skin(-0.12));
 add("neck_scale", [-1.55, N - 1.4, -0.9], [1.55, N + 0.5, 1.55], scale(0.1));
@@ -381,6 +405,35 @@ add("sash", [-3, HIP + 0.2, -2.45], [3, HIP + 2.6, 2.45], accent({ fold: 0 }));
 add("sash", [1, HIP + 0.4, -3], [2.6, HIP + 2.2, -2.3], accent({ lift: 0.04 }), [0, 0, 20]);
 add("sash", [0.9, HIP - 5.4, -3], [2.1, HIP + 0.8, -2.55], accent({ trim: 0.5 }), [-6, 0, 5], V(1.5, HIP + 0.8, -2.6));
 add("sash", [2, HIP - 4.2, -2.95], [3, HIP + 0.8, -2.5], accent({ trim: 0.5 }), [-6, 0, 12], V(2.4, HIP + 0.8, -2.6));
+
+// ---- 앞치마, 긴 치마, 등짐, 젠타림의 겉옷
+add("apron", [-2.5, HIP + 1.2, -2.95], [2.5, N - 2.4, -2.35], linen(-0.04));
+pair("apron", [1.7, N - 2.8, -2.75], [2.5, N - 0.7, -2.2], linen(-0.1));
+add("apron", [-3, HIP + 1, -3.05], [3, HIP + 1.9, 2.55], linen(-0.14));
+add("apron", [-3.2, HIP - 6.2, -3.35], [3.2, HIP + 1.4, -2.85], (t) => (on(t).low < 0.7 ? C.linen[1] : linen(-0.02)(t)), [-7, 0, 0], V(0, HIP + 1.4, -2.9));
+add("apron", [-1.7, HIP - 2.8, -3.6], [1.7, HIP - 0.6, -3.2], linen(-0.12), [-7, 0, 0], V(0, HIP + 1.4, -2.9));
+bars("apron", [0.3, HIP + 1.5, 2.7], [2, HIP + 0.4, 3.2], 1.2, 0.4, linen(-0.08));
+add("skirt", [-3.4, HIP - 3, -2.5], [3.4, HIP + 0.8, 2.5], main({ fold: 0.13, lift: -0.08 }));
+add("skirt", [-4, HIP - 6.4, -3], [4, HIP - 2.8, 3], main({ fold: 0.15, lift: -0.06 }));
+add("skirt", [-4.6, 2.8, -3.5], [4.6, HIP - 6.2, 3.5], main({ fold: 0.17, lift: -0.04 }));
+add("skirt", [-4.75, 2.6, -3.65], [4.75, 3.7, 3.65], accent({ fold: 0.05 }));
+add("pack", [-3.9, N - 10.4, 2.9], [3.9, N - 2.4, 7.4], hide(0.02));
+add("pack", [-4.1, N - 4.4, 2.8], [4.1, N - 1.8, 7.9], hide(0.1));
+add("pack", [-2.6, N - 9.8, 7.2], [2.6, N - 5.8, 8.7], hide(0.06));
+bar("pack", [-5.2, N - 0.6, 5.2], [5.2, N - 0.6, 5.2], 3, 3, accent({ fold: 0.04 }));
+bar("pack", [-5.6, N - 11.4, 5.2], [4.6, N - 11.4, 5.2], 2.2, 2.2, wood);
+pair("pack", [1.9, N - 2.4, -2.9], [2.9, N - 0.6, 2.9], leather({ lift: 0.1 }));
+pair("pack", [1.9, N - 6.6, -2.85], [2.9, N - 2.2, -2.35], leather({ lift: 0.1 }));
+add("pack", [4.1, N - 9.4, 4.2], [5.7, N - 6.2, 6], gold);
+/** 날개 달린 검은 뱀. 검은 천에 금실로 수놓았다. */
+const SNAKE = ["....###....", "...#...#...", "...#..##...", "#...#.....#", "##...##..##", "###....#.##", ".###...###.", "..##..#.#..", "....##.....", "...#.......", "...#...#...", "....###...."];
+const serpent: Paint = (t) => {
+  const i = Math.floor((t.x + 1.84) * 3), j = Math.floor((N - 4.4 - t.y) * 3);
+  if (t.nz < -0.5 && SNAKE[j]?.[10 - i] === "#") return R.gold[j < 7 ? 4 : 3];
+  return on(t).side < 0.34 || on(t).low < 0.5 ? R.gold[2] : silk(C.dark, { lift: -0.16, fold: 0.05 })(t);
+};
+add("serpent", [-2.3, HIP + 1.2, -3.75], [2.3, N - 2.6, -3.2], serpent);
+add("serpent", [-2.1, HIP - 5.6, -3.45], [2.1, HIP + 1.4, -2.95], serpent, [-5, 0, 0], V(0, HIP + 1.4, -3));
 
 // ---- 어깨에 두르는 것
 add("hood", [-3.9, N - 2.2, -2.9], [3.9, N - 0.6, 3.4], accent({ lift: -0.12 }));
@@ -579,9 +632,9 @@ const joints: BoneDef[] = [
 ];
 /** 관절마다 붙는 부품. 자리는 그 관절과 같다. */
 const WORN: Record<string, string[]> = {
-  head: ["scalp", "ear_round", "ear_half", "ear_long", "ear_big", "ear_fin", "horn_swept", "horn_curl", "horn_spire", "horn_stub", "tusks", "hair_cap", "tuft", "tuft_wild", ...Object.keys(BANGS).map((b) => `bang_${b}`), "side_long", "side_short", "hair_short", "hair_bob", "hair_long", "hair_tail", "hair_twin", "hair_braid", "hair_bun", "bun", "hair_mane", "hair_crop", "beard_goatee", "beard_full", "beard_braided", "charm_glasses", "charm_patch", "charm_earring", "charm_ribbon", "charm_flower", "charm_band", "hat", "beret"],
+  head: ["scalp", "ear_round", "ear_half", "ear_long", "ear_big", "ear_fin", "horn_swept", "horn_curl", "horn_spire", "horn_stub", "tusks", "hair_cap", "tuft", "tuft_wild", ...Object.keys(BANGS).map((b) => `bang_${b}`), "side_long", "side_short", "hair_short", "hair_bob", "hair_long", "hair_tail", "hair_twin", "hair_braid", "hair_bun", "bun", "hair_mane", "hair_crop", "beard_goatee", "beard_full", "beard_braided", "charm_glasses", "charm_patch", "charm_earring", "charm_ribbon", "charm_flower", "charm_band", "hat", "beret", "straw", "kerchief", "mask", "bandage"],
   hairA: ["tail_a"], hairB: ["tail_b"], locksA: ["long_a", "braid_a", "mane_a"], locksB: ["long_b", "braid_b"], braidR: ["twinR"],
-  body: ["neck", "neck_scale", "waist", "chest", "belt", "hips", "scarf", "vest", "scales", "breast", "tasset", "coat", "kilt", "robe", "robe_top", "tabard", "stole", "sash", "hood", "fur", "collar", "cape_top", "quiver", "sheath"],
+  body: ["neck", "neck_scale", "waist", "chest", "belt", "hips", "scarf", "vest", "scales", "breast", "tasset", "coat", "kilt", "robe", "robe_top", "tabard", "stole", "sash", "hood", "fur", "collar", "cape_top", "quiver", "sheath", "apron", "skirt", "pack", "serpent"],
   armR: ["sleeveR", "bareR", "padR", "pauldR"], foreR: ["cuffR", "wideR", "wrapR", "braceR", "gauntR", "handR", "gloveR", "clawR"], legR: ["thighR", "strapR"], shinR: ["calfR", "shoeR", "greaveR", "soleR"],
   scarfTail: ["scarf_tail"], cape: ["scarf_end"], mantleA: ["cape_a"], mantleB: ["cape_b"], tail1: ["drake_1", "imp_1"], tail2: ["drake_2", "imp_2"], tail3: ["drake_3", "imp_3"], blade: ["edge", "sword", "axe", "mace", "staff"], wand: ["rod"], bow: ["long_bow"], stow: ["back_bow", "back_axe", "back_staff", "back_mace", "hilt"],
 };

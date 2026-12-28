@@ -14,7 +14,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 - 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차, 천막, 잠자리, 솥걸이)은 블록형 3D 모델이다 (`src/art/model/props.ts`).
   나무, 덤불, 바위도 블록형 3D다 (`src/art/model/nature.ts`). 각진 네모 느낌이 의도한 화풍이므로 둥글게 다듬지 않는다.
   풀포기, 꽃, 부들, 자루, 화살만 납작한 그림이다 (`src/art/props.ts`).
-- 캐릭터는 블록형 3D 모델이다 (`src/art/model/hero.ts`, 고블린은 `goblin.ts`, 우두머리는 `boss.ts`, 늑대는 `wolf.ts`, 수리나와 비스트라는 전용 `surina.ts`와 `vistra.ts`, 전투 동작은 `moves.ts`, 얼굴과 표정은 `faces.ts`, 갈아 칠하는 색은 `dyes.ts`). 2D 도트 캐릭터는 쓰지 않는다.
+- 캐릭터는 블록형 3D 모델이다 (`src/art/model/hero.ts`, 고블린은 `goblin.ts`, 우두머리는 `boss.ts`, 늑대는 `wolf.ts`, 동료 후보는 저마다 전용 모델 `surina.ts`, `vistra.ts`, `cora.ts`, `naivara.ts`, `callista.ts`이고 함께 쓰는 바탕은 `figure.ts`, 주민과 젠타림은 주인공의 옷장에 차림(`Hero.garb`)만 갈아입힌다, 전투 동작은 `moves.ts`, 얼굴과 표정은 `faces.ts`, 갈아 칠하는 색은 `dyes.ts`). 2D 도트 캐릭터는 쓰지 않는다.
   코드로는 품질이 모자란 복잡한 그림만 사용자가 별도의 Gemini 세션에서 받아 전달한다.
 - 게임은 주소로 여는 판에서 한다. 아티팩트 시험 페이지는 지웠다 (2026-12-28). 다만 게임 자체의 그림과 모델은 지금처럼 제 파일만으로 돌게 둔다 (`fetch`로 `data:`, `blob:` 주소를 읽지 않는다).
   그래서 모델은 `src/render/models.ts`가 직접 읽는다. `npm run shot`은 같은 제한을 걸고 찍으므로, 고친 뒤에는 찍어서 확인한다.
@@ -56,6 +56,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 ```
 npm run dev      # 개발 서버
 npm run tour -- wilds   # 넓은 맵의 여러 자리를 한 번에 찍는다 (records/tour)
+npm run cast    # 인물을 한 줄로 세워 찍고 얼굴을 표정마다 모은다 (records/cast)
 npm run build    # 타입 검사 + 빌드
 npm test         # 로직 테스트
 npm run build:cloud   # 주소로 여는 판 (dist-cloud). 이 가지에 올리면 깃허브가 알아서 배포한다

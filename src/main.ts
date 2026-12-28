@@ -1,3 +1,4 @@
+import { PEOPLE } from "./story/cast";
 import { heroReady } from "./render/hero-model";
 import { FIRST, mapName, mapOf } from "./maps";
 import { GuestSession } from "./net/guest";
@@ -481,6 +482,7 @@ function start(): void {
       get map() {
         return session.map;
       },
+      people: Object.keys(PEOPLE),
       view,
       menu,
       settings,

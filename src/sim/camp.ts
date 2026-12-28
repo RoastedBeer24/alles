@@ -2,7 +2,7 @@
 // 야영지에서만 돌며, 다른 맵에서는 아무 일도 하지 않는다. 맵에 적힌 자리(GameMap.camp)를 읽는다.
 
 import { NIGHTS, QUIET } from "../story/camp";
-import { PEOPLE } from "../story/cast";
+import { BARKS, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { CAMP, REST } from "./rules";
 import type { NightState } from "./types";
@@ -11,7 +11,7 @@ import { yawOf, type Ent, type World } from "./world";
 /** 저녁(모여 앉음) → 어두워짐 → 밤의 일 → 밝아 옴 → 아침. */
 type Phase = "eve" | "fall" | "night" | "dawn" | "morn";
 /** 야영지에 제 자리가 있는 사람들. 언제나 같은 자리에 앉는다. */
-const SEATED = (Object.keys(PEOPLE) as Npc[]).filter((w) => PEOPLE[w].hero);
+const SEATED = (Object.keys(PEOPLE) as Npc[]).filter((w) => Object.hasOwn(BARKS, w));
 
 export class Camp {
   phase: Phase = "eve";

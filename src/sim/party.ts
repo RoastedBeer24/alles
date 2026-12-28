@@ -1,6 +1,7 @@
 // 일행: 함께 쓰는 짐, 지시, 이야기에서 있었던 일. 조종하지 않는 동료의 머리는 ally.ts에 있다.
 
 import { BARKS } from "../story/cast";
+import type { Pal } from "../story/types";
 import type { ItemId } from "./items";
 import type { SavedHero } from "./save";
 import { TALK } from "./rules";
@@ -139,9 +140,9 @@ export class Party {
   bark(topic: BarkTopic, now = false, who?: Ent): void {
     const w = this.world, tick = w.tick;
     if (!now && tick < this.quiet) return;
-    const list = who ? [who] : this.all().filter((e) => e.bot && e.hp > 0), able = list.filter((e) => e.who === "surina" || e.who === "vistra");
+    const list = who ? [who] : this.all().filter((e) => e.bot && e.hp > 0), able = list.filter((e) => !!e.who && Object.hasOwn(BARKS, e.who));
     if (!able.length) return;
-    const e = able[(tick + able.length) % able.length], lines = BARKS[e.who as "surina" | "vistra"][topic];
+    const e = able[(tick + able.length) % able.length], lines = BARKS[e.who as Pal][topic];
     this.quiet = tick + 210;
     w.events.push({ kind: "bark", tick, by: e.id, text: lines[Math.floor(tick / 7) % lines.length] });
   }

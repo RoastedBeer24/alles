@@ -12,6 +12,7 @@
     "test": "vitest run",
     "art": "tsx tools/art-sheet.ts",
     "tour": "node tools/tour.mjs",
+    "cast": "node tools/cast.mjs",
     "shot": "node tools/shot.mjs",
     "model": "tsx tools/model.ts"
   },

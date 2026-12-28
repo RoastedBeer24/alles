@@ -62,6 +62,14 @@ export class Talks {
     return this.world.party.all().find((e) => e.who === who && e !== p && e.hp > 0 && Math.hypot(e.x - p.x, e.z - p.z) < TALK.near) ?? null;
   }
 
+  /** 이 사람에게 건넬 말이 있다. 장면의 이름은 사람의 이름과 같다. */
+  speaks(e: Ent): boolean {
+    return !!e.who && Object.hasOwn(SCENES, e.who);
+  }
+  greet(p: Ent, to: Ent): void {
+    if (this.speaks(to)) this.open(p, to.who as SceneId, to);
+  }
+
   /** 말을 건다. */
   open(p: Ent, scene: SceneId, to: Ent | null): void {
     if (p.talk || p.hp <= 0 || !p.hero) return;

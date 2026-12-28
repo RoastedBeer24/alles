@@ -697,7 +697,7 @@ export class Fight {
     if (!q) return;
     if (q.does === "aid") this.aid(p, to!);
     else if (q.does === "loot") this.loot(p);
-    else if (q.does === "talk") to!.who && this.world.talks.open(p, to!.who, to!);
+    else if (q.does === "talk") this.world.talks.greet(p, to!);
     else if (q.does === "look") this.world.tells.look(p);
     else if (q.does === "bed") this.world.camp.lie(p);
     else if (q.does === "gate") this.world.depart(p, -1 - q.to);

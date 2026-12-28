@@ -9,8 +9,12 @@ import heroGltf from "../art/model/hero.gltf?raw";
 import wolfGltf from "../art/model/wolf.gltf?raw";
 import surinaGltf from "../art/model/surina.gltf?raw";
 import vistraGltf from "../art/model/vistra.gltf?raw";
+import coraGltf from "../art/model/cora.gltf?raw";
+import naivaraGltf from "../art/model/naivara.gltf?raw";
+import callistaGltf from "../art/model/callista.gltf?raw";
 import { type Look, lookKey, lookOf, repaint } from "./looks";
 import { CLASSES } from "../sim/classes";
+import { DEFAULT_HERO } from "../sim/hero";
 import { ITEMS } from "../sim/items";
 import type { EntityState, Kind } from "../sim/types";
 import type { Npc } from "../story/types";
@@ -28,7 +32,7 @@ const PACE = { walk: 2.2, run: 4.2 };
 
 const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
-export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf };
+export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf };
 const templates = new Map<string, Promise<Model>>();
 function load(source: string): Promise<Model> {
   let t = templates.get(source);
@@ -409,7 +413,9 @@ export class ActorModel {
       });
     if (this.own) {
       // 제 무기는 제 모델에 달린 것을 쓰고, 다른 무기는 옷장에서 꺼내 같은 손에 쥐여 준다
-      const joint = (n: string) => this.joints.get(n), mine = !e.hero || ITEMS[e.gear?.weapon ?? "fists"].weapon?.model === ITEMS[CLASSES[e.hero.cls].gear.weapon].weapon!.model;
+      const joint = (n: string) => this.joints.get(n), own = CLASSES[(e.hero ?? DEFAULT_HERO).cls].gear.weapon, model = ITEMS[own].weapon!.model;
+      // 활은 제 모델에 없으므로 늘 옷장에서 꺼낸다
+      const mine = !e.hero || (model !== "bow" && ITEMS[e.gear?.weapon ?? "fists"].weapon?.model === model);
       const set = (n: string, on: boolean) => joint(n)?.children.forEach((c) => (c as THREE.Mesh).isMesh && (c.visible = on));
       for (const n of ["blade", "hilt", "sheath"]) set(n, mine);
       this.inHand = [joint("blade")!];
@@ -419,7 +425,7 @@ export class ActorModel {
         const grip = new THREE.Vector3(-5.2, 13.1, 0).sub(new THREE.Vector3(-5.2, 17.3, 0.3)).multiplyScalar(PX);
         const got = wear(l.hand, (n) => (n === "bow" ? joint("foreL")! : joint("blade")!));
         if (l.hand[0] === "long_bow") got[0].position.copy(grip), this.inHand.push(got[0]);
-        this.onBack.push(...wear(l.back, () => joint("body")!));
+        if (joint("body")) this.onBack.push(...wear(l.back, () => joint("body")!));
       }
       this.pivot.scale.setScalar(l.frame.size);
       return;
