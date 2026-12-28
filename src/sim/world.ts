@@ -135,7 +135,7 @@ export class World {
     this.side = new Int8Array(map.cliffs.length);
     for (const p of map.props) {
       const s = p.solid;
-      if (s && !p.loose) this.addBlock({ ...s, baseY: heightAt(map, s.x, s.z) }, false);
+      if (s && !p.loose) this.addBlock({ ...s, baseY: s.y ?? heightAt(map, s.x, s.z) }, false);
     }
     this.things = new Things(this);
     this.things.spawn();
@@ -407,6 +407,11 @@ export class World {
     return y;
   }
 
+  /** 몸이 잠긴 깊이. 다리나 물건 위에 서 있으면 젖지 않는다. */
+  wet(e: { x: number; y: number; z: number }): number {
+    return Math.min(waterDepth(this.map, e.x, e.z), (this.map.waterLevel ?? -99) - e.y);
+  }
+
   /** 덤불 속에 있는가. 덤불의 윗면보다 발이 높으면 뛰어넘는 중이다. */
   inBush(x: number, z: number, y: number): boolean {
     return !!this.blocks(x, z)?.some((b) => b.shape.soft && Math.hypot(x - b.x, z - b.z) < b.shape.reach * b.scale && topAt(b, x, z) > y + 0.1);
@@ -549,7 +554,7 @@ export class World {
           sp *= e.sheet.pace * this.ground.drag(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
           if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
-          if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
+          if (e.grounded && this.wet(e) > WADE_DEPTH) sp *= WADE_SLOW;
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
           dx = mx * sp * DT;
           dz = mz * sp * DT;
@@ -616,7 +621,7 @@ export class World {
           e.y = fl;
           e.vy = 0;
           e.grounded = true;
-          this.events.push({ kind: "land", tick: this.tick, by: e.id, x: e.x, y: e.y, z: e.z, drop, hard: drop > HARD_LANDING, wet: waterDepth(this.map, e.x, e.z) > 0.04 });
+          this.events.push({ kind: "land", tick: this.tick, by: e.id, x: e.x, y: e.y, z: e.z, drop, hard: drop > HARD_LANDING, wet: this.wet(e) > 0.04 });
           this.fight.landed(e, drop);
         }
       }

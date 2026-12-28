@@ -4,6 +4,7 @@
 // 고치면 `npm run shot -- solid`로 겹쳐 그려서 확인한다.
 
 import { nature } from "../art/model/nature";
+import { places } from "../art/model/places";
 import { props } from "../art/model/props";
 import type { ModelDef, V3 } from "../art/model/types";
 import type { Place, Solid } from "../sim/map";
@@ -46,6 +47,12 @@ export const MODELS: Record<string, Kind> = {
   tent: { models: ["tent", "tent-red"], tall: true },
   bedroll: { models: ["bedroll", "bedroll-red"] },
   cookpot: { models: ["cookpot"], tall: true },
+  // 건물과 장소의 소품 (src/art/model/places.ts)
+  ...Object.fromEntries(["inn", "mill", "millwheel", "cabin", "barn", "palisade", "watchtower", "totem", "cage", "barrier", "shrine", "tomb", "ruin", "cave", "cave-low", "lamp", "scarecrow", "deadtree", "well", "fence"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["bridge", "pier", "boat", "boat-over", "grave", "cairn", "rubble", "table", "hay", "trap", "coffer", "vent"].map((n) => [n, { models: [n] }])),
+  sluice: { models: ["sluice", "sluice-open"] },
+  menhir: { models: ["menhir-0", "menhir-1", "menhir-2"], tall: true },
+  wheat: { models: ["wheat-0", "wheat-1"], soft: true, turn: 0.4 },
   rock: { models: ["rock-0", "rock-1", "rock-2", "rock-3", "rock-4"], turn: 0.3, back: [0.25, 0.31, 0.22, 0.15, 0] },
   bush: { models: ["bush-0", "bush-1", "bush-2"], turn: 0.5, soft: true },
   pine: { models: ["pine-0", "pine-1"], turn: Math.PI, grow: 0.2, back: 0.12, tall: true, give: 0.2 },
@@ -88,7 +95,7 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
   return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
-const DEFS = new Map([...props, ...nature].map((d) => [d.name, d]));
+const DEFS = new Map([...props, ...places, ...nature].map((d) => [d.name, d]));
 const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
 /** 자루는 납작한 그림이라 모델이 없다. */
 const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });

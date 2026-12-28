@@ -5,7 +5,7 @@ import { type Bolt, type Buff, Cast, type Focus, type Task } from "./cast";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import { type Abil, DEFAULT_HERO, type Hero, RACES, ROLES } from "./hero";
 import { canUse, gearFor, ITEMS, levelFor, levelHp, LOOT_REACH, maxHpOf, type Gear, type ItemId, type Loot, rollCrate, rollLoot, sheetOf, type Sheet, SPARE_GOLD, SURGE } from "./items";
-import { heightAt, waterDepth } from "./map";
+import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Allies } from "./ally";
 import { type Bot, newBot } from "./party";
@@ -1336,7 +1336,7 @@ export class Fight {
   /** 높은 데서 떨어졌다. 10피트마다 1d6. */
   landed(e: Ent, drop: number): void {
     // 물이 깊을수록 떨어지는 힘을 받아 준다
-    drop -= Math.max(0, waterDepth(this.world.map, e.x, e.z)) * 3;
+    drop -= Math.max(0, this.world.wet(e)) * 3;
     const n = Math.floor(drop / FALL_UNIT);
     if (n < 1 || e.hp <= 0) return;
     const dmg = this.wound(e, this.dice.roll(n, 6), "물리");

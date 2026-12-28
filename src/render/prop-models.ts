@@ -1,32 +1,20 @@
-// 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차)은 블록형 3D 모델로 세운다.
-// 모델은 src/art/model/props.ts에 적고 `npm run model`로 뽑는다. 나머지 소품은 납작한 그림이다 (sprites.ts).
+// 덩어리진 소품과 건물은 블록형 3D 모델로 세운다.
+// 모델은 src/art/model/props.ts와 places.ts에 적고 `npm run model`로 뽑는다. 나머지 소품은 납작한 그림이다 (sprites.ts).
 // 부딪히는 모양은 같은 모델의 블록에서 나온다 (src/maps/solids.ts).
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import barrel from "../art/model/barrel.gltf?raw";
-import barrelOil from "../art/model/barrel-oil.gltf?raw";
-import barrelWater from "../art/model/barrel-water.gltf?raw";
-import flask from "../art/model/flask.gltf?raw";
-import crateWide from "../art/model/crate-wide.gltf?raw";
-import crate from "../art/model/crate.gltf?raw";
-import log from "../art/model/log.gltf?raw";
-import signpost from "../art/model/signpost.gltf?raw";
-import stump from "../art/model/stump.gltf?raw";
-import bedrollRed from "../art/model/bedroll-red.gltf?raw";
-import bedroll from "../art/model/bedroll.gltf?raw";
-import cookpot from "../art/model/cookpot.gltf?raw";
-import tentRed from "../art/model/tent-red.gltf?raw";
-import tent from "../art/model/tent.gltf?raw";
-import wagon from "../art/model/wagon.gltf?raw";
 import { MODELS } from "../maps/solids";
 import { heightAt, type GameMap } from "../sim/map";
 import type { ThingState } from "../sim/types";
 import type { Frame } from "./near";
 import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR } from "./models";
 
-/** 종류와 변형마다의 모델. 놓는 자리와 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = { crate: [crate, crateWide], barrel: [barrel], barrelDown: [barrel], oil: [barrelOil], water: [barrelWater], flask: [flask], log: [log], stump: [stump], signpost: [signpost], wagon: [wagon], tent: [tent, tentRed], bedroll: [bedroll, bedrollRed], cookpot: [cookpot] };
+const FILES = import.meta.glob<string>("../art/model/*.gltf", { query: "?raw", import: "default", eager: true });
+/** 나무, 덤불, 바위는 nature-models.ts가 한꺼번에 그린다. */
+const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat"];
+/** 종류와 변형마다의 모델. 목록과 놓는 자리, 각도는 src/maps/solids.ts가 정한다. */
+const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k)).map(([k, m]) => [k, m.models]), ["flask", ["flask"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;
@@ -82,7 +70,7 @@ async function make(kind: string, variant: number): Promise<{ holder: THREE.Grou
   return { holder, body };
 }
 
-const inFrame = (f: Frame, p: { x: number; z: number }) => p.x > f.x0 && p.x < f.x1 && p.z > f.z0 && p.z < f.z1;
+const inFrame = (f: Frame, p: { x: number; z: number }, pad: number) => p.x > f.x0 - pad && p.x < f.x1 + pad && p.z > f.z0 - pad && p.z < f.z1 + pad;
 
 /** 맵에 박혀 움직이지 않는 소품. */
 export class PropModels {
@@ -105,11 +93,12 @@ export class PropModels {
       }
       jobs.push(
         make(p.kind, p.variant).then(({ holder }) => {
-          holder.position.set(at.x, heightAt(map, at.x, at.z), at.z);
+          holder.position.set(at.x, at.y ?? heightAt(map, at.x, at.z), at.z);
+          holder.userData.pad = p.solid?.shape.reach ?? 0;
           holder.rotation.y = at.yaw;
           holder.updateMatrixWorld(true);
           holder.traverse((o) => (o.matrixAutoUpdate = false));
-          holder.visible = !this.frame || inFrame(this.frame, at);
+          holder.visible = !this.frame || inFrame(this.frame, at, holder.userData.pad);
           this.group.add(holder);
         }),
       );
@@ -121,7 +110,7 @@ export class PropModels {
   /** 카메라 둘레의 것만 그린다. */
   show(f: Frame): void {
     this.frame = f;
-    for (const h of this.group.children) h.visible = inFrame(f, h.position);
+    for (const h of this.group.children) h.visible = inFrame(f, h.position, h.userData.pad);
   }
 }
 

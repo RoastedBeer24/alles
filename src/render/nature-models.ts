@@ -16,6 +16,8 @@ import rock1 from "../art/model/rock-1.gltf?raw";
 import rock2 from "../art/model/rock-2.gltf?raw";
 import rock3 from "../art/model/rock-3.gltf?raw";
 import rock4 from "../art/model/rock-4.gltf?raw";
+import wheat0 from "../art/model/wheat-0.gltf?raw";
+import wheat1 from "../art/model/wheat-1.gltf?raw";
 import { heightAt, type GameMap } from "../sim/map";
 import { evenLight, bodyStencil, lineStencil, nextId, OUTLINE_COLOR } from "./models";
 import { Bins, type Frame } from "./near";
@@ -26,13 +28,14 @@ import { blow, windTime } from "./wind";
 const GLTF: Record<string, string[]> = {
   rock: [rock0, rock1, rock2, rock3, rock4],
   bush: [bush0, bush1, bush2],
+  wheat: [wheat0, wheat1],
   pine: [pine0, pine1],
   broadleaf: [leaf0, leaf1],
   autumn: [autumn0, autumn1],
 };
 
 /** 바람에 꼭대기가 밀리는 거리와 꼭대기의 높이 (칸). 바위는 움직이지 않는다. */
-const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6] };
+const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6] };
 
 /** 한 모델로 한꺼번에 그릴 수 있는 수. 화면 둘레의 숲이 아무리 빽빽해도 이만큼은 넘지 않는다. */
 const MOST = 1600;

@@ -72,9 +72,9 @@ export class Site {
     return Promise.all([this.terrain.whole(), this.models.ready, this.nature.ready]);
   }
 
-  /** (x, z)에 있는 덤불. */
-  bush(x: number, z: number): Solid | null {
-    for (const { solid: s } of this.solids.within(x - 2, z - 2, x + 2, z + 2)) if (s!.shape.soft && Math.hypot(s!.x - x, s!.z - z) < s!.shape.reach * s!.scale * 0.85) return s!;
+  /** (x, z)에 있는 덤불이나 밀. */
+  bush(x: number, z: number): (Solid & { kind: string }) | null {
+    for (const { solid: s, kind } of this.solids.within(x - 2, z - 2, x + 2, z + 2)) if (s!.shape.soft && Math.hypot(s!.x - x, s!.z - z) < s!.shape.reach * s!.scale * 0.85) return { ...s!, kind };
     return null;
   }
 
@@ -100,7 +100,7 @@ export class Site {
     if (a)
       for (const { solid, loose } of this.solids.within(a.x - 22, a.z - 24, a.x + 22, a.z + 16)) {
         if (loose) continue;
-        const s = solid!, c = s.shape.soft ? [0.4, 1, 0.4] : s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], ring = outline(s, heightAt(this.map, s.x, s.z));
+        const s = solid!, c = s.shape.soft ? [0.4, 1, 0.4] : s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], ring = outline(s, s.y ?? heightAt(this.map, s.x, s.z));
         ring.forEach((p, i) => (pts.push(...p, ...ring[(i + 1) % ring.length]), cols.push(...c, ...c)));
       }
     const g = this.lines!.geometry;

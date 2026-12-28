@@ -371,7 +371,7 @@ export class GameView {
       }
       if (ev.kind !== "land" && ev.kind !== "jump" && ev.kind !== "roll") continue;
       // 발밑의 먼지와 물보라. 물에서는 수면 높이에 띄운다.
-      const wl = this.map.waterLevel, wet = wl !== null && waterDepth(this.map, ev.x, ev.z) > 0.04, seed = ev.tick + ev.by * 7;
+      const wl = this.map.waterLevel, wet = wl !== null && ev.y < wl && waterDepth(this.map, ev.x, ev.z) > 0.04, seed = ev.tick + ev.by * 7;
       if (wet) this.fx.spawn(ev.kind === "land" ? "alles/splash" : "alles/ripple", ev.x, wl + 0.02, ev.z, { seed });
       else if (ev.kind === "land") {
         if (ev.drop > 0.25 || (this.actors.get(ev.by)?.curr.hp ?? 1) <= 0) this.fx.spawn(ev.hard ? "alles/dust-big" : "alles/dust", ev.x, ev.y, ev.z, { seed });
@@ -530,7 +530,7 @@ export class GameView {
     const fighting = this.actors.get(focusId)?.curr.mode === "combat";
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
-      const wl = this.map.waterLevel, inWater = wl !== null && waterDepth(this.map, x, z) > 0.02;
+      const wl = this.map.waterLevel, inWater = wl !== null && y < wl + 0.1 && waterDepth(this.map, x, z) > 0.02;
       const seen = (a.seen = !a.curr.foe || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
       a.cone.visible = this.showSolids && a.curr.hp > 0;
       a.cone.position.set(x, y + 0.3, z);
@@ -580,7 +580,7 @@ export class GameView {
         const b = this.site.bush(x, z);
         if (b && y < heightAt(this.map, b.x, b.z) + 0.3) {
           a.rustle = (Math.PI * 2) / SHAKE_RATE;
-          this.site.nature.shake(b.x - (a.curr.x - a.prev.x) * 0.1, b.z - (a.curr.z - a.prev.z) * 0.1, 0.2, 0.05, "bush");
+          this.site.nature.shake(b.x - (a.curr.x - a.prev.x) * 0.1, b.z - (a.curr.z - a.prev.z) * 0.1, 0.2, 0.05, b.kind);
           this.fx.spawn("alles/leaves", x, y + 0.1, z + 0.25, { seed: Math.floor(this.time * 10) });
         }
       }

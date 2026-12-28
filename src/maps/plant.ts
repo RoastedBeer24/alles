@@ -2,22 +2,32 @@
 // 같은 자리에는 언제나 같은 것이 난다. 사람 손이 닿은 것은 맵마다 따로 놓는다.
 
 import { fbm, noise2, rand } from "pixelfx";
-import { Ground, groundAt, inBounds, waterDepth, wallHeight, type GameMap } from "../sim/map";
+import { Ground, groundAt, inBounds, solidTop, waterDepth, wallHeight, type GameMap, type Solid } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { walk, type Pt } from "./shape";
 import { LOOSE, placeFor, solidFor } from "./solids";
 
 export class Planter {
   /** open(x, z)는 비워 둘 자리에서 떨어진 정도 (음수면 비워 둔다). */
+  private placed: Solid[] = [];
+
   constructor(private map: GameMap, private open: (x: number, z: number) => number) {}
 
   /** solid가 false면 부딪히지 않는 장식으로 둔다. turn은 놓는 각도 (없으면 저절로 정해진다). */
-  put(kind: string, x: number, z: number, variant = 0, flip = false, solid = true, turn?: number): void {
+  put(kind: string, x: number, z: number, variant = 0, flip = false, solid = true, turn?: number, y?: number): void {
     const m = this.map;
     if (!(x > 0.5 && z > 0.5 && x < m.w - 0.5 && z < m.h - 0.5)) return;
     const place = placeFor(kind, variant, x, z, flip);
     if (place && turn !== undefined) place.yaw = turn;
-    m.props.push({ kind, x, z, variant, flip, place, solid: solid ? solidFor(kind, variant, x, z, place) : undefined, loose: solid && LOOSE.includes(kind) });
+    if (place && y !== undefined) place.y = y;
+    const body = solid ? solidFor(kind, variant, x, z, place) : undefined;
+    if (turn !== undefined && body && body.shape.reach > 0.6) this.placed.push(body);
+    m.props.push({ kind, x, z, variant, flip, place, solid: body, loose: solid && LOOSE.includes(kind) });
+  }
+
+  /** 손으로 놓은 것이 차지한 자리인가. pad만큼 넉넉히 잰다. */
+  private taken(x: number, z: number, pad: number): boolean {
+    return this.placed.some((s) => Math.hypot(s.x - x, s.z - z) < s.shape.reach * s.scale + pad && (pad > 0.5 || solidTop(s, x, z) > 0.02));
   }
 
   /** 가장 가까운 암벽까지의 거리. 벽 위쪽이면 양수, 밑동 쪽이면 벽이 앞으로 나온 만큼을 뺀다. */
@@ -40,7 +50,7 @@ export class Planter {
         const x = (gx + 0.12 + rand(gx, gz, 1) * 0.76) * cell, z = (gz + 0.12 + rand(gx, gz, 2) * 0.76) * cell;
         const f = map.paint.forest.at(x, z), grove = smoothUp(fbm(x * 0.075, z * 0.075, 61), 0.18, 0.5);
         const density = f > 0.72 ? 0.9 : f > 0.4 ? 0.6 : f > 0.12 ? 0.26 : 0.03 + 0.42 * grove;
-        if (rand(gx, gz, 3) > density || open(x, z) < 0 || waterDepth(map, x, z) > -0.3 || this.cliffGap(x, z) < 0.9) continue;
+        if (rand(gx, gz, 3) > density || open(x, z) < 0 || waterDepth(map, x, z) > -0.3 || this.cliffGap(x, z) < 0.9 || this.taken(x, z, 1.2)) continue;
         // 숲마다 많은 나무가 다르다
         const mood = noise2(x * 0.03, z * 0.03, 62) * 0.35, pine = rand(gx, gz, 4) < 0.18 + high(x, z) * 0.6 + mood;
         const kind = pine ? "pine" : rand(gx, gz, 5) < 0.26 + noise2(x * 0.04, z * 0.04, 63) * 0.4 ? "autumn" : "broadleaf";
@@ -85,7 +95,7 @@ export class Planter {
         const f = map.paint.forest.at(x, z), gap = this.cliffGap(x, z), room = open(x, z);
         // 숲 가장자리에 덤불이 많다
         const edge = f > 0.08 && f < 0.6 ? 0.16 : 0.045;
-        if (gap > 0.7 && room > 0.2) {
+        if (gap > 0.7 && room > 0.2 && !this.taken(x, z, 0.6)) {
           const r = rand(tx, tz, 38);
           if (r < edge) this.put("bush", x, z, Math.floor(rand(tx, tz, 39) * 3), rand(tx, tz, 40) < 0.5);
           else if (r > 0.992) this.put("rock", x, z, Math.floor(rand(tx, tz, 39) * 5), rand(tx, tz, 40) < 0.5);
@@ -95,7 +105,7 @@ export class Planter {
         for (let k = 0; k < 2; k++) {
           if (rand(tx, tz, 41 + k) > (g === Ground.Forest ? lush * 0.6 : lush)) continue;
           const fx = tx + 0.08 + rand(tx, tz, 43 + k) * 0.84, fz = tz + 0.08 + rand(tx, tz, 45 + k) * 0.84;
-          if (path.at(fx, fz) > 0.02 || waterDepth(map, fx, fz) > -0.18 || this.cliffGap(fx, fz) < 0.25) continue;
+          if (path.at(fx, fz) > 0.02 || waterDepth(map, fx, fz) > -0.18 || this.cliffGap(fx, fz) < 0.25 || this.taken(fx, fz, 0)) continue;
           const v = rand(tx, tz, 47 + k), flower = 0.06 + Math.max(0, bloom) * 0.5;
           this.put("tuft", fx, fz, v > flower ? Math.floor(((v - flower) / (1 - flower)) * 3.99) : v < flower * 0.6 ? 4 + (Math.floor(v * 997) % 2) : 6 + (Math.floor(v * 997) % 2), rand(tx, tz, 49 + k) < 0.5, false);
         }
@@ -106,7 +116,7 @@ export class Planter {
     const { map } = this, reedy = noise2(tx * 0.1, tz * 0.1, 66);
     for (let k = 0; k < 3; k++) {
       const x = tx + rand(tx, tz, 80 + k), z = tz + rand(tx, tz, 83 + k), d = waterDepth(map, x, z);
-      if (d < -0.12 || d > 0.2 || map.paint.path.at(x, z) > -0.2) continue;
+      if (d < -0.12 || d > 0.2 || map.paint.path.at(x, z) > -0.2 || this.taken(x, z, 0)) continue;
       if (rand(tx, tz, 86 + k) < 0.12 + Math.max(0, reedy) * 1.1) this.put("reed", x, z, Math.floor(rand(tx, tz, 89 + k) * 3), rand(tx, tz, 92 + k) < 0.5, false);
       else if (k === 0 && rand(tx, tz, 95) < 0.1) this.put("rock", x, z, 3 + Math.floor(rand(tx, tz, 96) * 2), rand(tx, tz, 97) < 0.5);
     }

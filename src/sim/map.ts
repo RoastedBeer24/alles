@@ -46,6 +46,8 @@ export interface Place {
   /** 위에서 보아 시계 반대쪽으로 돌린 각 (라디안). */
   yaw: number;
   scale: number;
+  /** 밑동의 높이. 없으면 그 자리의 땅에 놓인다. 다리처럼 물 위에 걸친 것만 적는다. */
+  y?: number;
 }
 export interface Solid extends Place {
   shape: Shape;

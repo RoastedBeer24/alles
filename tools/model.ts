@@ -1,6 +1,6 @@
 // 코드로 적은 모델(src/art/model/*.ts)을 Blockbench에 넣어 .bbmodel과 .gltf로 뽑는다.
 //   npm run model            모든 모델
-//   npm run model -- hero    하나만
+//   npm run model -- hero    적은 것만 (여럿을 띄어 적어도 된다. 많으면 나눠서 함께 돌린다)
 // Blockbench는 웹 버전을 소스에서 빌드해 화면 없는 브라우저로 연다 (.cache/blockbench, 처음 한 번만 받는다).
 // 결과: src/art/model/<이름>.bbmodel (Blockbench에서 열어 고칠 수 있다), <이름>.gltf (게임이 읽는다),
 //       records/model/<이름>-*.png (Blockbench 화면).
@@ -19,12 +19,13 @@ import { wolf } from "../src/art/model/wolf";
 import { nature } from "../src/art/model/nature";
 import { surina } from "../src/art/model/surina";
 import { vistra } from "../src/art/model/vistra";
+import { places } from "../src/art/model/places";
 import { props } from "../src/art/model/props";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BB_DIR = process.env.BLOCKBENCH_DIR ?? join(ROOT, ".cache/blockbench");
 const BB_TAG = "v5.2.4";
-const MODELS: Record<string, ModelDef> = { hero, surina, vistra, wolf, boss, ...Object.fromEntries([...goblins, ...props, ...nature].map((m) => [m.name, m])) };
+const MODELS: Record<string, ModelDef> = { hero, surina, vistra, wolf, boss, ...Object.fromEntries([...goblins, ...props, ...places, ...nature].map((m) => [m.name, m])) };
 /** 내보낼 때의 축척: Blockbench 32단위가 게임의 한 칸. */
 const EXPORT_SCALE = 32;
 
@@ -268,7 +269,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
   console.log(`${def.name}: 블록 ${def.boxes.length}개, 텍스처 ${size}x${size}, gltf ${(gltf.length / 1024).toFixed(0)} KB`);
 }
 
-const only = process.argv[2];
+const only = process.argv.slice(2);
 ensureBlockbench();
 const { chromium } = createRequire(import.meta.url)("playwright");
 const site = await serve(BB_DIR);
@@ -277,7 +278,7 @@ try {
   const outDir = join(ROOT, "src/art/model"), shotDir = join(ROOT, "records/model");
   mkdirSync(shotDir, { recursive: true });
   for (const [name, def] of Object.entries(MODELS)) {
-    if (only && only !== name) continue;
+    if (only.length && !only.includes(name)) continue;
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     // Blockbench가 밖으로 보내는 요청(소식, 통계)은 막는다
     await page.route("**/*", (r: any) => (r.request().url().startsWith(site.url) || r.request().url().startsWith("data:") || r.request().url().startsWith("blob:") ? r.continue() : r.abort()));

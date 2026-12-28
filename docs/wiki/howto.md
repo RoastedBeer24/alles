@@ -106,6 +106,8 @@ wait
 - 대화 창을 고치면 `npx vite build` 뒤에 `node tools/talk-shot.mjs`로 화면 크기 다섯을 한 번에 찍고 넘침을 잰다 (`records/talk/`).
 - 조작은 `node tools/talk-test.mjs`로 진짜 마우스와 키보드를 눌러 본다: 휠, 판정, 동료의 한마디, 지난 대화, 말소리, 첫 장면 (30초쯤). 화면 하나만 찍으려면 `node tools/talk-shot.mjs records/talk 1366`.
 - 스탠딩 일러스트는 `src/art/stand/`에 `<인물>.png`, `<인물>-<표정>.png`로 넣으면 저절로 나온다. 규격은 그 폴더의 `README.md`에 있다. 사용자가 받아 온 그림만 넣는다.
+- 넓은 맵에 물건을 놓은 뒤에는 `npx vitest run tests/wilds.test.ts`로 모든 장소에 걸어서 닿는지 본다. 물가의 폭은 눈대중이 어긋나기 쉬우니 `waterDepth`를 재서 다리의 자리를 정한다.
+- 넓은 맵의 충돌은 `TOUR_SOLIDS=1 npm run tour -- wilds`로 선을 띄워 본다.
 - 지문은 기획서 6장의 "내레이션" 원칙에 맞춰 쓴다.
 - 걸어 다닐 때의 한 줄은 `src/story/tells.ts`에 글을 쓰고 맵의 `tells`에 자리를 적는다. `look`이 있으면 F로 살핀다. 이름과 줄의 순서가 저장에 남으므로 새 줄은 뒤에 붙인다.
 - 판정(`check`)을 새로 적으면 그 자리에 있을 수 있는 동료의 `react`도 적는다: `{ vistra: [[성공의 말, 표정], [실패의 말, 표정]] }`. 테스트가 빠진 것을 찾는다.

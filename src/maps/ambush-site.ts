@@ -338,6 +338,7 @@ export function createAmbushSite(): GameMap {
     { id: "creek", x: 38.6, z: 23.6, r: 3 },
     { id: "hill", x: 25.4, z: 17.4, r: 2.6 },
   ];
+  map.gates = [{ x: 49.8, z: roadZ(49.8), r: 2.2, to: "wilds", at: { x: 14, z: 183.4, yaw: -Math.PI / 2 }, label: "트라이보어 길 외곽으로 떠나기" }];
   map.exit = { x: 12, z: 23.4 };
   // 세워 둘 자리의 높이를 한 번 읽어 맵이 온전한지 확인한다
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z))) throw new Error("맵의 높이를 구할 수 없다");
