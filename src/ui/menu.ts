@@ -1,7 +1,7 @@
 // 설정 창(Esc): 조작 배정, 소리, 화면. 혼자 할 때는 열어 둔 동안 게임이 멈춘다.
 
 import { ACTS, type Act, codeOf, type Options, settings, TOUCH } from "./settings";
-import { TOUCH_GUIDE } from "./touch";
+import { fullscreen, TOUCH_GUIDE } from "./touch";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -170,7 +170,8 @@ export class Menu {
     if (!document.fullscreenEnabled) return;
     const b = el("button", "reset", document.fullscreenElement ? "전체 화면 끝내기" : "전체 화면으로");
     b.addEventListener("click", () => {
-      void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      else fullscreen();
       this.toggle(false);
     });
     body.append(b);

@@ -5,7 +5,7 @@ import { BUFFS } from "../sim/classes";
 import { STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 import { PEOPLE } from "../story/cast";
-import { settings } from "./settings";
+import { settings, TOUCH } from "./settings";
 
 interface Pop {
   el: HTMLElement;
@@ -206,8 +206,8 @@ export class Overlay {
       this.hint.textContent = `${settings.key("attack")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
-      const k = settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", grab: `${k} 들기 · ${settings.key("shove")} 밀기`, hoist: `${k} 들기` }[can.does];
-      this.hint.textContent = act;
+      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", grab: `${k} 들기${TOUCH ? "" : ` · ${settings.key("shove")} 밀기`}`, hoist: `${k} 들기` }[can.does];
+      this.hint.textContent = act.trim();
       put(this.hint, can.x, can.y + (can.does === "talk" ? 1.42 : 0.75), can.z);
     }
     const tagged = new Set<number>();

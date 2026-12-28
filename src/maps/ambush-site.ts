@@ -190,6 +190,8 @@ export function createAmbushSite(): GameMap {
     for (let gx = 0; gx * CELL < W; gx++) {
       const x = (gx + 0.15 + rand(gx, gz, 1) * 0.7) * CELL, z = (gz + 0.15 + rand(gx, gz, 2) * 0.7) * CELL;
       if (waterDepth(map, x, z) > -0.3 || cliffGap(x, z) < 0.9 || clearOf(x, z) < 0 || Math.hypot(x - KNOLL.x, z - KNOLL.z) < 3.3) continue;
+      // 시작하는 자리의 앞(남쪽)에 나무가 서면 주인공이 가린 채로 시작한다
+      if (Math.abs(x - map.spawn.x) < 2.4 && z > map.spawn.z - 0.5 && z < map.spawn.z + 4.4) continue;
       const y = heightAt(map, x, z), f = forest.at(x, z);
       const density = f > 0.55 ? 0.95 : f > 0.3 ? 0.55 : y > 2.4 ? 0.3 : y > 1 ? 0.2 : 0.13;
       if (rand(gx, gz, 3) > density) continue;

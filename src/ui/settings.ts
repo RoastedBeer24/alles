@@ -60,7 +60,7 @@ export const TOUCH = typeof window !== "undefined" && (matchMedia("(pointer: coa
 /** 폰은 그래픽이 약하므로 가볍게 시작한다. 설정에서 올릴 수 있다. */
 const DEFAULTS: Options = { volume: 1, muted: false, scale: TOUCH ? 0.75 : 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: true, help: true, tapRoll: true, friendly: true };
 /** 터치에서 키 대신 부르는 단추의 이름. */
-const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "손", shove: "손(길게)", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", bag: "가방", restart: "아래" };
+const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", bag: "가방", restart: "아래" };
 const STORE = "alles.settings.1";
 
 /** 좌우 Shift는 하나로 친다. */

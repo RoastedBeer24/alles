@@ -23,25 +23,29 @@
   inset: 0;
   pointer-events: auto;
 }
+/* 쉬는 동안에도 엄지를 둘 자리를 보여 준다 */
 .stick {
   position: absolute;
-  left: 0;
-  top: 0;
-  opacity: 0;
+  left: 84px;
+  bottom: 78px;
+  opacity: 0.6;
 }
 .stick.on {
+  left: 0;
+  top: 0;
+  bottom: auto;
   opacity: 1;
 }
 .stick::before, .stick i {
   content: "";
   position: absolute;
   border-radius: 50%;
-  border: 2px solid rgba(226, 214, 184, 0.5);
+  border: 2px solid rgba(226, 214, 184, 0.6);
 }
 .stick::before {
-  inset: -54px;
-  width: 108px;
-  height: 108px;
+  inset: -48px;
+  width: 96px;
+  height: 96px;
   background: rgba(14, 11, 20, 0.3);
 }
 .stick.run::before {
@@ -100,6 +104,11 @@
 .touch .tap.jump, .touch .tap.interact {
   font-size: 13px;
   font-weight: 700;
+}
+.touch .tap.ready {
+  color: #1c1408;
+  background: rgba(255, 224, 138, 0.88);
+  border-color: #fff3cf;
 }
 .touch .held, .touch .basic .slot.held {
   background: rgba(196, 142, 28, 0.6);
@@ -337,6 +346,70 @@
   margin: 0;
 }
 
+/* 주소창과 위쪽 띠가 남아 있어 아주 낮은 화면 */
+@media (orientation: landscape) and (max-height: 330px) {
+  .touch .basic .slot, .touch .tap.jump, .touch .tap.interact {
+    width: 50px;
+    height: 50px;
+    font-size: 10px;
+  }
+  .touch .basic .slot .name {
+    letter-spacing: -0.06em;
+  }
+  .touch .basic .slot[data-tap="attack"] {
+    right: 12px;
+    bottom: 10px;
+    width: 74px;
+    height: 74px;
+  }
+  .touch .basic .slot[data-tap="roll"] {
+    right: 94px;
+    bottom: 8px;
+  }
+  .touch .basic .slot[data-tap="parry"] {
+    right: 88px;
+    bottom: 64px;
+  }
+  .touch .tap.jump {
+    right: 28px;
+    bottom: 92px;
+    font-size: 12px;
+  }
+  .touch .tap.interact {
+    right: 86px;
+    bottom: 120px;
+    font-size: 12px;
+  }
+  .touch .arts, .touch .kit {
+    right: 152px;
+    bottom: 8px;
+  }
+  .touch .kit {
+    bottom: 62px;
+  }
+  .touch .aim {
+    right: 152px;
+    bottom: 118px;
+  }
+  .stick {
+    left: 76px;
+    bottom: 66px;
+  }
+  .stick.on {
+    left: 0;
+    bottom: auto;
+  }
+  .touch .stats {
+    top: 8px;
+    right: 252px;
+  }
+  .touch .stats > :nth-child(n + 2) {
+    display: none;
+  }
+  .touch .party {
+    top: 4px;
+  }
+}
 @media (orientation: landscape) {
   .touch .bag .body {
     grid-template-columns: 210px 1fr;

@@ -16,7 +16,7 @@ import { settings, TOUCH } from "./ui/settings";
 import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
-import { Touch } from "./ui/touch";
+import { fullscreen, Touch } from "./ui/touch";
 import { orders, pies, Wheel } from "./ui/wheel";
 
 /** 메인 화면에서 캐릭터가 서 있는 자리: 야영지의 모닥불 곁. */
@@ -51,6 +51,15 @@ function start(): void {
         cancel: () => (aim.cancel(), wheel.close(), command.close()),
         click: () => (sound.wake(), (keys.clicked = true)),
         point: (x, y) => ((mouse.x = x), (mouse.y = y)),
+        pick: (x, y) => {
+          // 손가락은 굵으므로 화면에서 44픽셀 안의 가장 가까운 상대로 친다
+          let best: EntityState | null = null, near = 44;
+          for (const { e, x: ex, y: ey, z, seen } of view.shown()) {
+            const p = e.id !== session.playerId && seen && !e.lifted && (e.npc || e.kind !== "player") && (e.hp > 0 || e.loot) ? view.project(ex, ey + 0.5, z) : null, d = p ? Math.hypot(p.x - x, p.y - y) : 1e9;
+            if (d < near) (near = d), (best = e);
+          }
+          return best;
+        },
       }, () => bag.toggle(), () => menu.toggle(true), () => session.sendAction({ kind: "reset" }))
     : null;
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
@@ -127,6 +136,7 @@ function start(): void {
     gate();
   };
   title.onStart = (hero) => {
+    if (touch) fullscreen();
     title.hide();
     document.body.classList.remove("titled");
     view.stage = null;
@@ -188,7 +198,7 @@ function start(): void {
 
   const frame = (dt: number) => {
     // 겨눈 자리는 캐릭터의 몸통 높이에서 잰다. 그래야 커서로 적의 몸을 가리킨 대로 맞는다.
-    const held = [wheel, command].find((w) => w.from && w.open), to = held?.from ?? mouse, at = touch ? me && touch.point(me, foes, aim.skill) : view.aim(to.x, to.y, (me?.y ?? 0) + 0.4), cmd = touch ? touch.cmd(keys.clicked) : keys.cmd();
+    const held = [wheel, command].find((w) => w.from && w.open), to = held?.from ?? mouse, cmd = touch && me ? touch.cmd(me, foes, keys.clicked, dt) : keys.cmd(), at = touch ? me && touch.point(me, foes, aim.skill) : view.aim(to.x, to.y, (me?.y ?? 0) + 0.4);
     if (held || aim.open) cmd.attack = false;
     if (forced) view.aimAt = forced.ax === undefined ? null : { x: forced.ax, z: forced.az! };
     else view.aimAt = me && !title.open ? (touch ? at : view.aim(to.x, to.y, me.y)) : null;
@@ -204,7 +214,7 @@ function start(): void {
       aim.update(me, foes, spot, forced ?? cmd, mouse);
     }
     if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
-    view.plan = title.open ? null : aim.plan;
+    view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
     const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? [...session.world.ents.values()].find((e) => e.who === line.by) : null;
     view.speaking = line && teller ? { id: teller.id, mood: line.mood } : null;

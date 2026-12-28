@@ -231,16 +231,18 @@ export class GameView {
   }
 
   resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(2, Math.round(this.canvas.clientWidth * dpr * this.scale));
-    const h = Math.max(2, Math.round(this.canvas.clientHeight * dpr * this.scale));
+    const own = window.devicePixelRatio || 1, low = this.canvas.clientHeight < 500 || this.canvas.clientWidth < 500;
+    // 폰은 화면의 점이 아주 촘촘하다. 점의 정수 배로 그려야 도트가 고르게 커진다
+    const dpr = low ? own / (this.scale === 1 ? 1 : Math.max(1, Math.round(own / (2 * this.scale)))) : Math.min(own, 2) * this.scale;
+    const w = Math.max(2, Math.round(this.canvas.clientWidth * dpr));
+    const h = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
     this.renderer.setSize(w, h, false);
     this.post.resize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     // 세로 360 게임 픽셀이 보이도록 정수 배율을 고른다
-    // 폰: 낮은 화면에서는 덜 보이는 대신 크게, 세로로 들면 너비를 기준으로 삼는다
-    this.zoom = Math.max(1, Math.round(Math.min(h / (this.canvas.clientHeight < 500 ? 270 : 360), w / 260)));
+    // 폰: 화면이 작으므로 덜 보이는 대신 캐릭터가 손톱만큼은 되게 한다
+    this.zoom = low ? Math.max(0.5, Math.min(h / Math.min(270, Math.max(200, this.canvas.clientHeight * 0.75)), w / 260)) : Math.max(1, Math.round(h / 360));
   }
 
   /** 얼굴 그림. 모델을 읽는 중이면 null. */
