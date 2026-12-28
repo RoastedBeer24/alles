@@ -3,114 +3,11 @@
 // 텍스처는 1단위에 2픽셀이고, 팔꿈치와 무릎, 꼬리 세 마디, 망토 두 마디가 따로 움직인다. 뼈의 이름은 주인공과 같아서 동작을 물려받는다.
 
 import { hero } from "./hero";
-import type { AnimDef, BoneDef, BoxDef, Key, ModelDef, RGBA, Texel, V3 } from "./types";
-
-const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
-/** 어두운 쪽은 보라로, 밝은 쪽은 노랑이나 하늘로 기우는 색띠. */
-const ramp = (...c: string[]) => c.map(hex);
-const R = {
-  scale: ramp("#1a2350", "#263c74", "#355c98", "#4b82b8", "#72aed4", "#aee0ee"),
-  belly: ramp("#5d4a52", "#8c7268", "#b99b80", "#dcc39c", "#f3e4bf"),
-  steel: ramp("#232738", "#3d4559", "#626f85", "#91a1b4", "#c3d0dc", "#f4fafc"),
-  gold: ramp("#4d2a1c", "#87521f", "#c18a2e", "#ecc052", "#fff0a4"),
-  red: ramp("#3a1026", "#661a2c", "#962a30", "#c4443a", "#e67450"),
-  leather: ramp("#241522", "#40261f", "#63402a", "#8c5f3a", "#b98a56"),
-  horn: ramp("#33262e", "#5d4a46", "#8e7763", "#c3ac88", "#efe0bb"),
-  mail: ramp("#1b1f2e", "#30384a", "#4c586c", "#76859a", "#aab8c6"),
-  dark: ramp("#120d18", "#1d1624", "#2c2230", "#40323c"),
-};
-type Ramp = RGBA[];
-const hash = (a: number, b: number, c = 0) => {
-  const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
-  return s - Math.floor(s);
-};
-/** 색띠에서 v(0..1)의 자리를 고른다. 단계 사이는 바둑판 무늬로 섞는다. */
-const pick = (r: Ramp, v: number, odd = 0): RGBA => r[Math.max(0, Math.min(r.length - 1, Math.floor(v * (r.length - 1) + 0.5 + (odd ? 0.16 : -0.16))))];
-
-/** 면 위에서의 자리: 가로 u와 세로 v(단위), 네 가장자리까지의 거리. */
-function on(t: Texel) {
-  const f = [t.fx, t.fy, t.fz], size = [0, 1, 2].map((k) => t.box.to[k] - t.box.from[k]);
-  const n = f.reduce((b, q, k) => (Math.abs(q - 0.5) > Math.abs(f[b] - 0.5) ? k : b), 0), a = n === 0 ? 2 : 0, b = n === 1 ? 2 : 1;
-  const u = f[a] * size[a], v = f[b] * size[b];
-  return { n, u, v, w: size[a], h: size[b], side: Math.min(u, size[a] - u), top: size[b] - v, low: v, odd: (Math.floor(u * 2) + Math.floor(v * 2)) & 1 };
-}
-/** 빛은 앞쪽 왼편 위에서 온다. 윗면과 윗모서리는 밝고 아랫모서리는 어둡다. */
-function light(t: Texel, edge = 0.16): number {
-  const o = on(t);
-  let v = 0.5 + 0.2 * t.ny - 0.07 * t.nz + 0.05 * t.nx;
-  if (o.n !== 1) v += 0.16 * (o.v / o.h - 0.5) + (o.top < 0.5 ? edge : 0) - (o.low < 0.5 ? edge : 0);
-  else v += o.side < 0.5 || o.top < 0.5 || o.low < 0.5 ? edge * 0.6 : 0;
-  return v - (o.side < 0.5 && o.w > 1.6 && o.n !== 1 ? edge * 0.35 : 0);
-}
-type Paint = BoxDef["paint"];
-const mat = (r: Ramp, o: { edge?: number; grain?: number; lift?: number } = {}): Paint => (t) => {
-  const p = on(t);
-  return pick(r, light(t, o.edge) + (o.lift ?? 0) + (hash(Math.floor(t.x * 2) + t.nx * 9, Math.floor(t.y * 2), Math.floor(t.z * 2) + t.nz * 9) - 0.5) * (o.grain ?? 0.08), p.odd);
-};
-/** 비늘: 한 줄씩 어긋나게 겹친 조각. 조각의 위는 밝고 겹친 아래는 어둡다. */
-const scaly = (r: Ramp = R.scale, lift = 0): Paint => (t) => {
-  const p = on(t), row = Math.floor(p.v), x = p.u + (row & 1) * 1, near = Math.floor(x / 2), fu = (x / 2) % 1, fv = p.v % 1;
-  let v = light(t, 0.1) + lift + (hash(near, row, t.nx * 3 + t.nz) - 0.5) * 0.16;
-  if (fv < 0.5) v -= fu < 0.25 || fu >= 0.75 ? 0.22 : 0.04;
-  else if (fu >= 0.25 && fu < 0.5) v += 0.13;
-  return pick(r, v);
-};
-/** 배와 목의 넓은 비늘판. */
-const plates: Paint = (t) => pick(R.belly, light(t, 0.06) + ((((on(t).v * 2) | 0) % 3) === 0 ? -0.26 : 0.06), on(t).odd);
-/** 쇠판: 비스듬히 흐르는 윤, 잔흠집, 가장자리의 금테. trim은 테의 폭(단위). */
-const steel = (o: { trim?: number; rivet?: boolean; lift?: number } = {}): Paint => (t) => {
-  const p = on(t);
-  if (o.trim && p.n !== 1 && p.low < o.trim) return pick(R.gold, light(t, 0.1) + 0.12, p.odd);
-  if (o.rivet && p.n !== 1 && Math.abs(p.side - 1.25) < 0.26 && Math.abs(p.top - 1.25) < 0.26) return R.gold[3];
-  // 판마다 빛줄기 하나. 위는 밝고 아래로 갈수록 가라앉는다
-  const at = p.w * 0.3 + p.v * 0.5, d = p.u - at;
-  let v = light(t, 0.14) - 0.02 + (o.lift ?? 0) + (p.n === 1 ? 0.08 : 0.2 * (p.v / p.h - 0.5));
-  if (p.n !== 1 && p.w > 2.8 && p.h > 2 && d > 0 && d < 1) v += 0.2;
-  return pick(R.steel, v);
-};
-const mail: Paint = (t) => {
-  const p = on(t), a = Math.floor(p.u * 2), b = Math.floor(p.v * 2);
-  return pick(R.mail, light(t, 0.08) + ((a + (b >> 1)) & 1 ? 0.14 : -0.1) - (b & 1 ? 0.12 : 0));
-};
-/** 천: 세로 주름과 아랫단의 줄무늬, 낡은 자리. */
-const cloth = (o: { stripe?: boolean; torn?: boolean } = {}): Paint => (t) => {
-  const p = on(t);
-  if (o.stripe && p.n !== 1 && p.low > 0.5 && p.low < 1.5) return pick(R.gold, 0.55 + (p.low < 1 ? -0.14 : 0.1), p.odd);
-  const fold = Math.sin(t.x * 1.5 + Math.sin(t.y * 0.45) * 0.8) * 0.17;
-  return pick(R.red, light(t, 0.1) + fold - (o.torn && p.low < 2 ? 0.16 : 0), p.odd);
-};
-const leather = (o: { stitch?: boolean; lift?: number } = {}): Paint => (t) => {
-  const p = on(t);
-  if (o.stitch && p.n !== 1 && Math.abs(Math.min(p.top, p.low) - 0.75) < 0.26 && Math.floor(p.u * 2) % 3 === 0) return R.leather[4];
-  return mat(R.leather, { grain: 0.18, lift: o.lift })(t);
-};
-const gold = mat(R.gold, { edge: 0.26 });
-/** 뿔: 마디가 지고 끝으로 갈수록 밝다. */
-const horn = (from: number, to: number): Paint => (t) => {
-  const ring = Math.floor(t.fz * (t.box.to[2] - t.box.from[2]) * 2) % 3 === 0;
-  return pick(R.horn, light(t, 0.1) * 0.5 + from + (to - from) * t.fz - (ring ? 0.17 : 0));
-};
+import { cloth, flex, gold, hex, horn, light, leather, mail, mat, on, type Paint, pick, plates, R, scaly, sculpt, steel } from "./kit";
+import type { BoneDef, ModelDef, V3 } from "./types";
 
 const HIP = 11, N = 21;
-const boxes: BoxDef[] = [];
-let count = 0;
-const add = (bone: string, from: V3, to: V3, paint: Paint, rot?: V3, pivot?: V3) =>
-  void boxes.push({ name: `${bone}_b${count++}`, bone, from, to, paint, ...(rot ? { rot, pivot: pivot ?? ([0, 1, 2].map((k) => (from[k] + to[k]) / 2) as V3) } : {}) });
-const flip = (b: string) => b.replace(/R$/, "L");
-/** 오른쪽(+X)에 적으면 왼쪽에도 놓는다. */
-const pair = (bone: string, from: V3, to: V3, paint: Paint, rot?: V3, pivot?: V3) => {
-  add(bone, from, to, paint, rot, pivot);
-  add(flip(bone), [-to[0], from[1], from[2]], [-from[0], to[1], to[2]], paint, rot && [rot[0], -rot[1], -rot[2]], pivot && [-pivot[0], pivot[1], pivot[2]]);
-};
-/** 두 점을 잇는 막대. 블록의 +Z가 p에서 q로 간다. */
-const bar = (bone: string, p: V3, q: V3, w: number, h: number, paint: Paint) => {
-  const d = [0, 1, 2].map((k) => q[k] - p[k]), l = Math.hypot(...d), m = [0, 1, 2].map((k) => (p[k] + q[k]) / 2), deg = 180 / Math.PI;
-  add(bone, [m[0] - w / 2, m[1] - h / 2, m[2] - l / 2], [m[0] + w / 2, m[1] + h / 2, m[2] + l / 2], paint, [-Math.asin(d[1] / l) * deg, Math.atan2(d[0], d[2]) * deg, 0], m as V3);
-};
-const bars = (bone: string, p: V3, q: V3, w: number, h: number, paint: Paint) => {
-  bar(bone, p, q, w, h, paint);
-  bar(flip(bone), [-p[0], p[1], p[2]], [-q[0], q[1], q[2]], w, h, paint);
-};
+const { boxes, add, pair, bar, bars } = sculpt();
 
 // ---- 머리: 두개골, 주둥이, 턱을 따로 깎는다
 const muzzle: Paint = (t) => {
@@ -329,40 +226,4 @@ const bones: BoneDef[] = [
   { name: "shinL", parent: "legL", pivot: [-2, HIP - 5.4, 0] },
 ];
 
-// ---- 동작: 주인공의 것에 팔꿈치, 무릎, 망토, 꼬리를 얹는다
-/** 한 바퀴 도는 동안 물결치는 값. shift는 늦게 따라오는 정도(바퀴의 몇 분의 몇). */
-const wave = (len: number, base: V3, amp: V3, shift = 0, times = 1): Key[] =>
-  Array.from({ length: 9 }, (_, i) => {
-    const s = Math.sin((i / 8 * times - shift) * 2 * Math.PI);
-    return [(i / 8) * len, base[0] + amp[0] * s, base[1] + amp[1] * s, base[2] + amp[2] * s];
-  });
-const held = (len: number, r: V3): Key[] => [[0, ...r], [len, ...r]];
-const known = new Set(bones.map((b) => b.name));
-const flex = (a: AnimDef): AnimDef => {
-  const L = a.length, tracks: AnimDef["tracks"] = Object.fromEntries(Object.entries(a.tracks).filter(([b]) => known.has(b))), go = a.name === "run" ? 1.6 : 1, set = (b: string, rot: Key[]) => void (tracks[b] = { rot });
-  if (["walk", "run", "stalk", "sneak"].includes(a.name)) {
-    // 다리가 앞으로 나올 때 무릎을 굽힌다
-    set("shinR", wave(L, [-20 * go, 0, 0], [18 * go, 0, 0], 0));
-    set("shinL", wave(L, [-20 * go, 0, 0], [18 * go, 0, 0], 0.5));
-    set("foreR", wave(L, [22 * go, 0, 0], [8 * go, 0, 0], 0.25));
-    set("foreL", wave(L, [22 * go, 0, 0], [8 * go, 0, 0], 0.75));
-    set("scarfTail", wave(L, [-14 * go, 0, 0], [5, 3, 0], 0.1, 2));
-    set("cape", wave(L, [-9 * go, 0, 0], [7, 0, 0], 0.35, 2));
-    set("tail1", wave(L, [-5, 0, 0], [0, 9, 0], 0.1));
-    set("tail2", wave(L, [-6, 0, 0], [0, 13, 0], 0.25));
-    set("tail3", wave(L, [-6, 0, 0], [0, 17, 0], 0.4));
-  } else {
-    const calm = a.loop === "loop", w = calm ? 1 : 0.3;
-    set("foreR", held(L, [a.name === "idle" ? 14 : a.name.startsWith("attack") ? 6 : 16, 0, 0]));
-    set("foreL", held(L, [a.name === "idle" ? 14 : 28, 0, 0]));
-    if (a.name === "guard") set("shinR", held(L, [-10, 0, 0])), set("shinL", held(L, [-14, 0, 0]));
-    set("scarfTail", wave(L, [-4, 0, 0], [2 * w, 0, 0]));
-    set("cape", wave(L, [-3, 0, 0], [3 * w, 0, 0], 0.2));
-    set("tail1", wave(L, [0, 0, 0], [0, 7 * w, 0]));
-    set("tail2", wave(L, [0, 0, 0], [0, 11 * w, 0], 0.18));
-    set("tail3", wave(L, [0, 0, 0], [3 * w, 15 * w, 0], 0.36));
-  }
-  return { ...a, tracks };
-};
-
-export const surina: ModelDef = { name: "surina", bones, boxes, anims: hero.anims.map(flex), density: 2 };
+export const surina: ModelDef = { name: "surina", bones, boxes, anims: hero.anims.map(flex(bones)), density: 2 };

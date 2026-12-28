@@ -314,6 +314,7 @@ export class ActorModel {
       for (const o of this.parts.values()) o.visible = true;
       l.hand = ["blade"];
       l.back = ["hilt"];
+      this.pivot.scale.setScalar(l.size);
       return;
     }
     const map = repaint(this.base!, l.colors);
