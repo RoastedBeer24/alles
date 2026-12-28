@@ -1,18 +1,20 @@
 // 밀고 들고 던지고 부술 수 있는 물건: 상자, 통, 기름통, 물통, 화염병.
 // 가만히 있을 때는 다른 소품과 똑같이 부딪히는 블록이고, 움직이는 동안에는 블록에서 빠져 스스로 날아간다.
 
-import { inBounds, type PropInst } from "./map";
-import { HOIST, liftOf, PARRY, THROW } from "./rules";
+import { heightAt, inBounds, type PropInst } from "./map";
+import { heft, HOIST, liftOf, MASS, PARRY, PHYS, THROW } from "./rules";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
 import type { Loot } from "./items";
 import type { SavedDrop, SavedThing } from "./save";
-import type { Block, Ent, World } from "./world";
+import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 
-const G = 16;
-/** 미끄러지는 물건의 속도가 틱마다 줄어드는 정도. */
-const GRIND = 0.86;
+const G = PHYS.gravity;
+/** 누운 통의 반지름. */
+const ROUND = 0.2;
 const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9 };
+/** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
+const FLOATS: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown", "oil"]);
 /** 던진 것이 손을 떠나는 높이. */
 export const HAND = 1.05;
 
@@ -31,8 +33,10 @@ export interface Thing {
   state: "rest" | "slide" | "fly" | "held";
   /** 들고 있거나 마지막으로 움직인 사람. */
   by: number;
-  /** 던진 것이면 닿는 순간 부서진다. */
+  /** 사람이 던져 아직 어디에도 닿지 않았다. */
   thrown: boolean;
+  /** 이번에 움직이며 부딪힌 사람. 한 사람을 잇달아 치지 않는다. */
+  met: number;
   peak: number;
   hp: number;
   /** 불이 붙어 터지기까지 남은 틱. */
@@ -111,16 +115,24 @@ export class Things {
   }
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.world.floor(x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0, n };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0, n };
     this.all.set(t.id, t);
     if (kind !== "flask" && kind !== "body") this.settle(t);
     return t;
   }
 
+  /** 물건이 놓이는 높이: 바닥, 또는 뜨는 물건이면 물 위. */
+  private bed(kind: ThingKind, x: number, z: number): number {
+    const fl = this.world.floor(x, z), wl = this.world.map.waterLevel;
+    return wl !== null && FLOATS.has(kind) && heightAt(this.world.map, x, z) < wl ? Math.max(fl, wl - PHYS.sink) : fl;
+  }
+
   /** 땅에 놓아 블록으로 만든다. */
   private settle(t: Thing): void {
     t.state = "rest";
-    t.vx = t.vy = t.vz = t.spin = 0;
+    t.vx = t.vy = t.vz = t.met = 0;
+    // 누운 통은 구르다 멈춘 그대로 둔다
+    if (t.kind !== "barrelDown") t.spin = 0;
     t.thrown = false;
     t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id };
     this.world.addBlock(t.block);
@@ -184,8 +196,8 @@ export class Things {
 
   /** 든 것의 무게에 따라 느려지는 걸음. */
   burden(e: Ent): number {
-    const t = this.held(e), b = t && this.world.ents.get(t.ent);
-    return b ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.weigh(b) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))) : THROW.slow;
+    const t = this.held(e);
+    return t && t.kind !== "flask" ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))) : THROW.slow;
   }
 
   /** 들린 채로 이따금 버둥거린다. 이기면 빠져나와 곧바로 선다. */
@@ -261,18 +273,42 @@ export class Things {
     if (!t) return;
     const [x, z] = this.world.fight.tossSpot(e, ax, az), v = lob(x - e.x, z - e.z, this.world.floor(x, z) - (e.y + HAND));
     e.hold = 0;
-    Object.assign(t, { state: "fly", x: e.x, y: e.y + HAND, z: e.z, vx: v.vx, vy: v.vy, vz: v.vz, thrown: true, peak: e.y + HAND, by: e.id });
+    Object.assign(t, { state: "fly", x: e.x, y: e.y + HAND, z: e.z, vx: v.vx, vy: v.vy, vz: v.vz, thrown: true, met: 0, peak: e.y + HAND, by: e.id });
     this.world.events.push({ kind: "toss", tick: this.world.tick, by: e.id, what: t.kind, x: e.x, y: e.y + HAND, z: e.z });
   }
 
-  /** 바닥을 따라 dist만큼 밀려나게 한다. */
+  /** 바닥을 따라 dist만큼 밀려나게 한다. 무거울수록 덜 밀리고, 누운 통은 굴러간다. */
   push(t: Thing, dx: number, dz: number, dist: number, by: number): void {
+    this.nudge(t, dx, dz, Math.sqrt(2 * PHYS.grip * G * dist * heft(MASS[t.kind] * 2)), by);
+  }
+
+  /** 폭발에 휩쓸려 떠오른다. */
+  heave(t: Thing, dx: number, dz: number, dist: number, by: number): void {
+    this.push(t, dx, dz, dist, by);
+    Object.assign(t, { state: "fly", vy: 3.4 * heft(MASS[t.kind] * 2), peak: t.y });
+  }
+
+  /** 초속 v로 움직이기 시작한다. */
+  private nudge(t: Thing, dx: number, dz: number, v: number, by: number): void {
     this.lift(t);
-    t.state = "slide";
-    t.by = by;
-    t.vx = dx * dist * (1 - GRIND);
-    t.vz = dz * dist * (1 - GRIND);
+    Object.assign(t, { state: "slide", by, met: 0, thrown: false, vx: dx * v, vy: 0, vz: dz * v });
     this.world.events.push({ kind: "knock", tick: this.world.tick, by, what: t.kind, x: t.x, y: t.y, z: t.z, dx, dz });
+  }
+
+  /** 무게 mass인 것이 speed로 와서 부딪혔다. 받은 힘만큼 밀리고, 세면 부서진다. 부딪힌 쪽에 남는 빠르기의 비율을 돌려준다. */
+  shoved(t: Thing, dx: number, dz: number, speed: number, mass: number, by: number): number {
+    const m = MASS[t.kind], e = PHYS.bounce;
+    if (!this.dent(t, speed, by)) this.nudge(t, dx, dz, Math.min(PHYS.top, ((1 + e) * mass * speed) / (mass + m)), by);
+    return (mass - e * m) / (mass + m);
+  }
+
+  /** 초속 v로 무엇에 부딪혀 상한다. 부서졌으면 true. */
+  private dent(t: Thing, v: number, by: number, hit: Ent | null = null): boolean {
+    if (v < 2.5) return false;
+    t.hp -= PHYS.brittle[t.kind] * v * v;
+    if (t.hp > 0) return false;
+    this.shatter(t, by, hit);
+    return true;
   }
 
   /** 얻어맞는다. */
@@ -316,8 +352,8 @@ export class Things {
         // 딛고 있던 것이 치워졌으면 떨어진다
         if ((w.tick + t.id) % 10 === 0) {
           this.lift(t);
-          const fl = w.floor(t.x, t.z);
-          if (t.y - fl > 0.05) Object.assign(t, { state: "fly", thrown: false, peak: t.y, vy: 0 });
+          const fl = this.bed(t.kind, t.x, t.z);
+          if (t.y - fl > 0.05) Object.assign(t, { state: "fly", thrown: false, met: 0, peak: t.y, vx: 0, vy: 0, vz: 0 });
           else (t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id }), w.addBlock(t.block, false);
         }
         continue;
@@ -341,7 +377,7 @@ export class Things {
 
   /** 길목에 선 상대. */
   private bump(t: Thing, r: number): Ent | null {
-    for (const e of this.world.ents.values()) if (e.hp > 0 && !e.npc && !e.lifted && e.id !== t.by && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
+    for (const e of this.world.ents.values()) if (e.hp > 0 && !e.npc && !e.lifted && e.id !== t.by && e.id !== t.met && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
     return null;
   }
 
@@ -363,7 +399,10 @@ export class Things {
       t.y = Math.max(t.y, w.floor(t.x, t.z));
       this.haul(t);
       this.loose(t);
-      if (prop) this.hurt(prop, 6, by, vx, vz);
+      // 가던 힘이 남아 바닥에서 미끄러지고, 벽이나 사람에게는 되튄다
+      const left = (hit || wall ? -0.2 : 0.45) * DT, l = Math.hypot(vx, vz) || 1;
+      (e.kx = vx * left), (e.kz = vz * left);
+      if (prop) this.shoved(prop, vx / l, vz / l, l, w.fight.weigh(e), by);
       w.events.push({ kind: "knock", tick: w.tick, by, what: "body", x: t.x, y: t.y, z: t.z, dx: 0, dz: 0 });
       return w.fight.slam(by, e, hit, drop, vx, vz);
     }
@@ -371,24 +410,79 @@ export class Things {
     this.haul(t);
   }
 
-  private slide(t: Thing): void {
-    const w = this.world, nx = t.x + t.vx, nz = t.z + t.vz, l = Math.hypot(t.vx, t.vz);
-    if (l < 0.012) return this.settle(t);
-    const fl = w.floor(nx, nz);
-    if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) return this.settle(t);
-    (t.x = nx), (t.z = nz);
-    const e = l > 0.05 ? this.bump(t, 0.6) : null;
-    if (e) {
-      w.fight.ram(t.by, e, t.vx / l, t.vz / l, l);
-      t.vx *= 0.3;
-      t.vz *= 0.3;
-    }
-    t.vx *= GRIND;
-    t.vz *= GRIND;
-    if (t.y - fl > 0.25) Object.assign(t, { state: "fly", thrown: false, peak: t.y, vx: t.vx / DT, vz: t.vz / DT, vy: 0 });
-    else t.y = fl;
+  /** (x, z)로 가는 길을 막는 것: 다른 물건이거나 벽. 벽이면 되튈 방향을 함께 준다. */
+  private wall(t: Thing, nx: number, nz: number): { thing: Thing | null; sx: number; sz: number } {
+    const w = this.world, y = t.y, id = w.blocker(nx, nz, y)?.thing, other = id ? this.all.get(id) : null;
+    if (other) return { thing: other, sx: 1, sz: 1 };
+    // 한 축씩 움직여 보고 막히는 쪽만 되튄다
+    const x = w.clear(nx, t.z, y) && w.floor(nx, t.z) - y <= 0.28, z = w.clear(t.x, nz, y) && w.floor(t.x, nz) - y <= 0.28;
+    return { thing: null, sx: x && !z ? 1 : -1, sz: z && !x ? 1 : -1 };
   }
 
+  /** 막힌 것에 부딪혔다. 부서졌으면 true. */
+  private crash(t: Thing, nx: number, nz: number): boolean {
+    const w = this.world, { thing, sx, sz } = this.wall(t, nx, nz), v = Math.hypot(t.vx, t.vz);
+    if (thing) {
+      // 가운데끼리 이은 쪽으로 힘을 나눈다
+      const l = Math.hypot(thing.x - t.x, thing.z - t.z) || 1, ux = (thing.x - t.x) / l, uz = (thing.z - t.z) / l, along = t.vx * ux + t.vz * uz;
+      if (along <= 0.3) return (t.vx *= 0.5), (t.vz *= 0.5), false;
+      const left = along > 1 ? this.shoved(thing, ux, uz, along, MASS[t.kind], t.by) : 0;
+      t.vx += ux * along * (left - 1);
+      t.vz += uz * along * (left - 1);
+      return this.dent(t, along, t.by);
+    }
+    const hard = Math.hypot(sx < 0 ? t.vx : 0, sz < 0 ? t.vz : 0);
+    t.vx *= sx < 0 ? -PHYS.bounce : 0.8;
+    t.vz *= sz < 0 ? -PHYS.bounce : 0.8;
+    if (hard > 2) w.events.push({ kind: "knock", tick: w.tick, by: t.by, what: t.kind, x: t.x, y: t.y, z: t.z, dx: t.vx / (v || 1), dz: t.vz / (v || 1) });
+    return this.dent(t, hard, t.by);
+  }
+
+  /** 사람을 치었다. 무게만큼 나누어 밀리고, 물건은 느려진다. 부서졌으면 true. */
+  private strike(t: Thing, e: Ent): boolean {
+    const w = this.world, v = Math.hypot(t.vx, t.vz), l = v || 1, m = MASS[t.kind], q = w.fight.weigh(e), hard = Math.hypot(v, t.vy);
+    t.met = e.id;
+    if (this.dent(t, hard, t.by, e)) return true;
+    if (t.thrown) w.fight.crash(t.by, e, t.x, t.z, t.y, t.vx, t.vz, false);
+    else w.fight.ram(t.by, e, t.vx / l, t.vz / l, hard, m);
+    const left = Math.max(-0.2, (m - PHYS.bounce * q) / (m + q));
+    t.vx *= left;
+    t.vz *= left;
+    t.thrown = false;
+    return false;
+  }
+
+  /** 바닥에서 미끄러지거나 구른다. */
+  private slide(t: Thing): void {
+    const w = this.world, m = w.map, wl = m.waterLevel, afloat = wl !== null && FLOATS.has(t.kind) && t.y <= wl - PHYS.sink + 0.02 && heightAt(m, t.x, t.z) < wl - PHYS.sink - 0.02;
+    const rolls = t.kind === "barrelDown" && !afloat, h = 0.25;
+    if (!afloat) {
+      // 비탈이 끌어내린다
+      t.vx -= ((heightAt(m, t.x + h, t.z) - heightAt(m, t.x - h, t.z)) / (2 * h)) * G * DT * 0.8;
+      t.vz -= ((heightAt(m, t.x, t.z + h) - heightAt(m, t.x, t.z - h)) / (2 * h)) * G * DT * 0.8;
+    }
+    let v = Math.hypot(t.vx, t.vz);
+    if (rolls && v > 0.2) {
+      // 굴대가 가는 쪽과 직각이 되도록 돌아눕는다
+      const a = yawOf(t.vx, t.vz), back = Math.cos(a - t.yaw) < 0;
+      t.yaw = turnTo(t.yaw, back ? a + Math.PI : a, 0.25);
+      t.spin += ((back ? -1 : 1) * v * DT) / ROUND;
+    } else t.spin *= 0.6;
+    const drag = (afloat ? PHYS.afloat : rolls ? PHYS.roll : PHYS.grip) * G * DT, keep = v > 0 ? Math.min(PHYS.top, Math.max(0, v - drag)) / v : 0;
+    t.vx *= keep;
+    t.vz *= keep;
+    v *= keep;
+    if (v < 0.12) return this.settle(t);
+    const nx = t.x + t.vx * DT, nz = t.z + t.vz * DT, fl = this.bed(t.kind, nx, nz);
+    if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) return void this.crash(t, nx, nz);
+    (t.x = nx), (t.z = nz);
+    if (t.y - fl > 0.25) return void Object.assign(t, { state: "fly", thrown: false, peak: t.y, vy: 0 });
+    t.y = fl;
+    const e = v > 1.4 ? this.bump(t, 0.6) : null;
+    if (e && !e.safe) this.strike(t, e);
+  }
+
+  /** 날아간다. 땅에 닿으면 튀고, 힘이 빠지면 미끄러지거나 구르다 멈춘다. */
   private fly(t: Thing): void {
     const w = this.world;
     // 두 번에 나눠 움직여 얇은 것을 뚫고 지나가지 않게 한다
@@ -397,7 +491,7 @@ export class Things {
       const nx = t.x + (t.vx * DT) / 2, nz = t.z + (t.vz * DT) / 2;
       t.y += (t.vy * DT) / 2;
       t.peak = Math.max(t.peak, t.y);
-      t.spin += (t.thrown ? 7 : 3) * (DT / 2);
+      t.spin += Math.min(8, Math.hypot(t.vx, t.vz) * 0.9) * (DT / 2);
       const e = this.bump(t, 0.5);
       if (e && e.parry > 0 && t.thrown) {
         // 받아치면 던진 쪽으로 돌아간다
@@ -406,18 +500,41 @@ export class Things {
         (t.by = e.id), (t.vx = -t.vx), (t.vz = -t.vz), (t.vy = Math.abs(t.vy) + 2);
         continue;
       }
-      if (e && !e.safe) return t.thrown ? this.shatter(t, t.by, e) : (w.fight.ram(t.by, e, 0, 1, 0.3), this.shatter(t, t.by, null));
-      const fl = w.floor(nx, nz);
-      if (fl > t.y || !w.clear(nx, nz, Math.max(t.y, fl))) {
-        // 땅이나 벽에 닿았다
-        if (fl <= t.y + 0.3) (t.x = nx), (t.z = nz);
-        t.y = Math.max(t.y, w.floor(t.x, t.z));
-        if (t.thrown || t.peak - t.y > 1) return this.shatter(t, t.by, null);
-        t.y = w.floor(t.x, t.z);
-        return this.settle(t);
+      if (e && !e.safe && this.strike(t, e)) return;
+      const fl = this.bed(t.kind, nx, nz);
+      if (fl > t.y + 0.3 || !w.clear(nx, nz, Math.max(t.y, fl))) {
+        if (this.crash(t, nx, nz)) return;
+        // 벽에 부딪혀도 아래로는 계속 떨어진다
+        const here = this.bed(t.kind, t.x, t.z);
+        if (t.y > here) continue;
+        t.y = here;
+      } else {
+        (t.x = nx), (t.z = nz);
+        if (fl <= t.y) continue;
+        t.y = fl;
       }
-      (t.x = nx), (t.z = nz);
+      return this.touch(t);
     }
+  }
+
+  /** 땅이나 물에 닿았다. */
+  private touch(t: Thing): void {
+    const w = this.world, wl = w.map.waterLevel, v = -t.vy, wet = wl !== null && heightAt(w.map, t.x, t.z) < wl - 0.12 && t.y < wl;
+    if (wet) {
+      // 물이 힘을 받아 준다
+      if (v > 1.5) w.events.push({ kind: "splash", tick: w.tick, by: t.by, x: t.x, y: wl!, z: t.z });
+      if (t.kind === "flask") return this.shatter(t, t.by, null);
+      return void Object.assign(t, { state: "slide", thrown: false, vy: 0, vx: t.vx * 0.5, vz: t.vz * 0.5 });
+    }
+    // 던진 채로 부서지면 조각이 둘레를 때린다 (shatter)
+    if (this.dent(t, v, t.by) || (t.kind === "flask" && (this.shatter(t, t.by, null), true))) return;
+    t.thrown = false;
+    if (v > 2.4) w.events.push({ kind: "knock", tick: w.tick, by: t.by, what: t.kind, x: t.x, y: t.y, z: t.z, dx: 0, dz: 0 });
+    const on = t.kind === "barrelDown" ? 0.8 : 0.5;
+    t.vx *= on;
+    t.vz *= on;
+    if (v > 2.4) t.vy = v * PHYS.bounce;
+    else Object.assign(t, { state: "slide", vy: 0 });
   }
 
   states(): ThingState[] {

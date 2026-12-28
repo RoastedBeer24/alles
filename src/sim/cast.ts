@@ -3,7 +3,7 @@
 import { type BuffId, type DmgType, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { heightAt } from "./map";
-import { ROUND_TICKS, SHOVE, THROW, TRIP } from "./rules";
+import { heft, ROUND_TICKS, SHOVE, THROW, TRIP } from "./rules";
 import type { SimEvent } from "./types";
 import type { Fight } from "./fight";
 import { yawOf, type Ent, type World } from "./world";
@@ -328,17 +328,19 @@ export class Cast {
     if (t.mind && t.mind.group.state !== "fight") f.engage(t.mind.group, p, t.mind.group.state === "calm");
     this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die, bonus, dc, ok, x: t.x, y: t.y + 0.55, z: t.z });
     p.stop = 2;
-    this.send(t, fx, fz, ok ? SHOVE.dist : SHOVE.fail, ok);
+    this.send(t, fx, fz, ok ? SHOVE.dist : SHOVE.fail, ok, p.id);
   }
 
   /** 상대를 dist만큼 밀어 보낸다. high면 발이 떠서 턱 너머로도 간다. */
-  send(t: Ent, dx: number, dz: number, dist: number, high: boolean): void {
+  send(t: Ent, dx: number, dz: number, dist: number, high: boolean, by = 0): void {
     if ((t.kind === "boss" && t.fly > 0) || t.lifted) return;
+    dist *= heft(this.fight.weigh(t));
     if (dist < 0.6 || !high) return void ((t.kx += dx * dist * 0.3), (t.kz += dz * dist * 0.3));
     this.fight.rouse(t);
     (t.swing = null), (t.aim = null), (t.task = null), (t.roll = 0);
     if (t.mind) (t.hurt = SHOVE.daze), (t.mind.wait = Math.max(t.mind.wait, 20));
     this.world.fling(t, dx * dist, dz * dist, SHOVE.air, true);
+    t.tossed = by || -1;
   }
 
   /** 넘어뜨린다. */

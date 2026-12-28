@@ -290,6 +290,9 @@ describe("들고 던지기", () => {
     const g = play(field([], [loose("crate", 12, 11)]));
     g.act({ kind: "interact" });
     g.run(3);
+    expect(g.w.snapshot().entities[0].hold).toBe(null);
+    g.act({ kind: "grab" });
+    g.run(3);
     expect(g.w.snapshot().entities[0].hold).toBe("crate");
     expect(g.w.floor(12, 11)).toBe(0);
     g.act({ kind: "interact" });

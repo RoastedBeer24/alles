@@ -259,6 +259,8 @@ export class Sound {
         setTimeout(() => this.at(ev.ok ? "save-ok" : "save-bad", null, ear), 1400);
         return true;
       }
+      case "splash": return this.at("splash", ev, ear), true;
+      case "smack": return this.at("drop", ev, ear), true;
       case "putDown": return this.at("land", ev, ear), true;
       case "shatter": return this.at(ev.what === "flask" ? "glass" : "shatter", ev, ear), true;
       case "burst": return this.at(ev.look === "frost" ? "ice" : "thunk", ev, ear), true;

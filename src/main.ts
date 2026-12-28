@@ -53,7 +53,7 @@ function start(): void {
     else if (a.kind === "command" || a.kind === "thrift") sound.tap("command");
     session.sendAction(a);
   };
-  const wheel = new Wheel(send, { kind: "interact" }, "행동"), command = new Wheel(send, { kind: "command", order: "focus" }, "지시"), title = new Title();
+  const wheel = new Wheel((a) => send(TOUCH && a.kind === "interact" && !me?.hold && (me?.near?.does === "grab" || me?.near?.does === "hoist") ? { kind: "grab" } : a), { kind: "interact" }, "행동"), command = new Wheel(send, { kind: "command", order: "focus" }, "지시"), title = new Title();
   const talk = new TalkBox(send, { log: () => past.toggle(), speak: (who, text, at, mood) => sound.speak(who, text, at, mood) }), past = new LogPanel(), party = new PartyPanel(send, (e) => view.face(e)), aim = new Aim(send);
   document.getElementById("hud")!.append(party.root, wheel.root, command.root, aim.root, talk.root, past.root, title.root, menu.root);
   const sound = new Sound(), keeper = new Keeper();
@@ -331,7 +331,7 @@ function start(): void {
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
     else if (act === "swap") session.sendAction({ kind: "control" });
     else if (act.startsWith("skill") || act === "bonus") aim.press(act);
-    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "shove" || act === "flask" || act === "potion" || act === "draw" || act === "rest") session.sendAction({ kind: act });
+    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "shove" || act === "grab" || act === "flask" || act === "potion" || act === "draw" || act === "rest") session.sendAction({ kind: act });
   };
   keys.onOther = (code) => {
     sound.wake();

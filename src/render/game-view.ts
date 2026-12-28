@@ -427,6 +427,13 @@ export class GameView {
       case "knock":
         this.debris.burst(ev.x, ev.y + 0.3, ev.z, ev.dx, ev.dz, 6, 2, WOOD);
         return true;
+      case "splash":
+        this.fx.spawn("alles/splash", ev.x, ev.y + 0.02, ev.z, { seed });
+        return true;
+      case "smack":
+        this.fx.spawn("alles/dust-big", ev.x, ev.y, ev.z, { seed });
+        this.jolt = Math.max(this.jolt, 0.06);
+        return true;
       case "grab":
       case "putDown":
         this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });

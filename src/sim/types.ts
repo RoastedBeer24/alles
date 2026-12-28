@@ -344,6 +344,10 @@ export type SimEvent =
   | { kind: "shove"; tick: number; by: number; to: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
   | { kind: "grab" | "toss" | "putDown"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number }
   | { kind: "knock"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number; dx: number; dz: number }
+  /** 물건이 물에 빠졌다. */
+  | { kind: "splash"; tick: number; by: number; x: number; y: number; z: number }
+  /** 밀려나던 몸이 무엇에 세게 부딪혔다. */
+  | { kind: "smack"; tick: number; by: number; x: number; y: number; z: number }
   | { kind: "shatter"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number }
   | { kind: "explode"; tick: number; by: number; x: number; y: number; z: number; r: number }
   /** 바닥 효과가 서로 반응했다. */

@@ -2,7 +2,7 @@
 
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
-  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "flask" | "potion" | "draw"
+  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "grab" | "flask" | "potion" | "draw"
   | "order" | "swap" | "interact" | "bag" | "log" | "rest" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
@@ -24,7 +24,8 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   skill5: { name: "기술 5", key: "Digit5", group: "전투" },
   bonus: { name: "보조 기술 (길게: 겨누기)", key: "KeyE", group: "전투" },
   shove: { name: "밀기", key: "KeyV", group: "전투" },
-  flask: { name: "화염병 꺼내기", key: "KeyG", group: "전투" },
+  grab: { name: "들기 · 던지기", key: "KeyG", group: "전투" },
+  flask: { name: "화염병 꺼내기", key: "KeyH", group: "전투" },
   potion: { name: "회복 물약", key: "KeyQ", group: "전투" },
   draw: { name: "무기 뽑기 · 넣기", key: "KeyX", group: "전투" },
   order: { name: "동료에게 지시 (길게: 지시 휠)", key: "KeyZ", group: "전투" },
@@ -66,7 +67,7 @@ export const TOUCH = typeof window !== "undefined" && (matchMedia("(pointer: coa
 /** 폰은 그래픽이 약하므로 가볍게 시작한다. 설정에서 올릴 수 있다. */
 const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: true, help: true, tapRoll: true, friendly: true };
 /** 터치에서 키 대신 부르는 단추의 이름. */
-const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", bag: "가방", restart: "아래", log: "지난 대화" };
+const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", grab: "행동", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", bag: "가방", restart: "아래", log: "지난 대화" };
 const STORE = "alles.settings.1";
 
 /** 좌우 Shift는 하나로 친다. */
@@ -92,6 +93,8 @@ export class Settings {
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) ?? "{}") as { binds?: Record<string, unknown>; opt?: Record<string, unknown> };
       for (const a of IDS) if (typeof raw.binds?.[a] === "string") this.binds[a] = raw.binds[a] as string;
+      // 화염병이 쓰던 G는 들기와 던지기의 것이 되었다. 따로 바꾸지 않았으면 H로 옮긴다
+      if (raw.binds && typeof raw.binds.grab !== "string" && this.binds.flask === "KeyG") raw.binds.flask = this.binds.flask = IDS.some((a) => a !== "flask" && this.binds[a] === "KeyH") ? "" : "KeyH";
       // 나중에 생긴 조작의 처음 키를 이미 다른 데 쓰고 있으면 비워 둔다
       if (raw.binds) for (const a of IDS) if (typeof raw.binds[a] !== "string" && IDS.some((q) => q !== a && raw.binds![q] === this.binds[a])) this.binds[a] = "";
       for (const k of Object.keys(DEFAULTS) as (keyof Options)[]) {

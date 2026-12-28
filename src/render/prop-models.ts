@@ -188,7 +188,7 @@ export class LooseModels {
     for (const { prev: p, curr: c, holder: h, body, line } of this.all.values()) {
       if (!h) continue;
       if (line) line.visible = this.lines && !c.by;
-      const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : 0.28;
+      const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : 0.28;
       if (by) {
         // 던지기 직전에는 뒤로 젖힌다
         const back = by.act === "throw" ? Math.min(1, by.actT / 0.3) * 0.22 : 0;

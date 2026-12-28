@@ -1,7 +1,7 @@
 // 전투의 숫자. D&D 5판의 값을 그대로 쓴다 (docs/design.md 8장).
 
 import type { Abils } from "./hero";
-import type { Kind } from "./types";
+import type { Kind, ThingKind } from "./types";
 
 /** 공격 한 번의 흐름. 단위는 틱. */
 export interface Blow {
@@ -216,3 +216,16 @@ export const liftOf = (str: number, raging = false): number => Math.floor(str * 
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */
 export const RIVAL = { rate: 0.6 };
+
+/** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
+export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0 };
+/**
+ * 물건의 물리. grip은 바닥에 끌릴 때의 마찰, roll은 누운 통이 구를 때의 마찰, afloat는 물에 떠 있을 때의 저항.
+ * brittle × (부딪힌 빠르기)²만큼 물건이 상한다. bounce는 바닥과 벽에서 되튀는 정도, sink는 떠 있을 때 물에 잠기는 깊이.
+ */
+export const PHYS = {
+  gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
+  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0 } as Record<ThingKind, number>,
+};
+/** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
+export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds)));

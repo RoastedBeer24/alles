@@ -435,7 +435,7 @@ describe("몸 들기", () => {
   it("시신을 들어 던지면 멀리 떨어진다", () => {
     const { g, t } = corpse(strong), x = t.x;
     g.hold({ ax: t.x, az: t.z });
-    g.act({ kind: "interact" });
+    g.act({ kind: "grab" });
     expect(t.lifted).toBe(g.g.id);
     g.run(10);
     expect(t.y).toBeGreaterThan(0.8);
@@ -454,7 +454,7 @@ describe("몸 들기", () => {
     g.run(1);
     expect(g.state().near).toMatchObject({ does: "hoist" });
     expect(g.state().near!.need).toBeGreaterThan(8);
-    g.act({ kind: "interact" });
+    g.act({ kind: "grab" });
     g.run(1);
     expect(t.lifted).toBe(0);
     expect(g.of("refuse").at(-1)!.why).toBe("heavy");
@@ -470,7 +470,7 @@ describe("몸 들기", () => {
       g.me().bonus = 0;
       if (Math.hypot(t.x - g.me().x, t.z - g.me().z) > HOIST.reach || t.fly > 0) continue;
       g.hold({ ax: t.x, az: t.z });
-      g.act({ kind: "interact" });
+      g.act({ kind: "grab" });
       g.state();
       const w = g.of("wrest").at(-1);
       if (!w) continue;

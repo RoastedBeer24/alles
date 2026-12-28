@@ -413,6 +413,11 @@ export class World {
     return hit;
   }
 
+  /** (x, z)에서 발 높이 y인 것의 옆을 막는 물건. */
+  blocker(x: number, z: number, y: number): Block | null {
+    return this.blocks(x, z)?.find((b) => this.hits(b, x, z, y)) ?? null;
+  }
+
   /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. */
   clear(x: number, z: number, y: number): boolean {
     const m = this.map, r = BODY_RADIUS;
@@ -534,6 +539,8 @@ export class World {
         e.fly--;
         dx = e.flyX;
         dz = e.flyZ;
+        // 밀쳐진 몸은 땅에 닿은 뒤에도 조금 더 미끄러진다
+        if (e.fly === 0 && e.tossed) (e.kx += dx * 0.45), (e.kz += dz * 0.45);
       }
       // 얻어맞거나 내디디며 밀리는 힘
       if (e.kx !== 0 || e.kz !== 0) {
@@ -546,7 +553,9 @@ export class World {
 
       // ---- 옆으로
       if (dx !== 0 || dz !== 0) {
-        if (this.free(e, e.x + dx, e.z + dz)) {
+        const go = this.free(e, e.x + dx, e.z + dz);
+        if (e.tossed) this.bumped(e, dx, dz, go);
+        if (go) {
           e.x += dx;
           e.z += dz;
         } else {
@@ -602,6 +611,24 @@ export class World {
     this.ground.step();
     this.talks.step();
     this.fight.settle();
+  }
+
+  /** 밀쳐져 날아가는 몸이 벽이나 물건, 다른 사람에게 부딪히는지 본다. */
+  private bumped(e: Ent, dx: number, dz: number, go: boolean): void {
+    const d = Math.hypot(dx, dz), speed = d / DT, ux = dx / (d || 1), uz = dz / (d || 1);
+    if (speed < 2.5) return void (e.grounded && e.fly <= 0 && (e.tossed = 0));
+    if (!go) {
+      const id = this.blocker(e.x + dx, e.z + dz, e.y)?.thing;
+      e.fly = 0;
+      (e.kx = -dx * 0.25), (e.kz = -dz * 0.25);
+      return this.fight.smack(e, ux, uz, speed, (id && this.things.all.get(id)) || null);
+    }
+    for (const q of this.ents.values()) {
+      if (q === e || q.id === e.tossed || q.hp <= 0 || q.lifted || q.safe || Math.abs(q.y - e.y) > 0.9 || Math.hypot(q.x - e.x - dx, q.z - e.z - dz) > 0.45 || (q.x - e.x) * dx + (q.z - e.z) * dz <= 0) continue;
+      e.fly = 0;
+      (e.kx = dx * 0.2), (e.kz = dz * 0.2);
+      return this.fight.tumble(e, q, ux, uz);
+    }
   }
 
   /** 화면에 알릴 동작을 고른다. */
