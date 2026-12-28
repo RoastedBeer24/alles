@@ -14,8 +14,9 @@ type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number; carry
 function field(foes: Foe[], props: PropInst[] = [], ledge = 0): GameMap {
   const w = 24, h = 24, zero = Field.constant(w, h, 0);
   return {
+    id: "test",
     name: "시험", w, h, base: zero, bounds: Field.from(w, h, (x, z) => Math.min(x - 1, w - 1 - x, z - 1, h - 1 - z)), waterLevel: null,
-    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => 9 - z), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 60 }] : [],
+    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => 9 - z), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 60, box: { x0: -1, z0: -1, x1: w + 1, z1: h + 1 } }] : [],
     props, spawn: { x: 12, z: 12 }, ambient: [], foes, paint: { path: zero, road: zero, forest: zero, rock: zero, scorch: [] }, view: { x0: 0, x1: w, z0: 0, z1: h },
   };
 }

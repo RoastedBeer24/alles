@@ -54,6 +54,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 
 ```
 npm run dev      # 개발 서버
+npm run tour -- wilds   # 넓은 맵의 여러 자리를 한 번에 찍는다 (records/tour)
 npm run build    # 타입 검사 + 빌드
 npm test         # 로직 테스트
 npm run build:cloud   # 주소로 여는 판 (dist-cloud). 이 가지에 올리면 깃허브가 알아서 배포한다
@@ -69,10 +70,10 @@ src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫�
 src/story/    인물과 대본
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
-src/maps/     맵 데이터
+src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts, 나무와 풀을 심는 plant.ts
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/art/stand/ 스탠딩 일러스트를 넣는 자리 (사용자가 전달한 그림만. 없으면 3D 반신이 선다)
-src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts)
+src/render/   Three.js 렌더러 (맵에 딸린 것은 site.ts 하나로 묶어 갈아 끼운다. 땅은 land.ts가 조각으로 만들고 land-worker.ts가 따로 돌린다. 지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts)
 src/ui/       화면 위 UI와 효과음 (만든 캐릭터는 roster.ts, 진행을 브라우저에 담는 일은 saves.ts. touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
 tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. talk-shot.mjs 는 대화 창을 여러 크기로 재고 찍는 시험, talk-test.mjs 는 눌러 보는 시험. emu.sh 안에서 돌리는 rules-test.mjs 와 cloud-test.mjs 는 로그인과 서버의 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
 ```

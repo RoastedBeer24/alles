@@ -4,9 +4,9 @@
 
 import { fbm, noise2, rand } from "pixelfx";
 import { Field } from "../sim/field";
-import { Ground, groundAt, heightAt, inBounds, wallHeight, waterDepth, type Cliff, type FxSpot, type GameMap } from "../sim/map";
+import { Ground, groundAt, heightAt, inBounds, touches, wallHeight, waterDepth, type Cliff, type FxSpot, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
-import { curve, dist, nearest, signedDist, smooth, walk, type Pt } from "./shape";
+import { boxOf, curve, dist, lengthOf, nearest, signedDist, smooth, walk, type Pt } from "./shape";
 import { LOOSE, placeFor, solidFor } from "./solids";
 
 const W = 60, H = 40;
@@ -51,8 +51,6 @@ function roadZ(x: number): number {
 }
 const WAGON = { x: 27, z: roadZ(27) - 0.15 };
 
-const lineLength = (line: Pt[]) => line.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0);
-
 export function createAmbushSite(): GameMap {
   const F = (fn: (x: number, z: number) => number) => Field.from(W, H, fn);
 
@@ -79,17 +77,20 @@ export function createAmbushSite(): GameMap {
   });
 
   const cliffs: Cliff[] = CRAGS.map(({ line, peak, reach, taper }, k) => {
-    const len = lineLength(line);
+    const len = lengthOf(line);
     const tall = (x: number, z: number) => peak * (1 + 0.16 * noise2(x * 0.22, z * 0.22, 30 + k));
+    // 선에서 reach만큼 떨어지면 아무것도 바꾸지 않는다. 울퉁불퉁하게 흔든 만큼 조금 넉넉히 잡는다.
+    const box = boxOf(line, reach + 0.6), G = (fn: (x: number, z: number) => number) => Field.over(box, fn);
     const ends = (along: number) => (taper ? smooth(0, taper, along) * smooth(0, taper, len - along) : 1);
     return {
       // 선을 조금 울퉁불퉁하게 흔들어서, 매끈한 호가 아니라 들쭉날쭉한 바위 턱이 되게 한다
-      f: F((x, z) => signedDist(line, x, z).f + 0.3 * noise2(x * 0.55, z * 0.55, 60 + k) + 0.13 * noise2(x * 1.25, z * 1.25, 70 + k)),
+      f: G((x, z) => signedDist(line, x, z).f + 0.3 * noise2(x * 0.55, z * 0.55, 60 + k) + 0.13 * noise2(x * 1.25, z * 1.25, 70 + k)),
       // 벽은 끝으로 갈수록 낮아지다 땅에 묻힌다. 0보다 조금 아래까지 내려야 깔끔하게 끊긴다.
-      rise: F((x, z) => tall(x, z) * ends(nearest(line, x, z).along) - (taper ? 0.06 : 0)),
+      rise: G((x, z) => tall(x, z) * ends(nearest(line, x, z).along) - (taper ? 0.06 : 0)),
       // 단은 벽과 함께 양 끝으로 낮아진다: 윗선이 내려와 땅에 닿고, 벽 앞의 땅은 그대로다
-      bench: F((x, z) => tall(x, z) * ends(nearest(line, x, z).along)),
+      bench: G((x, z) => tall(x, z) * ends(nearest(line, x, z).along)),
       reach,
+      box,
     };
   });
 
@@ -113,7 +114,7 @@ export function createAmbushSite(): GameMap {
     let w = 1 - smooth(0.6, 3.0, n.d);
     if (w <= 0) return rough.at(x, z);
     // 벽 바로 앞뒤는 건드리지 않는다. 벽의 높이는 암벽이 정한다.
-    for (const c of cliffs) w *= 1 - smooth(0, 0.6, c.rise.at(x, z)) * (1 - smooth(0.3, 1.4, Math.abs(c.f.at(x, z))));
+    for (const c of cliffs) if (touches(c, x, z)) w *= 1 - smooth(0, 0.6, c.rise.at(x, z)) * (1 - smooth(0.3, 1.4, Math.abs(c.f.at(x, z))));
     return rough.at(x, z) + w * (gradeAt(n.along) - heightAt(unpaved, x, z));
   });
 
@@ -144,6 +145,7 @@ export function createAmbushSite(): GameMap {
   };
 
   const map: GameMap = {
+    id: "ambush",
     name: "트라이보어 길 · 습격 현장",
     w: W,
     h: H,

@@ -4,7 +4,7 @@
 import type { Npc } from "../story/types";
 import type { ItemId } from "./items";
 import { shapeTop, type Shape } from "./shape";
-import { Field } from "./field";
+import { type Box, Field } from "./field";
 import type { Kind } from "./types";
 
 export const enum Ground {
@@ -32,7 +32,12 @@ export interface Cliff {
   rise: Field;
   /** 돋은 땅이 바탕 높이로 되돌아가는 거리. */
   reach: number;
+  /** 이 암벽이 땅을 바꾸는 범위. 이 밖에서는 없는 것으로 친다. 넓은 맵에서 먼 암벽을 재지 않으려고 둔다. */
+  box: Box;
 }
+
+/** 암벽 c가 (x, z)의 땅에 닿는가. */
+export const touches = (c: Cliff, x: number, z: number) => x > c.box.x0 && x < c.box.x1 && z > c.box.z0 && z < c.box.z1;
 
 /** 부딪히는 물건: 모양과, 그것이 놓인 자리. 3D 모델도 같은 값으로 놓는다. */
 export interface Place {
@@ -70,7 +75,22 @@ export interface FxSpot {
   glow?: number;
 }
 
+/** 다른 맵으로 나가는 자리. */
+export interface Gate {
+  x: number;
+  z: number;
+  /** 이 안에 들어서면 나갈 수 있다. */
+  r: number;
+  /** 가는 맵의 id와, 거기서 서는 자리와 보는 각도. */
+  to: string;
+  at: { x: number; z: number; yaw: number };
+  /** 화면에 띄우는 말. "…로 떠나기" 꼴로 쓴다. */
+  label: string;
+}
+
 export interface GameMap {
+  /** 저장과 통신에서 맵을 알아보는 이름 (src/maps/index.ts). */
+  id: string;
   name: string;
   w: number;
   h: number;
@@ -91,6 +111,7 @@ export interface GameMap {
     hide?: boolean }[];
   /** 말을 걸 수 있는 인물. sits면 앉아 있고, hurt면 다쳐 있다. */
   folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean }[];
+  gates?: Gate[];
   /** 떠나는 인물이 향하는 곳. */
   exit?: { x: number; z: number };
   /** 항상 켜져 있는 이펙트. */
@@ -128,7 +149,9 @@ const fade = (d: number, reach: number) => {
 export function heightAt(m: GameMap, x: number, z: number, side?: ArrayLike<number>): number {
   let y = m.base.at(x, z);
   for (let k = 0; k < m.cliffs.length; k++) {
-    const c = m.cliffs[k], f = c.f.at(x, z), d = Math.abs(f);
+    const c = m.cliffs[k];
+    if (!touches(c, x, z)) continue;
+    const f = c.f.at(x, z), d = Math.abs(f);
     if (d >= c.reach) continue;
     const s = side ? side[k] : 0, up = s > 0 || (s === 0 && f > 0), rise = c.rise.at(x, z);
     y += fade(d, c.reach) * (c.bench.at(x, z) - (up || rise <= 0 ? 0 : rise));
@@ -138,6 +161,7 @@ export function heightAt(m: GameMap, x: number, z: number, side?: ArrayLike<numb
 
 /** 그 자리에서 암벽이 이루는 벽의 높이. */
 export function wallHeight(c: Cliff, x: number, z: number): number {
+  if (!touches(c, x, z)) return 0;
   const rise = c.rise.at(x, z);
   return rise > 0 ? rise : 0;
 }

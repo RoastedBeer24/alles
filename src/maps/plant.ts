@@ -1,0 +1,120 @@
+// 넓은 맵에 자연물을 심는다: 숲과 외딴 나무, 암벽 밑의 바위, 덤불과 풀포기, 물가의 부들과 돌.
+// 같은 자리에는 언제나 같은 것이 난다. 사람 손이 닿은 것은 맵마다 따로 놓는다.
+
+import { fbm, noise2, rand } from "pixelfx";
+import { Ground, groundAt, inBounds, waterDepth, wallHeight, type GameMap } from "../sim/map";
+import { BATTER } from "../sim/world";
+import { walk, type Pt } from "./shape";
+import { LOOSE, placeFor, solidFor } from "./solids";
+
+export class Planter {
+  /** open(x, z)는 비워 둘 자리에서 떨어진 정도 (음수면 비워 둔다). */
+  constructor(private map: GameMap, private open: (x: number, z: number) => number) {}
+
+  /** solid가 false면 부딪히지 않는 장식으로 둔다. turn은 놓는 각도 (없으면 저절로 정해진다). */
+  put(kind: string, x: number, z: number, variant = 0, flip = false, solid = true, turn?: number): void {
+    const m = this.map;
+    if (!(x > 0.5 && z > 0.5 && x < m.w - 0.5 && z < m.h - 0.5)) return;
+    const place = placeFor(kind, variant, x, z, flip);
+    if (place && turn !== undefined) place.yaw = turn;
+    m.props.push({ kind, x, z, variant, flip, place, solid: solid ? solidFor(kind, variant, x, z, place) : undefined, loose: solid && LOOSE.includes(kind) });
+  }
+
+  /** 가장 가까운 암벽까지의 거리. 벽 위쪽이면 양수, 밑동 쪽이면 벽이 앞으로 나온 만큼을 뺀다. */
+  cliffGap(x: number, z: number): number {
+    let m = 99;
+    for (const c of this.map.cliffs) {
+      const wall = wallHeight(c, x, z);
+      if (wall < 0.2) continue;
+      const f = c.f.at(x, z);
+      m = Math.min(m, f > 0 ? f : -f - BATTER * wall);
+    }
+    return m;
+  }
+
+  /** 나무. 숲은 빽빽하고, 들판에는 몇 그루씩 모여 선다. high(x, z)는 소나무가 많은 정도 (0..1). */
+  trees(high: (x: number, z: number) => number, cell = 1.7): void {
+    const { map, open } = this;
+    for (let gz = 0; gz * cell < map.h; gz++)
+      for (let gx = 0; gx * cell < map.w; gx++) {
+        const x = (gx + 0.12 + rand(gx, gz, 1) * 0.76) * cell, z = (gz + 0.12 + rand(gx, gz, 2) * 0.76) * cell;
+        const f = map.paint.forest.at(x, z), grove = smoothUp(fbm(x * 0.075, z * 0.075, 61), 0.18, 0.5);
+        const density = f > 0.72 ? 0.9 : f > 0.4 ? 0.6 : f > 0.12 ? 0.26 : 0.03 + 0.42 * grove;
+        if (rand(gx, gz, 3) > density || open(x, z) < 0 || waterDepth(map, x, z) > -0.3 || this.cliffGap(x, z) < 0.9) continue;
+        // 숲마다 많은 나무가 다르다
+        const mood = noise2(x * 0.03, z * 0.03, 62) * 0.35, pine = rand(gx, gz, 4) < 0.18 + high(x, z) * 0.6 + mood;
+        const kind = pine ? "pine" : rand(gx, gz, 5) < 0.26 + noise2(x * 0.04, z * 0.04, 63) * 0.4 ? "autumn" : "broadleaf";
+        this.put(kind, x, z, Math.floor(rand(gx, gz, 6) * 4), rand(gx, gz, 7) < 0.5, inBounds(map, x, z));
+      }
+  }
+
+  /** 암벽 밑에 굴러떨어진 바위와, 벽이 땅에 묻히는 끝을 가리는 바위와 덤불. */
+  scree(lines: Pt[][]): void {
+    const { map, open } = this;
+    map.cliffs.forEach((c, k) => {
+      let last = 0;
+      walk(lines[k], 0.25, (x, z, nx, nz, i) => {
+        const wall = wallHeight(c, x, z), edge = last < 0.3 !== wall < 0.3;
+        last = wall;
+        if (edge && i > 0) {
+          const px = x - nx * 0.35, pz = z - nz * 0.35;
+          if (rand(k, i, 71) < 0.6) this.put("rock", px, pz, rand(k, i, 72) < 0.5 ? 0 : 2, rand(k, i, 73) < 0.5);
+          else this.put("bush", px, pz + 0.1, Math.floor(rand(k, i, 72) * 3), rand(k, i, 73) < 0.5);
+          return;
+        }
+        if (i % 5 || wall < 0.6 || rand(i, k, 33) > 0.36) return;
+        const off = BATTER * wall + 0.5 + 0.34 * noise2(x * 0.5, z * 0.5, 60 + k) + rand(i, k, 36) * 0.5, px = x - nx * off, pz = z - nz * off;
+        if (waterDepth(map, px, pz) > -0.2 || open(px, pz) < -1.2) return;
+        this.put("rock", px, pz, Math.floor(rand(i, k, 34) * 3), rand(i, k, 35) < 0.5);
+      });
+    });
+  }
+
+  /** 덤불, 드문 바위, 풀포기와 꽃. 물가에는 부들과 돌. */
+  cover(): void {
+    const { map, open } = this, path = map.paint.path;
+    for (let tz = 1; tz < map.h - 1; tz++)
+      for (let tx = 1; tx < map.w - 1; tx++) {
+        const x = tx + 0.2 + rand(tx, tz, 31) * 0.6, z = tz + 0.25 + rand(tx, tz, 32) * 0.5, wd = waterDepth(map, x, z);
+        if (wd > -0.2) {
+          this.shore(tx, tz, wd);
+          continue;
+        }
+        const g = groundAt(map, x, z);
+        if (g !== Ground.Grass && g !== Ground.Forest) continue;
+        const f = map.paint.forest.at(x, z), gap = this.cliffGap(x, z), room = open(x, z);
+        // 숲 가장자리에 덤불이 많다
+        const edge = f > 0.08 && f < 0.6 ? 0.16 : 0.045;
+        if (gap > 0.7 && room > 0.2) {
+          const r = rand(tx, tz, 38);
+          if (r < edge) this.put("bush", x, z, Math.floor(rand(tx, tz, 39) * 3), rand(tx, tz, 40) < 0.5);
+          else if (r > 0.992) this.put("rock", x, z, Math.floor(rand(tx, tz, 39) * 5), rand(tx, tz, 40) < 0.5);
+        }
+        // 풀은 고르게 나지 않고 우거진 데와 성긴 데가 있다. 꽃은 몰려 핀다.
+        const lush = 0.36 + 0.34 * noise2(x * 0.14, z * 0.14, 64), bloom = noise2(x * 0.09, z * 0.09, 65);
+        for (let k = 0; k < 2; k++) {
+          if (rand(tx, tz, 41 + k) > (g === Ground.Forest ? lush * 0.6 : lush)) continue;
+          const fx = tx + 0.08 + rand(tx, tz, 43 + k) * 0.84, fz = tz + 0.08 + rand(tx, tz, 45 + k) * 0.84;
+          if (path.at(fx, fz) > 0.02 || waterDepth(map, fx, fz) > -0.18 || this.cliffGap(fx, fz) < 0.25) continue;
+          const v = rand(tx, tz, 47 + k), flower = 0.06 + Math.max(0, bloom) * 0.5;
+          this.put("tuft", fx, fz, v > flower ? Math.floor(((v - flower) / (1 - flower)) * 3.99) : v < flower * 0.6 ? 4 + (Math.floor(v * 997) % 2) : 6 + (Math.floor(v * 997) % 2), rand(tx, tz, 49 + k) < 0.5, false);
+        }
+      }
+  }
+
+  private shore(tx: number, tz: number, wd: number): void {
+    const { map } = this, reedy = noise2(tx * 0.1, tz * 0.1, 66);
+    for (let k = 0; k < 3; k++) {
+      const x = tx + rand(tx, tz, 80 + k), z = tz + rand(tx, tz, 83 + k), d = waterDepth(map, x, z);
+      if (d < -0.12 || d > 0.2 || map.paint.path.at(x, z) > -0.2) continue;
+      if (rand(tx, tz, 86 + k) < 0.12 + Math.max(0, reedy) * 1.1) this.put("reed", x, z, Math.floor(rand(tx, tz, 89 + k) * 3), rand(tx, tz, 92 + k) < 0.5, false);
+      else if (k === 0 && rand(tx, tz, 95) < 0.1) this.put("rock", x, z, 3 + Math.floor(rand(tx, tz, 96) * 2), rand(tx, tz, 97) < 0.5);
+    }
+    if (wd > 0.1 && wd < 0.4 && rand(tx, tz, 98) < 0.03) this.put("rock", tx + 0.5, tz + 0.5, rand(tx, tz, 99) < 0.4 ? 3 : 4, false);
+  }
+}
+
+const smoothUp = (v: number, a: number, b: number) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};

@@ -17,6 +17,7 @@ import wagon from "../art/model/wagon.gltf?raw";
 import { MODELS } from "../maps/solids";
 import { heightAt, type GameMap } from "../sim/map";
 import type { ThingState } from "../sim/types";
+import type { Frame } from "./near";
 import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR } from "./models";
 
 /** 종류와 변형마다의 모델. 놓는 자리와 각도는 src/maps/solids.ts가 정한다. */
@@ -76,12 +77,15 @@ async function make(kind: string, variant: number): Promise<{ holder: THREE.Grou
   return { holder, body };
 }
 
+const inFrame = (f: Frame, p: { x: number; z: number }) => p.x > f.x0 && p.x < f.x1 && p.z > f.z0 && p.z < f.z1;
+
 /** 맵에 박혀 움직이지 않는 소품. */
 export class PropModels {
   readonly group = new THREE.Group();
   /** 모델을 다 읽어 세우면 끝난다. */
   readonly ready: Promise<unknown>;
   count = 0;
+  private frame: Frame | null = null;
 
   constructor(map: GameMap) {
     const jobs: Promise<unknown>[] = [];
@@ -100,12 +104,19 @@ export class PropModels {
           holder.rotation.y = at.yaw;
           holder.updateMatrixWorld(true);
           holder.traverse((o) => (o.matrixAutoUpdate = false));
+          holder.visible = !this.frame || inFrame(this.frame, at);
           this.group.add(holder);
         }),
       );
     }
     jobs.push(make("flask", 0));
     this.ready = Promise.all(jobs);
+  }
+
+  /** 카메라 둘레의 것만 그린다. */
+  show(f: Frame): void {
+    this.frame = f;
+    for (const h of this.group.children) h.visible = inFrame(f, h.position);
   }
 }
 
@@ -130,6 +141,11 @@ export class LooseModels {
   outline(kind: string, variant: number, ring: number[][]): void {
     const key = `${kind}:${variant}`;
     if (!this.rings.has(key)) this.rings.set(key, new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ring.flat(), 3)));
+  }
+
+  /** 맵이 바뀌면 모두 치운다. */
+  clear(): void {
+    this.push([]);
   }
 
   push(list: ThingState[]): void {

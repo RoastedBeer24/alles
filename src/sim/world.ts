@@ -5,11 +5,12 @@
 //  - 턱: 걸어서는 MAX_STEP까지만 오르고 DROP_MAX까지만 내려선다. 그보다 높으면 뛰어야 한다.
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
-import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
+import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type Solid } from "./map";
 import { ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
+import type { SavedSite } from "./save";
 import { PEOPLE } from "../story/cast";
 import { Party } from "./party";
 import { Talks } from "./talk";
@@ -91,6 +92,8 @@ export const PROP_RADIUS = 0.22;
 export const FOOT_RADIUS = 0.07;
 /** 물건과 겹쳤을 때 한 번에 밀려나는 거리. */
 const PUSH = 0.05;
+/** 일행이 이만큼 가까워지면 쉬던 인물이 깨어난다 (칸). 어떤 적의 눈보다도 멀다. */
+const SLEEP = 36;
 
 /** 몸 둘레를 훑는 점들: 가운데, 안쪽 고리, 바깥 고리. */
 const DISC = [[0, 0], ...[0.5, 1].flatMap((k) => Array.from({ length: k * 16 }, (_, i) => [Math.cos((i / (k * 16)) * Math.PI * 2) * k, Math.sin((i / (k * 16)) * Math.PI * 2) * k]))];
@@ -158,6 +161,9 @@ export class World {
     for (const k of this.cells(b)) this.grid.set(k, (this.grid.get(k) ?? []).filter((q) => q !== b));
     if (scan) this.fight?.nav.rescan(b.x, b.z, b.shape.reach + 0.6);
   }
+
+  /** 다른 맵들에 남겨 두고 온 것. 저장할 때 함께 적는다. */
+  elsewhere: Record<string, SavedSite> = {};
 
   addPlayer(hero: Hero = DEFAULT_HERO): number {
     const id = this.nextId++, n = this.party.all().length;
@@ -324,6 +330,16 @@ export class World {
     e.roll = 0;
   }
 
+  /** 일행이 함께 다른 맵으로 떠난다. 사람이 조종하는 캐릭터는 모두 가까이 와 있어야 한다. */
+  depart(p: Ent, gate: number): void {
+    const g = this.map.gates?.[gate], all = this.party.all();
+    if (!g) return;
+    const why = !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > g.r + 6) ? "far" : null;
+    if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
+    for (const e of all) if (e.hold) this.things.putDown(e, true);
+    this.events.push({ kind: "travel", tick: this.tick, by: p.id, gate });
+  }
+
   /** L의 등 뒤로 설 만한 자리에 세운다. 없으면 false. */
   standBy(e: Ent, L: Ent, lean = 0): boolean {
     for (let i = 0; i < 10; i++) {
@@ -403,7 +419,7 @@ export class World {
     if (!inBounds(m, x - r, z) || !inBounds(m, x + r, z) || !inBounds(m, x, z - r) || !inBounds(m, x, z + r)) return false;
     // 암벽의 아래쪽: 밑동이 앞으로 나와 있으므로 그만큼 떨어져야 한다
     for (let k = 0; k < m.cliffs.length; k++) {
-      const c = m.cliffs[k], wall = c.rise.at(x, z);
+      const c = m.cliffs[k], wall = wallHeight(c, x, z);
       if (wall <= MAX_STEP) continue;
       const f = c.f.at(x, z);
       if (f > 0 || -f >= r + BATTER * wall) continue;
@@ -430,7 +446,7 @@ export class World {
     // 땅에서는 조금씩 밀어 움직임이 튀지 않게 하고, 떠 있을 때는 한 번에 빼낸다
     const m = this.map, r = BODY_RADIUS, MAX = e.grounded ? 0.12 : 1;
     for (let k = 0; k < m.cliffs.length; k++) {
-      const c = m.cliffs[k], wall = c.rise.at(e.x, e.z);
+      const c = m.cliffs[k], wall = wallHeight(c, e.x, e.z);
       if (wall <= MAX_STEP) continue;
       const f = c.f.at(e.x, e.z), pen = r + BATTER * wall + f;
       if (f > 0 || pen <= 0) continue;
@@ -452,10 +468,19 @@ export class World {
     }
   }
 
+  /** 일행에게서 멀리 떨어져 가만히 있는 인물은 쉬게 둔다. 넓은 땅에서 모두를 틱마다 셈하지 않기 위해서다. */
+  private doze(): void {
+    const ps = this.party.all();
+    for (const e of this.ents.values())
+      e.asleep = (!!e.mind || !!e.npc) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || this.fight.idle(e)) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
+  }
+
   step(): void {
     this.tick++;
+    if (this.tick % 10 === 1) this.doze();
     this.fight.think();
     for (const e of this.ents.values()) {
+      if (e.asleep) continue;
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
       e.still = e.stop > 0;

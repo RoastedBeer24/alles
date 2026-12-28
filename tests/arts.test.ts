@@ -16,9 +16,10 @@ function field(foes: Foe[] = [], props: PropInst[] = [], ledge = 0, wet = false)
   const w = 24, h = 24, zero = Field.constant(w, h, 0);
   return {
     // wet이면 z < 10 이 얕은 물이다
+    id: "test",
     name: "시험", w, h, base: wet ? Field.from(w, h, (_x, z) => Math.max(-0.1, Math.min(0, (z - 10) * 0.2))) : zero, bounds: Field.from(w, h, (x, z) => Math.min(x - 1, w - 1 - x, z - 1, h - 1 - z)), waterLevel: wet ? -0.02 : null,
     // ledge면 z > 9 가 높은 쪽이다
-    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => z - 9), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 60 }] : [],
+    cliffs: ledge ? [{ f: Field.from(w, h, (_x, z) => z - 9), bench: Field.constant(w, h, ledge), rise: Field.constant(w, h, ledge), reach: 60, box: { x0: -1, z0: -1, x1: w + 1, z1: h + 1 } }] : [],
     props, spawn: { x: 12, z: 12 }, ambient: [], foes, paint: { path: zero, road: zero, forest: zero, rock: zero, scorch: [] }, view: { x0: 0, x1: w, z0: 0, z1: h },
   };
 }

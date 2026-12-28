@@ -182,7 +182,7 @@ export class Marks {
   private trailGeo = new THREE.BoxGeometry(1 / 32, 1 / 32, 1.1).translate(0, 0, 0.8);
   private trailMat = new THREE.MeshBasicMaterial({ color: "#ffe6c0", transparent: true, opacity: 0.4, depthWrite: false });
 
-  constructor(private map: GameMap) {
+  constructor(public map: GameMap) {
     const box = (r: number, l: number, at: number) => new THREE.BoxGeometry(r / 32, r / 32, l / 32).translate(0, 0, at / 32);
     this.arrowGeo = [box(1.2, 14, 0), box(2.4, 3, -7.5), box(2.8, 3.5, 6.5)];
     this.arrowMat = ["#9a6a3c", "#e6ecee", "#c9563c"].map((color) => new THREE.MeshLambertMaterial({ color }));

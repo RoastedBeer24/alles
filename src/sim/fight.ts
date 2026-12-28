@@ -117,6 +117,8 @@ export interface Body {
   kx: number;
   kz: number;
   downFor: number;
+  /** 일행에게서 멀어 셈을 쉬고 있다. */
+  asleep: boolean;
   bonus: number;
   potions: number;
   stamina: number;
@@ -189,7 +191,7 @@ export interface Body {
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, sheet = sheetOf(kind, 1, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
   return {
-    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0,
+    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, asleep: false,
     level: 1, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
@@ -274,6 +276,12 @@ export class Fight {
       this.arm(e, g, f.hide);
       e.carry = f.carry ?? [];
     }
+  }
+
+  /** 제자리에 가만히 있는 적인가. 싸우거나 돌아가는 중이면 아니다. */
+  idle(e: Ent): boolean {
+    const m = e.mind!, g = m.group;
+    return e.hp <= 0 || (g.state === "calm" && Math.hypot(e.x - m.homeX, e.z - m.homeZ) <= 0.6);
   }
 
   /** 싸움이 없고, 적 가운데 누구도 낌새를 채지 않았다. */
@@ -570,6 +578,11 @@ export class Fight {
         if (folk && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
         if (loot) return at("loot", loot);
         if (pal) return at("talk", pal);
+        const i = (w.map.gates ?? []).findIndex((g) => Math.hypot(g.x - p.x, g.z - p.z) < g.r);
+        if (i >= 0) {
+          const g = w.map.gates![i];
+          return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label };
+        }
       }
     }
     // 물건과 몸 가운데 커서에 가까운 것을 든다. 산 상대는 싸울 때만, 일행의 몸은 쓰러졌을 때만
@@ -594,6 +607,7 @@ export class Fight {
     if (q.does === "aid") this.aid(p, to!);
     else if (q.does === "loot") this.loot(p);
     else if (q.does === "talk") to!.who && this.world.talks.open(p, to!.who, to!);
+    else if (q.does === "gate") this.world.depart(p, -1 - q.to);
     else this.grab(p, q);
   }
 
@@ -801,7 +815,7 @@ export class Fight {
     for (const p of this.players()) this.think1(p);
     for (const g of this.groups) this.thinkGroup(g);
     for (const e of this.world.ents.values()) {
-      if (e.stop > 0) continue;
+      if (e.stop > 0 || e.asleep) continue;
       if (e.hurt > 0) e.hurt--;
       if (e.mercy > 0) e.mercy--;
       if (e.prone > 0) e.prone--;
@@ -1427,7 +1441,7 @@ export class Fight {
     for (const e of g.foes) e.input = { mx: 0, mz: 0, run: false };
     if (g.state !== "fight") {
       if (!alive.length) return;
-      for (const e of alive) this.watch(g, e);
+      for (const e of alive) if (!e.asleep) this.watch(g, e);
       return;
     }
     if (!alive.length) return this.finish(g, true);

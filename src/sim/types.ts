@@ -172,7 +172,7 @@ export interface EntityState {
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "grab" | "hoist";
+  does: "talk" | "aid" | "loot" | "grab" | "hoist" | "gate";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -180,6 +180,8 @@ export interface Prompt {
   z: number;
   /** 너무 무거우면 필요한 근력. */
   need?: number;
+  /** 나가는 곳이면 어디로 가는가. */
+  label?: string;
 }
 /** 화면에 보내는 대화. */
 export interface TalkState {
@@ -311,6 +313,10 @@ export type SimEvent =
   | { kind: "parry"; tick: number; by: number; to: number; arrow: boolean; heavy: boolean; x: number; y: number; z: number }
   /** 받아치려고 무기를 세웠다. */
   | { kind: "brace"; tick: number; by: number; x: number; y: number; z: number }
+  /** 다른 맵으로 떠난다. gate는 맵에 적힌 나가는 자리의 순서. 월드를 새로 세우는 일은 밖에서 한다. */
+  | { kind: "travel"; tick: number; by: number; gate: number }
+  /** 떠나려 했지만 일행이 모이지 않았거나 싸우는 중이다. */
+  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
   /** 휴식을 시작했거나, 할 수 없거나, 그만두었다. */
   | { kind: "rest"; tick: number; by: number; why: "start" | "fight" | "full" | "none" | "near" | "stop" }

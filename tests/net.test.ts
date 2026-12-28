@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createAmbushSite } from "../src/maps/ambush-site";
+import { mapOf } from "../src/maps";
 import { apply, diff, flatten, type Rows, unflatten } from "../src/net/codec";
 import { GuestSession } from "../src/net/guest";
 import { Host, tidyAction } from "../src/net/host";
@@ -7,7 +8,7 @@ import { HostSession } from "../src/net/session";
 import type { Opener } from "../src/net/wire";
 import { DEFAULT_HERO, type Hero } from "../src/sim/hero";
 import type { GameMap } from "../src/sim/map";
-import { tidySave, turnTo } from "../src/sim/save";
+import { moved, tidySave, turnTo } from "../src/sim/save";
 import { DT, type SimEvent, type Snapshot } from "../src/sim/types";
 
 let map: GameMap;
@@ -212,6 +213,32 @@ describe("둘이서", () => {
     expect(own.xp).toBe(0);
     expect(t.guest.playerId).toBe(own.id);
     expect(t.seen[t.seen.length - 1].entities.length).toBe(sent[sent.length - 1].entities.length);
+  });
+
+  it("방을 연 사람이 다른 맵으로 떠나면 손님도 함께 옮겨 간다", async () => {
+    const t = await setup();
+    t.run(30);
+    const save = moved(t.s.save()!, { x: 0, z: 0, r: 2, to: "wilds", at: { x: 52, z: 176.5, yaw: 0 }, label: "" })!;
+    const heroes = t.host.heroes(), next = new HostSession(mapOf("wilds"), undefined, save);
+    next.onSnapshot = (q) => t.host.push(q);
+    t.host.bind(next, heroes);
+    for (let i = 0; i < 30; i++) next.advance(DT + 1e-9), t.air.step(), t.guest.advance(DT + 1e-9);
+    expect(t.guest.map.id).toBe("wilds");
+    const own = t.seen[t.seen.length - 1].entities.find((e) => e.id === t.guest.playerId)!;
+    expect(Math.hypot(own.x - 52, own.z - 176.5)).toBeLessThan(4);
+  });
+
+  it("흩어져 있거나 싸우는 중이면 떠나지 못한다", async () => {
+    const t = await setup();
+    t.run(30);
+    const w = t.s.world, me = w.ents.get(t.s.playerId)!, at = { x: me.x, z: me.z };
+    (w as { map: GameMap }).map = { ...w.map, gates: [{ ...at, r: 2, to: "wilds", at: { x: 52, z: 176, yaw: 0 }, label: "떠나기" }] };
+    const press = () => (w.act(me.id, { kind: "interact" }), w.snapshot().events.filter((e) => e.kind === "travel" || e.kind === "gather"));
+    expect(w.fight.prompt(me)?.does).toBe("gate");
+    w.teleport(t.guest.playerId, at.x + 15, at.z);
+    expect(press()).toMatchObject([{ kind: "gather", why: "far" }]);
+    w.teleport(t.guest.playerId, at.x + 1, at.z);
+    expect(press()).toMatchObject([{ kind: "travel", gate: 0 }]);
   });
 
   it("손님 없이 이으면 손님의 캐릭터는 나타나지 않는다", async () => {

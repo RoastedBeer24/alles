@@ -1,5 +1,5 @@
 import { heroReady } from "./render/hero-model";
-import { createAmbushSite } from "./maps/ambush-site";
+import { FIRST, mapName, mapOf } from "./maps";
 import { GuestSession } from "./net/guest";
 import { Host } from "./net/host";
 import { pulse } from "./net/pulse";
@@ -8,7 +8,7 @@ import { newCode, OPENERS } from "./net/wire";
 import { type Cloud, CLOUDY, startCloud } from "./cloud/cloud";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
-import { type Save, turnTo } from "./sim/save";
+import { moved, type Save, turnTo } from "./sim/save";
 import { gearFor } from "./sim/items";
 import { STATS } from "./sim/rules";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
@@ -26,6 +26,7 @@ import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
 import { fullscreen, Touch } from "./ui/touch";
+import { Veil } from "./ui/veil";
 import { orders, pies, Wheel } from "./ui/wheel";
 
 /** 메인 화면에서 캐릭터가 서 있는 자리: 야영지의 모닥불 곁. */
@@ -33,18 +34,17 @@ const STAGE = { x: 18.3, z: 30.9 };
 
 function start(): void {
   const canvas = document.getElementById("view") as HTMLCanvasElement;
-  const map = createAmbushSite();
   const shot = new URLSearchParams(location.search).has("shot");
   /** 이 브라우저가 돌리는 월드. 남의 판에 들어가 있는 동안에는 쉰다. */
-  let home = new HostSession(map);
+  let home = new HostSession(mapOf(FIRST));
   let session: Session = home;
   /** 열어 둔 방, 그리고 들어갈 방을 찾는 중인 세션. */
   let host: Host | null = null, knock: GuestSession | null = null;
   /** 로그인과 서버 저장. 주소로 여는 판에만 있다. */
   let cloud: Cloud | null = null;
   const ways = () => [...OPENERS, ...(cloud?.openers ?? [])];
-  const view = new GameView(canvas, map);
-  const hud = new Hud(document.getElementById("hud")!, map.name);
+  const view = new GameView(canvas, session.map), veil = new Veil();
+  const hud = new Hud(document.getElementById("hud")!);
   const bag = new Bag((a) => session.sendAction(a));
   document.getElementById("hud")!.append(bag.root);
   const keys = new Keys(canvas), menu = new Menu();
@@ -98,6 +98,7 @@ function start(): void {
     history = s.log;
     const kinds = new Map(s.entities.map((e) => [e.id, e.kind]));
     for (const ev of s.events) keeper.event(ev);
+    for (const ev of s.events) if (ev.kind === "travel") depart(ev.gate);
     for (const ev of events) {
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
@@ -105,18 +106,40 @@ function start(): void {
     }
   };
   /** 판을 연다. save가 있으면 거기서 잇는다. own은 하는 사람의 캐릭터 id. */
-  const open = (hero: Hero, save: Save | null = null, own = "") => {
+  const open = (hero: Hero | undefined, save: Save | null = null, own = "") => {
     const guests = host?.heroes();
-    session = home = new HostSession(map, hero, save, own);
+    session = home = new HostSession(mapOf(save?.at ?? FIRST), hero, save, own);
     home.onSnapshot = (s) => (host?.push(s), listen(s));
     if (guests) host!.bind(home, guests);
     hud.guest = false;
     clean();
     session.sendAction({ kind: "friendly", on: settings.opt.friendly });
   };
+  /** 문밖으로 나섰다. 화면을 어둡게 하고, 판을 연 쪽이 다음 맵에 새 판을 세운다. */
+  const depart = (gate: number) => {
+    const g = session.map.gates?.[gate];
+    if (!g) return;
+    if (!host?.guests.length) home.paused = session === home;
+    void veil.drop(mapName(g.to)).then(() => {
+      if (session !== home) return;
+      const now = home.save(), next = now && moved(now, g);
+      if (!next) return hold(), veil.lift();
+      open(undefined, next, home.own);
+      session.advance(DT);
+      keeper.flush(home);
+    });
+  };
   /** 화면에 남은 것을 치운다. */
   const clean = () => {
     view.clear();
+    // 다른 맵으로 옮겼으면 땅부터 새로 세우고, 다 갖춰질 때까지 가려 둔다
+    if (view.map !== session.map) {
+      const at = session instanceof HostSession ? session.world.ents.get(session.playerId) : undefined;
+      veil.shut(mapName(session.map.id));
+      view.load(session.map, at);
+      hud.where = session.map.name;
+    }
+    if (veil.down) void view.whole().then(() => veil.lift());
     overlay.clear();
     wheel.close();
     command.close();
@@ -138,6 +161,7 @@ function start(): void {
     hud.tell("되돌아왔다", "싸우기 전으로");
   };
   const gate = () => (keys.enabled = !menu.open && !title.open);
+  hud.where = session.map.name;
   open(DEFAULT_HERO);
   session.advance(DT);
 
@@ -211,7 +235,7 @@ function start(): void {
     knock?.leave();
     knock = null;
     if (!slot) return;
-    const g = (knock = new GuestSession(map, slot.id, slot.hero, code, ways(), cloud?.uid));
+    const g = (knock = new GuestSession(session.map, slot.id, slot.hero, code, ways(), cloud?.uid));
     g.onSnapshot = listen;
     g.onFresh = () => {
       if (session !== g) {
@@ -253,7 +277,7 @@ function start(): void {
     open(slot.hero, save, slot.id);
     keeper.follow(game);
     session.advance(DT);
-    if (save) hud.tell("이어서 떠난다", map.name);
+    if (save) hud.tell("이어서 떠난다", session.map.name);
     else session.sendAction({ kind: "wake" });
   };
   title.onShow = (hero, how) => {
@@ -435,8 +459,18 @@ function start(): void {
         }
       },
       /** 3D 모델을 다 읽으면 끝나는 약속. 찍기 전에 기다린다. */
-      ready: Promise.all([heroReady(), view.propModels.ready, view.nature.ready]),
-      map,
+      ready: Promise.all([heroReady(), view.whole()]),
+      /** 둘레의 땅이 다 갖춰지기를 기다린다. */
+      whole: () => view.whole(),
+      /** 다른 맵에서 새 판을 연다. */
+      go: (id: string, x: number, z: number) => {
+        const next = home.save();
+        if (next) open(undefined, moved(next, { x, z, r: 1, to: id, at: { x, z, yaw: 0 }, label: "" }), home.own);
+        session.advance(DT);
+      },
+      get map() {
+        return session.map;
+      },
       view,
       menu,
       settings,

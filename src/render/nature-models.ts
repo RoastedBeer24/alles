@@ -1,4 +1,4 @@
-// 자연물(바위, 덤불, 나무)의 블록형 3D 모델. 수가 많으므로 모델마다 한 번에 몰아 그린다 (인스턴싱).
+// 자연물(바위, 덤불, 나무)의 블록형 3D 모델. 수가 많으므로 카메라 둘레의 것만 모델마다 한 번에 몰아 그린다 (인스턴싱).
 // 모델은 src/art/model/nature.ts에 적는다.
 
 import * as THREE from "three";
@@ -16,8 +16,9 @@ import rock1 from "../art/model/rock-1.gltf?raw";
 import rock2 from "../art/model/rock-2.gltf?raw";
 import rock3 from "../art/model/rock-3.gltf?raw";
 import rock4 from "../art/model/rock-4.gltf?raw";
-import { heightAt, type GameMap, type PropInst } from "../sim/map";
+import { heightAt, type GameMap } from "../sim/map";
 import { evenLight, bodyStencil, lineStencil, nextId, OUTLINE_COLOR } from "./models";
+import { Bins, type Frame } from "./near";
 import { bake } from "./prop-models";
 import { blow, windTime } from "./wind";
 
@@ -33,74 +34,137 @@ const GLTF: Record<string, string[]> = {
 /** 바람에 꼭대기가 밀리는 거리와 꼭대기의 높이 (칸). 바위는 움직이지 않는다. */
 const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6] };
 
+/** 한 모델로 한꺼번에 그릴 수 있는 수. 화면 둘레의 숲이 아무리 빽빽해도 이만큼은 넘지 않는다. */
+const MOST = 1600;
+
 interface Plant {
   x: number;
+  y: number;
   z: number;
+  yaw: number;
+  size: number;
   kind: string;
-  shake: THREE.InstancedBufferAttribute;
+  stock: Stock;
+  /** 지금 놓인 순번. -1이면 멀어서 그리지 않는다. */
   i: number;
+  /** 마지막으로 흔들린 때와 세기, 방향. */
+  shook: [number, number, number, number] | null;
+}
+/** 모델 하나와, 그것으로 그리는 것들. */
+interface Stock {
+  mesh: THREE.InstancedMesh | null;
+  hull: THREE.InstancedMesh | null;
+  shake: THREE.InstancedBufferAttribute | null;
+  shown: Plant[];
+}
+interface Built {
+  mesh: THREE.InstancedMesh;
+  hull: THREE.InstancedMesh;
+  shake: THREE.InstancedBufferAttribute | null;
+}
+/** 모델은 한 번만 읽고, 맵이 바뀌어도 그대로 쓴다. */
+const built = new Map<string, Promise<Built>>();
+
+async function stockOf(kind: string, src: string): Promise<Built> {
+  const b = await bake(src), sway = SWAY[kind];
+  // 같은 모델끼리는 번호를 함께 쓰므로, 서로 겹친 자리의 외곽선은 생략된다
+  const id = nextId();
+  const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
+  const light = (sh: THREE.WebGLProgramParametersWithUniforms) => void (sh.vertexShader = evenLight(sh.vertexShader, 0.35));
+  const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, map: b.map, alphaTest: 0.5, ...lineStencil(id) });
+  const cut = (sh: THREE.WebGLProgramParametersWithUniforms) => void (sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;"));
+  const mesh = new THREE.InstancedMesh(b.body, body, MOST), hull = new THREE.InstancedMesh(b.hull, line, MOST);
+  // 외곽선은 몸과 같은 자리에 선다
+  hull.instanceMatrix = mesh.instanceMatrix;
+  mesh.customDepthMaterial = b.depth;
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = hull.frustumCulled = false;
+  mesh.count = hull.count = 0;
+  hull.renderOrder = 0.5;
+  let shake: THREE.InstancedBufferAttribute | null = null;
+  if (sway) {
+    shake = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4).fill(-99), 4);
+    b.body.setAttribute("shake", shake);
+    b.hull.setAttribute("shake", shake);
+    blow(body, sway, light);
+    blow(line, sway, cut);
+    blow(b.depth, sway);
+  } else {
+    body.onBeforeCompile = light;
+    line.onBeforeCompile = cut;
+  }
+  return { mesh, hull, shake };
 }
 
 export class NatureModels {
   readonly group = new THREE.Group();
   readonly ready: Promise<unknown>;
   readonly count: number;
-  private plants: Plant[] = [];
+  private bins: Bins<Plant>;
+  private stocks: Stock[] = [];
+  private frame: Frame | null = null;
 
   constructor(map: GameMap) {
-    const jobs: Promise<void>[] = [];
+    const jobs: Promise<void>[] = [], all: Plant[] = [];
     for (const [kind, gltf] of Object.entries(GLTF)) {
+      const list = map.props.filter((p) => p.kind === kind);
       gltf.forEach((src, v) => {
-        const list = map.props.filter((p) => p.kind === kind && p.variant % gltf.length === v);
-        if (list.length) jobs.push(this.place(map, kind, src, list));
+        const mine = list.filter((p) => p.variant % gltf.length === v);
+        if (!mine.length) return;
+        const stock: Stock = { mesh: null, hull: null, shake: null, shown: [] };
+        this.stocks.push(stock);
+        for (const p of mine) {
+          const { x, z, yaw, scale } = p.place!;
+          all.push({ x, y: heightAt(map, x, z), z, yaw, size: scale, kind, stock, i: -1, shook: null });
+        }
+        const key = `${kind}:${v}`;
+        if (!built.has(key)) built.set(key, stockOf(kind, src));
+        jobs.push(built.get(key)!.then((b) => {
+          Object.assign(stock, b);
+          this.group.add(b.mesh, b.hull);
+          this.fill(stock);
+        }));
       });
     }
-    this.count = map.props.filter((p) => GLTF[p.kind]).length;
+    this.count = all.length;
+    this.bins = new Bins(all, (p) => p);
     this.ready = Promise.all(jobs);
   }
 
-  private async place(map: GameMap, kind: string, src: string, list: PropInst[]): Promise<void> {
-    const b = await bake(src), sway = SWAY[kind];
-    // 같은 모델끼리는 번호를 함께 쓰므로, 서로 겹친 자리의 외곽선은 생략된다
-    const id = nextId();
-    const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
-    const light = (sh: THREE.WebGLProgramParametersWithUniforms) => void (sh.vertexShader = evenLight(sh.vertexShader, 0.35));
-    const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, map: b.map, alphaTest: 0.5, ...lineStencil(id) });
-    const cut = (sh: THREE.WebGLProgramParametersWithUniforms) => void (sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;"));
-    const mesh = new THREE.InstancedMesh(b.body, body, list.length), hull = new THREE.InstancedMesh(b.hull, line, list.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
-    list.forEach((p, i) => {
-      const { x, z, yaw, scale: k } = p.place!;
-      m.compose(at.set(x, heightAt(map, x, z), z), q.setFromAxisAngle(up, yaw), size.set(k, k, k));
-      mesh.setMatrixAt(i, m);
-      hull.setMatrixAt(i, m);
-    });
-    mesh.customDepthMaterial = b.depth;
-    mesh.castShadow = mesh.receiveShadow = true;
-    hull.renderOrder = 0.5;
-    if (sway) {
-      const shake = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4).fill(-99), 4);
-      b.body.setAttribute("shake", shake);
-      b.hull.setAttribute("shake", shake);
-      blow(body, sway, light);
-      blow(line, sway, cut);
-      blow(b.depth, sway);
-      list.forEach((p, i) => this.plants.push({ x: p.place!.x, z: p.place!.z, kind, shake, i }));
-    } else {
-      body.onBeforeCompile = light;
-      line.onBeforeCompile = cut;
+  /** 카메라 둘레의 것만 놓는다. */
+  show(f: Frame): void {
+    this.frame = f;
+    for (const s of this.stocks) {
+      for (const p of s.shown) p.i = -1;
+      s.shown = [];
     }
-    this.group.add(mesh, hull);
+    for (const p of this.bins.within(f.x0, f.z0, f.x1, f.z1)) if (p.stock.shown.length < MOST) p.i = p.stock.shown.push(p) - 1;
+    for (const s of this.stocks) this.fill(s);
+  }
+
+  private fill(s: Stock): void {
+    if (!s.mesh || !s.hull || !this.frame) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
+    s.shown.forEach((p, i) => {
+      s.mesh!.setMatrixAt(i, m.compose(at.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), size.set(p.size, p.size, p.size)));
+      const k = p.shook ?? [-99, 0, 0, 0];
+      s.shake?.setXYZW(i, k[0], k[1], k[2], k[3]);
+    });
+    s.mesh.count = s.hull.count = s.shown.length;
+    s.mesh.instanceMatrix.needsUpdate = true;
+    if (s.shake) s.shake.needsUpdate = true;
   }
 
   /** (x, z) 둘레 r 안의 나무와 덤불을 흔든다. 가까울수록 세게, 바깥쪽으로 밀린다. */
   shake(x: number, z: number, r: number, power: number, only?: string): void {
-    for (const p of this.plants) {
+    for (const p of this.bins.within(x - r, z - r, x + r, z + r)) {
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
-      if (d > r || (only && p.kind !== only)) continue;
+      if (d > r || !SWAY[p.kind] || (only && p.kind !== only)) continue;
       const l = d || 1;
-      p.shake.setXYZW(p.i, windTime.value, power * (1 - (d / r) * 0.7), d ? dx / l : 1, dz / l);
-      p.shake.needsUpdate = true;
+      p.shook = [windTime.value, power * (1 - (d / r) * 0.7), d ? dx / l : 1, dz / l];
+      if (p.i < 0 || !p.stock.shake) continue;
+      p.stock.shake.setXYZW(p.i, ...p.shook);
+      p.stock.shake.needsUpdate = true;
     }
   }
 }

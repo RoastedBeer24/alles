@@ -1,5 +1,7 @@
 // 맵을 그리는 선과 그 선까지의 거리. 길, 물길, 절벽선을 모두 점 몇 개를 잇는 부드러운 곡선으로 정한다.
 
+import type { Box } from "../sim/field";
+
 export type Pt = [number, number];
 
 /** 점들을 부드럽게 잇는 곡선(캣멀-롬)을 촘촘한 꺾은선으로 바꾼다. closed면 끝을 처음과 잇는다. */
@@ -30,28 +32,84 @@ export interface Near {
   along: number;
 }
 
-/** 꺾은선에서 가장 가까운 점을 찾는다. */
-export function nearest(line: Pt[], x: number, z: number, out: Near = { d: 0, side: 1, along: 0 }): Near {
-  let best = Infinity, side = 1, along = 0, run = 0;
+/** 긴 선을 토막마다 칸에 나눠 담은 것. 넓은 맵에서 한 점마다 온 선을 훑지 않으려고 쓴다. */
+interface Index {
+  /** i번째 점까지 선을 따라 잰 길이. */
+  run: Float64Array;
+  /** 토막마다 [시작 x, 시작 z, 뻗은 x, 뻗은 z, 길이의 제곱]. */
+  seg: Float64Array;
+  /** 토막이 지나는 칸 → 토막 번호들. 짧은 선에는 만들지 않는다. */
+  cells: Map<number, number[]> | null;
+}
+const BIN = 8, WIDE = 4096;
+const indexes = new WeakMap<Pt[], Index>();
+const binKey = (i: number, j: number) => (j + 512) * WIDE + i + 512;
+
+function indexOf(line: Pt[]): Index {
+  const old = indexes.get(line);
+  if (old) return old;
+  const run = new Float64Array(line.length), seg = new Float64Array(line.length * 5);
   for (let i = 1; i < line.length; i++) {
-    const ax = line[i - 1][0], az = line[i - 1][1], dx = line[i][0] - ax, dz = line[i][1] - az, len2 = dx * dx + dz * dz;
-    const len = Math.sqrt(len2);
-    if (len2 > 0) {
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
-      const ex = x - ax - dx * t, ez = z - az - dz * t, d2 = ex * ex + ez * ez;
-      if (d2 < best) {
-        best = d2;
-        // z가 남쪽이므로, 가는 방향의 왼쪽은 외적이 음수인 쪽이다
-        side = dx * (z - az) - dz * (x - ax) <= 0 ? 1 : -1;
-        along = run + len * t;
-      }
-    }
-    run += len;
+    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len2 = dx * dx + dz * dz;
+    run[i] = run[i - 1] + Math.sqrt(len2);
+    seg.set([ax, az, dx, dz, len2], i * 5);
   }
-  out.d = Math.sqrt(best);
-  out.side = side;
-  out.along = along;
+  let cells: Index["cells"] = null;
+  if (line.length > 40) {
+    cells = new Map();
+    for (let n = 1; n < line.length; n++) {
+      const [ax, az] = line[n - 1], [bx, bz] = line[n];
+      for (let j = Math.floor(Math.min(az, bz) / BIN); j <= Math.floor(Math.max(az, bz) / BIN); j++)
+        for (let i = Math.floor(Math.min(ax, bx) / BIN); i <= Math.floor(Math.max(ax, bx) / BIN); i++) {
+          const k = binKey(i, j), list = cells.get(k);
+          if (list) list.push(n);
+          else cells.set(k, [n]);
+        }
+    }
+  }
+  const made = { run, seg, cells };
+  indexes.set(line, made);
+  return made;
+}
+
+export const lengthOf = (line: Pt[]) => indexOf(line).run[line.length - 1];
+
+/**
+ * 꺾은선에서 가장 가까운 점을 찾는다. far를 주면 그보다 먼 선은 찾지 않고 d를 far로 둔다.
+ * 넓은 맵의 긴 선은 far를 주어야 빠르다: 가까운 칸에 담긴 토막만 본다.
+ */
+export function nearest(line: Pt[], x: number, z: number, out: Near = { d: 0, side: 1, along: 0 }, far = Infinity): Near {
+  const { run, cells, seg } = indexOf(line);
+  BEST.d2 = far * far;
+  BEST.i = 0;
+  if (cells && far < Infinity) {
+    const i0 = Math.floor((x - far) / BIN), i1 = Math.floor((x + far) / BIN), j0 = Math.floor((z - far) / BIN), j1 = Math.floor((z + far) / BIN);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const list = cells.get(binKey(i, j));
+        if (list) for (let n = 0; n < list.length; n++) closer(seg, list[n], x, z);
+      }
+  } else for (let i = 1; i < line.length; i++) closer(seg, i, x, z);
+  out.d = Math.sqrt(BEST.d2);
+  out.side = 1;
+  out.along = 0;
+  if (BEST.i) {
+    const o = BEST.i * 5, dx = seg[o + 2], dz = seg[o + 3];
+    // z가 남쪽이므로, 가는 방향의 왼쪽은 외적이 음수인 쪽이다
+    out.side = dx * (z - seg[o + 1]) - dz * (x - seg[o]) <= 0 ? 1 : -1;
+    out.along = run[BEST.i - 1] + Math.sqrt(seg[o + 4]) * BEST.t;
+  }
   return out;
+}
+const BEST = { d2: 0, i: 0, t: 0 };
+function closer(seg: Float64Array, i: number, x: number, z: number): void {
+  const o = i * 5, len2 = seg[o + 4];
+  if (len2 <= 0) return;
+  const rx = x - seg[o], rz = z - seg[o + 1], dx = seg[o + 2], dz = seg[o + 3];
+  let t = (rx * dx + rz * dz) / len2;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = rx - dx * t, ez = rz - dz * t, d2 = ex * ex + ez * ez;
+  if (d2 < BEST.d2) (BEST.d2 = d2), (BEST.i = i), (BEST.t = t);
 }
 
 /**
@@ -61,8 +119,7 @@ export function nearest(line: Pt[], x: number, z: number, out: Near = { d: 0, si
  */
 export function signedDist(line: Pt[], x: number, z: number): { f: number; along: number; beyond: number } {
   const n = nearest(line, x, z, TMP), last = line.length - 1;
-  let total = 0;
-  for (let i = 1; i <= last; i++) total += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  const total = lengthOf(line);
   const end = n.along <= 1e-6 ? 0 : n.along >= total - 1e-6 ? last : -1;
   if (end < 0) return { f: n.d * n.side, along: n.along, beyond: 0 };
   const a = line[end ? last - 1 : 0], b = line[end ? last : 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
@@ -70,7 +127,15 @@ export function signedDist(line: Pt[], x: number, z: number): { f: number; along
   return { f: -(tx * rz - tz * rx), along: n.along, beyond: Math.max(0, end ? s : -s) };
 }
 
-export const dist = (line: Pt[], x: number, z: number) => nearest(line, x, z, TMP).d;
+export const dist = (line: Pt[], x: number, z: number, far = Infinity) => nearest(line, x, z, TMP, far).d;
+
+/** 점들을 감싸는 범위를 pad만큼 넓힌 것. */
+export const boxOf = (pts: Pt[], pad = 0): Box => ({
+  x0: Math.min(...pts.map((p) => p[0])) - pad,
+  z0: Math.min(...pts.map((p) => p[1])) - pad,
+  x1: Math.max(...pts.map((p) => p[0])) + pad,
+  z1: Math.max(...pts.map((p) => p[1])) + pad,
+});
 const TMP: Near = { d: 0, side: 1, along: 0 };
 
 /** 닫힌 선의 안쪽인가. */

@@ -167,9 +167,9 @@ export class FxLayer {
     return this.live.length;
   }
 
-  spawn(name: string, x: number, y: number, z: number, o: SpawnOpts = {}): void {
+  spawn(name: string, x: number, y: number, z: number, o: SpawnOpts = {}): { end(): void } {
     const mod = REGISTRY[name];
-    if (!mod) return;
+    if (!mod) return { end() {} };
     const [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin;
     const fx = createFx(mod, { ...o.with, ...(o.seed === undefined ? {} : { seed: o.seed }) });
     // 이펙트는 자기 기준점(발밑)을 (0, 0)으로 두고 그린다. 프레임의 왼쪽 위를 그만큼 당겨 둔다.
@@ -206,6 +206,7 @@ export class FxLayer {
     const it: Live = { fx, frame, mesh, texC, texL, acc: FRAME_TIME, light, glow, loop: mod.meta.loop, left: o.life ?? (mod.meta.loop && !o.stay ? mod.meta.duration : Infinity) };
     this.live.push(it);
     this.redraw(it);
+    return { end: () => void (it.left = 0) };
   }
 
   private redraw(it: Live): void {

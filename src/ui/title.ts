@@ -1,5 +1,6 @@
 // 메인 화면과 캐릭터 만들기. 뒤에는 야영지의 장면이 그대로 흐르고, 만드는 캐릭터가 그 안에 서 있다.
 
+import { mapName } from "../maps";
 import { glyph } from "../art/icons";
 import { BANGS, BEARDS, BROWS, BUILDS, CHARMS, DYES, EYE_COLORS, EYES, firstLooks, HAIR_COLORS, HAIRS, HEIGHTS, HORN_COLORS, HORNS, type Looks, MARKS, SCALE_COLORS } from "../sim/appearance";
 import { type ClassId, CLASSES, SKILLS, type SkillId } from "../sim/classes";
@@ -260,7 +261,7 @@ export class Title {
   /** 어디까지 왔는가. */
   private far(s: Save): string {
     const pals = s.crew.filter((c) => c.who).map((c) => PEOPLE[c.who!].name), min = Math.floor((s.tick * DT) / 60);
-    return [`레벨 ${levelFor(Math.max(...s.crew.map((c) => c.xp)))}`, s.site.split(" · ").pop(), min ? `${min}분` : "1분 안팎", ...(pals.length ? [`${pals.join(", ")} 동행`] : [])].join(" · ");
+    return [`레벨 ${levelFor(Math.max(...s.crew.map((c) => c.xp)))}`, mapName(s.at), min ? `${min}분` : "1분 안팎", ...(pals.length ? [`${pals.join(", ")} 동행`] : [])].join(" · ");
   }
 
   private front(): HTMLElement {

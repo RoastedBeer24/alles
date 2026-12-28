@@ -26,7 +26,7 @@ export class Debris {
   private o = new THREE.Object3D();
   private color = new THREE.Color();
 
-  constructor(private map: GameMap) {
+  constructor(public map: GameMap) {
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: 0x181010 }), MAX);
     this.mesh.frustumCulled = false;
     this.o.scale.setScalar(0);

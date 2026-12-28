@@ -5,12 +5,21 @@
 /** 격자 간격(칸). 지형 메시도 같은 간격으로 짜서, 보이는 모양과 로직의 모양이 일치한다. */
 export const STEP = 0.5;
 
+/** 땅 위의 네모난 범위 (칸). */
+export interface Box {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+
 export class Field {
   readonly cols: number;
   readonly rows: number;
   readonly data: Float32Array;
 
-  constructor(readonly w: number, readonly h: number) {
+  /** 왼쪽 위 모서리가 (x0, z0)인 w × h칸. 넓은 맵에서는 암벽처럼 한구석에만 있는 값을 그 둘레에만 적어 둔다. */
+  constructor(readonly w: number, readonly h: number, readonly x0 = 0, readonly z0 = 0) {
     this.cols = Math.round(w / STEP) + 1;
     this.rows = Math.round(h / STEP) + 1;
     this.data = new Float32Array(this.cols * this.rows);
@@ -22,15 +31,23 @@ export class Field {
     return f;
   }
 
+  /** box를 덮는 만큼만 적는다. 모서리를 격자에 맞춰, 온 맵에 적은 것과 같은 자리에서 같은 값을 읽는다. */
+  static over(box: Box, fn: (x: number, z: number) => number): Field {
+    const x0 = Math.floor(box.x0 / STEP) * STEP, z0 = Math.floor(box.z0 / STEP) * STEP;
+    const f = new Field(Math.ceil(box.x1 / STEP) * STEP - x0, Math.ceil(box.z1 / STEP) * STEP - z0, x0, z0);
+    for (let j = 0; j < f.rows; j++) for (let i = 0; i < f.cols; i++) f.data[j * f.cols + i] = fn(x0 + i * STEP, z0 + j * STEP);
+    return f;
+  }
+
   static constant(w: number, h: number, v: number): Field {
     const f = new Field(w, h);
     f.data.fill(v);
     return f;
   }
 
-  /** 임의 지점의 값. 맵 밖은 가장자리 값을 그대로 쓴다. */
+  /** 임의 지점의 값. 범위 밖은 가장자리 값을 그대로 쓴다. */
   at(x: number, z: number): number {
-    let gx = x / STEP, gz = z / STEP;
+    let gx = (x - this.x0) / STEP, gz = (z - this.z0) / STEP;
     const mx = this.cols - 1, mz = this.rows - 1;
     gx = gx < 0 ? 0 : gx > mx ? mx : gx;
     gz = gz < 0 ? 0 : gz > mz ? mz : gz;

@@ -12,7 +12,7 @@ import type { HostSession } from "./session";
 import { type Opener, OPENERS, type Wire } from "./wire";
 
 /** 규칙이나 형식이 바뀌면 올린다. 다른 판끼리는 잇지 않는다. */
-export const VERSION = 2;
+export const VERSION = 3;
 export type No = "full" | "old" | "closed" | "same";
 /** 이만큼 조용하면 손을 놓은 것으로 보고, 더 지나면 떠난 것으로 본다 (틱). */
 const HUSH = TICK_HZ / 2, GONE = TICK_HZ * 12;
@@ -174,7 +174,7 @@ export class Host {
     // 모두 담은 글은 크다. 받았다는 대답이 올 때까지 잇달아 보내지 않는다
     g.next = this.n + (base ? Math.max(1, Math.round(TICK_HZ / g.wire.rate)) : TICK_HZ / 2);
     const news = this.log.filter(([n]) => n > heard);
-    g.wire.send(`{"v":${VERSION},"to":"${g.from}","era":${this.era},"n":${this.n},"b":${base ? g.ack : 0},"you":${g.id},"done":${g.done},"ev":${lean(news, 3)},"s":${diff(this.flats.get(this.n)!, base)}}`);
+    g.wire.send(`{"v":${VERSION},"to":"${g.from}","era":${this.era},"map":"${this.session.map.id}","n":${this.n},"b":${base ? g.ack : 0},"you":${g.id},"done":${g.done},"ev":${lean(news, 3)},"s":${diff(this.flats.get(this.n)!, base)}}`);
   }
 
   /** 방을 닫는다. 손님의 캐릭터는 거두어 둔다. */

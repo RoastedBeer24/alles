@@ -19,13 +19,11 @@ import { Portraits } from "./portrait";
 import type { Mood } from "../story/types";
 import type { AimPlan } from "../sim/aim";
 import { GroundLayer } from "./ground";
-import { LooseModels, PropModels } from "./prop-models";
-import { NatureModels } from "./nature-models";
+import { LooseModels } from "./prop-models";
+import { Site } from "./site";
 import { Marks } from "./marks";
-import { PropLayer } from "./sprites";
-import { fallingLeaves } from "./leaves";
 import { SHAKE_RATE, windTime } from "./wind";
-import { buildTerrain, WATER, type Terrain } from "./terrain";
+import { WATER } from "./terrain";
 import { FOV, PITCH } from "./view";
 
 interface Actor {
@@ -62,17 +60,19 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** 해가 지는 쪽. 그림자는 화면 오른쪽 위로 길게 눕는다. */
 const SUN = new THREE.Vector3(-12, 11, 8);
 
+/** 미리 만들어 두는 불빛의 수. 늘 켜진 불과 잠깐 터지는 빛이 나눠 쓴다. */
+const LIGHTS = 4;
+/** 이보다 먼 인물은 세우지 않는다 (칸). 화면 밖이고 안개 너머다. */
+const FAR = 46;
+
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(FOV, 1, 1, 140);
-  private terrain: Terrain;
-  private props: PropLayer;
-  readonly propModels: PropModels;
+  /** 지금 서 있는 곳. */
+  private site!: Site;
   private loose = new LooseModels();
   private ground: GroundLayer;
-  readonly nature: NatureModels;
-  private bushes: Solid[] = [];
   private marks: Marks;
   private shots: ShotState[] = [];
   /** 전투 상태로 넘어간 정도 (0..1). 카메라가 그만큼 당겨진다. */
@@ -104,16 +104,16 @@ export class GameView {
   private ray = new THREE.Raycaster();
   private waterCol = new THREE.Color(WATER.shallow);
   private foamCol = new THREE.Color(WATER.foam);
-  private solids: THREE.LineSegments;
+  private lines = false;
   private foeLine = new THREE.LineBasicMaterial({ color: 0xff7050, depthTest: false, transparent: true, fog: false });
   private myLine = new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false });
   private bodyRing: THREE.LineLoop;
   /** 부딪히는 범위를 선으로 보여 준다 (C 키). */
   get showSolids(): boolean {
-    return this.solids.visible;
+    return this.lines;
   }
   set showSolids(on: boolean) {
-    this.solids.visible = this.bodyRing.visible = this.loose.lines = on;
+    this.lines = this.site.showSolids = this.bodyRing.visible = this.loose.lines = on;
   }
   /** 화면 흔들림의 세기 (0..1). */
   shake = 1;
@@ -131,7 +131,7 @@ export class GameView {
   /** 한 게임 픽셀이 화면에서 차지하는 픽셀 수(초점 거리 기준). */
   zoom = 3;
 
-  constructor(private canvas: HTMLCanvasElement, private map: GameMap) {
+  constructor(private canvas: HTMLCanvasElement, public map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
@@ -159,66 +159,40 @@ export class GameView {
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
 
-    this.terrain = buildTerrain(map, this.renderer.capabilities.getMaxAnisotropy());
-    this.scene.add(this.terrain.group);
-    this.props = new PropLayer(map, buildCatalog());
-    this.scene.add(...this.props.meshes);
-    this.propModels = new PropModels(map);
     this.ground = new GroundLayer(map);
-    this.scene.add(this.propModels.group, this.loose.group, this.ground.group);
-    this.nature = new NatureModels(map);
-    this.scene.add(this.nature.group, fallingLeaves(map));
-    this.bushes = map.props.flatMap((p) => (p.solid?.shape.soft ? [p.solid] : []));
-
-    const glowing = map.ambient.filter((a) => (a.glow ?? 0) > 0).length;
-    this.fx = new FxLayer(glowing + 3);
+    this.fx = new FxLayer(LIGHTS);
     this.marks = new Marks(map);
     this.debris = new Debris(map);
-    this.scene.add(this.fx.group, this.marks.group, this.debris.mesh);
-    map.ambient.forEach((a, i) => {
-      const y = heightAt(map, a.x, a.z);
-      this.fx.spawn(a.fx, a.x, y, a.z, { lift: a.lift, glow: a.glow, seed: i + 1, stay: true });
-    });
+    this.scene.add(this.loose.group, this.ground.group, this.fx.group, this.marks.group, this.debris.mesh);
+    this.load(map);
 
-    // 충돌 범위: 물건의 높이를 촘촘히 재어, 걸어서 못 넘는 자리의 테두리를 그 높이에 그린다.
-    // 올라설 수 있는 낮은 것은 노랑, 못 넘는 것은 빨강, 헤치고 가는 덤불은 초록.
-    const pts: number[] = [], cols: number[] = [];
-    const outline = (s: Solid, y: number) => {
-      const R = s.shape.reach * s.scale, N = 72;
-      return Array.from({ length: N }, (_, i) => {
-        const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
-        let d = R;
-        while (d > 0 && solidTop(s, s.x + dx * d, s.z + dz * d) < 0.12) d -= 0.01;
-        const x = s.x + dx * d, z = s.z + dz * d;
-        return [x, y + Math.min(1, Math.max(0, solidTop(s, x, z))), z];
-      });
-    };
-    for (const { solid: s, loose, kind, variant } of map.props) {
-      if (!s) continue;
-      // 움직이는 물건의 선은 물건에 붙여 함께 움직인다
-      if (loose) {
-        this.loose.outline(kind, variant, outline({ ...s, x: 0, z: 0, yaw: 0 }, 0));
-        continue;
-      }
-      const y = heightAt(map, s.x, s.z), c = s.shape.soft ? [0.4, 1, 0.4] : s.shape.tall ? [1, 0.25, 0.2] : [1, 0.85, 0.2], ring = outline(s, y);
-      ring.forEach((p, i) => (pts.push(...p, ...ring[(i + 1) % ring.length]), cols.push(...c, ...c)));
-    }
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    lg.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-    const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, fog: false });
-    this.solids = new THREE.LineSegments(lg, lineMat);
-    this.solids.renderOrder = 10;
-    this.solids.frustumCulled = false;
     const ring = new THREE.BufferGeometry();
     ring.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 20 }, (_, i) => [Math.cos((i / 20) * Math.PI * 2) * PROP_RADIUS, 0.04, Math.sin((i / 20) * Math.PI * 2) * PROP_RADIUS]).flat(), 3));
     this.bodyRing = new THREE.LineLoop(ring, new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false }));
     this.bodyRing.renderOrder = 10;
-    this.scene.add(this.solids, this.bodyRing);
-    this.showSolids = false;
+    this.scene.add(this.bodyRing);
+    this.bodyRing.visible = false;
 
     this.post = new Post(this.renderer, 4, 4);
     this.resize();
+  }
+
+  /** 다른 맵으로 옮긴다. 있던 곳의 것은 모두 치운다. */
+  load(map: GameMap, at = map.spawn): void {
+    if (this.site) {
+      this.clear();
+      this.site.dispose();
+    }
+    this.map = this.ground.map = this.marks.map = this.debris.map = map;
+    this.site = new Site(map, this.renderer.capabilities.getMaxAnisotropy(), this.fx, this.loose);
+    this.site.showSolids = this.lines;
+    this.scene.add(this.site.group);
+    this.site.focus(at.x, at.z);
+  }
+
+  /** 화면에 보일 둘레가 다 갖춰지면 끝난다. */
+  whole(): Promise<unknown> {
+    return this.site.whole();
   }
 
   private sightCone(kind: Kind): THREE.LineLoop {
@@ -261,9 +235,12 @@ export class GameView {
 
   pushSnapshot(s: Snapshot): void {
     const seen = new Set<number>();
+    // 먼 인물은 세워 두지 않는다. 일행은 떨어져 있어도 늘 세운다.
+    const eye = this.hasTarget ? this.target : s.entities.find((e) => e.kind === "player" && !e.npc);
     for (const e of s.entities) {
-      seen.add(e.id);
       const a = this.actors.get(e.id);
+      if (eye && (e.kind !== "player" || e.npc) && Math.hypot(e.x - eye.x, e.z - eye.z) > (a ? FAR + 10 : FAR)) continue;
+      seen.add(e.id);
       if (a) {
         a.prev = a.curr;
         a.curr = e;
@@ -290,7 +267,7 @@ export class GameView {
       if (ev.kind === "cast") {
         if (hasFx(ev.fx)) this.fx.spawn(ev.fx, ev.x, ev.y, ev.z, { glow: 1 });
         // 마법이 터진 둘레의 나무와 덤불이 흔들린다
-        this.nature.shake(ev.x, ev.z, 4.5, 0.08);
+        this.site.nature.shake(ev.x, ev.z, 4.5, 0.08);
         continue;
       }
       if (ev.kind === "swing") {
@@ -407,13 +384,13 @@ export class GameView {
         if (f.kind === "burst") {
           if (f.fx === "nature/vine-whip") this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { seed });
           else if (f.fx) this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { glow: 1, seed, lift: f.fx === "impacts/hit-flash" ? 0.5 : 0 });
-          this.nature.shake(ev.ax, ev.az, f.r + 1.5, 0.05);
+          this.site.nature.shake(ev.ax, ev.az, f.r + 1.5, 0.05);
         } else if (f.kind === "cone") {
           this.fx.spawn(f.fx, ev.x + ((ev.ax - ev.x) / l) * 0.35, ev.y, ev.z + ((ev.az - ev.z) / l) * 0.35, { lift: 0.55, zBias: 0.2, angle: this.slant(ev.ax - ev.x, ev.az - ev.z), life: 0.85, glow: 1, with: { speed: 70 * f.r, spread: f.arc * 0.55 } });
           this.jolt = Math.max(this.jolt, 0.05);
         } else if (f.kind === "ring") {
           this.fx.spawn(f.fx, ev.x, ev.y, ev.z, { glow: 0.8, seed, ...(f.fx === "lightning/thunderclap" ? { with: { reach: f.r * 32 } } : {}) });
-          this.nature.shake(ev.x, ev.z, f.r + 2, 0.09);
+          this.site.nature.shake(ev.x, ev.z, f.r + 2, 0.09);
           if (f.push) (this.jolt = Math.max(this.jolt, 0.14)), (this.punch = Math.max(this.punch, 0.6));
         } else if (f.kind === "dash") {
           if (f.blink) this.fx.spawn("arcane/blink-out", ev.x, ev.y, ev.z, { glow: 0.6, seed }), this.fx.spawn("arcane/blink-in", ev.ax, ev.ay, ev.az, { glow: 0.6, seed });
@@ -462,7 +439,7 @@ export class GameView {
       case "explode":
         this.fx.spawn("explosions/barrel-explosion", ev.x, ev.y, ev.z, { glow: 1.6, seed });
         this.debris.burst(ev.x, ev.y + 0.3, ev.z, 0, 0, 40, 6, ["#ffc23d", "#ff8a2a", "#4a3222", "#6b4a30"]);
-        this.nature.shake(ev.x, ev.z, 6, 0.12);
+        this.site.nature.shake(ev.x, ev.z, 6, 0.12);
         this.jolt = Math.max(this.jolt, 0.26);
         this.punch = 1;
         return true;
@@ -499,19 +476,12 @@ export class GameView {
     }
     this.actors.clear();
     this.fx.clear();
+    this.loose.clear();
     this.hasTarget = false;
   }
 
   /** 던지려고 겨눈 자리. 손에 든 것이 있을 때만 곡선이 보인다. */
   aimAt: { x: number; z: number } | null = null;
-
-  /** 화면의 한 점이 가리키는 바닥. */
-  pick(clientX: number, clientY: number): { x: number; z: number } | null {
-    const r = this.canvas.getBoundingClientRect();
-    this.ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
-    const hit = this.ray.intersectObject(this.terrain.top, false)[0];
-    return hit ? { x: hit.point.x, z: hit.point.z } : null;
-  }
 
   /** 화면의 한 점이 가리키는, 높이 y의 자리. 겨눌 때 쓴다. */
   aim(clientX: number, clientY: number, y: number): { x: number; z: number } | null {
@@ -536,7 +506,7 @@ export class GameView {
   update(dt: number, alpha: number, focusId: number): void {
     this.time += dt;
     windTime.value = this.time;
-    this.terrain.waterTime.value = this.time;
+    this.site.terrain.waterTime.value = this.time;
 
     let fx = 0, fy = 0, fz = 0, found = false;
     const sneaking = this.actors.get(focusId)?.curr.sneak;
@@ -590,10 +560,10 @@ export class GameView {
       // 덤불을 헤치면 부스럭거리며 흔들리고 잎이 튄다. 간격은 흔들림의 한 주기라서 이어 흔들어도 튀지 않는다.
       a.rustle -= dt;
       if (a.rustle <= 0 && a.curr.speed > 0.5) {
-        const b = this.bushes.find((s) => Math.hypot(s.x - x, s.z - z) < s.shape.reach * s.scale * 0.85);
+        const b = this.site.bush(x, z);
         if (b && y < heightAt(this.map, b.x, b.z) + 0.3) {
           a.rustle = (Math.PI * 2) / SHAKE_RATE;
-          this.nature.shake(b.x - (a.curr.x - a.prev.x) * 0.1, b.z - (a.curr.z - a.prev.z) * 0.1, 0.2, 0.05, "bush");
+          this.site.nature.shake(b.x - (a.curr.x - a.prev.x) * 0.1, b.z - (a.curr.z - a.prev.z) * 0.1, 0.2, 0.05, "bush");
           this.fx.spawn("alles/leaves", x, y + 0.1, z + 0.25, { seed: Math.floor(this.time * 10) });
         }
       }
@@ -620,6 +590,7 @@ export class GameView {
       else this.target.copy(goal);
       this.hasTarget = true;
     }
+    if (this.hasTarget) this.site.focus(this.target.x, this.target.z);
     const extent = this.canvas.height / (32 * this.zoom);
     // 전투 상태에 들면 0.5초쯤에 걸쳐 카메라가 살짝 당겨진다
     this.tense += ((fighting ? 1 : 0) - this.tense) * (1 - Math.exp(-dt * 6));
@@ -685,6 +656,6 @@ export class GameView {
 
   stats(): { calls: number; triangles: number; fx: number; props: number } {
     const r = this.renderer.info.render;
-    return { calls: r.calls, triangles: r.triangles, fx: this.fx.count, props: this.props.count + this.propModels.count + this.nature.count };
+    return { calls: r.calls, triangles: r.triangles, fx: this.fx.count, props: this.site.count };
   }
 }

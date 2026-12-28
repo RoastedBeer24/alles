@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createAmbushSite } from "../src/maps/ambush-site";
+import { mapOf } from "../src/maps";
 import { HostSession } from "../src/net/session";
 import { DEFAULT_HERO } from "../src/sim/hero";
 import type { GameMap } from "../src/sim/map";
 import { TALK } from "../src/sim/rules";
-import { restful, restore, type Save, saveOf, tidySave } from "../src/sim/save";
+import { moved, restful, restore, type Save, saveOf, tidySave } from "../src/sim/save";
 import type { Ent, World } from "../src/sim/world";
 import { World as Site } from "../src/sim/world";
 
@@ -212,17 +213,18 @@ describe("이어하기", () => {
 describe("손댄 저장", () => {
   it("뼈대가 틀리면 버린다", () => {
     const { w, id } = begin(), s = saveOf(w, id);
-    for (const bad of [null, 3, "x", [], {}, { ...s, v: 2 }, { ...s, crew: [] }, { ...s, crew: [{ ...s.crew[0], hero: null }] }, { ...s, crew: [{ ...s.crew[0], hero: { ...s.crew[0].hero, cls: "constructor" } }] }]) expect(tidySave(bad)).toBeNull();
+    for (const bad of [null, 3, "x", [], {}, { ...s, v: 9 }, { ...s, crew: [] }, { ...s, crew: [{ ...s.crew[0], hero: null }] }, { ...s, crew: [{ ...s.crew[0], hero: { ...s.crew[0].hero, cls: "constructor" } }] }]) expect(tidySave(bad)).toBeNull();
   });
 
   it("값이 틀리면 고쳐서 읽고, 그래도 판이 돈다", () => {
     const { w, id } = begin(), s = JSON.parse(JSON.stringify(saveOf(w, id)));
     Object.assign(s.crew[0], { hp: 1e9, slots: 50, x: "a", z: null, gear: { weapon: "없는 것", armor: "splint", charm: "longsword" }, uses: { toString: 3, shield: -4 } });
     Object.assign(s.party, { gold: -5, bag: ["fang", "fang", "toString", 3], order: "??" });
-    s.foes.push({ kind: "player" }, { kind: "dragon" }, null, { kind: "wolf", group: 9, x: 1e9, z: 2, hp: 500 });
-    s.things.list.push([0, 1, 2], ["a", 1, 1, 1, 1], [9999, 20, 20, 0, 5]);
-    s.drops = [{ x: 1e9, z: 1, loot: {} }, 4];
-    s.folk = { __proto__: 1, nobody: 3 };
+    s.sites.ambush.foes.push({ kind: "player" }, { kind: "dragon" }, null, { kind: "wolf", group: 9, x: 1e9, z: 2, hp: 500 });
+    s.sites.ambush.things.list.push([0, 1, 2], ["a", 1, 1, 1, 1], [9999, 20, 20, 0, 5]);
+    s.sites.ambush.drops = [{ x: 1e9, z: 1, loot: {} }, 4];
+    s.sites.toString = 3;
+    s.sites.ambush.folk = { __proto__: 1, nobody: 3 };
     const b = load(s);
     expect(b.me.hp).toBe(b.me.maxHp);
     expect(b.me.slots).toBe(b.me.sheet.slots);
@@ -236,7 +238,33 @@ describe("손댄 저장", () => {
 
   it("맵의 물건 수가 달라졌으면 물건은 처음대로 둔다", () => {
     const { w, id } = begin(), s = saveOf(w, id);
-    expect(load({ ...s, things: { of: 3, list: [] } }).w.things.all.size).toBe(w.things.all.size);
-    expect(load({ ...s, things: { ...s.things, list: [] } }).w.things.all.size).toBe(0);
+    const here = s.sites.ambush, put = (things: typeof here.things) => ({ ...s, sites: { ambush: { ...here, things } } });
+    expect(load(put({ of: 3, list: [] })).w.things.all.size).toBe(w.things.all.size);
+    expect(load(put({ ...here.things, list: [] })).w.things.all.size).toBe(0);
+  });
+
+  it("맵이 하나뿐이던 때의 저장도 읽는다", () => {
+    const { w, id } = begin(), { v: _v, at: _at, sites, ...rest } = pass(saveOf(w, id));
+    const old = tidySave({ v: 1, site: "트라이보어 길 · 습격 현장", ...rest, ...sites.ambush })!;
+    expect(old.at).toBe("ambush");
+    expect(old.sites.ambush.foes.length).toBe(sites.ambush.foes.length);
+    expect(tidySave({ ...old, at: "없는 곳" })).toBeNull();
+  });
+
+  it("다른 맵으로 떠났다가 돌아오면 두고 온 것이 그대로 있다", () => {
+    const { w, me, id } = begin();
+    const dead = beat(w, me, 0).length;
+    const left = pass(saveOf(w, id));
+    expect(left.sites.ambush.foes.filter((f) => f.hp === 0).length).toBe(dead);
+    const gate = (to: string) => ({ x: 0, z: 0, r: 2, to, at: { x: to === "wilds" ? 52 : 20, z: to === "wilds" ? 176.5 : 23.5, yaw: 1 }, label: "" });
+    const there = pass(moved(left, gate("wilds"))!), far = new Site(mapOf("wilds")), lead = restore(far, there), us = far.ents.get(lead)!;
+    expect(Math.hypot(us.x - 52, us.z - 176.5)).toBeLessThan(2);
+    // 일행의 것은 그대로 지니고 간다
+    expect({ xp: us.xp, gear: us.gear, gold: us.gold }).toEqual({ xp: me.xp, gear: me.gear, gold: me.gold });
+    idle(far, 60);
+    const back = pass(moved(pass(saveOf(far, lead)), gate("ambush"))!);
+    expect(Object.keys(back.sites).sort()).toEqual(["ambush", "wilds"]);
+    expect(back.sites.ambush).toEqual(left.sites.ambush);
+    expect(moved(back, gate("없는 곳"))).toBeNull();
   });
 });

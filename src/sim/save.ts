@@ -14,6 +14,8 @@ import { canUse, type Gear, gearFor, type ItemId, ITEMS, levelFor, type Loot, ty
 import { packLog, type SavedLog, unpackLog } from "./log";
 import { newBot, type Order } from "./party";
 import { STATS, TALK } from "./rules";
+import { isMap, type MapId } from "../maps";
+import type { Gate } from "./map";
 import type { Kind } from "./types";
 import type { Ent, World } from "./world";
 
@@ -56,9 +58,21 @@ export interface SavedDrop {
   z: number;
   loot: Loot;
 }
+/** 맵 하나에 남은 것. 그 맵을 떠나도 그대로 있다가 돌아오면 다시 선다. */
+export interface SavedSite {
+  foes: SavedFoe[];
+  /** 맵에 서 있는 인물들의 체력. */
+  folk: Partial<Record<Npc, number>>;
+  /** of는 맵에 놓인 물건의 수. 맵이 바뀌어 수가 다르면 물건은 처음대로 둔다. */
+  things: { of: number; list: SavedThing[] };
+  drops: SavedDrop[];
+}
 export interface Save {
-  v: 1;
-  site: string;
+  v: 2;
+  /** 지금 있는 맵. */
+  at: MapId;
+  /** 가 본 맵마다 남은 것. 처음 가는 맵은 없다. */
+  sites: Record<string, SavedSite>;
   /** 지금까지 흐른 틱. */
   tick: number;
   /** 주사위의 씨앗. 다시 읽어도 나올 눈이 바뀌지 않는다. */
@@ -67,12 +81,6 @@ export interface Save {
   lead: number;
   crew: SavedHero[];
   party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; bag: ItemId[]; flags: string[]; done: string[] };
-  foes: SavedFoe[];
-  /** 맵에 서 있는 인물들의 체력. */
-  folk: Partial<Record<Npc, number>>;
-  /** of는 맵에 놓인 물건의 수. 맵이 바뀌어 수가 다르면 물건은 처음대로 둔다. */
-  things: { of: number; list: SavedThing[] };
-  drops: SavedDrop[];
   /** 지난 대화. */
   log?: SavedLog;
   /** 손님의 캐릭터. 그 손님이 다시 들어와야 나타난다. */
@@ -92,19 +100,31 @@ export const packHero = (e: Ent): SavedHero => ({
   who: e.who, hero: e.who ? null : e.hero, x: e.x, z: e.z, yaw: e.yaw, xp: e.xp, hp: Math.max(1, e.hp), gear: { ...e.gear! }, slots: e.slots, ki: e.ki, uses: { ...e.uses }, endure: e.endure, rests: e.rests, sneak: e.sneak,
 });
 
+/** 지금 맵에 남은 것을 적는다. */
+const siteOf = (w: World): SavedSite => ({
+  foes: w.fight.pack(),
+  folk: Object.fromEntries([...w.ents.values()].filter((e) => e.npc).map((e) => [e.npc!, e.hp])),
+  things: w.things.pack(),
+  drops: w.things.drops.map(({ x, z, loot }) => ({ x, z, loot: { ...loot, items: [...loot.items] } })),
+});
+
+/** 일행이 gate로 나가 다른 맵에 들어선 판. 떠난 맵은 그대로 남는다. */
+export function moved(s: Save, gate: Gate): Save | null {
+  if (!isMap(gate.to)) return null;
+  // 겹쳐 서지 않게 조금씩 벌려 세운다
+  const { x, z, yaw } = gate.at, put = <T extends SavedHero>(c: T, i: number): T => ({ ...c, x: x + (i % 2 ? 0.9 : -0.1) * (i > 1 ? -1 : 1), z: z + Math.floor(i / 2) * 0.9, yaw, sneak: false });
+  return { ...s, at: gate.to, crew: s.crew.map(put), ...(s.away ? { away: s.away.map(put) } : {}) };
+}
+
 /** 지금의 판을 적는다. restful일 때만 부른다. id는 조종하는 캐릭터, own은 판을 연 사람의 열쇠. */
 export function saveOf(w: World, id: number, own = ""): Save {
   const all = w.party.all(), crew = all.filter((e) => !e.seat), p = w.party, { gold, potions, bag } = p.purse;
   const away = [...[...p.away].map(([key, h]) => ({ key, ...h })), ...all.filter((e) => e.seat).map((e) => ({ key: e.seat, ...packHero(e) }))];
   return {
-    v: 1, site: w.map.name, tick: w.tick, dice: w.fight.dice.state, lead: Math.max(0, crew.findIndex((e) => e.id === id)),
+    v: 2, at: w.map.id as MapId, sites: { ...w.elsewhere, [w.map.id]: siteOf(w) }, tick: w.tick, dice: w.fight.dice.state, lead: Math.max(0, crew.findIndex((e) => e.id === id)),
     crew: crew.map(packHero),
     // 손에 든 화염병은 도로 넣은 것으로 친다
     party: { order: p.order === "focus" ? "free" : p.order, thrift: p.thrift, luck: p.luck, gold, potions, flasks: p.purse.flasks + all.filter((e) => w.things.held(e)?.kind === "flask").length, bag: [...bag], flags: [...p.flags], done: [...p.done] },
-    foes: w.fight.pack(),
-    folk: Object.fromEntries([...w.ents.values()].filter((e) => e.npc).map((e) => [e.npc!, e.hp])),
-    things: w.things.pack(),
-    drops: w.things.drops.map(({ x, z, loot }) => ({ x, z, loot: { ...loot, items: [...loot.items] } })),
     ...(p.log.length ? { log: packLog(p.log) } : {}),
     ...(away.length ? { away } : {}),
     ...(own ? { own } : {}),
@@ -137,8 +157,12 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   for (const f of s.party.flags) p.flags.add(f);
   for (const d of s.party.done) p.done.add(d);
   for (const [say, by] of unpackLog(s.log)) p.note(say, by);
-  w.things.unpack(s.things, s.drops);
-  w.fight.unpack(s.foes);
+  const { [w.map.id]: here, ...rest } = s.sites;
+  w.elsewhere = rest;
+  if (here) {
+    w.things.unpack(here.things, here.drops);
+    w.fight.unpack(here.foes);
+  }
   const ids = s.crew.map((c) => unpackHero(w, c, look));
   for (const { key, ...h } of s.away ?? []) p.away.set(key, h);
   const lead = ids[s.lead];
@@ -150,7 +174,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   p.give(order, 0);
   // 일행이 된 사람은 서 있던 자리에서 빠진다
   w.spawnFolk();
-  for (const e of w.ents.values()) if (e.npc && s.folk[e.npc]) e.hp = Math.min(e.maxHp, s.folk[e.npc]!);
+  for (const e of w.ents.values()) if (e.npc && here?.folk[e.npc]) e.hp = Math.min(e.maxHp, here.folk[e.npc]!);
   w.tick = s.tick;
   w.fight.dice.state = s.dice;
   return lead;
@@ -204,10 +228,31 @@ function tidySaved(v: unknown): SavedHero | null {
   return { who, hero: who ? null : hero, x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
 }
 
+/** 맵 하나에 남은 것을 다듬는다. */
+function tidySite(v: unknown): SavedSite {
+  const o = obj(v), things = obj(o.things), folk = obj(o.folk);
+  const foes: SavedFoe[] = [];
+  for (const f of list(o.foes).map(obj)) {
+    const kind = f.kind as Kind;
+    if (typeof kind !== "string" || !Object.hasOwn(STATS, kind) || !STATS[kind].foe) continue;
+    foes.push({ kind, group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, STATS[kind].hp), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils) });
+  }
+  const heads: SavedSite["folk"] = {};
+  for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);
+  return {
+    foes, folk: heads,
+    things: { of: whole(things.of, 0, 1e4), list: list(things.list).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n))) },
+    drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
+  };
+}
+
 /** 저장된 글을 믿을 수 있는 꼴로 만든다. 못 쓰면 null. */
 export function tidySave(v: unknown): Save | null {
-  const o = obj(v), party = obj(o.party), things = obj(o.things), folk = obj(o.folk);
-  if (o.v !== 1 || typeof o.site !== "string") return null;
+  const o = obj(v), party = obj(o.party);
+  // 맵이 하나뿐이던 때의 저장은 그 맵에 있던 것으로 읽는다
+  const old = o.v === 1, at = old ? "ambush" : o.at, sites: Save["sites"] = {};
+  if ((!old && o.v !== 2) || !isMap(at)) return null;
+  for (const [id, q] of old ? [["ambush", o] as const] : Object.entries(obj(o.sites))) if (isMap(id)) sites[id] = tidySite(q);
   const crew: SavedHero[] = [];
   for (const c of list(o.crew, 4)) {
     const h = tidySaved(c);
@@ -222,22 +267,11 @@ export function tidySave(v: unknown): Save | null {
   }
   // 만든 캐릭터가 하나는 있어야 한다
   if (!crew.some((c) => !c.who)) return null;
-  const foes: SavedFoe[] = [];
-  for (const f of list(o.foes).map(obj)) {
-    const kind = f.kind as Kind;
-    if (typeof kind !== "string" || !Object.hasOwn(STATS, kind) || !STATS[kind].foe) continue;
-    foes.push({ kind, group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, STATS[kind].hp), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils) });
-  }
   const log = unpackLog(o.log).slice(-TALK.log);
-  const heads: Save["folk"] = {};
-  for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);
   const order = ORDERS.find((q) => q === party.order) ?? "free";
   return {
-    v: 1, site: o.site, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
+    v: 2, at, sites, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
     party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), bag: items(party.bag), flags: words(party.flags), done: words(party.done) },
-    foes, folk: heads,
-    things: { of: whole(things.of, 0, 1e4), list: list(things.list).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n))) },
-    drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
     ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),

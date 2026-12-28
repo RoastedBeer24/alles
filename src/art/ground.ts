@@ -1,11 +1,12 @@
-// 지형 텍스처. 맵 전체의 바닥을 한 장(길이 1당 32픽셀)으로 그리고, 절벽 벽면은 이어 붙는 띠로 그린다.
+// 지형 텍스처. 바닥을 조각마다 한 장(길이 1당 32픽셀)으로 그리고, 절벽 벽면은 이어 붙는 띠로 그린다.
+// 어느 픽셀이든 맵 위의 자리만 보고 색을 정하므로, 조각을 따로 그려도 이웃한 조각과 이어진다.
 // 바닥의 종류는 칸이 아니라 맵의 연속인 값(길의 범위, 물의 깊이, 절벽까지의 거리)에서 픽셀마다 정한다.
 // 경계에서는 두 재질이 얼룩과 점으로 섞이며 넘어가서, 어디에도 반듯한 이음매가 없다.
 // 픽셀 수가 많아서 화가를 거치지 않고 바이트에 직접 쓴다.
 
 import { at, fbm, noise2, rand, tileNoise } from "pixelfx";
-import { Field, STEP } from "../sim/field";
-import { heightAt, waterDepth, type GameMap } from "../sim/map";
+import { type Box, type Field, STEP } from "../sim/field";
+import { heightAt, touches, type Cliff, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { C } from "./palette";
 import { makePix, type Pix } from "./pix";
@@ -40,19 +41,29 @@ const enum M {
 const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood, C.char, C.bed];
 const green = (m: number) => m === M.Grass || m === M.Litter;
 
-export function paintGround(map: GameMap): Pix {
-  const W = map.w * TILE, H = map.h * TILE, pix = makePix(W, H);
+/** 바닥을 그리는 데 드는 값만 추린 맵. 다른 스레드로 보낼 수 있다. */
+export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "paint"> & {
+  /** 물에 잠긴 돌. 둘레를 얕은 것으로 적는다. */
+  stones: { x: number; z: number; r: number }[];
+};
+
+/** box에서 pad 안에 닿는 암벽들. */
+export const nearCliffs = (cliffs: Cliff[], b: Box, pad: number) => cliffs.filter(({ box: c }) => c.x0 < b.x1 + pad && c.x1 > b.x0 - pad && c.z0 < b.z1 + pad && c.z1 > b.z0 - pad);
+
+/** box 안의 바닥을 그린다. 모서리는 반 칸 단위여야 한다. */
+export function paintGround(map: Soil, box: Box): Pix {
+  const X0 = Math.round(box.x0 * TILE), Y0 = Math.round(box.z0 * TILE), W = Math.round(box.x1 * TILE) - X0, H = Math.round(box.z1 * TILE) - Y0, pix = makePix(W, H);
   const mat = new Uint8Array(W * H), tone = new Float32Array(W * H), depth = new Float32Array(W * H);
 
   // 넓게 퍼지는 얼룩은 4픽셀 간격으로만 구해 두고 그 사이는 이어서 쓴다 (전부 구하면 느리다).
   const bw = (W >> 2) + 2, bh = (H >> 2) + 2;
   const lattice = (fn: (x: number, z: number) => number) => {
     const f = new Float32Array(bw * bh);
-    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) f[by * bw + bx] = fn((bx * 4) / TILE, (by * 4) / TILE);
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) f[by * bw + bx] = fn((X0 + bx * 4) / TILE, (Y0 + by * 4) / TILE);
     return f;
   };
-  const sample = (f: Float32Array, px: number, py: number) => {
-    const bx = px >> 2, by = py >> 2, u = (px & 3) / 4, v = (py & 3) / 4, i = by * bw + bx;
+  const sample = (f: Float32Array, u0: number, v0: number) => {
+    const bx = u0 >> 2, by = v0 >> 2, u = (u0 & 3) / 4, v = (v0 & 3) / 4, i = by * bw + bx;
     const a = f[i] + (f[i + 1] - f[i]) * u, b = f[i + bw] + (f[i + bw + 1] - f[i + bw]) * u;
     return a + (b - a) * v;
   };
@@ -62,25 +73,34 @@ export function paintGround(map: GameMap): Pix {
   const clump = lattice((x, z) => noise2(x * 2.6, z * 2.6, 5) * 0.5 + 0.5); // 섞이는 자리의 덩어리 (0..1)
   const crack = lattice((x, z) => noise2(x * 0.7, z * 3.1, 77)); // 바위의 결: 가로로 길게 눕는다
 
-  // 땅의 높이와 기울기. 암벽을 사이에 두고 재면 턱이 기울기로 잡히므로, 그 자리가 속한 쪽의 땅만 따라가며 잰다.
-  const K = map.cliffs.length, side = new Int8Array(K), E = 0.3;
-  const sideAt = (x: number, z: number) => map.cliffs.forEach((c, k) => (side[k] = c.f.at(x, z) > 0 ? 1 : -1));
-  const hgt = Field.from(map.w, map.h, (x, z) => heightAt(map, x, z));
-  const gradX = Field.from(map.w, map.h, (x, z) => (sideAt(x, z), (heightAt(map, x + E, z, side) - heightAt(map, x - E, z, side)) / (2 * E)));
-  const gradZ = Field.from(map.w, map.h, (x, z) => (sideAt(x, z), (heightAt(map, x, z + E, side) - heightAt(map, x, z - E, side)) / (2 * E)));
-
   // 맵의 값들은 반 칸(16픽셀) 격자에 적혀 있다. 격자 한 칸씩 네 귀퉁이를 읽어 그 안의 픽셀을 채운다.
-  const fields: Field[] = [map.base, map.paint.path, map.paint.road, map.paint.forest, map.paint.rock, hgt, gradX, gradZ];
+  const CELL = TILE * STEP, cols = W / CELL + 1, rows = H / CELL + 1;
+  const near = nearCliffs(map.cliffs, box, 0.5), K = near.length, land = { ...map, cliffs: near } as unknown as GameMap;
+  const grid = (fn: (x: number, z: number) => number) => {
+    const d = new Float32Array(cols * rows);
+    // 맵 밖은 가장자리의 값을 늘여 쓴다
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) d[j * cols + i] = fn(Math.max(0, Math.min(map.w, box.x0 + i * STEP)), Math.max(0, Math.min(map.h, box.z0 + j * STEP)));
+    return d;
+  };
+  const read = (f: Field) => grid((x, z) => f.at(x, z));
+  // 땅의 높이와 기울기. 암벽을 사이에 두고 재면 턱이 기울기로 잡히므로, 그 자리가 속한 쪽의 땅만 따라가며 잰다.
+  const side = new Int8Array(K), E = 0.3;
+  const sideAt = (x: number, z: number) => near.forEach((c, k) => (side[k] = c.f.at(x, z) > 0 ? 1 : -1));
+  const hgt = grid((x, z) => heightAt(land, x, z));
+  const gradX = grid((x, z) => (sideAt(x, z), (heightAt(land, x + E, z, side) - heightAt(land, x - E, z, side)) / (2 * E)));
+  const gradZ = grid((x, z) => (sideAt(x, z), (heightAt(land, x, z + E, side) - heightAt(land, x, z - E, side)) / (2 * E)));
+
+  const fields = [read(map.base), read(map.paint.path), read(map.paint.road), read(map.paint.forest), read(map.paint.rock), hgt, gradX, gradZ];
   const CF = fields.length;
-  for (const c of map.cliffs) fields.push(c.f, c.rise);
+  // 벽이 닿지 않는 자리는 벽이 없는 것으로 적는다
+  for (const c of near) fields.push(read(c.f), grid((x, z) => (touches(c, x, z) ? c.rise.at(x, z) : -1)));
   const NF = fields.length, corner = new Float32Array(NF * 4), val = new Float32Array(NF);
-  const CELL = TILE * STEP, cols = fields[0].cols, rows = fields[0].rows;
   const WL = map.waterLevel ?? -99;
 
   for (let cj = 0; cj < rows - 1; cj++)
     for (let ci = 0; ci < cols - 1; ci++) {
       for (let n = 0; n < NF; n++) {
-        const d = fields[n].data, k = cj * cols + ci;
+        const d = fields[n], k = cj * cols + ci;
         corner[n * 4] = d[k];
         corner[n * 4 + 1] = d[k + 1];
         corner[n * 4 + 2] = d[k + cols];
@@ -88,13 +108,13 @@ export function paintGround(map: GameMap): Pix {
       }
       for (let v = 0; v < CELL; v++)
         for (let u = 0; u < CELL; u++) {
-          const px = ci * CELL + u, py = cj * CELL + v, fu = (u + 0.5) / CELL, fv = (v + 0.5) / CELL, i = py * W + px;
+          const lx = ci * CELL + u, ly = cj * CELL + v, px = X0 + lx, py = Y0 + ly, fu = (u + 0.5) / CELL, fv = (v + 0.5) / CELL, i = ly * W + lx;
           for (let n = 0; n < NF; n++) {
             const a = corner[n * 4] + (corner[n * 4 + 1] - corner[n * 4]) * fu, b = corner[n * 4 + 2] + (corner[n * 4 + 3] - corner[n * 4 + 2]) * fu;
             val[n] = a + (b - a) * fv;
           }
           const speck = rand(px, py, 1), blade = rand(px, py >> 1, 6);
-          const pa = sample(patch, px, py), pb = sample(patch2, px, py), wob = sample(wobble, px, py), cm = sample(clump, px, py);
+          const pa = sample(patch, lx, ly), pb = sample(patch2, lx, ly), wob = sample(wobble, lx, ly), cm = sample(clump, lx, ly);
           const wd = WL - val[0], forest = val[3];
 
           // 암벽: 벽 위쪽 끝까지의 거리와, 밑동까지의 거리 (밑동은 벽 높이에 비례해 앞으로 나와 있다)
@@ -136,14 +156,14 @@ export function paintGround(map: GameMap): Pix {
             m = M.Dirt;
             t = 0.44 + pb * 0.32 + (p > 0.3 ? Math.min(0.07, (p - 0.3) * 0.2) : 0);
             // 바퀴 자국 두 줄
-            if (val[2] < 1.2 && Math.abs(val[2] - 0.6) < 0.06 + sample(crack, px, py) * 0.035) t -= 0.2;
+            if (val[2] < 1.2 && Math.abs(val[2] - 0.6) < 0.06 + sample(crack, lx, ly) * 0.035) t -= 0.2;
             if (speck < 0.03) t -= 0.16;
             if (speck > 0.988) (m = M.Pebble), (t = 0.5 + rand(px, py, 2) * 0.35);
             else if (speck > 0.976 && rand(px - 1, py, 1) > 0.5) t += 0.22;
           } else if (rocky > 0.62 || (rocky > 0.42 && cm < (rocky - 0.42) / 0.2)) {
             // 드러난 암반: 가로로 누운 결을 따라 층이 지고, 틈마다 이끼와 풀이 낀다
             m = M.Rock;
-            const cr = sample(crack, px, py), layer = Math.floor((cr + 1) * 3.5);
+            const cr = sample(crack, lx, ly), layer = Math.floor((cr + 1) * 3.5);
             t = 0.4 + pa * 0.2 + ((layer * 37) % 5) * 0.035 + (blade < 0.05 ? -0.1 : blade > 0.95 ? 0.1 : 0);
             const edge = (cr + 1) * 3.5 - layer; // 층의 경계
             if (edge < 0.07) t -= 0.26;
@@ -172,11 +192,11 @@ export function paintGround(map: GameMap): Pix {
 
   // 그을린 자리
   for (const s of map.paint.scorch) {
-    const x0 = Math.max(0, Math.floor((s.x - s.r - 1) * TILE)), x1 = Math.min(W - 1, Math.ceil((s.x + s.r + 1) * TILE));
-    const y0 = Math.max(0, Math.floor((s.z - s.r * 0.62 - 1) * TILE)), y1 = Math.min(H - 1, Math.ceil((s.z + s.r * 0.62 + 1) * TILE));
+    const x0 = Math.max(X0, Math.floor((s.x - s.r - 1) * TILE)), x1 = Math.min(X0 + W - 1, Math.ceil((s.x + s.r + 1) * TILE));
+    const y0 = Math.max(Y0, Math.floor((s.z - s.r * 0.62 - 1) * TILE)), y1 = Math.min(Y0 + H - 1, Math.ceil((s.z + s.r * 0.62 + 1) * TILE));
     for (let py = y0; py <= y1; py++)
       for (let px = x0; px <= x1; px++) {
-        const x = px / TILE, z = py / TILE, i = py * W + px;
+        const x = px / TILE, z = py / TILE, i = (py - Y0) * W + px - X0;
         // 비스듬히 내려다보므로 세로로 눌린 타원
         const d = Math.hypot(x - s.x, (z - s.z) / 0.62) / s.r + noise2(x * 1.7, z * 1.7, 41) * 0.22;
         if (d > 1) continue;
@@ -187,9 +207,8 @@ export function paintGround(map: GameMap): Pix {
   }
 
   // 물에 잠긴 돌 둘레는 얕은 것으로 적어 둔다. 수면 셰이더가 그 둘레에 물살을 그린다.
-  for (const pr of map.props) {
-    if (pr.kind !== "rock" || waterDepth(map, pr.x, pr.z) < 0.03) continue;
-    const R = pr.solid ? 0.42 : 0.3, cx = pr.x * TILE, cy = (pr.z - R * 0.4) * TILE, rp = R * TILE;
+  for (const pr of map.stones) {
+    const R = pr.r, cx = pr.x * TILE - X0, cy = (pr.z - R * 0.4) * TILE - Y0, rp = R * TILE;
     for (let py = Math.max(0, Math.floor(cy - rp)); py <= Math.min(H - 1, cy + rp); py++)
       for (let px = Math.max(0, Math.floor(cx - rp * 1.5)); px <= Math.min(W - 1, cx + rp * 1.5); px++) {
         const d = Math.hypot((px - cx) / 1.5, py - cy) / rp, i = py * W + px;
@@ -205,7 +224,7 @@ export function paintGround(map: GameMap): Pix {
       let t = tone[i];
       if (green(m)) {
         if (!G(px, py + 1)) t -= 0.22;
-        else if (!G(px, py + 2) && rand(px, py, 1) > 0.5) t -= 0.14;
+        else if (!G(px, py + 2) && rand(X0 + px, Y0 + py, 1) > 0.5) t -= 0.14;
         if (!G(px, py - 1)) t += 0.14;
       } else if (m !== M.Bed && m !== M.Char && m !== M.Wood) {
         if (G(px, py - 1) || G(px, py - 2)) t -= 0.18; // 풀이 드리운 그늘

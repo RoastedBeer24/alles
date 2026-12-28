@@ -1,5 +1,6 @@
 // 들어간 쪽. 월드를 돌리지 않고, 조작을 보내고 받은 스냅샷을 차례로 보여 준다.
 
+import { isMap, type MapId, mapOf } from "../maps";
 import type { Hero } from "../sim/hero";
 import type { GameMap } from "../sim/map";
 import { type Action, DT, type InputCmd, type SimEvent, type Snapshot } from "../sim/types";
@@ -20,6 +21,8 @@ interface Play {
   events: SimEvent[];
   /** 판이 새로 세워진 뒤의 첫 장. */
   fresh: boolean;
+  /** 어느 맵의 장면인가. */
+  map: MapId;
 }
 
 export class GuestSession implements Session {
@@ -49,7 +52,7 @@ export class GuestSession implements Session {
   private sent = 1;
   private urgent = false;
 
-  constructor(readonly map: GameMap, private key: string, private hero: Hero, code: string, openers: Opener[] = OPENERS, private uid = "") {
+  constructor(public map: GameMap, private key: string, private hero: Hero, code: string, openers: Opener[] = OPENERS, private uid = "") {
     for (const open of openers) {
       let wire: Wire | null = null;
       void open(code, "guest", (text) => wire && this.hear(text, wire)).then((w) => {
@@ -70,7 +73,7 @@ export class GuestSession implements Session {
   }
 
   private hear(text: string, wire: Wire): void {
-    let m: { v: number; to: string; no?: No; era: number; n: number; b: number; you: number; done: number; ev: [number, SimEvent[]][]; s: Told };
+    let m: { v: number; to: string; no?: No; map: string; era: number; n: number; b: number; you: number; done: number; ev: [number, SimEvent[]][]; s: Told };
     try {
       m = JSON.parse(text) as typeof m;
     } catch {
@@ -78,7 +81,7 @@ export class GuestSession implements Session {
     }
     if (this.over || !m || m.to !== this.from || (this.wire && this.wire !== wire)) return;
     if (m.no) return this.end(m.no);
-    if (m.v !== VERSION) return this.end("old");
+    if (m.v !== VERSION || !isMap(m.map)) return this.end("old");
     if (!this.wire) {
       this.wire = wire;
       for (const w of this.wires) if (w !== wire) w.close();
@@ -97,7 +100,7 @@ export class GuestSession implements Session {
     for (const n of this.got.keys()) if (n < m.b) this.got.delete(n);
     this.got.set(m.n, rows);
     this.acts = this.acts.filter(([i]) => i > m.done);
-    this.queue.push({ n: m.n, you: m.you, rows, events: m.ev.filter(([n]) => n > heard).flatMap(([, e]) => e), fresh });
+    this.queue.push({ n: m.n, you: m.you, rows, events: m.ev.filter(([n]) => n > heard).flatMap(([, e]) => e), fresh, map: m.map });
   }
 
   private end(why: No | "none" | "lost"): void {
@@ -162,7 +165,12 @@ export class GuestSession implements Session {
       this.acc = this.acc > 1e8 ? this.acc : Math.max(0, this.acc - this.span);
       this.span = q.fresh ? DT : (q.n - this.now) * DT;
       this.now = q.n;
-      if (q.fresh) (this.acc = 0), this.onFresh();
+      if (q.fresh) {
+        this.acc = 0;
+        // 방을 연 사람이 다른 맵으로 옮겼다
+        if (q.map !== this.map.id) this.map = mapOf(q.map);
+        this.onFresh();
+      }
       this.playerId = q.you;
       this.onSnapshot(unflatten(q.rows, q.events));
       if (first) this.onState("on", "none");

@@ -92,7 +92,7 @@ export class GroundLayer {
     new THREE.Mesh(new THREE.BoxGeometry(5 / 32, 1 / 32, 5 / 32).translate(0, 6 / 32, 0), new THREE.MeshLambertMaterial({ color: "#e0b84c" })),
   ];
 
-  constructor(private map: GameMap) {
+  constructor(public map: GameMap) {
     this.flames = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), FLAMES);
     this.flames.frustumCulled = false;
     this.flames.count = 0;

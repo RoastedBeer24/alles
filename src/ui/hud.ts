@@ -81,9 +81,15 @@ export class Hud {
   /** 소식이 끊긴 동안의 알림. */
   private link = el("div", "panel link");
 
-  constructor(private root: HTMLElement, place: string) {
+  private place = el("div", "place");
+  /** 지금 있는 곳의 이름. */
+  set where(name: string) {
+    this.place.textContent = name;
+  }
+
+  constructor(private root: HTMLElement) {
     const title = el("div", "panel title");
-    title.append(el("div", "place", place), el("div", "sub", "5단계 · 2인 플레이 시험"));
+    title.append(this.place, el("div", "sub", "5단계 · 2인 플레이 시험"));
     const gear = el("button", "gear", "설정 Esc");
     gear.addEventListener("click", () => (gear.blur(), this.onMenu()));
     title.append(gear);
@@ -336,6 +342,7 @@ export class Hud {
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
     else if (ev.kind === "rout") this.say("우두머리가 쓰러졌다", "남은 졸개들이 얼어붙었다", "good", 2.4);
+    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다" }[ev.why], "", 2.4);
     else if (ev.kind === "tired") {
       this.wind.classList.remove("no");
       void this.wind.offsetWidth;
