@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>1막 첫 지역 배치도 시안</title>
+<style>
+  body { margin: 0; background: #0e0b14; color: #efe5cd; font: 26px/1.45 "Pretendard Variable", Pretendard, system-ui, sans-serif; word-break: keep-all; }
+  section { width: 1600px; padding: 36px 0 44px; }
+  header { padding: 0 44px 22px; }
+  h1 { margin: 0; font-size: 46px; color: #ffd98a; }
+  header p { margin: 6px 0 0; }
+  .map { position: relative; width: 1600px; height: 1000px; overflow: hidden; }
+  canvas { width: 1600px; height: 1000px; image-rendering: pixelated; display: block; }
+  svg { position: absolute; inset: 0; }
+  .tag { position: absolute; white-space: nowrap; font-weight: 700; font-size: 25px; line-height: 1.12; text-shadow: 0 0 5px #000, 0 0 5px #000, 0 2px 3px #000, 0 0 10px #000; }
+  .tag small { display: block; font-size: 21px; font-weight: 600; color: #8fd0ff; }
+  .tag.exit small { color: #fff; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 30px; padding: 16px 44px; font-size: 22px; background: #17121f; }
+  .key i { display: inline-block; width: 15px; height: 15px; margin-right: 9px; border-radius: 50%; }
+  .key .dash { width: 44px; height: 0; border-radius: 0; border-top: 5px dashed #fff; vertical-align: 6px; }
+  .key .dash.two { border-color: #ffb45e; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr 430px; gap: 40px; padding: 26px 44px 0; }
+  h2 { margin: 0 0 6px; font-size: 27px; color: #ffd98a; }
+  ul { margin: 0; padding-left: 26px; }
+  .nums { font-size: 24px; }
+</style>
+<body>
+<script src="plans.js"></script>
+<script>
+const LW = 800, LH = 500, K = LW / W, S = 1600 / W;
+const rng = (s) => () => ((s = (s * 48271) % 2147483647) / 2147483647);
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), l = (a, b, t) => a + (b - a) * t; return l(l(hash(i, j), hash(i + 1, j), u), l(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
+const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 7, y * 2.1) * .3 + noise(x * 4.3, y * 4.3 + 3) * .15;
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const GRASS = ["#1c3626", "#284d2c", "#386832", "#4f843a", "#6f9f46"].map(rgb), DIRT = ["#473125", "#5e432e", "#775839", "#93724b", "#ae8f66"].map(rgb), WATER = ["#0f2740", "#153e5e", "#1f5a7c", "#327c98", "#56a2b4"].map(rgb), ROCK = ["#272632", "#393745", "#514e5a", "#6c6971", "#8a878b"].map(rgb);
+/** 점들을 지나는 부드러운 곡선. */
+const curve = (p) => { const out = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] ?? p[i], b = p[i], c = p[i + 1], d = p[i + 2] ?? c; for (let k = 0; k < 16; k++) { const t = k / 16, q = (n) => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3); out.push([q(0), q(1)]); } } out.push(p.at(-1)); return out; };
+const len = (p) => curve(p).reduce((s, q, i, l) => i ? s + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0, 0);
+
+function mask(draw) {
+  const c = document.createElement("canvas"); c.width = LW; c.height = LH;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.scale(K, K); g.lineCap = g.lineJoin = "round"; g.strokeStyle = g.fillStyle = "#fff"; draw(g);
+  const d = g.getImageData(0, 0, LW, LH).data;
+  return (x, y) => (x < 0 || y < 0 || x >= LW || y >= LH ? 0 : d[(y * LW + x) * 4 + 3] / 255);
+}
+const stroke = (g, p, w) => { g.lineWidth = w; g.beginPath(); curve(p).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+const blob = (g, x, y, a, b) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
+
+function paint(cv, P, seed) {
+  cv.width = LW; cv.height = LH;
+  const g = cv.getContext("2d"), im = g.createImageData(LW, LH), R = rng(seed);
+  const water = [2.2, 0, -2.6].map((e) => mask((m) => { for (const r of P.river) stroke(m, r.pts, Math.max(.5, r.w + e * (r.w > 5 ? 1 : .5))); for (const [x, y, a, b] of P.lake) blob(m, x, y, a + e, b + e); m.globalCompositeOperation = "destination-out"; for (const [x, y, a, b] of P.isle ?? []) blob(m, x, y, a - e, b - e); }));
+  const road = mask((m) => P.road.forEach((r) => stroke(m, r, 4.6))), trail = mask((m) => P.trail.forEach((r) => stroke(m, r, 2.3))), field = mask((m) => P.field.forEach(([x, y, a, b]) => m.fillRect(x - a, y - b, 2 * a, 2 * b)));
+  const set = (x, y, c, k = 1) => { const i = (y * LW + x) * 4; im.data[i] = c[0] * k; im.data[i + 1] = c[1] * k; im.data[i + 2] = c[2] * k; im.data[i + 3] = 255; };
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    const n = fbm(x / 60, y / 60), f = hash(x, y), wx = Math.round(x + (noise(x / 9, y / 9) - .5) * 9), wy = Math.round(y + (noise(x / 9 + 50, y / 9) - .5) * 9);
+    let c = GRASS[Math.max(0, Math.min(4, Math.floor(1.1 + n * 2.6 + (f - .5) * .9)))];
+    if (field(x, y) > .5) c = DIRT[(y >> 1) % 3 ? 1 + (f > .7) : 3];
+    else if (road(wx, wy) > .5) c = DIRT[Math.floor(2.2 + (f - .5) * 1.6 + n * .8)]; else if (trail(wx, wy) > .5) c = DIRT[Math.floor(1.5 + f * 1.3)];
+    if (water[2](wx, wy) > .5) c = WATER[Math.floor(1 + noise(x / 22, y / 5) * 2.2)]; else if (water[1](wx, wy) > .5) c = WATER[3 + (f > .8)]; else if (water[0](wx, wy) > .5 && road(wx, wy) < .5) c = DIRT[2 + (f > .5)];
+    set(x, y, c);
+  }
+  // 절벽: 남쪽을 보는 벽. 두 끝으로 갈수록 낮아져 땅에 닿는다
+  const wall = new Uint8Array(LW * LH);
+  for (const q of P.cliff) {
+    const l = curve(q.pts), x0 = l[0][0], x1 = l.at(-1)[0];
+    for (let x = Math.max(0, Math.ceil(x0 * K)); x < Math.min(LW, x1 * K); x++) {
+      const cx = x / K, i = Math.max(1, l.findIndex((p) => p[0] >= cx)), a = l[i - 1], b = l[i], y = a[1] + ((b[1] - a[1]) * (cx - a[0])) / Math.max(.01, b[0] - a[0]);
+      const end = Math.min(1, (x0 <= 0 ? 9 : cx - x0) / 9, (x1 >= W ? 9 : x1 - cx) / 9), top = Math.round(y * K + (noise(x / 7, 3) - .5) * 5), h = Math.round(q.h * K * Math.sqrt(Math.max(0, end)) * (.85 + noise(x / 11, 9) * .3));
+      for (let k = -2; k < h + 5; k++) {
+        const yy = top + k; if (yy < 0 || yy >= LH) continue;
+        if (k < 1) set(x, yy, GRASS[4], .95 + hash(x, yy) * .15);
+        else if (k < h) { const v = noise(x / 5, yy / 9) * .7 + noise(x / 2.5, yy / 3) * .3; set(x, yy, ROCK[Math.max(0, Math.min(4, Math.floor(4.3 - (k / h) * 2 - v * 2)))]); wall[yy * LW + x] = 1; }
+        else { const j = (yy * LW + x) * 4; for (let n = 0; n < 3; n++) im.data[j + n] *= .6 + (k - h) * .07; }
+      }
+    }
+  }
+  g.putImageData(im, 0, 0);
+  const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  for (const [x, y, flat] of P.bridge) { const X = x * K, Y = y * K; if (flat) { box(X - 15, Y - 7, 30, 15, "#281a19"); for (let i = 0; i < 9; i++) box(X - 14 + i * 3.2, Y - 5, 2, 11, i % 2 ? "#a27242" : "#865833"); box(X - 15, Y - 7, 30, 2, "#be905a"); box(X - 15, Y + 6, 30, 2, "#6a4228"); } else { box(X - 7, Y - 20, 15, 40, "#281a19"); for (let i = 0; i < 12; i++) box(X - 5, Y - 19 + i * 3.2, 11, 2, i % 2 ? "#a27242" : "#865833"); box(X - 7, Y - 20, 2, 40, "#be905a"); box(X + 6, Y - 20, 2, 40, "#6a4228"); } }
+  for (const c of P.cause ?? []) for (const [x, y] of curve(c).filter((_, i) => i % 3 === 0)) if (hash(x * 9 | 0, y * 9 | 0) > .25) box(x * K - 3, y * K - 2, 6, 4, "#8a878b"), box(x * K - 3, y * K + 2, 6, 1, "#272632");
+  for (const [x, y] of P.ropes ?? []) { for (let i = -4; i < 46; i++) box(x * K + (i % 4 > 1 ? 1 : 0), y * K + i, 2, 1, i % 6 ? "#d9b878" : "#8d623c"); box(x * K - 3, y * K - 6, 8, 3, "#8d623c"); }
+  // 나무와 건물을 뒤에서 앞으로 그린다
+  const list = [], clear = (x, y) => { const X = Math.round(x * K), Y = Math.round(y * K); for (const d of [0, 6]) if (road(X, Y + d) > .1 || trail(X, Y + d) > .1 || trail(X - 4, Y) > .1 || trail(X + 4, Y) > .1 || water[0](X, Y + d) > .1 || field(X, Y) > .1) return false; for (let d = -16; d < 8; d += 4) if (wall[(Y + d) * LW + X]) return false; return P.places.every((p) => Math.hypot((p[1] - x) * .8, p[2] - y) > (p[3] === "tower" ? 6 : 7.5)); };
+  for (const [x, y, a, b, k] of P.wood) for (let i = 0; i < a * b * .3 * k; i++) { const t = R() * 6.283, r = Math.sqrt(R()), tx = x + Math.cos(t) * r * a, ty = y + Math.sin(t) * r * b; if (tx > 0 && tx < W && ty > 1 && ty < H && clear(tx, ty)) list.push([ty, "tree", tx, R()]); }
+  for (let i = 0; i < 170; i++) { const x = R() * W, y = R() * H; if (clear(x, y)) list.push([y, R() < .75 ? "tree" : "rock", x, R()]); }
+  for (const p of P.places) if (p[3]) list.push([p[2], p[3], p[1], .5]);
+  list.sort((a, b) => a[0] - b[0]);
+  for (const [y, what, x, r] of list) STAMP[what](box, Math.round(x * K), Math.round(y * K), r, g);
+}
+const shade = (g, x, y, w) => { g.fillStyle = "rgba(8,10,20,.45)"; g.beginPath(); g.ellipse(x + 2, y + 1, w, w * .4, 0, 0, 7); g.fill(); };
+const house = (box, x, y, w, h, roof, wall) => { box(x - w / 2 - 1, y - h - 1, w + 2, h + 2, "#140d12"); box(x - w / 2, y - h * .45, w, h * .45, wall); for (let i = 0; i < h * .6; i++) box(x - w / 2 + (i < 3 ? 3 - i : 0), y - h + i, w - (i < 3 ? 6 - 2 * i : 0), 1, i % 3 === 2 ? roof[0] : roof[1]); };
+const STAMP = {
+  tree(box, x, y, r, g) {
+    const s = r * 100 % 1, big = 4 + Math.round(s * 3), c = r > .86 ? ["#63301f", "#8c4a22", "#b56b28", "#d6903a"] : r > .45 ? ["#102524", "#16352c", "#1e4a34", "#2f6b3f"] : ["#162f24", "#1f442a", "#2c5d31", "#4a8a3e"];
+    shade(g, x, y, big); box(x - 1, y - 3, 2, 4, "#281a19");
+    if (r > .45 && r <= .86) for (let i = 0; i < 3; i++) { const w = big * 2 - i * 3; box(x - w / 2 - 1, y - 6 - i * 4, w + 2, 5, "#0b171a"); box(x - w / 2, y - 6 - i * 4, w, 4, c[1]); box(x - w / 2, y - 7 - i * 4, w * .55, 3, c[2 + (i > 1)]); }
+    else { box(x - big, y - big * 2 - 1, big * 2, big * 2 - 1, "#0b171a"); box(x - big + 1, y - big * 2, big * 2 - 2, big * 2 - 3, c[1]); box(x - big + 1, y - big * 2, big * 1.4, big * 1.1, c[2]); box(x - big + 2, y - big * 2 + 1, big * .7, big * .5, c[3]); }
+  },
+  rock(box, x, y, r, g) { shade(g, x, y, 5); box(x - 5, y - 6, 10, 7, "#191822"); box(x - 4, y - 5, 8, 5, "#514e5a"); box(x - 4, y - 5, 5, 3, "#8a878b"); },
+  wagon(box, x, y, r, g) { shade(g, x, y, 15); box(x - 13, y - 9, 24, 10, "#140d12"); box(x - 12, y - 8, 22, 8, "#6a4228"); box(x - 12, y - 8, 22, 2, "#a27242"); for (let i = 0; i < 9; i++) box(x - 11 + i, y - 18 + Math.abs(i - 5), 1, 11 - Math.abs(i - 5), "#c2b49e"); box(x + 2, y - 15, 6, 8, "#70666c"); for (const o of [-9, 7]) box(x + o - 3, y - 3, 7, 7, "#140d12"), box(x + o - 1, y - 1, 3, 3, "#865833"); box(x + 15, y - 4, 7, 6, "#4f2e1f"); box(x + 15, y - 4, 7, 2, "#be905a"); box(x - 20, y + 1, 5, 4, "#998c84"); },
+  shrine(box, x, y, r, g) { shade(g, x, y, 9); box(x - 8, y - 18, 16, 19, "#140d12"); box(x - 7, y - 11, 14, 11, "#8a878b"); box(x - 4, y - 10, 8, 10, "#272632"); box(x - 2, y - 7, 4, 6, "#f0b424"); box(x - 9, y - 17, 18, 5, "#1f5a7c"); box(x - 6, y - 20, 12, 4, "#327c98"); },
+  gully(box, x, y, r, g) { shade(g, x, y, 11); box(x - 11, y - 6, 22, 8, "#191822"); box(x - 10, y - 5, 20, 5, "#393745"); box(x - 7, y - 3, 9, 6, "#140d12"); box(x - 6, y - 2, 7, 4, "#a27242"); box(x + 5, y - 9, 5, 7, "#514e5a"); box(x + 5, y - 9, 3, 3, "#8a878b"); },
+  look(box, x, y, r, g) { shade(g, x, y, 12); box(x - 11, y - 12, 22, 13, "#191822"); box(x - 10, y - 11, 20, 11, "#514e5a"); box(x - 10, y - 11, 12, 6, "#8a878b"); box(x - 5, y - 20, 13, 10, "#191822"); box(x - 4, y - 19, 11, 8, "#6c6971"); box(x - 4, y - 19, 7, 3, "#aba8a4"); },
+  inn(box, x, y, r, g) { shade(g, x, y, 22); house(box, x + 13, y - 3, 18, 20, ["#63301f", "#8c4a22"], "#70492e"); house(box, x - 5, y + 2, 28, 26, ["#8c4a22", "#b56b28"], "#a27242"); box(x - 9, y - 7, 6, 9, "#281a19"); for (const o of [-16, 1]) box(x + o, y - 6, 5, 5, "#ffe066"); box(x + 3, y - 30, 4, 7, "#514e5a"); },
+  fort(box, x, y, r, g) { shade(g, x, y, 15); for (let i = -6; i <= 6; i++) box(x + i * 2.5 - 1, y - 9 - (i & 1), 2, 10, i & 1 ? "#6a4228" : "#865833"); box(x + 4, y - 25, 11, 3, "#6a4228"); box(x + 5, y - 22, 2, 20, "#4f2e1f"); box(x + 12, y - 22, 2, 20, "#4f2e1f"); box(x + 3, y - 30, 13, 5, "#865833"); box(x - 13, y - 22, 1, 14, "#4f2e1f"); box(x - 12, y - 22, 8, 5, "#a03028"); },
+  cave(box, x, y, r, g) { box(x - 14, y - 17, 28, 19, "#191822"); box(x - 12, y - 15, 24, 16, "#514e5a"); box(x - 8, y - 11, 16, 13, "#07060b"); box(x - 6, y - 13, 12, 3, "#07060b"); box(x - 12, y - 15, 9, 3, "#8a878b"); for (const o of [-12, 10]) box(x + o, y - 6, 2, 8, "#6a4228"), box(x + o - 1, y - 10, 4, 4, "#ffb45e"); },
+  tower(box, x, y, r, g) { shade(g, x, y, 13); box(x - 9, y - 27, 18, 28, "#191822"); box(x - 8, y - 24, 16, 24, "#6c6971"); box(x - 8, y - 24, 6, 24, "#8a878b"); box(x - 8, y - 26, 4, 3, "#aba8a4"); box(x + 1, y - 26, 4, 7, "#191822"); box(x - 3, y - 8, 6, 8, "#191822"); box(x - 5, y - 18, 3, 5, "#191822"); box(x + 11, y - 3, 7, 5, "#514e5a"); box(x - 17, y - 1, 6, 4, "#6c6971"); },
+  den(box, x, y, r, g) { shade(g, x, y, 11); box(x - 11, y - 11, 22, 12, "#191822"); box(x - 10, y - 10, 20, 10, "#514e5a"); box(x - 5, y - 6, 10, 7, "#07060b"); box(x - 10, y - 10, 9, 3, "#8a878b"); box(x + 13, y - 1, 6, 2, "#e2d6b8"); box(x - 17, y + 2, 5, 2, "#e2d6b8"); },
+  mill(box, x, y, r, g) { shade(g, x, y, 14); house(box, x, y, 22, 22, ["#93724b", "#ae8f66"], "#c2b49e"); box(x - 3, y - 7, 6, 7, "#4f2e1f"); box(x + 13, y - 11, 3, 12, "#4f2e1f"); box(x + 9, y - 7, 11, 3, "#6a4228"); },
+  gate(box, x, y, r, g) { shade(g, x, y, 14); for (const o of [-13, 11]) box(x + o - 1, y - 17, 5, 18, "#140d12"), box(x + o, y - 16, 3, 16, "#865833"); box(x - 11, y - 8, 22, 3, "#be905a"); box(x - 11, y - 8, 22, 1, "#a03028"); box(x + 16, y - 11, 13, 12, "#140d12"); box(x + 17, y - 10, 11, 10, "#343b4c"); box(x + 17, y - 10, 6, 10, "#4e596c"); },
+  camp(box, x, y, r, g) { shade(g, x, y, 16); for (let i = 0; i < 11; i++) box(x - 15 - i * .6 + 5, y - 13 + i, 2 + i * 1.3, 1, i % 4 ? "#c2b49e" : "#998c84"); box(x + 6, y - 3, 9, 4, "#281a19"); box(x + 8, y - 9, 5, 7, "#ff9a3c"); box(x + 9, y - 7, 3, 5, "#ffe066"); },
+};
+
+const OFF = { r: [20, -20], l: [-20, -20], t: [0, -66], b: [0, 10] };
+for (const [id, P] of Object.entries(PLANS)) {
+  const s = document.createElement("section"); s.id = id;
+  const main = len(P.route), two = P.route2 ? len(P.route2) : 0, all = [...P.road, ...P.trail].reduce((n, r) => n + len(r), 0), t = (n, v) => { const q = Math.round(n / v / 5) * 5; return q >= 60 ? `${Math.floor(q / 60)}분${q % 60 ? ` ${q % 60}초` : ""}` : `${q}초`; };
+  s.innerHTML = `<header><h1>${P.name}</h1><p>${P.one}</p></header><div class="map"><canvas></canvas><svg viewBox="0 0 1600 1000"></svg></div>
+    <div class="key">${Object.values(KINDS).map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i class="dash"></i>처음 갈 만한 길</span>${two ? '<span><i class="dash two"></i>다른 길</span>' : ""}${P.ropes ? "<span>세로 밧줄: 나중에 여는 지름길</span>" : ""}${P.cause ? "<span>돌다리: 나중에 여는 지름길</span>" : ""}</div>
+    <div class="two-col"><div><h2>좋은 점</h2><ul>${P.good.map((x) => `<li>${x}</li>`).join("")}</ul></div><div><h2>아쉬운 점</h2><ul>${P.bad.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+    <div class="nums"><h2>걸리는 시간</h2>흰 길을 달리면 ${t(main, 5.6)}${two ? `<br>주황 길을 달리면 ${t(two, 5.6)}` : ""}<br>모든 길을 걸으면 ${t(all, 3.2)}<br><span style="color:#b5a99a">싸움과 대화를 뺀 시간</span></div></div>`;
+  document.body.append(s);
+  paint(s.querySelector("canvas"), P, 1234 + id.charCodeAt(0));
+  const svg = s.querySelector("svg"), line = (p, c) => `<polyline points="${curve(p).map(([x, y]) => `${x * S},${y * S}`).join(" ")}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="10" stroke-dasharray="20 15"/><polyline points="${curve(p).map(([x, y]) => `${x * S},${y * S}`).join(" ")}" fill="none" stroke="${c}" stroke-width="5.5" stroke-dasharray="20 15"/>`;
+  svg.innerHTML = (P.route2 ? line(P.route2, "#ffb45e") : "") + line(P.route, "#fff") + `<g transform="translate(44 952)"><rect x="-14" y="-34" width="${40 * S + 28}" height="66" fill="#0e0b14" fill-opacity=".72"/><path d="M0 0h${40 * S}M0 -8v16M${40 * S} -8v16" stroke="#fff" stroke-width="4"/><text x="${20 * S}" y="-12" fill="#fff" font-size="20" text-anchor="middle">40칸</text><text x="${20 * S}" y="25" fill="#fff" font-size="18" text-anchor="middle">달려서 7초</text></g>` + `<g fill="#fff" stroke="#000" stroke-width="1.5"><path d="M1552 40l14 34l-14 -9l-14 9z"/><text x="1552" y="100" font-size="24" font-weight="700" text-anchor="middle" paint-order="stroke" stroke-width="5">북</text></g>`;
+  for (const [kind, x, y, , name, sub, at] of P.places) {
+    const d = document.createElement("div"), [dx, dy] = OFF[at]; d.className = `tag ${kind}`; d.style.color = KINDS[kind][0];
+    d.innerHTML = name + (sub ? `<small>${sub}</small>` : "");
+    s.querySelector(".map").append(d);
+    const w = d.offsetWidth, h = d.offsetHeight; d.style.textAlign = at === "l" ? "right" : at === "r" ? "left" : "center";
+    d.style.left = `${Math.max(8, Math.min(1592 - w, x * S + (at === "r" ? (name.includes("여관") ? 74 : 40) : at === "l" ? -w - 40 : -w / 2)))}px`; d.style.top = `${y * S + (at === "t" ? -h - 52 : at === "b" ? (name.includes("여관") ? 24 : 16) : -h / 2 - 12)}px`;
+  }
+}
+document.fonts.ready.then(() => (document.title += " "));
+</script>
+</body>
+</html>
