@@ -43,6 +43,8 @@ export interface BoxDef {
   /** 블록만 따로 돌리는 각도(도)와 그 축이 지나는 점. 한 축만 돌린다. pivot이 없으면 블록의 가운데. */
   rot?: V3;
   pivot?: V3;
+  /** 이 블록만 텍스처를 더 촘촘히 (ModelDef.density 대신). */
+  density?: number;
   paint: (t: Texel) => RGBA;
 }
 

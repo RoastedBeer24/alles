@@ -1,244 +1,234 @@
-// 비스트라 전용 모델 (고품질 시안). 티모라를 모시는 붉은 머리의 드워프 사제.
-// 멀리서도 읽히도록 큰 덩어리를 먼저 세운다: 붉은 머리와 땋은 머리, 푸른 어깨망토, 흰 사제복. 잔무늬는 얼굴과 장신구에만 둔다.
+// 비스트라 전용 모델 (고품질 시안 2: 서브컬처풍). 티모라를 모시는 붉은 머리의 드워프 사제. 키가 작을 뿐 어른이다.
+// 블록은 각진 채로 두고 비율과 색으로 예쁘게 만든다: 크고 맑은 눈, 갸름한 턱, 결이 흐르는 긴 머리, 잘록한 허리와 퍼지는 치마.
+// 1단위에 3픽셀을 쓰고, 얼굴만 4픽셀이다.
 
 import { hero } from "./hero";
-import { cloth, flex, gold, hash, hex, leather, light, mat, on, type Paint, pick, ramp, R, scaly, sculpt } from "./kit";
-import type { BoneDef, ModelDef, V3 } from "./types";
+import { flex, hash, hex, leather, light, mat, on, type Paint, pick, R, ramp, scaly, sculpt } from "./kit";
+import { placeFaces } from "./faces";
+import type { BoneDef, ModelDef, RGBA, V3 } from "./types";
 
-const HIP = 10, N = 20;
+const HIP = 11.6, N = 21.4;
 const { boxes, add, pair, bar, bars } = sculpt();
 const C = {
-  skin: ramp("#7d3f3a", "#b56f55", "#dc9d78", "#f3c49c", "#ffdfba"),
-  hair: ramp("#3a0f22", "#621a28", "#8e2a28", "#b5402a", "#d65f34", "#f29a5a"),
-  white: ramp("#6a627a", "#a096a4", "#d0c6c2", "#efe6d6", "#fffaf0"),
-  blue: ramp("#16204a", "#20387a", "#2f5aa8", "#4a86cc", "#86bfe8"),
-  silver: ramp("#3d4460", "#7682a0", "#b0bcd0", "#e2ebf2", "#ffffff"),
-  green: ramp("#12402c", "#1f6b3c", "#3c9c4c", "#7fd068"),
-  wood: ramp("#2c1a1c", "#4c2e22", "#74492c", "#a06e40"),
+  skin: ramp("#a8605a", "#d98f7c", "#f2b79c", "#fdd9c0", "#ffeddd"),
+  hair: ramp("#5a1730", "#8c2434", "#b93a38", "#dc5a42", "#f28658", "#ffc792"),
+  white: ramp("#7f7c9c", "#aeaac4", "#d6d2e0", "#f3eef0", "#ffffff"),
+  blue: ramp("#1a2560", "#263f94", "#3a68c4", "#5f98e4", "#a6d4f8"),
+  gold: ramp("#7a4a24", "#b87a2c", "#e6b04a", "#f9d980", "#fff4c4"),
+  silver: ramp("#4a5274", "#8790b0", "#bcc8dc", "#e8f0f8", "#ffffff"),
+  green: ramp("#1d6a44", "#35a05a", "#6cd07a", "#b8f0a0"),
+  navy: ramp("#171a38", "#232a54", "#343f74", "#4c5c98"),
 };
-const linen = (o: { stripe?: boolean } = {}) => cloth({ ramp: C.white, fold: 0.1, ...o });
-const mantle: Paint = (t) => {
+/** 천: 위에서 아래로 가라앉는 명암에 부드러운 주름 몇 줄. 얼룩은 넣지 않는다. trim은 금단의 폭. */
+const silk = (r: RGBA[], o: { trim?: number; fold?: number; lift?: number } = {}): Paint => (t) => {
   const p = on(t);
-  if (p.n !== 1 && p.low < 1) return pick(R.gold, 0.6 + (p.low < 0.5 ? -0.12 : 0.12));
-  return pick(C.blue, light(t, 0.1) + Math.sin(t.x * 1.1 + t.z * 1.1) * 0.09);
+  if (o.trim && p.n !== 1 && p.low < o.trim) return pick(C.gold, p.low < o.trim / 2 ? 0.45 : 0.72);
+  const fold = Math.sin(p.u * 2.1 + 0.6) * (o.fold ?? 0.07);
+  return pick(r, 0.62 + 0.14 * t.ny - 0.06 * t.nz + 0.03 * t.nx + (o.lift ?? 0) + (p.n === 1 ? 0 : fold + 0.16 * (p.v / p.h - 0.6)));
 };
-const wool = mat(R.belly, { grain: 0.2, lift: 0.14 });
+/** 주름치마: 고른 간격의 접힌 줄. */
+const pleats = (r: RGBA[]): Paint => (t) => {
+  const p = on(t);
+  if (p.n !== 1 && p.low < 0.7) return pick(C.white, 0.8);
+  const k = ((p.u % 1.6) + 1.6) % 1.6;
+  return pick(r, 0.5 + 0.14 * t.ny + (p.n === 1 ? 0 : (k < 0.4 ? -0.24 : k < 0.8 ? 0.16 : 0) + 0.12 * (p.v / p.h - 0.5)));
+};
+const boot = (lift: number) => silk(R.leather, { fold: 0.05, lift });
+const gold = mat(C.gold, { edge: 0.22, grain: 0 }), silver = mat(C.silver, { edge: 0.22, grain: 0 });
 
-// ---- 얼굴: 앞면은 한 픽셀씩 적는다. 화면의 왼쪽이 모델의 오른쪽(+X)이다
-const FACE = [
-  "ssssssssssssssssssss",
-  "ssssssssssssssssssss",
-  "ssssssssssssssssssss",
-  "ssssssssssssssssssss",
-  "ssssssssssssssssssss",
-  "sss.bbbbssssbbbb.sss",
-  "..bb............bb..",
-  "....................",
-  "..KKKKKK....KKKKKK..",
-  "..KWHGGK....KHGGWK..",
-  "...WHPGW....WHPGW...",
-  "...WGPgW....WGPgW...",
-  "...WgggW....WgggW...",
-  "...kkkk......kkkk...",
-  ".rrr.f...nn...f.rrr.",
-  ".rrrf.m......m.frrr.",
-  "......mttttttm......",
-  ".......mmmmmm.......",
-  "ssssssssssssssssssss",
-];
-const INK: Record<string, (v: number) => ReturnType<typeof hex>> = {
-  ".": (v) => pick(C.skin, v), s: (v) => pick(C.skin, v - 0.2), b: () => C.hair[1], K: () => R.dark[1], k: () => hex("#d8906c"),
-  W: () => hex("#fff6ea"), H: () => hex("#ffffff"), G: () => C.green[1], g: () => C.green[3], P: () => R.dark[0],
-  r: () => hex("#f0a688"), f: () => hex("#d48a64"), n: () => C.skin[1], m: () => hex("#a04a44"), t: () => hex("#fff8ea"), l: () => hex("#d8685c"),
-};
-const skin = (lift = 0): Paint => (t) => pick(C.skin, light(t, 0.05) + 0.2 + lift);
-const face: Paint = (t) => {
-  if (t.nz > -0.5) return skin(-0.05)(t);
-  const c = FACE[Math.floor((N + 9.5 - t.y) * 2)]?.[Math.floor((5 - t.x) * 2)] ?? ".";
-  return INK[c](0.76);
-};
-add("head", [-5, N + 2.5, -4.4], [5, N + 9.5, 4], face);
-add("head", [-4.5, N + 0.5, -4.4], [4.5, N + 2.5, 3.4], face);
-add("head", [-3.5, N, -4.4], [3.5, N + 0.5, 2.6], face);
-// 뭉툭한 드워프 코
-add("head", [-0.9, N + 2.2, -5.2], [0.9, N + 3.7, -4.3], (t) => (t.ny < -0.5 || t.y < N + 2.7 ? hex("#e08a72") : t.x > 0.2 && t.y > N + 3.1 ? C.skin[4] : hex("#f3ae8c")));
-// 귀와 금귀걸이
-pair("head", [4.9, N + 2.6, -0.8], [5.8, N + 5.2, 0.9], skin(-0.08), [0, -16, 0], [4.9, N + 4, -0.8]);
-pair("head", [5.1, N + 1.2, -0.5], [5.9, N + 2.6, 0.3], gold);
+// ---- 얼굴: 표정은 faces.ts가 그린 판을 앞에 붙인다
+const skin = (lift = 0): Paint => (t) => pick(C.skin, 0.74 + 0.1 * t.ny - 0.04 * t.nz + lift);
+for (const [w, lo, hi, back] of [[5, 3, 10, 3.8], [4.75, 2, 3, 3], [4, 1, 2, 2.2], [2.75, 0.25, 1, 1.2]]) add("head", [-w, N + lo, -4.3], [w, N + hi, back], skin(-0.06));
+const before = boxes.length;
+const faces = placeFaces(add, N, -4.3, { skin: C.skin[3], shade: C.skin[2], lash: hex("#40172c"), brow: hex("#8e2c34"), freckle: hex("#f0a48c"), iris: [hex("#0f5a50"), hex("#1f9a66"), hex("#74e094"), hex("#d8ffc4")] });
+for (const b of boxes.slice(before)) b.density = 4;
+// 귀 끝과 은화 귀걸이
+pair("head", [4.8, N + 3, -0.9], [5.5, N + 5, 0.4], skin(-0.02), [0, -18, 0], [4.8, N + 4, -0.9]);
+pair("head", [5.2, N + 1.4, -0.7], [5.5, N + 2.8, 0.5], silver);
 
-// ---- 머리카락: 가르마에서 넘긴 앞머리, 크게 틀어 올린 땋은 머리, 앞으로 늘어뜨린 두 갈래
-/** 가닥이 흐르고 윤기가 띠로 걸린다. along은 가닥이 흐르는 축. */
-const hair = (lift = 0): Paint => (t) => {
-  const p = on(t), strand = Math.floor(p.u * 2), s = hash(strand, t.nx * 3 + t.nz * 5, t.box.from[0]);
-  let v = 0.5 + 0.18 * t.ny - 0.06 * t.nz + 0.04 * t.nx + lift + (s > 0.7 ? 0.17 : s < 0.25 ? -0.17 : 0);
-  if (p.n !== 1) v += p.low < 0.5 ? -0.2 : p.low < 1.5 && p.h > 2 ? -0.08 : 0;
-  if (p.n !== 1 && p.h > 2.4 && Math.abs(p.top - 1.3 - (strand % 3) * 0.25) < 0.4) v += 0.2;
-  if (p.n === 1 && Math.abs(p.v / p.h - 0.36 - (strand % 2) * 0.05) < 0.11) v += 0.18;
+// ---- 머리카락
+/** 결이 흐르는 머리카락: 뿌리는 짙고 끝은 밝다. 정수리 둘레에 윤기가 톱니처럼 한 줄 걸린다. */
+const lock = (lift = 0): Paint => (t) => {
+  const p = on(t), s = Math.floor((t.nx !== 0 && p.n === 0 ? t.z : t.x) * 3 + 40), h = hash(s, Math.round(t.nx * 3 + t.nz * 5), 7);
+  let v = 0.5 + 0.16 * t.ny + lift + (h > 0.8 ? 0.1 : h < 0.16 ? -0.15 : 0);
+  if (p.n !== 1) {
+    v += Math.max(0, N + 3 - t.y) * 0.022;
+    const ring = t.y - (N + 8.9) - Math.abs((s % 6) - 3) * 0.2;
+    if (ring > -0.5 && ring < 0.35) v += 0.27;
+    if (p.low < 0.34) v -= 0.14;
+  }
   return pick(C.hair, v);
 };
-/** 땋은 마디: 가운데에서 갈라지는 꺾쇠 무늬. */
-const braid: Paint = (t) => {
-  const p = on(t), c = Math.floor(Math.abs(p.u - p.w / 2) * 2), k = (((Math.floor(p.v * 2) + c) % 4) + 4) % 4;
-  return pick(C.hair, 0.5 + 0.12 * t.ny - 0.06 * t.nz + (k === 0 ? -0.24 : k === 2 ? 0.14 : 0));
+/** 땋은 마디: 마디 하나가 한 블록이고, 가운데에서 갈라진다. */
+const plait: Paint = (t) => {
+  const p = on(t), c = Math.abs(p.u - p.w / 2);
+  return pick(C.hair, 0.52 + 0.14 * t.ny + (p.n === 1 ? 0 : (p.v - c * 0.8 < 0.2 ? -0.26 : p.v - c * 0.8 > p.h - 1 ? 0.18 : 0.03)));
 };
-add("head", [-5.2, N + 8.4, -4.6], [5.2, N + 10.8, 4.8], hair());
-add("head", [-4.2, N + 10.8, -3.4], [4.4, N + 12, 4], hair(0.08));
-add("head", [-5.1, N + 1.6, 3.6], [5.1, N + 8.6, 5.2], hair(-0.04));
-add("head", [-4, N + 0.4, 3.2], [4, N + 1.8, 4.8], hair(-0.14));
-pair("head", [4.8, N + 5, -1.4], [5.9, N + 9.8, 4.6], hair());
-pair("head", [4.7, N + 5.6, -3.4], [5.6, N + 9.6, -1.2], hair(-0.05));
-pair("head", [4.7, N + 3.4, 1], [5.7, N + 5.2, 4.6], hair(-0.08));
-// 앞머리: 화면 오른쪽(-X)으로 크게 넘긴다
-add("head", [2.6, N + 7, -5.4], [5.4, N + 10.4, -3.8], hair(0.06), [0, 0, 10]);
-add("head", [-1, N + 7.6, -5.6], [2.8, N + 10.6, -3.9], hair(0.1), [0, 0, 16]);
-add("head", [-4.2, N + 7.5, -5.5], [-0.2, N + 10.6, -3.8], hair(0.05), [0, 0, -9]);
-add("head", [-5.7, N + 6, -5.2], [-3.6, N + 9.8, -3.6], hair(-0.02), [0, 0, -14]);
-add("head", [4.7, N + 4.4, -4.9], [5.7, N + 8.4, -3.1], hair(0.02), [0, 0, 5]);
-add("head", [-5.7, N + 4, -4.9], [-4.7, N + 8.4, -3.1], hair(0.02), [0, 0, -5]);
-// 삐져나온 잔머리
-bar("head", [1.4, N + 11.8, -2.6], [2.4, N + 13.2, -4], 0.8, 0.8, hair(0.2));
-bar("head", [-2.4, N + 11.8, 1.6], [-4, N + 12.8, 2.6], 0.8, 0.8, hair(0.1));
-// 틀어 올린 머리: 땋은 머리를 한 바퀴 두르고 푸른 띠로 묶었다
-add("head", [-2.4, N + 11.6, 0.6], [2.4, N + 12.6, 5.4], cloth({ ramp: C.blue }));
-add("head", [-3, N + 12.4, 0], [3, N + 14.8, 6], braid);
-add("head", [-2.1, N + 14.6, 0.9], [2.1, N + 16.2, 5.1], hair(0.12));
-add("head", [-2.6, N + 13.2, -0.6], [2.6, N + 14.2, 6.6], braid, [0, 45, 0]);
-bar("head", [3.6, N + 12.2, 2], [-4, N + 15.8, 3.6], 0.6, 0.6, gold);
-bar("head", [-3.9, N + 15.7, 3.6], [-4.7, N + 16.1, 3.8], 1.2, 1.2, mat(C.silver));
-bars("head", [1.6, N + 12, 5.2], [3, N + 9, 6.4], 1.4, 0.5, cloth({ ramp: C.blue }));
+add("head", [-5.1, N + 8.6, -4], [5.1, N + 10.6, 4.4], lock());
+add("head", [-4.3, N + 10.6, -3.3], [4.3, N + 11.6, 3.8], lock(0.04));
+add("head", [-3, N + 11.6, -2.2], [3, N + 12.2, 2.8], lock(0.08));
+pair("head", [4.6, N + 3.4, -3.2], [5.7, N + 9.4, 4.2], lock());
+add("head", [-5, N + 1, 3.4], [5, N + 9.4, 4.9], lock(-0.02));
+pair("head", [5.5, N + 4.8, -2], [6.2, N + 9, 0.4], lock(0.06), [0, 0, 3]);
+pair("head", [5.5, N + 4, 0.8], [6.1, N + 8.7, 3], lock(0.02), [0, 0, 4]);
+// 귀 뒤로 넘어가 등의 긴 머리로 이어지는 층: 앞은 짧고 뒤로 갈수록 길다
+([[-1.9, 0.1, 2.6], [0, 1.6, 0.6], [1.5, 3, -1.4], [2.9, 4.6, -3.2]] as const).forEach(([z0, z1, low], i) => {
+  const out = 5.5 - (i % 2) * 0.15;
+  pair("head", [4.3, N + low + 1, z0], [out, N + 3.8, z1], lock(0.03));
+  pair("head", [4.6, N + low, z0 + 0.35], [out - 0.15, N + low + 1.1, z1 - 0.3], lock(0.1));
+});
+// 앞머리: 끝이 뾰족해지는 가닥 여섯. 길이와 기울기가 저마다 다르다
+([[4.2, 5.2, 7], [2.6, 6.9, 9], [0.9, 7.3, 12], [-0.7, 6.3, -4], [-2.5, 7, -10], [-4.2, 5, -8]] as const).forEach(([x, low, a], i) => {
+  const z = -5 + (i % 2) * 0.12, piv: V3 = [x, N + 10, -4.5];
+  add("head", [x - 1, N + 7.8, z], [x + 1, N + 10.3, z + 1.1], lock(0.05), [0, 0, a], piv);
+  add("head", [x - 0.7, N + low + 0.7, z + 0.04], [x + 0.7, N + Math.max(7.9, low + 0.9), z + 0.9], lock(0.09), [0, 0, a], piv);
+  add("head", [x - 0.34, N + low, z + 0.08], [x + 0.34, N + low + 0.8, z + 0.8], lock(0.15), [0, 0, a], piv);
+});
+// 귀 앞으로 내려온 옆머리. 오른쪽은 길게 늘어뜨리고 왼쪽은 땋은 머리로 이어진다
+pair("head", [4.3, N + 3.2, -4.7], [5.6, N + 9.4, -2.9], lock(0.03));
+pair("head", [4.45, N + 0.4, -4.6], [5.45, N + 3.3, -3.2], lock(0.08));
+add("head", [4.6, N - 2, -4.5], [5.3, N + 0.5, -3.5], lock(0.12));
+// 정수리를 두르는 땋은 머리띠
+for (let i = 0; i < 6; i++) add("head", [-4.5 + i * 1.5, N + 11.1, -2.6], [-3 + i * 1.5, N + 12.3, -1.1], plait, [0, i % 2 ? 14 : -14, 0]);
+pair("head", [4.9, N + 7.6, -2.6], [5.9, N + 9.4, -1.1], plait);
+pair("head", [4.6, N + 9.4, -2.6], [5.6, N + 11.4, -1.1], plait);
+// 뒤통수에 틀어 올린 머리와 커다란 푸른 리본
+add("head", [-2.3, N + 11.6, 1.6], [2.3, N + 14, 5.8], plait);
+add("head", [-1.7, N + 13.8, 2.1], [1.7, N + 15, 5.3], lock(0.12));
+add("head", [-2.8, N + 12.2, 2.2], [2.8, N + 13.4, 5.2], plait, [0, 45, 0]);
+const ribbon = silk(C.blue, { fold: 0.12, lift: 0.04 });
+bars("head", [0.5, N + 11.6, 5.6], [4.6, N + 13.4, 5.9], 0.7, 2.6, ribbon);
+bars("head", [3.6, N + 12.9, 5.8], [5.6, N + 13.7, 6], 0.6, 1.5, silk(C.blue, { lift: 0.2 }));
+bars("head", [0.6, N + 11.2, 5.8], [2.6, N + 6.4, 6.6], 1.4, 0.4, ribbon);
+add("head", [-0.8, N + 10.9, 5.3], [0.8, N + 12.4, 6.5], gold);
+// 삐친 머리 한 가닥
+bar("head", [0.4, N + 12, -0.8], [1.2, N + 13.9, -1.8], 0.6, 0.6, lock(0.14));
+bar("head", [1.2, N + 13.8, -1.7], [2.8, N + 14.2, -2.9], 0.5, 0.5, lock(0.22));
 // 네 잎 클로버 머리핀
-const leaf: Paint = (t) => C.green[t.y > N + 9 ? 3 : 2];
-for (const [x, y] of [[0, 0.75], [0, -0.75], [0.75, 0], [-0.75, 0]] as const) add("head", [3.6 + x - 0.55, N + 9 + y - 0.55, -5.9], [3.6 + x + 0.55, N + 9 + y + 0.55, -5.2], leaf);
-add("head", [3.35, N + 8.75, -6.1], [3.85, N + 9.25, -5.8], () => R.gold[4]);
-// 두 갈래 땋은 머리: 금고리 둘로 묶어 가슴 앞에 늘어뜨렸다
-pair("braidR", [4, N - 0.6, -4.2], [6, N + 4, -2], braid, [0, 0, 4]);
-pair("braidR", [3.9, N - 1.4, -4.5], [6, N - 0.4, -2.3], gold);
-pair("braidR", [3.8, N - 4, -4.9], [5.9, N - 1.3, -2.8], braid);
-pair("braidR", [3.95, N - 6, -5], [5.65, N - 3.9, -3.2], braid);
-pair("braidR", [3.85, N - 6.8, -5.1], [5.75, N - 5.9, -3.1], gold);
-pair("braidR", [4.2, N - 8.2, -4.9], [5.4, N - 6.7, -3.4], hair(0.12));
+const leaf: Paint = (t) => C.green[t.y > N + 9.1 ? 2 : 1];
+for (const [x, y] of [[0.62, 0.62], [0.62, -0.62], [-0.62, 0.62], [-0.62, -0.62]] as const) add("head", [3.9 + x - 0.46, N + 9 + y - 0.46, -5.7], [3.9 + x + 0.46, N + 9 + y + 0.46, -5.1], leaf);
+add("head", [3.65, N + 8.75, -5.95], [4.15, N + 9.25, -5.6], () => C.gold[3]);
+// 등으로 흐르는 긴 머리: 두 마디로 흔들리고 끝이 갈라진다
+add("hairA", [-4.7, N - 4.4, 3.5], [4.7, N + 2, 5.2], lock(0.01));
+([[-4.5, 3, 4], [-1.6, 3.2, 5.4], [1.5, 3, 3.6]] as const).forEach(([x, w, l], i) => {
+  add("hairB", [x, N - 4.4 - l, 3.6 + (i % 2) * 0.15], [x + w, N - 4.3, 5 + (i % 2) * 0.15], lock(0.03));
+  add("hairB", [x + 0.7, N - 6 - l, 3.8], [x + w - 0.7, N - 4.3 - l, 4.8], lock(0.08));
+});
+// 왼쪽 어깨 앞으로 늘어뜨린 굵은 땋은 머리
+for (let i = 0; i < 5; i++) {
+  const w = 1.35 - i * 0.1, y = N + 0.6 - i * 1.7;
+  add("braidL", [-5 - w, y - 1.8, -4.7 - i * 0.05 - w * 0.4], [-5 + w, y, -3.6 + w * 0.5], plait);
+}
+add("braidL", [-5.9, N - 8.7, -5], [-4.1, N - 7.8, -3.2], gold);
+bar("braidL", [-5, N - 8.2, -5], [-6.8, N - 7.4, -5.2], 0.4, 1.3, ribbon);
+bar("braidL", [-5, N - 8.2, -5], [-3.2, N - 7.4, -5.2], 0.4, 1.3, ribbon);
+add("braidL", [-5.6, N - 10.4, -4.7], [-4.4, N - 8.6, -3.5], lock(0.14));
 
-// ---- 몸통: 다부지고 넓다. 비늘 갑옷 위에 흰 사제복을 걸쳤다
-add("body", [-2, N - 1.4, -1.8], [2, N + 1, 2], skin(-0.14));
-add("body", [-4.3, HIP, -2.7], [4.3, N - 0.8, 2.8], scaly(R.steel, 0.02));
-/** 앞판: 가운데에 티모라의 은화가 수놓여 있다. */
-const vest: Paint = (t) => {
-  const x = Math.abs(t.x), y = t.y - (HIP + 5.4);
-  if (t.nz < -0.5 && x > 2 && x < 2.5) return pick(R.gold, 0.66);
-  if (t.nz < -0.5 && (x < 0.5) !== (Math.abs(y) < 0.5) && x < 1.5 && Math.abs(y) < 1.5) return C.blue[2];
-  return linen()(t);
+// ---- 몸통: 잘록한 허리, 비늘 흉갑, 어깨를 덮는 짧은 망토
+add("body", [-1.3, N - 1.4, -1.3], [1.3, N + 0.6, 1.3], skin(-0.12));
+add("body", [-3.2, HIP + 4.4, -2], [3.2, N - 0.8, 2], silk(C.white));
+add("body", [-3, HIP + 4.8, -2.8], [3, N - 2.2, -1.8], scaly(C.silver, 0.06));
+add("body", [-3.1, HIP + 4.4, -2.9], [3.1, HIP + 5, -1.8], gold);
+// 푸른 허리옷: 앞에 금빛 끈
+const corset: Paint = (t) => {
+  const x = Math.abs(t.x), y = t.y - HIP;
+  if (t.nz < -0.5 && x < 1.2 && Math.abs(((y * 0.75) % 1) - x / 1.2) < 0.24) return C.gold[3];
+  return pick(C.blue, 0.45 + 0.05 * t.nx + (t.nz < -0.5 && x > 1.2 && x < 1.6 ? -0.2 : 0) + (y - 2.5) * 0.04);
 };
-add("body", [-2.5, HIP + 2, -3.4], [2.5, N - 1, -2.6], vest);
-add("body", [-3.4, HIP + 2, 2.7], [3.4, N - 1, 3.4], linen());
-// 어깨망토: 두 겹, 금단. 앞은 은화 브로치로 여몄다
-add("body", [-5, N - 3, -3.3], [5, N - 0.9, 3.9], mantle);
-add("body", [-3.9, N - 1.4, -3.5], [3.9, N + 0.3, 3.7], mantle);
-add("body", [-4.6, N - 6.4, 3.1], [4.6, N - 2.4, 4.1], mantle);
-pair("body", [0.5, N - 4.4, -3.9], [3.4, N - 1.4, -3.1], mantle, [0, 0, 8]);
+add("body", [-2.5, HIP + 0.6, -1.9], [2.5, HIP + 4.8, 1.9], corset);
+add("body", [-4, N - 3.2, -2.9], [4, N - 2.5, 3], silk(C.white, { fold: 0.16, lift: 0.1 }));
+add("body", [-3.8, N - 2.6, -2.7], [3.8, N - 0.8, 2.8], silk(C.blue, { trim: 0.5 }));
+add("body", [-2.7, N - 1.1, -2.2], [2.7, N - 0.5, 2.4], silk(C.blue, { lift: 0.08 }));
+add("body", [-1.9, N - 0.9, -1.8], [1.9, N - 0.15, 1.8], silk(C.white, { lift: 0.08 }));
+// 가슴의 리본과 티모라의 은화
+bars("body", [0.5, N - 1.9, -3.2], [3.4, N - 1.2, -3.3], 0.5, 1.9, ribbon);
+bars("body", [0.5, N - 2.4, -3.3], [1.7, N - 5.6, -3.5], 1, 0.4, silk(C.blue, { trim: 0.4 }));
 const coin: Paint = (t) => {
-  const p = on(t), c = Math.max(Math.abs(p.u - p.w / 2), Math.abs(p.v - p.h / 2));
+  const p = on(t), a = Math.abs(p.u - p.w / 2), b = Math.abs(p.v - p.h / 2);
   if (Math.abs(t.nz) < 0.5) return C.silver[2];
-  // 테두리와 여신의 옆얼굴
-  if (c > p.w / 2 - 0.5) return C.silver[p.v > p.h / 2 ? 4 : 2];
-  return Math.abs(p.u - p.w / 2 + 0.1) < 0.5 && p.v > p.h * 0.28 ? C.silver[1] : C.silver[3];
+  if (Math.max(a, b) > p.w / 2 - 0.4) return C.silver[p.v > p.h / 2 ? 4 : 2];
+  return a + b < 0.6 ? C.blue[3] : C.silver[3];
 };
-add("body", [-1.4, N - 3.4, -4.7], [1.4, N - 0.6, -3.9], coin);
-add("body", [-1, N - 3.8, -4.6], [1, N - 0.2, -4], mat(C.silver));
-// 허리띠, 큰 버클, 동전 주머니, 작은 기도서, 행운의 주사위
-add("body", [-4.6, HIP + 0.6, -3.1], [4.6, HIP + 2.4, 3.1], leather({ stitch: true }));
-add("body", [-1.4, HIP + 0.2, -3.8], [1.4, HIP + 2.8, -3], (t) => (Math.abs(t.x) < 0.75 && Math.abs(t.y - HIP - 1.5) < 0.75 ? C.blue[3] : gold(t)));
-add("body", [2, HIP - 1.8, -4.2], [4.2, HIP + 1, -2.8], (t) => (t.y > HIP + 0.2 && t.y < HIP + 0.7 ? R.gold[3] : leather({ lift: 0.16 })(t)));
-add("body", [-4.4, HIP - 1.4, -4], [-2.2, HIP + 1.2, -2.9], (t) => (t.ny !== 0 || t.nx < -0.5 ? C.white[3] : Math.abs(t.x + 3.3) < 0.5 && Math.abs(t.y - HIP + 0.1) < 0.5 ? R.gold[4] : pick(C.green, light(t) - 0.12)));
-const die: Paint = (t) => (on(t).side < 0.6 ? C.white[4] : R.red[2]);
-add("body", [4.4, HIP - 1.6, -1.9], [5.4, HIP - 0.6, -0.9], die, [0, 20, 0]);
-add("body", [4.5, HIP - 2.8, -1.2], [5.5, HIP - 1.8, -0.2], die, [0, -12, 0]);
-add("body", [4.6, HIP - 0.8, -1.5], [4.9, HIP + 1, -1.2], () => R.leather[1]);
-// 자락: 갑옷의 비늘 치마 위로 앞이 트인 흰 자락
-add("body", [-4.4, HIP - 1.8, -2.9], [4.4, HIP + 0.8, 2.9], scaly(R.steel, -0.04));
-const stole: Paint = (t) => {
-  const x = Math.abs(t.x), y = Math.abs(t.y - (HIP - 3));
-  if (t.nz < -0.5 && x < 1.1 && y < 1.1 && (x < 0.5 || y < 0.5)) return C.blue[x < 0.5 && y < 0.5 ? 4 : 2];
-  return linen({ stripe: true })(t);
-};
-add("body", [-1.9, HIP - 6, -3.6], [1.9, HIP + 0.6, -3], stole);
-pair("body", [2.2, HIP - 4.4, -3.2], [4.7, HIP + 0.4, -2.6], linen({ stripe: true }), [-5, 0, 4]);
-pair("body", [4.2, HIP - 4.6, -2.8], [4.9, HIP + 0.4, 2.8], linen({ stripe: true }), [0, 0, 6]);
-add("scarfTail", [-4.6, HIP - 3, 2.8], [4.6, HIP + 1, 3.5], linen());
-add("cape", [-4.7, HIP - 6.6, 2.9], [4.7, HIP - 2.9, 3.6], linen({ stripe: true }));
+add("body", [-1, N - 2.9, -4], [1, N - 0.9, -3.3], coin);
+// 허리띠와 장신구: 작은 기도서, 말굽 부적, 주사위
+add("body", [-2.9, HIP + 0.2, -2.3], [2.9, HIP + 1.3, 2.3], leather({ lift: 0.06 }));
+add("body", [-0.8, HIP - 0.1, -2.8], [0.8, HIP + 1.6, -2.1], (t) => (Math.abs(t.x) < 0.4 && Math.abs(t.y - HIP - 0.75) < 0.4 ? C.blue[3] : gold(t)));
+add("body", [-3.9, HIP - 2, -3.6], [-2.3, HIP + 0.3, -2.7], (t) => (t.ny !== 0 ? C.white[3] : Math.abs(t.x + 3.1) < 0.35 && Math.abs(t.y - HIP + 0.8) < 0.35 ? C.gold[3] : pick(C.green, 0.2)));
+bar("body", [2.5, HIP + 0.4, -2.7], [2.5, HIP - 1.4, -3.2], 0.4, 0.4, gold);
+add("body", [2, HIP - 2.4, -3.7], [3, HIP - 1.4, -2.7], (t) => (on(t).side < 0.36 ? C.white[4] : R.red[3]), [0, 24, 0]);
 
-// ---- 여행 보따리: 둘둘 만 담요와 말굽
-add("body", [-2.9, HIP + 1.8, 4], [2.9, HIP + 6.4, 6.8], leather({ stitch: true, lift: 0.03 }));
-add("body", [-3.1, HIP + 4.8, 3.9], [3.1, HIP + 6.8, 7.1], leather({ lift: 0.18 }));
-const roll: Paint = (t) => {
-  if (Math.abs(t.nx) > 0.5) return on(t).side < 0.6 || Math.abs(on(t).v - on(t).h / 2) < 0.4 ? C.green[2] : C.green[0];
-  return Math.abs(Math.abs(t.x) - 2.4) < 0.5 ? R.leather[1] : pick(C.green, light(t, 0.12) - 0.05 + (Math.abs(Math.abs(t.x) - 4) < 0.3 ? 0.5 : 0));
-};
-add("body", [-5, HIP + 6.6, 4.2], [5, HIP + 9.2, 6.8], roll);
-add("body", [-4.8, HIP + 6.9, 3.9], [4.8, HIP + 8.9, 7.1], roll);
-pair("body", [0.9, HIP + 2.3, 6.7], [1.6, HIP + 4.4, 7.3], mat(C.silver, { lift: -0.1 }));
-add("body", [-1.6, HIP + 1.7, 6.7], [1.6, HIP + 2.5, 7.3], mat(C.silver, { lift: -0.1 }));
+// ---- 치마: 푸른 주름치마 위로 앞이 트인 흰 겉치마가 퍼진다
+add("body", [-3.3, HIP - 2.6, -2.4], [3.3, HIP + 0.4, 2.4], pleats(C.blue));
+add("body", [-3.9, HIP - 5, -2.9], [3.9, HIP - 2.5, 2.9], pleats(C.blue));
+const over = silk(C.white, { trim: 0.7, fold: 0.1, lift: 0.06 });
+pair("body", [1.3, HIP - 5.2, -2.9], [3.7, HIP + 0.4, -2.4], over, [-10, 0, 9], [2.6, HIP + 0.4, -2.4]);
+pair("body", [2.9, HIP - 5.4, -2.5], [3.4, HIP + 0.4, 2.7], over, [0, 0, 14], [2.9, HIP + 0.4, 0]);
+add("scarfTail", [-3.9, HIP - 3.4, 2.4], [3.9, HIP + 0.5, 2.9], silk(C.white, { fold: 0.1, lift: 0.06 }));
+add("cape", [-4.4, HIP - 7.4, 2.45], [4.4, HIP - 3.3, 3], over);
 
-// ---- 팔: 망토 자락이 덮은 어깨, 부푼 흰 소매, 가죽 팔목싸개, 손가락
-pair("armR", [4.4, N - 2.4, -2.5], [8, N + 0.1, 2.6], mantle, [0, 0, -9]);
-pair("armR", [4.5, N - 5.4, -1.9], [7.7, N - 1.8, 1.9], linen());
-pair("foreR", [4.4, N - 7, -2], [7.8, N - 5, 1.9], linen());
-pair("foreR", [4.7, HIP + 1.4, -1.6], [7.4, N - 6.8, 1.6], leather({ stitch: true }));
-pair("foreR", [4.6, HIP + 1.2, -1.8], [7.5, HIP + 2, 1.7], gold);
-pair("foreR", [4.9, HIP - 0.4, -1.4], [7.1, HIP + 1.4, 1.3], skin());
-for (const z of [-0.95, 0, 0.95]) pair("foreR", [6.1, HIP - 1.3, z - 0.4], [7.1, HIP, z + 0.4], skin(0.05));
-pair("foreR", [4.5, HIP - 0.5, -1.7], [5.4, HIP + 0.8, -0.8], skin(0.05));
+// ---- 팔: 부푼 어깨, 가는 팔, 손목에서 퍼지는 소매
+pair("armR", [3.6, N - 3.6, -1.7], [6.4, N - 0.9, 1.7], silk(C.white, { fold: 0.12, lift: 0.05 }), [0, 0, -6]);
+pair("armR", [3.9, N - 4.1, -1.45], [6.2, N - 3.4, 1.45], gold);
+pair("armR", [4.2, N - 6, -1.1], [6.2, N - 4, 1.1], silk(C.white, { lift: -0.04 }));
+pair("foreR", [4, HIP + 3.4, -1.4], [6.4, N - 5.2, 1.4], silk(C.white));
+pair("foreR", [3.7, HIP + 1.6, -1.9], [6.8, HIP + 3.6, 1.9], silk(C.white, { trim: 0.7, lift: 0.06 }));
+pair("foreR", [4, HIP + 1.3, -1.6], [6.5, HIP + 1.7, 1.6], () => C.blue[1]);
+pair("foreR", [4.5, HIP, -0.75], [5.8, HIP + 1.6, 0.75], skin());
+for (const z of [-0.5, 0, 0.5]) pair("foreR", [5.2, HIP - 0.8, z - 0.24], [5.8, HIP + 0.1, z + 0.24], skin(0.04));
+pair("foreR", [4.25, HIP - 0.2, -0.95], [4.75, HIP + 0.9, -0.4], skin(0.04));
 // 왼손에는 늘 만지작거리는 은화
-add("foreL", [-7.6, HIP - 2, -1.3], [-7, HIP + 0.6, 1.3], (t) => (Math.abs(t.nx) < 0.5 ? C.silver[4] : on(t).side < 0.5 || on(t).top < 0.5 || on(t).low < 0.5 ? C.silver[2] : Math.abs(t.z) < 0.5 ? C.silver[1] : C.silver[3]));
+add("foreL", [-6.5, HIP - 1.8, -1], [-6.05, HIP + 0.2, 1], (t) => (Math.abs(t.nx) < 0.5 ? C.silver[4] : on(t).side < 0.4 || on(t).top < 0.4 || on(t).low < 0.4 ? C.silver[2] : Math.abs(t.z) < 0.35 ? C.blue[3] : C.silver[3]));
 
-// ---- 다리: 짧고 굵은 바지, 털을 댄 장화
-pair("legR", [0.2, HIP - 5.4, -2.1], [4.1, HIP, 2.1], mat(R.leather, { grain: 0.06, lift: -0.1 }));
-pair("shinR", [0.4, 1.6, -1.9], [3.9, HIP - 4.8, 2], leather({ lift: -0.02 }));
-pair("shinR", [0, 3.8, -2.4], [4.3, 5.6, 2.5], wool);
-pair("shinR", [0.1, 0.6, -3], [4.2, 2.4, 2.2], leather({ lift: 0.06 }));
-pair("shinR", [0.2, 0.6, -3.9], [4.1, 1.9, -2.9], leather({ lift: 0.2 }));
-pair("shinR", [0.1, 0, -3.8], [4.2, 0.7, 2.3], () => R.dark[2]);
-pair("shinR", [0.3, 2.7, -2.3], [4, 3.3, -1.7], gold);
+// ---- 다리: 남색 타이츠와 금단을 두른 갈색 장화
+pair("legR", [0.5, HIP - 5.6, -1.4], [3.3, HIP, 1.4], silk(C.navy, { fold: 0 }));
+pair("shinR", [0.6, 4.6, -1.3], [3.2, HIP - 5, 1.3], silk(C.navy, { fold: 0 }));
+pair("shinR", [0.4, 1.4, -1.6], [3.4, 4.9, 1.7], boot(0));
+pair("shinR", [0.2, 4.5, -1.9], [3.6, 5.5, 2], silk(C.white, { trim: 0.34, lift: 0.08 }));
+pair("shinR", [0.4, 0.4, -3], [3.4, 1.8, 1.7], boot(0.1));
+pair("shinR", [0.35, 0, -3.1], [3.45, 0.5, -0.9], () => R.leather[0]);
+pair("shinR", [0.6, 0, 0.2], [3.2, 0.5, 1.8], () => R.leather[0]);
+pair("shinR", [1.4, 2.4, -2.1], [2.4, 3.3, -1.5], gold);
 
-// ---- 철퇴: 여섯 날 머리에 금테, 마른 핏자국. 손에 쥔 것과 허리에 찬 것
-const G = HIP + 0.6;
-const shaft: Paint = (t) => pick(C.wood, light(t) + (hash(Math.floor(t.x * 2), Math.floor(t.y * 2), Math.floor(t.z)) > 0.7 ? 0.2 : 0));
-const flange: Paint = (t) => (t.y < G - 0.9 && t.z < -11.5 && hash(Math.floor(t.z * 2), Math.floor(t.y * 2)) > 0.35 ? R.red[1] : pick(C.silver, light(t, 0.24) + 0.06));
-add("blade", [5.4, G - 0.6, -10], [6.6, G + 0.6, 3], shaft);
-add("blade", [5.2, G - 0.8, -1.6], [6.8, G + 0.8, 2], (t) => R.red[Math.floor(t.z * 2) % 2 ? 1 : 3]);
-add("blade", [4.9, G - 1.1, 2.8], [7.1, G + 1.1, 4.2], gold);
-add("blade", [4.9, G - 1.1, -10], [7.1, G + 1.1, -9], gold);
-add("blade", [4.7, G - 1.3, -13.6], [7.3, G + 1.3, -9.8], mat(C.silver, { lift: -0.16 }));
-for (const a of [0, 60, 120]) add("blade", [5.55, G - 2.7, -13.2], [6.45, G + 2.7, -10.2], flange, [0, 0, a], [6, G, -11.7]);
-add("blade", [5.1, G - 0.9, -14.6], [6.9, G + 0.9, -13.4], gold);
-add("blade", [5.6, G - 0.4, -15.4], [6.4, G + 0.4, -14.5], mat(C.silver, { lift: 0.2 }));
-const A: V3 = [-5.6, HIP + 2.6, 0.8], D = [-0.1, -0.93, 0.36], at = (k: number): V3 => [A[0] + D[0] * k, A[1] + D[1] * k, A[2] + D[2] * k];
-bar("hilt", at(0), at(9), 0.9, 0.9, shaft);
-bar("hilt", at(-1), at(0.2), 1.6, 1.6, gold);
-bar("hilt", at(3.4), at(4.4), 1.5, 1.5, leather({ lift: 0.1 }));
-bar("hilt", at(6.2), at(9), 1.8, 1.8, mat(C.silver, { lift: -0.12 }));
-bar("hilt", at(6.5), at(8.8), 0.7, 3.8, mat(C.silver, { edge: 0.24 }));
-bar("hilt", at(6.5), at(8.8), 3.2, 0.7, mat(C.silver, { edge: 0.24 }));
-bar("hilt", at(8.9), at(9.6), 1.2, 1.2, gold);
+// ---- 철퇴: 은빛 여섯 날과 금테. 몸집에 견주어 큼직하다
+const G = HIP + 0.6, X = 5.2;
+add("blade", [X - 0.5, G - 0.5, -10.4], [X + 0.5, G + 0.5, 3], silk(C.white, { fold: 0 }));
+add("blade", [X - 0.65, G - 0.65, -1.4], [X + 0.65, G + 0.65, 1.6], (t) => C.blue[Math.floor(t.z * 1.5 + 9) % 2 ? 1 : 3]);
+add("blade", [X - 0.9, G - 0.9, 2.8], [X + 0.9, G + 0.9, 4], gold);
+add("blade", [X - 1, G - 1, -10.6], [X + 1, G + 1, -9.6], gold);
+add("blade", [X - 1.4, G - 1.4, -15], [X + 1.4, G + 1.4, -10.4], mat(C.silver, { lift: -0.12, grain: 0 }));
+for (const a of [0, 60, 120]) {
+  add("blade", [X - 0.4, G - 3.1, -14.4], [X + 0.4, G + 3.1, -11], silver, [0, 0, a], [X, G, -12.7]);
+  add("blade", [X - 0.45, G - 2.3, -15], [X + 0.45, G + 2.3, -14.3], gold, [0, 0, a], [X, G, -14.6]);
+}
+add("blade", [X - 0.7, G - 0.7, -16.2], [X + 0.7, G + 0.7, -14.9], (t) => C.blue[t.y > G ? 4 : 2]);
+const A: V3 = [-4.4, HIP + 1.6, 1.6], D = [-0.2, -0.9, 0.39], at = (k: number): V3 => [A[0] + D[0] * k, A[1] + D[1] * k, A[2] + D[2] * k];
+bar("hilt", at(-1), at(6), 0.8, 0.8, silk(C.white, { fold: 0 }));
+bar("hilt", at(-1.8), at(-0.8), 1.3, 1.3, gold);
+bar("hilt", at(5.2), at(8), 1.7, 1.7, mat(C.silver, { lift: -0.12, grain: 0 }));
+bar("hilt", at(5.4), at(7.7), 0.6, 3.6, silver);
+bar("hilt", at(5.4), at(7.7), 3.2, 0.6, silver);
 
 const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] },
   { name: "tumble", parent: "root", pivot: [0, 15, 0] },
   { name: "body", parent: "tumble", pivot: [0, HIP, 0] },
   { name: "head", parent: "body", pivot: [0, N, 0] },
-  { name: "braidR", parent: "head", pivot: [5, N + 3.6, -3] },
-  { name: "braidL", parent: "head", pivot: [-5, N + 3.6, -3] },
-  { name: "armR", parent: "body", pivot: [6, N - 1, 0] },
-  { name: "armL", parent: "body", pivot: [-6, N - 1, 0] },
-  { name: "foreR", parent: "armR", pivot: [6, N - 5.6, 0.4] },
-  { name: "foreL", parent: "armL", pivot: [-6, N - 5.6, 0.4] },
-  { name: "blade", parent: "foreR", pivot: [6, G, 0] },
+  ...faces.map((name): BoneDef => ({ name, parent: "head", pivot: [0, N, 0] })),
+  { name: "hairA", parent: "head", pivot: [0, N + 1.6, 4] },
+  { name: "hairB", parent: "hairA", pivot: [0, N - 4.2, 4.2] },
+  { name: "braidL", parent: "head", pivot: [-5, N + 0.8, -3.8] },
+  { name: "armR", parent: "body", pivot: [5.2, N - 1.4, 0] },
+  { name: "armL", parent: "body", pivot: [-5.2, N - 1.4, 0] },
+  { name: "foreR", parent: "armR", pivot: [5.2, N - 5.6, 0.3] },
+  { name: "foreL", parent: "armL", pivot: [-5.2, N - 5.6, 0.3] },
+  { name: "blade", parent: "foreR", pivot: [X, G, 0] },
   { name: "hilt", parent: "body", pivot: [0, HIP, 0] },
-  { name: "scarfTail", parent: "body", pivot: [0, HIP + 1, 3] },
-  { name: "cape", parent: "scarfTail", pivot: [0, HIP - 3, 3.2] },
-  { name: "legR", parent: "tumble", pivot: [2.1, HIP, 0] },
-  { name: "legL", parent: "tumble", pivot: [-2.1, HIP, 0] },
-  { name: "shinR", parent: "legR", pivot: [2.1, HIP - 5, 0] },
-  { name: "shinL", parent: "legL", pivot: [-2.1, HIP - 5, 0] },
+  { name: "scarfTail", parent: "body", pivot: [0, HIP + 0.4, 2.5] },
+  { name: "cape", parent: "scarfTail", pivot: [0, HIP - 3.3, 2.7] },
+  { name: "legR", parent: "tumble", pivot: [1.9, HIP, 0] },
+  { name: "legL", parent: "tumble", pivot: [-1.9, HIP, 0] },
+  { name: "shinR", parent: "legR", pivot: [1.9, HIP - 5.3, 0] },
+  { name: "shinL", parent: "legL", pivot: [-1.9, HIP - 5.3, 0] },
 ];
 
-export const vistra: ModelDef = { name: "vistra", bones, boxes, anims: hero.anims.map(flex(bones)), density: 2 };
+export const vistra: ModelDef = { name: "vistra", bones, boxes, anims: hero.anims.map(flex(bones)), density: 3 };

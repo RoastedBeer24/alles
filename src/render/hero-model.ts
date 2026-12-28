@@ -98,6 +98,11 @@ export class ActorModel {
   /** 켜고 끄는 마디 (주인공만). */
   private parts = new Map<string, THREE.Object3D>();
   private arms: THREE.Object3D[] = [];
+  /** 표정마다의 얼굴판 (전용 모델만). 한 번에 하나만 보인다. */
+  private faces = new Map<string, THREE.Object3D>();
+  /** 대화처럼 표정을 정해 줄 때 쓴다. null이면 하는 일을 따라 저절로 바뀐다. */
+  mood: string | null = null;
+  private blink = 0;
   private look: Look | null = null;
   private lookAs = "";
   private ghost: THREE.MeshLambertMaterial | null = null;
@@ -165,6 +170,7 @@ export class ActorModel {
           const n = o.name.replace(/_\d+$/, "");
           if ((o as THREE.Mesh).isMesh) return;
           if (PARTS.has(n)) this.parts.set(n, o);
+          if (n.startsWith("face_")) this.faces.set(n.slice(5), o);
           if (n === "armR" || n === "armL") this.arms.push(o);
         });
         this.base = t.map;
@@ -247,6 +253,7 @@ export class ActorModel {
     }
     if (!this.mixer) return;
     if (this.kind === "player") this.dress(e);
+    if (this.faces.size) this.emote(dt, e);
 
     const armed = e.mode === "combat" || e.act === "attack" || e.act === "parry";
     if (armed !== this.armed) {
@@ -301,6 +308,20 @@ export class ActorModel {
       carry.setEffectiveWeight(this.lift * 30);
     }
     this.mixer.update(dt);
+  }
+
+  /** 하는 일에 맞는 얼굴을 켠다. 평소와 싸움 중에는 몇 초에 한 번 눈을 깜박인다. */
+  private emote(dt: number, e: EntityState): void {
+    this.blink = (this.blink + dt) % 3.7;
+    let mood = this.mood;
+    if (!mood) {
+      if (e.act === "down" || e.act === "prone" || e.act === "rest") mood = "blink";
+      else if (e.act === "hurt" || e.stunned) mood = "hurt";
+      else if (e.act === "attack" || e.act === "shove" || e.act === "throw") mood = "shout";
+      else if (e.act === "parry" || e.act === "cast" || e.mode === "combat") mood = "fight";
+      else mood = this.blink > 3.55 ? "blink" : "calm";
+    }
+    for (const [n, o] of this.faces) o.visible = n === mood;
   }
 
   /** 외형이나 장비가 바뀌었으면 옷을 갈아입힌다. */

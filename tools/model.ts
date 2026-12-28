@@ -90,7 +90,7 @@ function faceSize(b: BoxDef, f: Face, density: number): [number, number] {
   return f === "north" || f === "south" ? [s[0], s[1]] : f === "east" || f === "west" ? [s[2], s[1]] : [s[0], s[2]];
 }
 function pack(def: ModelDef): { size: number; rects: Map<string, Rect> } {
-  const items = def.boxes.flatMap((b) => FACES.map((f) => ({ key: `${b.name}/${f}`, w: faceSize(b, f, def.density ?? 1)[0], h: faceSize(b, f, def.density ?? 1)[1] })));
+  const items = def.boxes.flatMap((b) => FACES.map((f) => ({ key: `${b.name}/${f}`, w: faceSize(b, f, b.density ?? def.density ?? 1)[0], h: faceSize(b, f, b.density ?? def.density ?? 1)[1] })));
   items.sort((a, b) => b.h - a.h || b.w - a.w);
   for (let size = 32; size <= 1024; size *= 2) {
     const rects = new Map<string, Rect>();

@@ -134,6 +134,8 @@ export const flex = (bones: BoneDef[]) => (a: AnimDef): AnimDef => {
     set("cape", wave(L, [-9 * go, 0, 0], [7, 0, 0], 0.35, 2));
     set("braidR", wave(L, [6 * go, 0, 0], [5, 0, 3], 0.15, 2));
     set("braidL", wave(L, [6 * go, 0, 0], [5, 0, 3], 0.4, 2));
+    set("hairA", wave(L, [-7 * go, 0, 0], [4, 2, 0], 0.15, 2));
+    set("hairB", wave(L, [-7 * go, 0, 0], [6, 0, 2], 0.4, 2));
     set("tail1", wave(L, [-5, 0, 0], [0, 9, 0], 0.1));
     set("tail2", wave(L, [-6, 0, 0], [0, 13, 0], 0.25));
     set("tail3", wave(L, [-6, 0, 0], [0, 17, 0], 0.4));
@@ -146,6 +148,8 @@ export const flex = (bones: BoneDef[]) => (a: AnimDef): AnimDef => {
     set("cape", wave(L, [-3, 0, 0], [3 * w, 0, 0], 0.2));
     set("braidR", wave(L, [0, 0, 0], [1.5 * w, 0, 1.5 * w], 0.1));
     set("braidL", wave(L, [0, 0, 0], [1.5 * w, 0, 1.5 * w], 0.3));
+    set("hairA", wave(L, [0, 0, 0], [1.2 * w, 0, 0], 0.1));
+    set("hairB", wave(L, [-2, 0, 0], [2.4 * w, 0, 1.2 * w], 0.3));
     set("tail1", wave(L, [0, 0, 0], [0, 7 * w, 0]));
     set("tail2", wave(L, [0, 0, 0], [0, 11 * w, 0], 0.18));
     set("tail3", wave(L, [0, 0, 0], [3 * w, 15 * w, 0], 0.36));
