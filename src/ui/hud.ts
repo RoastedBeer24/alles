@@ -76,10 +76,14 @@ export class Hud {
   /** 쉬는 동안 어두워지는 화면. */
   private night = el("div", "night");
   onMenu: () => void = () => {};
+  /** 남의 판에 들어와 있다. */
+  guest = false;
+  /** 소식이 끊긴 동안의 알림. */
+  private link = el("div", "panel link");
 
   constructor(private root: HTMLElement, place: string) {
     const title = el("div", "panel title");
-    title.append(el("div", "place", place), el("div", "sub", "5단계 · 이어하기 시험"));
+    title.append(el("div", "place", place), el("div", "sub", "5단계 · 2인 플레이 시험"));
     const gear = el("button", "gear", "설정 Esc");
     gear.addEventListener("click", () => (gear.blur(), this.onMenu()));
     title.append(gear);
@@ -105,7 +109,7 @@ export class Hud {
     this.fallen.append(this.verdict, this.die, this.wait);
     const dock = el("div", "dock");
     dock.append(this.eye, this.buffs, this.life, this.pool, this.bar);
-    root.append(this.veil, this.night, this.ouch, title, this.stats, this.help, dock, this.finds, this.toast, this.fallen);
+    root.append(this.veil, this.night, this.ouch, title, this.stats, this.help, this.link, dock, this.finds, this.toast, this.fallen);
   }
 
   private slot(to: HTMLElement, act: Act, name: string, pic: HTMLElement): Slot {
@@ -184,6 +188,21 @@ export class Hud {
     );
   }
 
+  /** 마지막 소식을 들은 뒤 흐른 시간 (초). */
+  hush(seconds: number): void {
+    const on = seconds > 1.5, text = on ? `연결을 기다리는 중 · ${Math.floor(seconds)}초` : "";
+    this.link.classList.toggle("on", on);
+    if (this.link.textContent !== text) this.link.textContent = text;
+  }
+
+  /** 쓰러졌을 때 할 수 있는 일. */
+  private hope(dead: boolean, pals: boolean, friends: boolean): string {
+    const back = this.guest ? "판을 연 사람이 싸우기 전으로 되돌릴 수 있다" : `${settings.by("restart")} 싸우기 전으로 돌아간다`;
+    if (pals) return `${settings.by("swap")} 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}`;
+    if (friends) return dead ? "싸움이 끝나면 일어난다" : "함께하는 사람이 일으켜 줄 수 있다";
+    return dead ? back : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${back}`;
+  }
+
   /** 화면 밖에서 알릴 일. */
   tell(text: string, sub: string): void {
     this.say(text, sub, "", 2.4);
@@ -243,7 +262,7 @@ export class Hud {
     this.down = me.hp <= 0;
     this.fallen.classList.toggle("on", this.down);
     if (me.hp <= 0) {
-      const dead = me.saves[1] >= 3, pals = [...foes].some((e) => e.kind === "player" && !e.npc && e.id !== me.id && e.hp > 0), key = `${dead}${pals}${me.saves}`;
+      const dead = me.saves[1] >= 3, up = [...foes].filter((e) => e.kind === "player" && !e.npc && e.id !== me.id && e.hp > 0), pals = up.some((e) => e.bot), friends = up.some((e) => !e.bot), key = `${dead}${pals}${friends}${me.saves}`;
       if (this.fallen.dataset.key !== key) {
         this.fallen.dataset.key = key;
         const pips = (n: number, cls: string) => {
@@ -253,7 +272,7 @@ export class Hud {
         };
         const row = el("div", "saves");
         row.append(el("span", "", "성공"), pips(me.saves[0], "ok"), el("span", "", "실패"), pips(me.saves[1], "bad"));
-        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", pals ? `${settings.by("swap")} 서 있는 동료가 되어 싸운다 · ${dead ? "싸움이 끝나면 일어난다" : "동료가 일으킬 수도 있다"}` : dead ? `${settings.by("restart")} 싸우기 전으로 돌아간다` : `10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · ${settings.by("restart")} 싸우기 전으로`));
+        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", this.hope(dead, pals, friends)));
       }
     }
   }
@@ -292,7 +311,7 @@ export class Hud {
     if (ev.kind === "refuse" && ev.by === me) {
       const s = ev.why === "flask" ? this.slots.flask : [...this.artSlots, ...Object.values(this.slots)].find((q) => q.act === this.tried);
       this.shake(s);
-      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", wait: "" }[ev.why], "small", 1.2);
+      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", busy: "다른 사람과 이야기하는 중이다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", busy: "잠시 뒤에 말을 건다", wait: "" }[ev.why], "small", 1.2);
       return;
     }
     if (ev.kind === "cutoff" && ev.by === me) return this.say("대화가 끊겼다", "싸움이 벌어졌다", "bad", 1.8);

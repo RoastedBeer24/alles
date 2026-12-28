@@ -19,8 +19,19 @@ export class Roster {
   /** 저장이 막힌 곳이면 false. */
   kept = true;
 
+  /** 다른 창에서 목록이 바뀌었다. */
+  onChange: () => void = () => {};
+
   constructor() {
+    this.load();
+    // 창 둘을 띄워도 서로의 캐릭터를 지우지 않게, 다른 창이 고치면 다시 읽는다
+    window.addEventListener("storage", (e) => e.key === STORE && (this.load(), this.onChange()));
+  }
+
+  private load(): void {
     let fresh = false;
+    const old = this.list;
+    this.list = [];
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) ?? "[]") as unknown;
       for (const r of Array.isArray(raw) ? raw.slice(0, MOST) : []) {
@@ -28,7 +39,9 @@ export class Roster {
         if (!hero) continue;
         // 진행을 저장하기 전에 만든 캐릭터에는 id가 없다
         fresh ||= !known;
-        this.list.push({ id: known ? (id as string) : newId(), hero });
+        const slot = old.find((s) => s.id === id) ?? { id: known ? (id as string) : newId(), hero };
+        slot.hero = hero;
+        this.list.push(slot);
       }
     } catch {
       this.kept = false;

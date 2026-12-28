@@ -13,6 +13,7 @@ import type { Mood } from "../story/types";
 import { btn, el, signed } from "./dom";
 import { MOST, Roster, type Slot } from "./roster";
 import { dropSave, readSave } from "./saves";
+import { tidyCode } from "../net/wire";
 
 const STEPS = ["종족", "클래스", "배경", "능력치", "외형"] as const;
 type Step = (typeof STEPS)[number];
@@ -58,7 +59,12 @@ export class Title {
   readonly root = el("div", "title-screen");
   readonly roster = new Roster();
   open = false;
-  private page: "menu" | "pick" | "make" = "menu";
+  private page: "menu" | "pick" | "make" | "join" = "menu";
+  /** 들어가기: 적은 방 번호, 데려갈 캐릭터, 지금 어떤지. */
+  private code = "";
+  private bring: string | null = null;
+  private news = "";
+  private seeking = false;
   private step: Step = "종족";
   private draft: Draft = draftFor(DEFAULT_HERO);
   /** 능력치를 손댔으면 클래스를 바꿔도 그대로 둔다. */
@@ -79,9 +85,12 @@ export class Title {
   onShow: (h: Hero, how: Stand) => void = () => {};
   onTurn: (by: number) => void = () => {};
   onOptions: () => void = () => {};
+  /** 이 캐릭터로 code의 방에 들어간다. null이면 찾던 것을 그만둔다. */
+  onJoin: (s: Slot | null, code: string) => void = () => {};
 
   constructor() {
     this.root.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.roster.onChange = () => this.open && this.page !== "make" && document.activeElement?.tagName !== "INPUT" && this.go(this.page);
     // 빈 곳을 끌면 캐릭터가 돈다
     let x = 0, on = false;
     this.root.addEventListener("pointerdown", (e) => {
@@ -94,10 +103,20 @@ export class Title {
     for (const k of ["pointerup", "pointercancel"] as const) this.root.addEventListener(k, () => (on = false));
   }
 
-  show(): void {
+  /** news가 있으면 들어가기 화면에서 그 까닭을 보여 준다. */
+  show(news = ""): void {
     this.open = true;
     this.root.classList.add("on");
-    this.go("menu");
+    this.seeking = false;
+    this.news = news;
+    this.go(news ? "join" : "menu");
+  }
+
+  /** 들어가지 못했다. */
+  failed(news: string): void {
+    this.seeking = false;
+    this.news = news;
+    this.draw();
   }
 
   hide(): void {
@@ -108,8 +127,16 @@ export class Title {
   /** Esc: 한 단계 뒤로. 이미 처음이면 false. */
   back(): boolean {
     if (this.page === "menu") return false;
-    this.go("menu");
+    this.home();
     return true;
+  }
+
+  /** 처음 화면으로. 방을 찾던 중이면 그만둔다. */
+  private home(): void {
+    if (this.seeking) this.onJoin(null, "");
+    this.seeking = false;
+    this.news = "";
+    this.go("menu");
   }
 
   private go(page: typeof this.page): void {
@@ -120,7 +147,7 @@ export class Title {
   }
   private tell(): void {
     const making = this.page === "make", dressing = making && this.step === "외형";
-    const last = this.roster.list[0], save = !making && last ? readSave(last.id) : null;
+    const last = this.page === "join" ? this.guest : this.roster.list[0], save = !making && last ? readSave(last.id) : null;
     this.onShow(making ? this.made() : (last?.hero ?? DEFAULT_HERO), { making, gear: save?.crew.find((c) => !c.who)?.gear, armed: this.armed, near: dressing && (this.part === "얼굴" || this.part === "머리" || this.part === "뿔과 비늘"), mood: dressing ? FACES[this.mood][0] : null });
   }
   /** 지금까지 고른 캐릭터. 고치는 중이면 이름과 외형만 바뀐다. */
@@ -197,8 +224,9 @@ export class Title {
       nav.append(make);
       if (last) nav.append(btn("", "캐릭터 고르기", () => this.go("pick")));
       else nav.append(btn("", "준비된 캐릭터로 바로 시작", () => this.start(this.roster.add(DEFAULT_HERO))));
-      nav.append(btn("", "설정", () => this.onOptions()));
-    } else {
+      nav.append(btn("", "친구의 판에 들어가기", () => (last || this.roster.add(DEFAULT_HERO), this.go("join"))), btn("", "설정", () => this.onOptions()));
+    } else if (this.page === "join") this.door(nav);
+    else {
       for (const s of list) {
         const r = el("div", "saved"), go = btn("", "", () => this.start(s)), save = readSave(s.id);
         const sure = (what: "drop" | "anew", name: string, ask: string, act: () => void) => {
@@ -216,6 +244,45 @@ export class Title {
     }
     box.append(nav, el("p", "fine", this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
     return box;
+  }
+
+  /** 데려갈 캐릭터. */
+  private get guest(): Slot | undefined {
+    return this.roster.list.find((s) => s.id === this.bring) ?? this.roster.list[0];
+  }
+
+  /** 방 번호를 적고 데려갈 캐릭터를 고른다. */
+  private door(nav: HTMLElement): void {
+    const form = el("form", "door"), box = el("label", ""), code = el("input", ""), go = el("button", "main", this.seeking ? "찾는 중" : "들어가기"), who = el("div", "bring");
+    const ready = () => (go.disabled = this.seeking || this.code.length !== 6);
+    Object.assign(code, { value: this.code, inputMode: "numeric", autocomplete: "off", maxLength: 12, placeholder: "여섯 자리", disabled: this.seeking });
+    code.dataset.f = "code";
+    code.addEventListener("input", () => ((this.code = tidyCode(code.value)), code.value !== this.code && (code.value = this.code), ready()));
+    box.append(el("span", "", "방 번호"), code);
+    go.type = "submit";
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const s = this.guest;
+      if (!s || this.seeking || this.code.length !== 6) return;
+      this.seeking = true;
+      this.news = "";
+      this.draw();
+      this.onJoin(s, this.code);
+    });
+    for (const s of this.roster.list) {
+      const on = s === this.guest, b = btn(on ? "on" : "", "", () => ((this.bring = s.id), this.go("join")));
+      b.dataset.f = `bring-${s.id}`;
+      b.disabled = this.seeking;
+      b.setAttribute("aria-pressed", String(on));
+      b.append(el("b", "", s.hero.name), el("small", "", `${RACES[s.hero.race].name} ${CLASSES[s.hero.cls].name}`));
+      who.append(b);
+    }
+    ready();
+    const news = el("p", "news", this.news || (this.seeking ? "방을 찾고 있다." : "방 번호는 판을 연 사람의 설정 창에서 \"함께\"를 누르면 나온다."));
+    news.setAttribute("role", "status");
+    news.classList.toggle("bad", !!this.news);
+    form.append(box, el("span", "what", "데려갈 캐릭터"), who, news, go);
+    nav.append(form, btn("", this.seeking ? "그만둔다" : "돌아가기", () => this.home()));
   }
 
   // ---- 캐릭터 만들기

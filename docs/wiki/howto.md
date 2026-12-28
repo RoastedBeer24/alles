@@ -79,6 +79,13 @@ wait
 - `__game.act("shove")`처럼 이름만 주거나 `__game.act({ kind: "skill", n: 0 })`처럼 통째로 준다.
 - `__game.talk`(대화 창), `__game.aim`(겨누기), `__game.command`(지시 휠)도 있다. 겨누기는 `aim.press("skill1")` 다음 `aim.show()`로 바로 연다.
 
+## 함께하기 시험
+
+- `npx vite build` 뒤에 `node tools/duo.mjs`와 `node tools/duo.mjs --room`을 돌린다 (30~50초). 그림은 `records/duo/`에 남는다.
+- 손으로는 창 둘을 나란히 띄우고 Esc → 함께 → 방 열기, 다른 창에서 "친구의 판에 들어가기".
+- `EntityState`나 `Snapshot`에 값을 더하면 `src/net/codec.ts`의 표에도 넣는다. 빠뜨리면 `tests/net.test.ts`가 알려 준다.
+- 새 행동(`Action`)을 만들면 손님도 쓸 수 있게 `src/net/host.ts`의 `tidyAction`에 넣는다. 주고받는 모양이 바뀌면 `VERSION`을 올린다.
+
 ## 대화와 동료
 
 - 대본은 `src/story/`에 적는다. 형식은 `types.ts`이고, 장면마다 비트(beat)를 이름으로 잇는다. 테스트가 끊어진 이름과 막다른 길을 찾아 준다.

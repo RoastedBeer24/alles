@@ -1,6 +1,10 @@
 import { heroReady } from "./render/hero-model";
 import { createAmbushSite } from "./maps/ambush-site";
-import { HostSession } from "./net/session";
+import { GuestSession } from "./net/guest";
+import { Host } from "./net/host";
+import { pulse } from "./net/pulse";
+import { HostSession, type Session } from "./net/session";
+import { newCode } from "./net/wire";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
 import type { Save } from "./sim/save";
@@ -29,7 +33,11 @@ function start(): void {
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const map = createAmbushSite();
   const shot = new URLSearchParams(location.search).has("shot");
-  let session = new HostSession(map);
+  /** 이 브라우저가 돌리는 월드. 남의 판에 들어가 있는 동안에는 쉰다. */
+  let home = new HostSession(map);
+  let session: Session = home;
+  /** 열어 둔 방, 그리고 들어갈 방을 찾는 중인 세션. */
+  let host: Host | null = null, knock: GuestSession | null = null;
   const view = new GameView(canvas, map);
   const hud = new Hud(document.getElementById("hud")!, map.name);
   const bag = new Bag((a) => session.sendAction(a));
@@ -75,22 +83,32 @@ function start(): void {
 
   const listen = (s: Snapshot) => {
     ticks++;
-    view.pushSnapshot(s);
+    // 창이 가려진 동안에는 이펙트와 소리를 쌓아 두지 않는다
+    const events = document.hidden ? [] : s.events;
+    view.pushSnapshot({ ...s, events });
     me = s.entities.find((e) => e.id === session.playerId) ?? null;
     foes = s.entities;
     squad = s.party;
     const kinds = new Map(s.entities.map((e) => [e.id, e.kind]));
-    for (const ev of s.events) {
+    for (const ev of s.events) keeper.event(ev);
+    for (const ev of events) {
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
-      keeper.event(ev);
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
     }
   };
   /** 판을 연다. save가 있으면 거기서 잇는다. */
   const open = (hero: Hero, save: Save | null = null) => {
-    session = new HostSession(map, hero, save);
-    session.onSnapshot = listen;
+    const guests = host?.heroes();
+    session = home = new HostSession(map, hero, save);
+    home.onSnapshot = (s) => (host?.push(s), listen(s));
+    if (guests) host!.bind(home, guests);
+    hud.guest = false;
+    clean();
+    session.sendAction({ kind: "friendly", on: settings.opt.friendly });
+  };
+  /** 화면에 남은 것을 치운다. */
+  const clean = () => {
     view.clear();
     overlay.clear();
     wheel.close();
@@ -99,11 +117,12 @@ function start(): void {
     bag.toggle(false);
     keys.clear();
     touch?.clear();
-    session.sendAction({ kind: "friendly", on: settings.opt.friendly });
   };
   /** 쓰러졌을 때: 마지막으로 저장된 때로 돌아간다. 저장된 것이 없으면 현장을 처음으로 되돌린다. */
   const again = () => {
     if (!me || me.hp > 0 || title.open) return;
+    if (session !== home) return hud.tell("되돌릴 수 없다", "판을 연 사람이 정한다");
+    if (host?.guests.some((g) => (home.world.ents.get(g.id)?.hp ?? 0) > 0)) return hud.tell("아직 싸우는 사람이 있다", "모두 쓰러졌을 때 되돌린다");
     const save = keeper.last(), hero = title.roster.list[0]?.hero;
     if (!save || !hero) return session.sendAction({ kind: "reset" });
     open(hero, save);
@@ -114,10 +133,12 @@ function start(): void {
   open(DEFAULT_HERO);
   session.advance(DT);
 
+  /** 설정을 여는 동안 멈춘다. 함께하는 사람이 있으면 멈추지 않는다. */
+  const hold = () => (home.paused = menu.open && !title.open && !host?.guests.length);
   menu.onToggle = (open) => {
     gate();
     keys.clear();
-    session.paused = open && !title.open;
+    hold();
     if (open) bag.toggle(false), wheel.close(), command.close(), aim.cancel();
   };
   menu.solids = { get: () => view.showSolids, set: (on) => (view.showSolids = on) };
@@ -137,47 +158,103 @@ function start(): void {
   });
 
   // ---- 메인 화면
-  const front = () => {
-    keeper.flush(session);
+  const front = (news = "") => {
+    if (session === home) keeper.flush(home);
+    else (session as GuestSession).leave();
+    shut();
     keeper.follow(null);
     menu.playing = false;
     // 메인 화면의 장면: 적이 없는 야영지에 캐릭터만 서 있다
     open(title.roster.list[0]?.hero ?? DEFAULT_HERO);
-    session.world.fight.clearFoes();
-    session.world.clearFolk();
-    session.world.teleport(session.playerId, STAGE.x, STAGE.z);
+    home.world.fight.clearFoes();
+    home.world.clearFolk();
+    home.world.teleport(home.playerId, STAGE.x, STAGE.z);
     document.body.classList.add("titled");
-    title.show();
+    hud.hush(0);
+    title.show(news);
     gate();
   };
-  title.onStart = (slot, save) => {
+
+  // ---- 함께하기
+  const shut = () => (host?.close(), (host = null), hold());
+  menu.room = {
+    state: () => ({ role: session !== home ? "guest" : host ? "host" : "solo", code: host?.code ?? "", ways: host?.ways ?? [], names: session !== home ? foes.filter((e) => e.kind === "player" && !e.npc && !e.who && e.id !== session.playerId).map((e) => e.hero!.name) : (host?.guests.map((g) => g.name) ?? []) }),
+    open: () => {
+      host = new Host(home, newCode());
+      host.onGuest = (name, come) => {
+        hud.tell(come ? `${name} 합류` : `${name} 떠남`, come ? "함께하는 사람이 들어왔다" : "다시 들어오면 이어서 한다");
+        hold();
+        menu.refresh();
+      };
+      // 통로가 열리는 데 시간이 걸린다
+      for (const ms of [50, 1500, 5000, 15000]) setTimeout(() => menu.refresh(), ms);
+    },
+    close: shut,
+  };
+  const WHY = { none: "그 번호의 방에서 대답이 없다. 번호를 확인하고, 방이 아직 열려 있는지 물어본다.", full: "방이 이미 찼다.", old: "서로 다른 판의 게임이다. 두 쪽 모두 페이지를 새로 고친다.", closed: "방이 닫혔다.", lost: "연결이 끊겼다. 같은 캐릭터로 다시 들어가면 이어진다." };
+  title.onJoin = (slot, code) => {
+    knock?.leave();
+    knock = null;
+    if (!slot) return;
+    const g = (knock = new GuestSession(map, slot.id, slot.hero, code));
+    g.onSnapshot = listen;
+    g.onFresh = () => {
+      if (session !== g) {
+        // 첫 장면이 왔다. 메인 화면을 걷고 들어간다
+        knock = null;
+        title.roster.use(slot);
+        begin();
+        session = g;
+        hud.guest = true;
+      } else hud.tell("되돌아왔다", "싸우기 전으로");
+      clean();
+    };
+    g.onState = (state, why) => {
+      if (state === "on") return hud.tell("함께 떠난다", `${menu.room.state().names[0] ?? "친구"}의 판`);
+      if (session === g) return front(WHY[why]);
+      knock = null;
+      title.failed(WHY[why]);
+    };
+  };
+  pulse((dt) => {
+    if (session === home && !host?.guests.length) return knock?.advance(dt);
+    session.sendInput({ mx: 0, mz: 0, run: false });
+    session.advance(dt);
+  });
+
+  /** 메인 화면을 걷고 놀기 시작한다. */
+  const begin = () => {
     if (touch) fullscreen();
     title.hide();
     document.body.classList.remove("titled");
     view.stage = null;
     menu.playing = true;
-    open(slot.hero, save);
-    keeper.follow(slot.id);
     gate();
-    session.advance(DT);
-    if (save) hud.tell("이어서 떠난다", map.name);
-    else session.sendAction({ kind: "wake" });
     sound.wake();
     canvas.focus();
   };
+  title.onStart = (slot, save) => {
+    begin();
+    open(slot.hero, save);
+    keeper.follow(slot.id);
+    session.advance(DT);
+    if (save) hud.tell("이어서 떠난다", map.name);
+    else session.sendAction({ kind: "wake" });
+  };
   title.onShow = (hero, how) => {
-    const e = session.world.ents.get(session.playerId);
+    const e = home.world.ents.get(home.playerId);
     if (e) (e.hero = hero), (e.gear = how.gear ?? gearFor(hero));
     view.stage = how.making ? { yaw: view.stage?.yaw ?? Math.PI, ...how, zoom: how.near ? 0.15 : 0.32, shift: 0.045, lift: 0.5 } : { yaw: Math.PI + 0.45, armed: false, zoom: 0.45, shift: 0.15, lift: 0.75 };
   };
   title.onTurn = (by) => view.stage && (view.stage.yaw += by);
   title.onOptions = () => menu.toggle(true);
-  menu.onHome = front;
+  menu.onHome = () => front();
   menu.onRestore = () => (me && me.hp > 0 && me.mode === "combat" ? hud.tell("지금은 되돌릴 수 없다", "싸움이 끝난 뒤에 한다") : session.sendAction({ kind: "reset" }));
-  menu.saved = () => keeper.says();
+  menu.saved = () => (session === home ? keeper.says() : "진행은 판을 연 사람에게 저장된다.");
   // 창을 닫거나 다른 앱으로 넘어가면 그 자리에서 적는다. 폰에서는 닫혔다고 알려 주지 않을 때가 많다
-  window.addEventListener("pagehide", () => keeper.flush(session));
-  document.addEventListener("visibilitychange", () => document.hidden && keeper.flush(session));
+  const keep = () => session === home && keeper.flush(home);
+  window.addEventListener("pagehide", () => (keep(), host?.close(), (host = null), session === home || (session as GuestSession).leave()));
+  document.addEventListener("visibilitychange", () => document.hidden && keep());
 
   // 대화하는 동안에는 숫자로 고르고, 공격이나 점프로 넘긴다. 걷는 키는 눌린 채로 두어 대화가 끝나면 이어 걷는다.
   keys.grab = (code) => {
@@ -228,10 +305,12 @@ function start(): void {
     touch?.flush(keys.clicked);
     const before = ticks;
     session.advance(dt);
+    knock?.advance(dt);
+    if (session instanceof GuestSession) hud.hush(session.quiet);
     // 짧게 눌렀다 뗀 클릭도 적어도 한 틱은 전한다
     if (ticks !== before) keys.clicked = false;
     if (session.paused) dt = 0;
-    else keeper.update(dt, session);
+    else if (session === home) keeper.update(dt, home);
     if (me && !title.open) {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
       aim.update(me, foes, spot, forced ?? cmd, mouse);
@@ -239,7 +318,7 @@ function start(): void {
     if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
-    const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? [...session.world.ents.values()].find((e) => e.who === line.by) : null;
+    const line = title.open ? null : me?.talk?.line, teller = line && line.by !== "n" ? foes.find((e) => e.who === line.by) : null;
     view.speaking = line && teller ? { id: teller.id, mood: line.mood } : null;
     view.update(dt, session.alpha, session.playerId);
     if (title.open) return;
@@ -279,23 +358,29 @@ function start(): void {
         forced = cmd;
       },
       teleport(x: number, z: number) {
-        session.world.teleport(session.playerId, x, z);
+        home.world.teleport(home.playerId, x, z);
       },
-      floor: (x: number, z: number) => session.world.floor(x, z),
+      floor: (x: number, z: number) => home.world.floor(x, z),
       cast(fx: string, x: number, z: number) {
         session.sendAction({ kind: "cast", fx, x, z });
       },
       /** 적을 치운다 (전투와 상관없는 장면을 찍을 때). */
-      peace: () => (session.world.fight.clearFoes(), session.world.clearFolk()),
+      peace: () => (home.world.fight.clearFoes(), home.world.clearFolk()),
       get world() {
-        return session.world;
+        return home.world;
       },
       act(a: Action["kind"] | Action) {
         session.sendAction(typeof a === "string" ? ({ kind: a } as Action) : a);
       },
       /** 이 캐릭터로 새 판을 연다. */
       play: (h: Partial<Hero>) => (open({ ...DEFAULT_HERO, ...h }), session.advance(DT)),
-      front,
+      front: () => front(),
+      get session() {
+        return session;
+      },
+      get host() {
+        return host;
+      },
       keeper,
       title,
       wheel,

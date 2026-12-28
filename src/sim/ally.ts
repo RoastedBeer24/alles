@@ -59,12 +59,7 @@ export class Allies {
     const lost = d > ALLY.lost || (b.stuck > 80 && d > 3);
     if (lost && L.grounded && !L.lifted) {
       b.stuck = 0;
-      for (let i = 0; i < 10; i++) {
-        const a = L.yaw + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.6 + (n ? 0.5 : -0.5), x = L.x - Math.sin(a) * 1.3, z = L.z - Math.cos(a) * 1.3, y = w.floor(x, z);
-        if (Math.abs(y - L.y) > 0.8 || !w.clear(x, z, y) || w.ground.hot(x, z, y)) continue;
-        w.teleport(e.id, x, z);
-        return;
-      }
+      if (w.standBy(e, L, n ? 0.5 : -0.5)) return;
     }
     // 멈췄다 걷기를 되풀이하지 않게, 멀어지면 따라가고 가까워지면 선다
     const near = ALLY.near + n * 0.7;

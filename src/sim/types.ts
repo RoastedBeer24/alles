@@ -304,7 +304,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" }
   | { kind: "buff"; tick: number; by: number; to: number; id: BuffId; x: number; y: number; z: number }
   /** 집중이 깨졌다. */
   | { kind: "broke"; tick: number; by: number; die: number; bonus: number }

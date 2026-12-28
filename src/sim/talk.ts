@@ -45,7 +45,7 @@ export class Talks {
     const start = SCENES[scene].start.find((s) => this.meets(p, s.if));
     if (!start) return;
     // 상대 하나와는 한 사람만 이야기한다
-    if (to && [...this.world.ents.values()].some((e) => e.talk?.to === to.id)) return;
+    if (to && [...this.world.ents.values()].some((e) => e.talk?.to === to.id)) return void this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why: "busy" });
     this.world.fight.rouse(p);
     p.swing = p.task = null;
     p.input = { mx: 0, mz: 0, run: false };

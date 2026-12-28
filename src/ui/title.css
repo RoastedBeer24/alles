@@ -490,3 +490,59 @@
   padding: 0 10px;
   font-size: 12px;
 }
+/* 친구의 판에 들어가기 */
+.door {
+  display: grid;
+  gap: 10px;
+}
+.door label {
+  display: grid;
+  gap: 5px;
+}
+.door label span,
+.door .what {
+  font-size: 13px;
+  color: #c8b88e;
+}
+.door input {
+  width: 100%;
+  padding: 8px 14px;
+  font: 700 26px/1.2 Georgia, "Noto Serif KR", serif;
+  letter-spacing: 0.22em;
+  color: var(--text);
+  background: rgba(20, 15, 27, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.door input::placeholder {
+  font: 400 16px/1.8 inherit;
+  letter-spacing: 0;
+  color: var(--dim);
+}
+.door input:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+}
+.door .bring {
+  display: grid;
+  gap: 4px;
+  max-height: 34vh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.front .door .bring button {
+  padding: 6px 14px;
+}
+.title-screen .door .bring button.on {
+  border-color: var(--gold);
+  background: rgba(74, 52, 22, 0.9);
+}
+.door .news {
+  margin: 0;
+  font-size: 13px;
+  word-break: keep-all;
+  color: #c8b88e;
+}
+.door .news.bad {
+  color: #ffb8a4;
+}

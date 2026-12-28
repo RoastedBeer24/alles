@@ -1,6 +1,5 @@
 // 세션: 화면 쪽이 월드와 이야기하는 유일한 창구.
-// 지금은 같은 브라우저 안에서 월드를 직접 돌리는 호스트뿐이다. 멀티를 열 때는 손님용 세션이
-// 같은 인터페이스로 입력을 WebRTC로 보내고 스냅샷을 받아 오면 된다.
+// 월드를 직접 돌리는 HostSession(여기)과, 남의 판에 들어가 스냅샷을 받아 보는 GuestSession(guest.ts)이 있다.
 
 import type { Hero } from "../sim/hero";
 import type { GameMap } from "../sim/map";

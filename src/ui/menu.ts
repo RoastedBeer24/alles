@@ -9,7 +9,16 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
   if (text) e.textContent = text;
   return e;
 };
-type Tab = "조작" | "소리" | "화면";
+type Tab = "조작" | "소리" | "화면" | "함께";
+/** 함께하기의 지금 모습. */
+export interface RoomState {
+  role: "solo" | "host" | "guest";
+  code: string;
+  /** 열린 통로: 어디서 들어올 수 있는가. */
+  ways: string[];
+  /** 함께하는 사람들의 이름. 들어가 있으면 판을 연 사람. */
+  names: string[];
+}
 
 export class Menu {
   readonly root = el("div", "menu");
@@ -25,6 +34,7 @@ export class Menu {
   /** 진행이 언제 저장됐는지 알리는 한 줄. */
   saved: () => string = () => "";
   onRestore: () => void = () => {};
+  room = { state: (): RoomState => ({ role: "solo", code: "", ways: [], names: [] }), open: () => {}, close: () => {} };
   private sure = false;
   onToggle: (open: boolean) => void = () => {};
   /** 저장하지 않는 시험용 표시. */
@@ -73,8 +83,37 @@ export class Menu {
     this.note = "";
     this.sure = false;
     this.root.classList.toggle("on", on);
+    if (this.tab === "함께" && !this.playing) this.tab = "조작";
     if (on) this.draw(), this.box.querySelector<HTMLElement>(".tabs button.on")?.focus();
     this.onToggle(on);
+  }
+
+  /** 손님이 들고 나면 다시 그린다. */
+  refresh(): void {
+    if (this.open && this.tab === "함께") this.draw();
+  }
+
+  /** 함께하기: 방을 열고 번호를 알려 준다. */
+  private together(body: HTMLElement): void {
+    const s = this.room.state(), act = (text: string, f: () => void) => {
+      const b = el("button", "wide", text);
+      b.addEventListener("click", () => (f(), this.draw()));
+      return b;
+    };
+    if (s.role === "solo")
+      return void body.append(el("p", "say", "방을 열면 한 사람이 자기 캐릭터를 데리고 이 판에 들어올 수 있다. 짐과 동료, 이야기는 함께 쓰고, 경험치는 똑같이 받는다."), act("방 열기", () => this.room.open()));
+    if (s.role === "guest") return void body.append(el("p", "say", `${s.names[0] ?? "다른 사람"}의 판에 함께하고 있다. 진행은 판을 연 사람에게 저장되고, 같은 캐릭터로 다시 들어오면 이어진다.`));
+    const code = el("div", "code"), num = el("output", "", `${s.code.slice(0, 3)} ${s.code.slice(3)}`), copy = el("button", "", "복사");
+    num.setAttribute("aria-label", `방 번호 ${s.code}`);
+    copy.addEventListener("click", () => void navigator.clipboard?.writeText(s.code).then(() => (copy.textContent = "복사했다"), () => (copy.textContent = "복사할 수 없다")));
+    code.append(num, copy);
+    const where = [...(s.ways.includes("같은 브라우저") ? ["이 브라우저의 다른 창"] : []), ...(s.ways.includes("아티팩트") ? ["이 페이지를 연, 로그인한 다른 기기"] : [])];
+    body.append(
+      el("p", "say", "들어올 사람은 메인 화면의 \"친구의 판에 들어가기\"에서 이 번호를 적는다."), code,
+      el("p", "say", s.names.length ? `함께하는 사람: ${s.names.join(", ")}` : "아직 들어온 사람이 없다."),
+      el("p", "hint", where.length ? `지금 들어올 수 있는 곳: ${where.join(", ")}` : "통로를 여는 중이다."),
+      act("방 닫기", () => this.room.close()),
+    );
   }
 
   private ask(act: Act | null, note = ""): void {
@@ -94,7 +133,7 @@ export class Menu {
   private draw(): void {
     const head = el("div", "head"), tabs = el("div", "tabs"), body = el("div", "body"), close = el("button", "close", "닫기");
     close.addEventListener("click", () => this.toggle(false));
-    for (const t of ["조작", "소리", "화면"] as Tab[]) {
+    for (const t of ["조작", "소리", "화면", ...(this.playing ? ["함께"] : [])] as Tab[]) {
       const b = el("button", t === this.tab ? "on" : "", t);
       b.addEventListener("click", () => {
         this.tab = t;
@@ -104,7 +143,9 @@ export class Menu {
       tabs.append(b);
     }
     head.append(tabs, close);
+    const guest = this.playing && this.room.state().role === "guest";
     if (this.tab === "조작") this.keys(body);
+    else if (this.tab === "함께") this.together(body);
     else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"));
     else
       body.append(
@@ -120,12 +161,12 @@ export class Menu {
       );
     const foot = el("div", "foot", this.playing ? this.saved() : settings.kept ? "설정은 이 브라우저에 저장된다." : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 처음으로 돌아간다.");
     if (this.playing) {
-      const home = el("button", "home", "메인 화면으로");
+      const home = el("button", "home", guest ? "판에서 나가기" : "메인 화면으로");
       home.addEventListener("click", () => (this.toggle(false), this.onHome()));
       const back = el("button", "home", this.sure ? "정말 되돌린다" : "현장을 처음으로");
       back.title = "레벨, 장비, 동료는 그대로 두고 적과 물건을 되살린다";
       back.addEventListener("click", () => (this.sure ? (this.toggle(false), this.onRestore()) : ((this.sure = true), this.draw())));
-      foot.append(home, back);
+      foot.append(home, ...(guest ? [] : [back]));
     }
     this.box.replaceChildren(head, body, foot);
   }

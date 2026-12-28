@@ -2,6 +2,7 @@
 
 import { BARKS } from "../story/cast";
 import type { ItemId } from "./items";
+import type { SavedHero } from "./save";
 import type { Ent, World } from "./world";
 
 /** 동료에게 내리는 지시. free 알아서, focus 가리킨 적부터, guard 내 곁에서, hold 제자리에서. */
@@ -47,6 +48,8 @@ export class Party {
   readonly flags = new Set<string>();
   /** 이미 고른 선택지. */
   readonly done = new Set<string>();
+  /** 자리를 비운 손님의 캐릭터. 열쇠는 손님의 캐릭터마다 다르다. */
+  readonly away = new Map<string, SavedHero>();
   /** 광역 주문과 폭발이 일행도 다치게 한다. */
   friendly = true;
   private quiet = 0;
@@ -96,7 +99,8 @@ export class Party {
     b.bot = null;
     a.bot = newBot(to);
     if (this.order === "hold") a.bot.stay = { x: a.x, z: a.z };
-    for (const e of this.all()) if (e.bot) e.bot.leader = to;
+    // 다른 사람을 따르는 동료는 그대로 둔다
+    for (const e of this.all()) if (e.bot?.leader === from) e.bot.leader = to;
     a.input = b.input = { mx: 0, mz: 0, run: false };
     if (a.resting > 0 || b.resting > 0) a.resting = b.resting = 0;
     this.world.events.push({ kind: "control", tick: this.world.tick, by: from, to });

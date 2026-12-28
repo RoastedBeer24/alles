@@ -61,12 +61,12 @@ npm test         # 로직 테스트
 ```
 src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts,
               캐릭터는 hero.ts, 외형의 목록은 appearance.ts, 클래스와 기술은 classes.ts와 cast.ts, 소품은 things.ts, 바닥 효과는 ground.ts,
-              대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 이어하기에 담는 것은 save.ts)
+              대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts)
 src/story/    인물과 대본
-src/net/      세션. 지금은 한 브라우저 안의 호스트뿐이고, 나중에 WebRTC가 같은 인터페이스로 붙는다
+src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리)
 src/ui/       화면 위 UI와 효과음 (만든 캐릭터는 roster.ts, 진행을 브라우저에 담는 일은 saves.ts. touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
-tools/        렌더, 스크린샷, 모델 조립 도구. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
+tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
 ```

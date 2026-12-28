@@ -81,6 +81,8 @@ export interface Ent extends Omit<EntityState, Told>, Body {
   cool: number;
   /** 뛰는 순간의 달리기 여부. 떠 있는 동안 속도가 바뀌지 않게 한다. */
   airRun: boolean;
+  /** 손님이 데려온 캐릭터면 그 손님의 열쇠 (guests.ts). 아니면 빈 글. */
+  seat: string;
 }
 
 /** 물건의 옆면에 부딪히는 몸의 반지름. 캐릭터 모델의 어깨 너비에 맞춘 값으로, 암벽을 피하는 BODY_RADIUS보다 작다. */
@@ -188,7 +190,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number, hero: Hero | null = null): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], who: null, ...freshBody(kind, hero),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, seat: "", rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], who: null, ...freshBody(kind, hero),
     };
   }
 
@@ -320,6 +322,17 @@ export class World {
     e.vy = 0;
     e.grounded = true;
     e.roll = 0;
+  }
+
+  /** L의 등 뒤로 설 만한 자리에 세운다. 없으면 false. */
+  standBy(e: Ent, L: Ent, lean = 0): boolean {
+    for (let i = 0; i < 10; i++) {
+      const a = L.yaw + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.6 + lean, x = L.x - Math.sin(a) * 1.3, z = L.z - Math.cos(a) * 1.3, y = this.floor(x, z);
+      if (Math.abs(y - L.y) > 0.8 || !this.clear(x, z, y) || this.ground.hot(x, z, y)) continue;
+      this.teleport(e.id, x, z);
+      return true;
+    }
+    return false;
   }
 
   /** 저장된 자리에 세운다. 그 사이 맵이 바뀌어 설 수 없으면 가까운 곳에, 그것도 안 되면 시작 지점에 세운다. */

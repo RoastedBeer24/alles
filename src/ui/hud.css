@@ -1128,6 +1128,42 @@ kbd {
   margin-top: 8px;
   padding: 4px 12px;
 }
+.menu .say {
+  margin: 4px 0 12px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.menu .code {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.menu .code output {
+  width: auto;
+  font: 700 40px/1.2 Georgia, "Noto Serif KR", serif;
+  letter-spacing: 0.08em;
+  text-align: left;
+  color: var(--gold);
+}
+.menu .code button,
+.menu .wide {
+  padding: 7px 18px;
+}
+/* 소식이 끊겼을 때 */
+.link {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  display: none;
+  padding: 6px 16px;
+  font-size: 14px;
+  color: #ffcf9a;
+  transform: translateX(-50%);
+}
+.link.on {
+  display: block;
+}
 .menu .home {
   float: right;
   margin-left: 8px;
@@ -1298,4 +1334,14 @@ kbd {
 .bagged .help,
 .wheeling .hint-tag {
   opacity: 0;
+}
+/* 쓰러진 동안의 알림은 내성 굴림을 가리지 않게 올려 띄운다 */
+#hud:has(.fallen.on) .toast {
+  top: 4%;
+}
+/* 창이 낮으면 일행 칸과 조작 안내가 겹친다. 안내는 설정 창에서도 볼 수 있으니 물러난다 */
+@media (max-height: 860px) {
+  #hud:has(.party.on) .help {
+    opacity: 0;
+  }
 }

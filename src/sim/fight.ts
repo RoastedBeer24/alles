@@ -1400,7 +1400,7 @@ export class Fight {
   }
 
   private finish(g: Group, won: boolean): void {
-    // 경험치는 사람 수대로 나누고, 동료는 이끄는 사람과 같은 만큼 받는다
+    // 경험치는 나누지 않고 일행 모두가 똑같이 받는다. 따로 다니던 사람도 뒤처지지 않는다
     const party = this.world.party, heads = new Set([...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p).map((p) => party.lead(p).id));
     const ps = this.players().filter((p) => heads.has(party.lead(p).id));
     const xp = won ? g.foes.reduce((n, e) => n + STATS[e.kind].xp, 0) : 0;
@@ -1413,14 +1413,13 @@ export class Fight {
       party.bark("win");
     }
     for (const p of ps) {
-      const share = Math.floor(xp / Math.max(1, heads.size));
       p.surgeReady = true;
       p.surging = 0;
       p.drawn = false;
       p.sheathe = 24;
-      this.world.events.push({ kind: "end", tick: this.world.tick, by: p.id, won, xp: share });
-      this.gain(p, share);
+      this.world.events.push({ kind: "end", tick: this.world.tick, by: p.id, won, xp });
     }
+    for (const p of this.players()) this.gain(p, xp);
   }
 
   private thinkGroup(g: Group): void {
