@@ -2,10 +2,14 @@
 
 import { recall } from "../sim/log";
 import type { LogRow } from "../sim/types";
+import { SCENES, type SceneId } from "../story";
 import { PEOPLE } from "../story/cast";
-import type { Npc } from "../story/types";
+import type { Npc, Scene } from "../story/types";
 import { btn, el, josa } from "./dom";
 import { settings, TOUCH } from "./settings";
+
+/** 장면의 머리말. 상대가 있으면 그 이름이고, 밤의 일에는 제목이 있다. */
+const headOf = (scene: SceneId, by: string): string => (SCENES[scene] as Scene).title ?? (Object.hasOwn(PEOPLE, scene) ? `${josa(by, "과", "와")} ${PEOPLE[scene as Npc].name}` : by);
 
 export class LogPanel {
   readonly root = el("div", "past");
@@ -47,7 +51,7 @@ export class LogPanel {
       const block = `${s.scene}|${r.by}`;
       if (block !== with_) {
         with_ = block;
-        out.push(el("h4", "", s.scene === "wake" ? r.by : `${josa(r.by, "과", "와")} ${PEOPLE[s.scene].name}`));
+        out.push(el("h4", "", headOf(s.scene, r.by)));
       }
       if (s.kind === "pick") out.push(row("me", r.by, s.text));
       else if (s.kind === "roll") {

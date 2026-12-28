@@ -8,7 +8,7 @@ import { newCode, OPENERS } from "./net/wire";
 import { type Cloud, CLOUDY, startCloud } from "./cloud/cloud";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
-import { moved, type Save, turnTo } from "./sim/save";
+import { camped, moved, type Save, turnTo } from "./sim/save";
 import { gearFor } from "./sim/items";
 import { STATS } from "./sim/rules";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
@@ -80,9 +80,9 @@ function start(): void {
     : null;
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
-  let ticks = 0;
+  let ticks = 0, lying = 0;
   let history: Snapshot["log"] = [];
-  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true };
+  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;
@@ -96,6 +96,12 @@ function start(): void {
     foes = s.entities;
     squad = s.party;
     history = s.log;
+    view.sky = s.party.night?.dawn ? "dawn" : (session.map.sky ?? "dusk");
+    veil.night(s.party.night);
+    // 함께 온 사람이 모두 누워야 밤이 된다
+    const [lain, need] = s.party.night?.abed ?? [0, 0];
+    if (lain !== lying && lain > 0 && lain < need) hud.tell("잠자리에 들었다", `${need}명 가운데 ${lain}명이 누웠다 · 모두 누우면 밤이 된다`);
+    lying = lain;
     const kinds = new Map(s.entities.map((e) => [e.id, e.kind]));
     for (const ev of s.events) keeper.event(ev);
     for (const ev of s.events) if (ev.kind === "travel") depart(ev.gate);
@@ -118,11 +124,11 @@ function start(): void {
   /** 문밖으로 나섰다. 화면을 어둡게 하고, 판을 연 쪽이 다음 맵에 새 판을 세운다. */
   const depart = (gate: number) => {
     const g = session.map.gates?.[gate];
-    if (!g) return;
+    if (!g && gate >= 0) return;
     if (!host?.guests.length) home.paused = session === home;
-    void veil.drop(mapName(g.to)).then(() => {
+    void veil.drop(g ? mapName(g.to) : !session.map.camp ? mapName("camp") : session === home ? mapName(home.world.back?.at ?? FIRST) : "왔던 길로").then(() => {
       if (session !== home) return;
-      const now = home.save(), next = now && moved(now, g);
+      const now = home.save(), next = now && (g ? moved(now, g) : camped(now));
       if (!next) return hold(), veil.lift();
       open(undefined, next, home.own);
       session.advance(DT);
@@ -331,7 +337,7 @@ function start(): void {
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
     else if (act === "swap") session.sendAction({ kind: "control" });
     else if (act.startsWith("skill") || act === "bonus") aim.press(act);
-    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "shove" || act === "grab" || act === "flask" || act === "potion" || act === "draw" || act === "rest") session.sendAction({ kind: act });
+    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "shove" || act === "grab" || act === "flask" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
   };
   keys.onOther = (code) => {
     sound.wake();
@@ -375,7 +381,7 @@ function start(): void {
     view.update(dt, session.alpha, session.playerId);
     if (title.open) return;
     overlay.update(dt, session.playerId);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined);
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined);
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

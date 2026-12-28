@@ -15,7 +15,7 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, CAMP, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -185,6 +185,10 @@ export interface Body {
   /** 들고 있는 물건의 id. */
   hold: number;
   flasks: number;
+  /** 보급품. */
+  food: number;
+  /** 야영지의 잠자리에 누워 있다. */
+  abed: boolean;
   /** 바닥 효과에 다시 다치거나 미끄러질 수 있는 틱. */
   sting: number;
   slipAt: number;
@@ -201,7 +205,7 @@ export interface Body {
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, sheet = sheetOf(kind, 1, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
   return {
-    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, asleep: false,
+    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? CAMP.start : 0, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, asleep: false,
     level: 1, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
@@ -492,6 +496,11 @@ export class Fight {
     return this.groups.some((g) => g.foes.some((e) => e.hp > 0 && gap(e, p) < (e.wary > 0.12 ? 12 : REST.near)));
   }
 
+  /** 야영지로 떠날 만큼 조용한가. */
+  safe(p: Ent): boolean {
+    return !this.groups.some((g) => g.foes.some((e) => e.hp > 0 && gap(e, p) < CAMP.near));
+  }
+
   rest(p: Ent): void {
     if (p.resting > 0) return this.rouse(p);
     if (!p.grounded || p.roll > 0) return;
@@ -510,6 +519,8 @@ export class Fight {
   private doze(p: Ent): void {
     // 동료는 이끄는 사람을 따라 앉는다
     if (p.bot) {
+      // 야영지에서는 제 자리에 앉아 있다 (ally.ts)
+      if (this.world.map.camp) return;
       const l = this.world.party.lead(p);
       p.resting = l.resting > 0 && l !== p && p.hp > 0 && gap(l, p) < TALK.near ? l.resting : 0;
       return;
@@ -560,7 +571,7 @@ export class Fight {
       const s = this.world.map.spawn, { xp, level, gold, gear, bag, sheet, maxHp, bot } = q;
       // 레벨과 장비는 그대로 지니고 다시 시작한다
       const kit = freshBody(q.kind, q.hero);
-      Object.assign(q, kit, { xp, level, gold, gear, bag, sheet, maxHp, bot, hp: maxHp, slots: sheet.slots, ki: sheet.ki, potions: Math.max(q.potions, kit.potions), flasks: Math.max(q.flasks, kit.flasks), mode: "adventure", yaw: Math.PI });
+      Object.assign(q, kit, { xp, level, gold, gear, bag, sheet, maxHp, bot, hp: maxHp, slots: sheet.slots, ki: sheet.ki, potions: Math.max(q.potions, kit.potions), flasks: Math.max(q.flasks, kit.flasks), food: Math.max(q.food, kit.food), mode: "adventure", yaw: Math.PI });
       this.world.teleport(q.id, s.x + (i % 2) * 0.9, s.z + Math.floor(i / 2) * 0.9);
     });
     this.spawnFoes();
@@ -600,15 +611,16 @@ export class Fight {
   }
 
   /** 주운 것을 챙긴다. */
-  private pocket(p: Ent, { gold, potions, flasks, items }: Loot, at: { x: number; y: number; z: number }): void {
+  private pocket(p: Ent, { gold, potions, flasks, food = 0, items }: Loot, at: { x: number; y: number; z: number }): void {
     const has = (i: ItemId) => p.bag.includes(i) || Object.values(p.gear!).includes(i);
     const fresh = items.filter((i) => !has(i)), spare = items.filter(has);
     p.gold += gold + spare.length * SPARE_GOLD;
     p.potions += potions;
     p.flasks += flasks;
+    p.food += food;
     // 이미 보낸 스냅샷을 건드리지 않게 새로 만든다
     if (fresh.length) p.bag = [...p.bag, ...fresh];
-    this.world.events.push({ kind: "loot", tick: this.world.tick, by: p.id, gold: gold + spare.length * SPARE_GOLD, potions, flasks, items: fresh, spare, x: at.x, y: at.y, z: at.z });
+    this.world.events.push({ kind: "loot", tick: this.world.tick, by: p.id, gold: gold + spare.length * SPARE_GOLD, potions, flasks, food, items: fresh, spare, x: at.x, y: at.y, z: at.z });
   }
 
   crateLoot(): Loot | null {
@@ -631,7 +643,7 @@ export class Fight {
 
   /** 상호작용 키가 지금 하는 일. 화면의 안내와 실제 행동이 같은 것을 읽는다. */
   prompt(p: Ent, grabs = false): Prompt | null {
-    if (p.hold || p.hp <= 0 || p.lifted || p.talk || p.task) return null;
+    if (p.hold || p.hp <= 0 || p.lifted || p.talk || p.task || p.abed) return null;
     const fight = p.mode === "combat", w = this.world, ax = p.input.ax ?? p.x, az = p.input.az ?? p.z;
     const pick = (list: Iterable<Ent>, reach: number, ok: (e: Ent) => boolean): Ent | null => {
       let best: Ent | null = null, score = 1e9;
@@ -651,6 +663,8 @@ export class Fight {
         if (folk && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
         if (loot) return at("loot", loot);
         if (pal) return at("talk", pal);
+        const bed = w.camp.bed(p);
+        if (bed) return { ...at("bed", { id: 0, x: bed.x, y: w.floor(bed.x, bed.z), z: bed.z }) };
         const i = (w.map.gates ?? []).findIndex((g) => Math.hypot(g.x - p.x, g.z - p.z) < g.r);
         if (i >= 0) {
           const g = w.map.gates![i];
@@ -682,6 +696,7 @@ export class Fight {
     if (q.does === "aid") this.aid(p, to!);
     else if (q.does === "loot") this.loot(p);
     else if (q.does === "talk") to!.who && this.world.talks.open(p, to!.who, to!);
+    else if (q.does === "bed") this.world.camp.lie(p);
     else if (q.does === "gate") this.world.depart(p, -1 - q.to);
   }
 
@@ -871,7 +886,7 @@ export class Fight {
   }
 
   private think1(p: Ent): void {
-    const i = p.input, able = p.hp > 0 && p.roll <= 0 && p.grounded && p.prone <= 0 && p.parry <= 0 && p.resting <= 0 && !p.talk && !p.lifted;
+    const i = p.input, able = p.hp > 0 && p.roll <= 0 && p.grounded && p.prone <= 0 && p.parry <= 0 && p.resting <= 0 && !p.talk && !p.lifted && !p.abed;
     const ax = (i.ax ?? p.x) - p.x, az = (i.az ?? p.z) - p.z;
     if (p.mode === "combat" && able && !p.swing && !p.task && Math.hypot(i.mx, i.mz) < 0.05 && Math.hypot(ax, az) > 0.2) p.yaw = yawOf(ax, az);
     if (!i.attack || !able || p.task) return;

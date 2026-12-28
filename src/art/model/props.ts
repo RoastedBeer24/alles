@@ -1,4 +1,4 @@
-// 덩어리진 소품의 블록형 3D 모델: 상자, 통, 통나무, 그루터기, 이정표, 마차.
+// 덩어리진 소품의 블록형 3D 모델: 상자, 통, 통나무, 그루터기, 이정표, 마차, 천막, 잠자리, 솥걸이.
 // 나무, 덤불, 바위는 nature.ts에 있다. 풀포기나 자루처럼 작은 것은 납작한 그림(src/art/props.ts)이다.
 // 생김새는 여기서 고치고 `npm run model`로 다시 뽑는다.
 //
@@ -271,4 +271,70 @@ function wagon(seed = 1): ModelDef {
   return model("wagon", boxes, [...ROOT, { name: "body", parent: "root", pivot: AXLE, rot: [0, 0, -10] }]);
 }
 
-export const props: ModelDef[] = [crate("crate", 16, 16, 16, 1), crate("crate-wide", 20, 12, 14, 2), barrel(), barrel("oil"), barrel("water"), flask(), log(), stump(), signpost(), wagon()];
+// ---- 야영지: 천막, 잠자리, 솥걸이
+
+/** 앞(+Z)이 트인 천막. 지붕은 비스듬한 천 두 장이고, 뒤와 앞자락은 층층이 좁아진다. */
+function tent(name: string, cloth: number[], seed: number): ModelDef {
+  const W = 25, H = 43, D = 24, slope = Math.hypot(W, H), deg = (Math.atan2(H, W) * 180) / Math.PI;
+  const weave = (u: number, v: number, l: number): RGBA => {
+    // 꿰맨 이음매와 기운 자리
+    const seam = Math.abs(((u + 100) % 16) - 8) > 7.2, patch = Math.abs(u - 8) < 5 && Math.abs(v - 16) < 4.5, hem = patch && (Math.abs(u - 8) > 4 || Math.abs(v - 16) > 3.5);
+    return tone(patch && !hem ? C.wood : cloth, l + (patch ? 0.02 : 0) - (seam || hem ? 0.13 : 0) + noise2(u * 0.12, v * 0.16, seed) * 0.12);
+  };
+  const roof: Paint = (t) => weave(t.z, (t.y / H) * slope, 0.52 + 0.3 * clamp(t.y / H));
+  const side = (x: number, turn: number): BoxDef => ({ name: `roof_${x < 0 ? "w" : "e"}`, bone: "root", from: [x / 2 - slope / 2 - 1.5, H / 2 - 0.75, -D], to: [x / 2 + slope / 2 + 1.5, H / 2 + 0.75, D], rot: [0, 0, turn], paint: roof });
+  const rows = 14, wall = (z: number, tag: string, gap: (y: number) => number, l: number): BoxDef[] =>
+    Array.from({ length: rows }, (_, i) => {
+      const y0 = (H * i) / rows, y1 = (H * (i + 1)) / rows, w = W * (1 - (y0 + y1) / 2 / H), g = gap(y0), dy = i === 0 ? SINK : 0;
+      const paint: Paint = (t) => weave(t.x, t.y, (Math.sign(z) * t.nz < -0.5 ? 0.12 : l) + 0.2 * (t.y / H));
+      if (g <= 0) return [{ name: `${tag}${i}`, bone: "root", from: [-w, y0 - dy, z] as V3, to: [w, y1, z + 1] as V3, paint }];
+      return g >= w - 0.5 ? [] : [-1, 1].map((q): BoxDef => ({ name: `${tag}${i}${q}`, bone: "root", from: [q < 0 ? -w : g, y0 - dy, z], to: [q < 0 ? -g : w, y1, z + 1], paint }));
+    }).flat();
+  const pole = (z: number): BoxDef => ({ name: `pole${z}`, bone: "root", from: [-1, -SINK, z - 1], to: [1, H + 4, z + 1], paint: (t) => tone(C.wood, 0.5 + (t.y > H ? 0.15 : 0)) });
+  return model(name, [
+    side(-W, deg), side(W, -deg), ...wall(-D + 2, "back", () => 0, 0.42), ...wall(D - 3, "flap", (y) => 11 * (1 - y / H) + 1, 0.42), pole(-D + 1), pole(D - 1),
+    { name: "ridge", bone: "root", from: [-1.2, H - 0.6, -D - 1], to: [1.2, H + 1.4, D + 1], paint: (t) => tone(cloth, 0.86 + noise2(t.z * 0.3, 0, seed) * 0.08) },
+    { name: "floor", bone: "root", from: [-W + 4, -SINK, -D + 2], to: [W - 4, 0.6, D - 4], paint: (t) => tone(C.cloth, 0.16 + noise2(t.x * 0.2, t.z * 0.2, seed) * 0.06) },
+  ]);
+}
+
+/** 잠자리. 머리는 -Z 쪽이다. */
+function bedroll(name: string, blanket: number[], seed: number): ModelDef {
+  const wool: Paint = (t) => {
+    const band = t.z > 13 && t.z < 16, edge = t.z < -4.5;
+    return tone(edge || band ? C.cloth : blanket, (edge ? 0.74 : band ? 0.62 : 0.5) + noise2(t.x * 0.35, t.z * 0.22, seed) * 0.14 - (Math.abs(t.nx) > 0.5 ? 0.12 : 0));
+  };
+  return model(name, [
+    { name: "mat", bone: "root", from: [-9, -SINK, -20], to: [9, 2, 21], paint: (t) => tone(C.cloth, 0.42 + noise2(t.x * 0.3, t.z * 0.3, seed) * 0.1) },
+    { name: "blanket", bone: "root", from: [-10, -1, -7], to: [10, 3.2, 22], paint: wool },
+    { name: "pillow", bone: "root", from: [-6.5, 1.5, -18.5], to: [6.5, 5, -10.5], paint: (t) => tone(C.cloth, 0.78 + noise2(t.x * 0.5, t.z * 0.5, seed) * 0.1 - (Math.abs(t.ny) > 0.5 ? 0 : 0.14)) },
+  ]);
+}
+
+/** 모닥불 위에 걸린 솥. */
+function cookpot(): ModelDef {
+  const c: V3 = [0, 17, 0], top = 43;
+  const kettle: Paint = (t) => {
+    const q = around(t, 1, c);
+    if (q.cap) return t.ny > 0 ? (q.rad > 6.6 ? tone(C.iron, 0.62) : tone(C.mud, 0.75 + noise2(t.x * 0.5, t.z * 0.5, 4) * 0.3)) : tone(C.char, 0.4);
+    return t.y > 21 ? tone(C.iron, 0.55) : tone(C.iron, 0.26 + (t.y - 12) * 0.02 + noise2(q.ang * 2, t.y * 0.4, 4) * 0.06);
+  };
+  const leg = (i: number): BoxDef[] => {
+    // 다리 셋을 층층이 기울인다
+    const a = (i * 2 * Math.PI) / 3 + 0.5, n = 8;
+    return Array.from({ length: n }, (_, k) => {
+      const r = 17 * (1 - (k + 0.5) / n) + 0.6, x = Math.cos(a) * r, z = Math.sin(a) * r, y = (top * k) / n;
+      return { name: `leg${i}_${k}`, bone: "root", from: [x - 1.3, k ? y - 0.8 : -SINK, z - 1.3] as V3, to: [x + 1.3, y + top / n + 0.8, z + 1.3] as V3, paint: (t: Texel) => tone(C.wood, 0.44 + rand(i, Math.floor(t.y / 3)) * 0.12) };
+    });
+  };
+  return model("cookpot", [
+    ...prism("kettle", "root", 1, c, 8, 10, kettle),
+    { name: "chain", bone: "root", from: [-0.7, 27, -0.7], to: [0.7, top, 0.7], paint: (t) => tone(C.iron, Math.floor(t.y) % 3 ? 0.6 : 0.3) },
+    { name: "handle", bone: "root", from: [-7.6, 26, -0.7], to: [7.6, 27.4, 0.7], paint: () => tone(C.iron, 0.6) },
+    { name: "handle_w", bone: "root", from: [-8, 21, -0.7], to: [-6.6, 27, 0.7], paint: () => tone(C.iron, 0.5) },
+    { name: "handle_e", bone: "root", from: [6.6, 21, -0.7], to: [8, 27, 0.7], paint: () => tone(C.iron, 0.5) },
+    ...[0, 1, 2].flatMap(leg),
+  ]);
+}
+
+export const props: ModelDef[] = [crate("crate", 16, 16, 16, 1), crate("crate-wide", 20, 12, 14, 2), barrel(), barrel("oil"), barrel("water"), flask(), log(), stump(), signpost(), wagon(), tent("tent", C.cloth, 3), tent("tent-red", C.autumn, 7), bedroll("bedroll", C.leaf, 1), bedroll("bedroll-red", C.autumn, 2), cookpot()];

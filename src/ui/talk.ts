@@ -147,7 +147,7 @@ export class TalkBox {
       this.name.replaceChildren(named ? PEOPLE[named].name : "", named ? el("small", "", PEOPLE[named].title) : "");
       this.root.classList.toggle("telling", !by && !!t.who);
       this.text.classList.toggle("prose", !by);
-      this.opts.replaceChildren(...t.opts.map((o, i) => this.option(o, i)));
+      this.opts.replaceChildren(...t.opts.map((o, i, all) => this.option(o, i, all.every((q) => q.ends))));
       this.point(-1);
       if (t.roll && t.roll.since !== this.roll.since) this.start(t.roll);
       this.box.style.setProperty("--col", `${Math.round(column(innerWidth))}px`);
@@ -212,7 +212,8 @@ export class TalkBox {
     Object.assign(this.quip.style, at ? { left: `${Math.max(12, at.x + at.w * 0.52)}px`, bottom: `${at.h * 0.97}px` } : { left: "12px", bottom: "62%" });
   }
 
-  private option(o: TalkOpt, i: number): HTMLElement {
+  /** only면 어느 것을 골라도 대화가 끝난다. 그때는 따로 표시하지 않는다. */
+  private option(o: TalkOpt, i: number, only: boolean): HTMLElement {
     const b = btn(o.old ? "old" : "", "", () => this.choose(i)), marks = el("small", "");
     b.append(el("i", "", String(i + 1)));
     if (o.skill) {
@@ -223,7 +224,7 @@ export class TalkBox {
       marks.append(el("span", "", o.dc ? `난이도 ${o.dc}` : "난이도 ?"), ...(o.dc ? [el("span", "", `${Math.round(chance * 100)}%`)] : []));
     } else if (o.tag) b.append(el("em", "tag", o.tag));
     if (o.fight) marks.append(el("span", "fight", o.fight === "sure" ? "싸움이 난다" : "실패하면 싸움"));
-    else if (o.ends) marks.append(el("span", "ends", "대화 끝"));
+    else if (o.ends && !only) marks.append(el("span", "ends", "대화 끝"));
     if (o.old) b.title = "이미 물어보았다";
     b.append(el("span", "t", o.text), marks);
     return b;

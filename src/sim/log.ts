@@ -2,7 +2,7 @@
 //
 // 한 줄은 "장면/마디"에 표를 붙인 것이다: ".2" 세 번째 줄, ">1" 고른 것, "=1+17" 판정의 합과 성패, "!1-vistra" 지켜본 동료의 말.
 
-import { SCENES, type SceneId } from "../story/ambush";
+import { SCENES, type SceneId } from "../story";
 import type { Beat, Mood, Npc } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";

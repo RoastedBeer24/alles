@@ -11,7 +11,7 @@ import { type Act, settings } from "./settings";
 
 const SLOT_NAME: Record<SlotName, string> = { weapon: "무기", armor: "갑옷", charm: "장신구" };
 const WEIGHT = ["천", "가벼운 갑옷", "중간 갑옷", "무거운 갑옷"], SKILL = { simple: "단순 무기", light: "가벼운 무기", martial: "군용 무기" };
-type Pick = ItemId | "potion" | "flask" | "gold";
+type Pick = ItemId | "potion" | "flask" | "food" | "gold";
 type Tab = "가방" | "기술" | "인물";
 type Filter = "전체" | SlotName | "소모품";
 const CELLS = 18;
@@ -65,7 +65,7 @@ export class Bag {
     const me = party.find((e) => e.id === this.whose) ?? self;
     if (!this.open || !me.gear || !me.hero) return;
     const calm = me.mode !== "combat";
-    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => e.id)]);
+    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => e.id)]);
     if (key === this.key) return;
     // 다시 그려도 누르고 있던 단추에 초점이 남게 한다
     const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
@@ -136,7 +136,7 @@ export class Bag {
     }
     const all: { id: Pick; pic: IconName; n?: number; bad?: boolean }[] = [
       ...me.bag.filter((id) => this.filter === "전체" || ITEMS[id].slot === this.filter).map((id) => ({ id, pic: id as IconName, bad: !canUse(me.hero!, id) })),
-      ...(this.filter === "전체" || this.filter === "소모품" ? ([["potion", me.potions], ["flask", me.flasks], ["gold", me.gold]] as ["potion" | "flask" | "gold", number][]).filter(([, n]) => n > 0).map(([id, n]) => ({ id, pic: id, n })) : []),
+      ...(this.filter === "전체" || this.filter === "소모품" ? ([["potion", me.potions], ["flask", me.flasks], ["food", me.food], ["gold", me.gold]] as ["potion" | "flask" | "food" | "gold", number][]).filter(([, n]) => n > 0).map(([id, n]) => ({ id, pic: id, n })) : []),
     ];
     if (this.pick && !all.some((q) => q.id === this.pick) && !Object.values(me.gear!).includes(this.pick as ItemId)) this.pick = null;
     if (!this.pick) this.pick = all[0]?.id ?? me.gear!.weapon;
@@ -155,7 +155,7 @@ export class Bag {
   }
 
   private nameOf(id: Pick): string {
-    return id === "potion" ? "회복 물약" : id === "flask" ? "화염병" : id === "gold" ? "금화" : ITEMS[id].name;
+    return id === "potion" ? "회복 물약" : id === "flask" ? "화염병" : id === "food" ? "보급품" : id === "gold" ? "금화" : ITEMS[id].name;
   }
 
   /** 고른 것의 설명. 가방에 든 장비면 찬 것과 견준다. */
@@ -167,7 +167,7 @@ export class Bag {
     top.append(pic, t);
     box.append(top);
     if (!(id in ITEMS)) {
-      const about = { potion: ["2d4+2만큼 회복한다. 쓰면 한 라운드 동안 보조 행동을 쉰다.", me.potions], flask: ["던지면 깨지며 불이 번진다. 기름과 나무통에 옮겨붙는다.", me.flasks], gold: ["아직 쓸 곳이 없다. 판달린에 닿으면 가게가 있을 것이다.", me.gold] }[id as "potion" | "flask" | "gold"] as [string, number];
+      const about = { potion: ["2d4+2만큼 회복한다. 쓰면 한 라운드 동안 보조 행동을 쉰다.", me.potions], flask: ["던지면 깨지며 불이 번진다. 기름과 나무통에 옮겨붙는다.", me.flasks], food: ["야영지에서 하룻밤 자는 데 네 개를 먹는다. 모자라면 절반만 되찾는다.", me.food], gold: ["아직 쓸 곳이 없다. 판달린에 닿으면 가게가 있을 것이다.", me.gold] }[id as "potion" | "flask" | "gold"] as [string, number];
       t.append(el("b", "", this.nameOf(id)), el("small", "", `소모품 · ${about[1]}개`));
       box.append(el("p", "note", about[0]));
       const key = (a: Act) => settings.key(a);

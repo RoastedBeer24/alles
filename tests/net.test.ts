@@ -8,7 +8,7 @@ import { HostSession } from "../src/net/session";
 import type { Opener } from "../src/net/wire";
 import { DEFAULT_HERO, type Hero } from "../src/sim/hero";
 import type { GameMap } from "../src/sim/map";
-import { moved, tidySave, turnTo } from "../src/sim/save";
+import { camped, moved, tidySave, turnTo } from "../src/sim/save";
 import { DT, type SimEvent, type Snapshot } from "../src/sim/types";
 
 let map: GameMap;
@@ -226,6 +226,37 @@ describe("둘이서", () => {
     expect(t.guest.map.id).toBe("wilds");
     const own = t.seen[t.seen.length - 1].entities.find((e) => e.id === t.guest.playerId)!;
     expect(Math.hypot(own.x - 52, own.z - 176.5)).toBeLessThan(4);
+  });
+
+  it("야영지에서는 둘 다 누워야 밤이 되고, 손님도 같은 밤을 본다", async () => {
+    const t = await setup();
+    t.run(30);
+    const heroes = t.host.heroes(), next = new HostSession(mapOf("camp"), undefined, camped(t.s.save()!)!), w = next.world;
+    next.onSnapshot = (q) => t.host.push(q);
+    t.host.bind(next, heroes);
+    const run = (n: number) => { for (let i = 0; i < n; i++) next.advance(DT + 1e-9), t.air.step(), t.guest.advance(DT + 1e-9); };
+    run(30);
+    expect(t.guest.map.id).toBe("camp");
+    w.party.flags.add("night_dream");
+    const beds = w.map.camp!.beds, night = () => t.seen[t.seen.length - 1].party.night!;
+    w.teleport(next.playerId, beds[0].x, beds[0].z + 0.6);
+    w.teleport(t.guest.playerId, beds[1].x, beds[1].z + 0.6);
+    run(5);
+    t.guest.sendAction({ kind: "interact" });
+    run(30);
+    expect(night().abed).toEqual([1, 2]);
+    expect(night().dark).toBe(false);
+    next.sendAction({ kind: "interact" });
+    run(20);
+    expect(night().dark).toBe(true);
+    run(200);
+    expect(night()).toMatchObject({ dark: false, dawn: true });
+    // 돌아가기도 손님이 누를 수 있다
+    const seen: string[] = [], tell = next.onSnapshot;
+    next.onSnapshot = (q) => (seen.push(...q.events.map((e) => e.kind)), tell(q));
+    t.guest.sendAction({ kind: "camp" });
+    run(20);
+    expect(seen).toContain("travel");
   });
 
   it("흩어져 있거나 싸우는 중이면 떠나지 못한다", async () => {

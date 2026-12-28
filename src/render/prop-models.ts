@@ -13,6 +13,11 @@ import crate from "../art/model/crate.gltf?raw";
 import log from "../art/model/log.gltf?raw";
 import signpost from "../art/model/signpost.gltf?raw";
 import stump from "../art/model/stump.gltf?raw";
+import bedrollRed from "../art/model/bedroll-red.gltf?raw";
+import bedroll from "../art/model/bedroll.gltf?raw";
+import cookpot from "../art/model/cookpot.gltf?raw";
+import tentRed from "../art/model/tent-red.gltf?raw";
+import tent from "../art/model/tent.gltf?raw";
 import wagon from "../art/model/wagon.gltf?raw";
 import { MODELS } from "../maps/solids";
 import { heightAt, type GameMap } from "../sim/map";
@@ -21,7 +26,7 @@ import type { Frame } from "./near";
 import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR } from "./models";
 
 /** 종류와 변형마다의 모델. 놓는 자리와 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = { crate: [crate, crateWide], barrel: [barrel], barrelDown: [barrel], oil: [barrelOil], water: [barrelWater], flask: [flask], log: [log], stump: [stump], signpost: [signpost], wagon: [wagon] };
+const GLTF: Record<string, string[]> = { crate: [crate, crateWide], barrel: [barrel], barrelDown: [barrel], oil: [barrelOil], water: [barrelWater], flask: [flask], log: [log], stump: [stump], signpost: [signpost], wagon: [wagon], tent: [tent, tentRed], bedroll: [bedroll, bedrollRed], cookpot: [cookpot] };
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;

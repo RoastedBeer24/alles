@@ -17,6 +17,10 @@ export interface Cond {
   /** 이 동료가 곁에 서 있다. */
   with?: Npc;
   potion?: boolean;
+  /** 이 인물이 같은 맵에 있다 (일행이 아니어도). */
+  here?: Npc;
+  /** 일행에 자리가 남아 있다. */
+  room?: boolean;
 }
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
 export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";
@@ -42,6 +46,8 @@ export type Effect =
   | { turn: true }
   /** 말하던 상대가 자리를 떠난다. */
   | { leave: true }
+  /** 말하던 동료가 일행에서 빠져 야영지에 머문다. */
+  | { part: true }
   /** 숨어 있는 적의 자리를 알게 된다. */
   | { unveil: true };
 /** 판정을 지켜본 동료의 한마디와 표정. */
@@ -68,6 +74,8 @@ export interface Beat {
   to?: string;
 }
 export interface Scene {
+  /** 지난 대화에 적는 제목. 없으면 상대의 이름이다. */
+  title?: string;
   /** 위에서부터 조건이 맞는 첫 마디로 들어간다. */
   start: { if?: Cond; to: string }[];
   beats: Record<string, Beat>;

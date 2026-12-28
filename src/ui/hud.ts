@@ -186,7 +186,7 @@ export class Hud {
     this.help.style.display = o.help ? "" : "none";
     this.stats.style.display = o.fps ? "" : "none";
     this.help.replaceChildren(
-      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "말 걸기 · 뒤지기 · 일으키기 · 내려놓기 / 길게 누르면 행동 휠"], [k("grab"), "들기 (통, 상자, 시신, 적) / 든 것 던지기"], [k("shove"), "밀기 (적, 통, 상자)"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술 / 누르고 있으면 겨누기"], [k("order"), "가리킨 적부터 치게 한다 / 길게 누르면 지시 휠"], [k("swap"), "조종 바꾸기"], [k("flask"), "화염병 꺼내기 · 넣기"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [k("log"), "지난 대화"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "쓰러졌을 때 싸우기 전으로"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
+      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "말 걸기 · 뒤지기 · 일으키기 · 내려놓기 / 길게 누르면 행동 휠"], [k("grab"), "들기 (통, 상자, 시신, 적) / 든 것 던지기"], [k("shove"), "밀기 (적, 통, 상자)"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술 / 누르고 있으면 겨누기"], [k("order"), "가리킨 적부터 치게 한다 / 길게 누르면 지시 휠"], [k("swap"), "조종 바꾸기"], [k("flask"), "화염병 꺼내기 · 넣기"], [k("camp"), "야영지로 · 돌아가기"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [k("log"), "지난 대화"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "쓰러졌을 때 싸우기 전으로"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
         const row = el("div", "row");
         row.append(el("kbd", "", key), el("span", "", v));
         return row;
@@ -339,10 +339,11 @@ export class Hud {
       void this.ouch.offsetWidth;
       this.ouch.classList.add("hit");
     }
+    if (ev.kind === "slept") return this.say(ev.full ? "푹 쉬었다" : "제대로 쉬지 못했다", ev.full ? `보급품 ${ev.food}개를 먹었다 · 체력과 기술을 모두 되찾았다` : "보급품이 모자라 절반만 되찾았다", ev.full ? "good" : "", 5.5);
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
     else if (ev.kind === "rout") this.say("우두머리가 쓰러졌다", "남은 졸개들이 얼어붙었다", "good", 2.4);
-    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다" }[ev.why], "", 2.4);
+    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다", near: "여기서는 마음 놓고 쉴 수 없다" }[ev.why], "", 2.4);
     else if (ev.kind === "tired") {
       this.wind.classList.remove("no");
       void this.wind.offsetWidth;
@@ -372,6 +373,7 @@ export class Hud {
       for (const i of ev.items) add(i, `${ITEMS[i].name} · ${settings.by("bag")} 바꿔 찬다`, true);
       if (ev.potions) add("potion", `회복 물약 +${ev.potions}`);
       if (ev.flasks) add("flask", `화염병 +${ev.flasks}`);
+      if (ev.food) add("food", `보급품 +${ev.food}`);
       if (ev.gold) add("gold", `금화 +${ev.gold}`);
     } else if (ev.kind === "save") {
       this.rolling = { t: 0, ev, shown: -1 };

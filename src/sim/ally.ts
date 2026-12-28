@@ -31,6 +31,7 @@ export class Allies {
     if (b.think > 0) b.think--;
     if (e.hp <= 0 || e.lifted || e.stop > 0) return;
     const foes = this.fight.foesOf(e);
+    if (foes.length && w.map.camp) e.resting = 0;
     if (foes.length && !e.hold) return this.battle(e, b, { lead: L, mates: w.party.all(), order: w.party.order, mark: w.party.mark, thrift: w.party.thrift, harms: w.party.friendly }, foes);
     if (e.hold) w.things.putDown(e, true);
     // 싸움이 없으면 쓰러진 일행부터 일으킨다
@@ -70,6 +71,15 @@ export class Allies {
 
   private follow(e: Ent, b: Bot, L: Ent): void {
     const w = this.world, d = gap(e, L), n = w.party.all().filter((q) => q.bot && q.id < e.id).length;
+    const seat = w.camp.seat(e.who);
+    if (seat) {
+      // 야영지에서는 불가의 제 자리에 앉는다
+      const away = gap(e, seat);
+      if (away < 0.35 || (e.resting > 0 && away < 0.8) || b.stuck > 60) return void ((e.resting = 1), (e.yaw = seat.yaw), (e.sneak = false));
+      e.resting = 0;
+      this.walk(e, b, seat.x, seat.z, w.floor(seat.x, seat.z), false, 3000 + e.id);
+      return;
+    }
     if (b.stay) {
       if (gap(e, b.stay) > 0.6) this.walk(e, b, b.stay.x, b.stay.z, w.floor(b.stay.x, b.stay.z), false, 2000 + e.id);
       return;

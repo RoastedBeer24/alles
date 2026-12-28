@@ -1,13 +1,13 @@
 // 대화: 대본(src/story)을 읽어 한 마디씩 나아가고, 선택지의 판정을 굴린다. 대화하는 동안에도 세상은 흐른다.
 
-import { SCENES, type SceneId } from "../story/ambush";
+import { SCENES, type SceneId } from "../story";
 import { PEOPLE } from "../story/cast";
 import type { Beat, Cond, Effect, Npc, Opt, Quip } from "../story/types";
 import type { SkillName } from "./hero";
 import { skillBonus } from "./items";
 import { stamp } from "./log";
 import { newBot } from "./party";
-import { TALK } from "./rules";
+import { CAMP, TALK } from "./rules";
 import type { TalkOpt, TalkState } from "./types";
 import { turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -49,11 +49,12 @@ export function outcome(scene: SceneId, o: Opt): Pick<TalkOpt, "ends" | "fight">
 export class Talks {
   constructor(private world: World) {}
 
-  private meets(p: Ent, c?: Cond): boolean {
+  meets(p: Ent, c?: Cond): boolean {
     if (!c) return true;
-    const h = p.hero!, party = this.world.party, f = party.flags;
+    const h = p.hero!, party = this.world.party, f = new Set(party.flags);
+    if (this.world.map.camp) f.add("camp");
     return (!c.flag || f.has(c.flag)) && (!c.not || !f.has(c.not)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
-      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0);
+      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
 
   /** 곁에 서 있는 일행 who. */
@@ -220,6 +221,7 @@ export class Talks {
         to.hp = to.maxHp;
       } else if ("join" in e) this.join(p, to);
       else if ("leave" in e) to.away = 1;
+      else if ("part" in e) this.part(to);
       else if ("turn" in e) {
         this.cut(p);
         w.fight.turn(to, p);
@@ -228,16 +230,34 @@ export class Talks {
     }
   }
 
+  /** 일행에서 빠져 야영지에 머문다. 길에서 헤어지면 걸어서 떠난다. */
+  private part(e: Ent): void {
+    const party = this.world.party;
+    if (!e.bot || !e.who) return;
+    party.part(e);
+    party.flags.add(`${e.who}_camp`);
+    if (this.world.map.camp) e.resting = 1;
+    else e.away = 1;
+  }
+
   /** 일행이 된다. 레벨은 이끄는 사람을 따라잡는다. */
   join(p: Ent, e: Ent): void {
     const w = this.world, lead = w.party.lead(p);
     if (!e.npc || !e.hero) return;
+    w.party.flags.delete(`${e.npc}_camp`);
+    if (w.party.all().length >= CAMP.crew) {
+      // 자리가 없으면 야영지에서 기다린다
+      w.party.flags.delete(`${e.npc}_in`);
+      w.party.flags.add(`${e.npc}_camp`);
+      if (!w.map.camp) e.away = 1;
+      return;
+    }
     const hurt = e.hp < e.maxHp;
     e.npc = null;
     e.resting = 0;
     e.bot = newBot(lead.id);
     e.potions = 1;
-    e.flasks = 0;
+    e.flasks = e.food = 0;
     w.party.share(e);
     w.fight.gain(e, Math.max(0, lead.xp - e.xp), true);
     if (hurt) e.hp = Math.ceil(e.maxHp * 0.6);
@@ -283,7 +303,7 @@ export class Talks {
     // 서툰 기술은 난이도를 가늠하지 못하고, 눈치가 없으면 싸움이 날 것을 모른다
     const seen = (n: SkillName, dc: number) => (bonus(n) >= TALK.sense ? dc : 0), wary = bonus("통찰") >= TALK.sense;
     return {
-      who: t.scene === "wake" ? null : t.scene, to: t.to, beat: t.beat, last,
+      who: this.world.ents.get(t.to)?.who ?? null, to: t.to, beat: t.beat, last,
       line: t.lines[t.at] ? { by: t.lines[t.at].by, name: t.lines[t.at].by === "n" ? "" : PEOPLE[t.lines[t.at].by as Npc].name, text: t.lines[t.at].text, mood: t.lines[t.at].mood ?? "calm" } : null,
       opts: last && !r ? t.opts.map(([i, o]) => {
         const c = o.check, f = outcome(t.scene, o);

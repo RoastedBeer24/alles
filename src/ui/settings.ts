@@ -3,7 +3,7 @@
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
   | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "grab" | "flask" | "potion" | "draw"
-  | "order" | "swap" | "interact" | "bag" | "log" | "rest" | "restart";
+  | "order" | "swap" | "interact" | "bag" | "log" | "rest" | "camp" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
 export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "전투" | "모험" }> = {
@@ -34,6 +34,7 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   bag: { name: "가방", key: "KeyI", group: "모험" },
   log: { name: "지난 대화", key: "KeyL", group: "모험" },
   rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
+  camp: { name: "야영지로 · 돌아가기", key: "KeyB", group: "모험" },
   restart: { name: "쓰러졌을 때: 싸우기 전으로", key: "KeyR", group: "모험" },
 };
 const IDS = Object.keys(ACTS) as Act[];

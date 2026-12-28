@@ -31,14 +31,18 @@ export interface Purse {
   gold: number;
   potions: number;
   flasks: number;
+  /** 보급품. */
+  food: number;
   bag: ItemId[];
 }
-const SHARED = ["gold", "potions", "flasks", "bag"] as const;
+const SHARED = ["gold", "potions", "flasks", "food", "bag"] as const;
 
 export type BarkTopic = keyof (typeof BARKS)["surina"];
 
 export class Party {
-  readonly purse: Purse = { gold: 0, potions: 0, flasks: 0, bag: [] };
+  readonly purse: Purse = { gold: 0, potions: 0, flasks: 0, food: 0, bag: [] };
+  /** 야영지에서 보낸 밤의 수. */
+  nights = 0;
   order: Order = "free";
   /** 집중해서 노리는 적. */
   mark = 0;
@@ -72,6 +76,7 @@ export class Party {
     p.gold += e.gold;
     p.potions += e.potions;
     p.flasks += e.flasks;
+    p.food += e.food;
     p.bag = [...p.bag, ...e.bag.filter((i) => !p.bag.includes(i))];
     for (const k of SHARED) Object.defineProperty(e, k, { get: () => p[k], set: (v) => ((p as unknown as Record<string, unknown>)[k] = v), enumerable: true, configurable: true });
   }
@@ -85,6 +90,7 @@ export class Party {
     e.npc = e.who;
     e.input = { mx: 0, mz: 0, run: false };
     e.sneak = false;
+    e.resting = 0;
     this.flags.delete(`${e.who}_in`);
   }
 

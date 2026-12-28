@@ -8,10 +8,12 @@
 import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type Solid } from "./map";
 import { ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
+import { Camp } from "./camp";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
-import type { SavedSite } from "./save";
+import type { Save, SavedSite } from "./save";
 import { PEOPLE } from "../story/cast";
+import type { Npc } from "../story/types";
 import { Party } from "./party";
 import { Talks } from "./talk";
 import { Ground } from "./ground";
@@ -120,6 +122,7 @@ export class World {
   readonly fight: Fight;
   readonly party: Party;
   readonly talks: Talks;
+  readonly camp: Camp;
   readonly things: Things;
   readonly ground: Ground;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
@@ -137,6 +140,7 @@ export class World {
     this.ground = new Ground(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
+    this.camp = new Camp(this);
     this.fight = new Fight(this, seed);
     this.spawnFolk();
   }
@@ -164,6 +168,8 @@ export class World {
 
   /** 다른 맵들에 남겨 두고 온 것. 저장할 때 함께 적는다. */
   elsewhere: Record<string, SavedSite> = {};
+  /** 야영지에 있으면 돌아갈 자리. */
+  back: Save["back"] | null = null;
 
   addPlayer(hero: Hero = DEFAULT_HERO): number {
     const id = this.nextId++, n = this.party.all().length;
@@ -178,7 +184,11 @@ export class World {
   /** 맵에 서 있는 인물들. 이미 일행이거나 이야기에서 사라진 사람은 빠진다. */
   spawnFolk(): void {
     this.clearFolk();
-    for (const f of this.map.folk ?? []) {
+    const has = (flag: string) => this.party.flags.has(flag);
+    // 일행 밖의 동료는 야영지의 제 자리에 앉아 있다
+    const stay = this.map.camp ? (Object.keys(PEOPLE) as Npc[]).filter((who) => has(`${who}_camp`)).map((who) => ({ who, ...this.camp.seat(who)!, sits: true, hurt: false })) : [];
+    for (const f of [...(this.map.folk ?? []), ...stay]) {
+      if (!this.map.camp && has(`${f.who}_camp`)) continue;
       if ([...this.ents.values()].some((e) => e.who === f.who) || this.party.flags.has(`${f.who}_gone`) || this.party.flags.has(`${f.who}_in`) || this.party.flags.has(`${f.who}_dead`) || this.party.flags.has(`${f.who}_free`)) continue;
       const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : "goblin", f.x, f.z, f.yaw, hero);
       e.who = f.who;
@@ -216,7 +226,7 @@ export class World {
     const mx = Number.isFinite(cmd.mx) ? Math.max(-1, Math.min(1, cmd.mx)) : 0;
     const mz = Number.isFinite(cmd.mz) ? Math.max(-1, Math.min(1, cmd.mz)) : 0;
     // 대화하는 동안에는 서 있는다
-    e.input = e.talk ? { mx: 0, mz: 0, run: false } : { mx, mz, run: !!cmd.run, attack: !!cmd.attack };
+    e.input = e.talk || (e.abed && this.camp.busy) ? { mx: 0, mz: 0, run: false } : { mx, mz, run: !!cmd.run, attack: !!cmd.attack };
     if (Number.isFinite(cmd.ax) && Number.isFinite(cmd.az)) (e.input.ax = cmd.ax), (e.input.az = cmd.az);
   }
 
@@ -235,7 +245,9 @@ export class World {
     if (a.kind === "say") return this.talks.say(e, a.n);
     if (a.kind === "leave") return this.talks.close(e);
     if (a.kind === "wake") return this.talks.open(e, "wake", null);
-    if (e.talk) return;
+    if (e.talk || this.camp.busy) return;
+    if (a.kind === "camp") return this.toCamp(e);
+    if (e.abed) return void (e.abed = false);
     if (a.kind === "draw") return this.fight.draw(e);
     if (a.kind === "potion") return this.fight.potion(e);
     if (a.kind === "surge") return this.fight.surge(e);
@@ -332,9 +344,19 @@ export class World {
 
   /** 일행이 함께 다른 맵으로 떠난다. 사람이 조종하는 캐릭터는 모두 가까이 와 있어야 한다. */
   depart(p: Ent, gate: number): void {
-    const g = this.map.gates?.[gate], all = this.party.all();
-    if (!g) return;
-    const why = !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > g.r + 6) ? "far" : null;
+    const g = this.map.gates?.[gate];
+    if (g) this.leave(p, gate, g, g.r + 6);
+  }
+
+  /** 야영지로 간다. 어디서든 떠날 수 있지만 둘레가 조용해야 한다. 야영지에서는 왔던 자리로 돌아간다. */
+  toCamp(p: Ent): void {
+    if (!this.map.camp && this.fight.calm() && !this.fight.safe(p)) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why: "near" });
+    this.leave(p, -1, p, this.map.camp ? 99 : 9);
+  }
+
+  private leave(p: Ent, gate: number, g: { x: number; z: number }, reach: number): void {
+    const all = this.party.all();
+    const why = !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > reach) ? "far" : null;
     if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
     for (const e of all) if (e.hold) this.things.putDown(e, true);
     this.events.push({ kind: "travel", tick: this.tick, by: p.id, gate });
@@ -515,7 +537,7 @@ export class World {
       } else {
         let { mx, mz } = e.input;
         const len = Math.hypot(mx, mz);
-        if (len >= 0.05 && e.hp > 0 && !e.buffs.has("held") && e.hurt <= 0 && e.prone <= 0 && e.resting <= 0) {
+        if (len >= 0.05 && e.hp > 0 && !e.buffs.has("held") && e.hurt <= 0 && e.prone <= 0 && e.resting <= 0 && !e.abed) {
           if (len > 1) (mx /= len), (mz /= len);
           // 전투 상태의 달리기는 스태미나를 쓴다. 바닥나면 숨을 고를 때까지 걷는다.
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
@@ -610,6 +632,7 @@ export class World {
     this.things.step();
     this.ground.step();
     this.talks.step();
+    this.camp.step();
     this.fight.settle();
   }
 
@@ -640,6 +663,9 @@ export class World {
       // 드러누운 채로 버둥거린다
       e.act = "prone";
       e.actT = 0.86 + 0.1 * Math.sin(this.tick * 0.9);
+    } else if (e.abed) {
+      e.act = "sleep";
+      e.actT = 0;
     } else if (e.talk?.scene === "wake") {
       e.act = "rest";
       e.actT = 0;
@@ -684,10 +710,10 @@ export class World {
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
         hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak, reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
         hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, toss: e.hold ? this.fight.tossFar(e) : 0, lifted: !!e.lifted, who: e.who, npc: !!e.npc, bot: !!e.bot, foe: !!e.mind, bare: this.fight.bare(e), near: e.mind || e.npc || e.bot ? null : this.fight.prompt(e), talk: this.talks.state(e), buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
-        arts: e.hero ? this.fight.cast.arts(e).map((a) => ({ ...a, wait: a.wait * DT })) : [], flasks: e.flasks,
+        arts: e.hero ? this.fight.cast.arts(e).map((a) => ({ ...a, wait: a.wait * DT })) : [], flasks: e.flasks, food: e.food,
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift }, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state() }, log: this.party.log, events };
   }
 }

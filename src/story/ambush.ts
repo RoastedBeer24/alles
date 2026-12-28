@@ -1,16 +1,12 @@
 // 1막의 첫 장면, 트라이보어 길의 습격 현장 (docs/design.md 2, 3장).
 
-import type { Line, Mood, Opt, Scene } from "./types";
+import { n, voice } from "./say";
+import type { Opt, Scene } from "./types";
 
-/** 말 뒤에는 표정과 조건을 순서 없이 붙인다. */
-const rest = (more: (Mood | Line["if"])[]): Pick<Line, "mood" | "if"> => ({ mood: more.find((m) => typeof m === "string"), if: more.find((m) => typeof m === "object") });
-const n = (text: string, when?: Line["if"]): Line => ({ by: "n", text, if: when });
-const s = (text: string, ...more: (Mood | Line["if"])[]): Line => ({ by: "surina", text, ...rest(more) });
-const v = (text: string, ...more: (Mood | Line["if"])[]): Line => ({ by: "vistra", text, ...rest(more) });
-const g = (text: string, when?: Line["if"]): Line => ({ by: "nib", text, if: when });
+const s = voice("surina"), v = voice("vistra"), g = voice("nib");
 
 /** 깨어남. */
-const wake: Scene = {
+export const wake: Scene = {
   start: [{ to: "open" }],
   beats: {
     open: {
@@ -46,8 +42,8 @@ const ASK_SURINA: Opt[] = [
   { text: "장부의 무게가 매일 달랐어요. 산 것의 무게였죠.", tag: "상인의 조수", if: { role: ["clerk"], not: "surina_truth" }, once: true, to: "truth" },
 ];
 /** 수리나: 마차에 기대어 앉은 호위대장. */
-const surina: Scene = {
-  start: [{ if: { flag: "surina_in" }, to: "camp" }, { if: { flag: "surina_met" }, to: "again" }, { to: "meet" }],
+export const surina: Scene = {
+  start: [{ if: { flag: "surina_in" }, to: "camp" }, { if: { flag: "surina_camp" }, to: "waits" }, { if: { flag: "surina_met" }, to: "again" }, { to: "meet" }],
   beats: {
     meet: {
       lines: [
@@ -122,9 +118,25 @@ const surina: Scene = {
         { text: "니브라는 고블린이 '반지 낀 손'을 봤다고 했어요.", if: { flag: "nib_ring" }, once: true, to: "ring" },
         { text: "그 상자에 대해 아직 말하지 않은 게 있죠.", if: { not: "surina_truth" }, check: { skill: "설득", dc: 13, adv: { flag: "surina_kind" }, ok: "campTruth", no: "campWall", react: { vistra: [["봐, 물어보면 대답하는 사람이라니까.", "smile"], ["천천히 해. 문은 두드리는 거지 부수는 게 아니잖아.", "wink"]] } } },
         { text: "우두머리는 쓰러졌어요. 이제 어쩌죠?", if: { flag: "won_boss" }, once: true, to: "next" },
+        { text: "야영지에서 기다려 줘요.", if: { not: "camp" }, to: "dismiss" },
+        { text: "당분간 여기 남아 줘요.", if: { flag: "camp" }, to: "dismiss" },
         { text: "아무것도 아니에요. 갑시다." },
       ],
     },
+    dismiss: {
+      lines: [s("제가 짐이 됩니까.", "blink"), n("그녀는 대답을 기다리지 않고 칼집의 끈을 고쳐 맨다."), s("…알겠습니다. 불은 꺼뜨리지 않고 있겠습니다. 필요하면 부르십시오.")],
+      opts: [{ text: "그럼 부탁해요.", do: [{ part: true }] }, { text: "아니, 역시 같이 갑시다.", to: "stay" }],
+    },
+    stay: { lines: [s("그럴 줄 알았습니다.", "smile")] },
+    waits: {
+      lines: [s("불은 살아 있습니다. 나설 때가 되었습니까?")],
+      opts: [
+        { text: "다시 함께 갑시다.", if: { room: true }, to: "back" },
+        { text: "일행이 꽉 찼어요. 자리가 나면 부를게요.", if: { room: false } },
+        { text: "조금만 더 있어 줘요." },
+      ],
+    },
+    back: { lines: [s("칼은 갈아 두었습니다. 가시지요.", "smile"), n("수리나가 다시 일행이 되었다.")], do: [{ flag: "surina_in" }, { join: true }] },
     past: { lines: [s("고향에서는 군기를 들었습니다. 깃발이 먼저고 사람은 나중이라고 배웠지요.", "blink"), s("어느 날 깃발은 돌아왔는데 사람은 돌아오지 않았습니다. 그날부터는 깃발 없는 일만 합니다.", "sad")], to: "camp" },
     fire: { lines: [s("재채기를 참다가 놓치는 것과 비슷합니다.", "wink"), n("그녀의 표정은 농담인지 아닌지 알려 주지 않는다.")], to: "camp" },
     ofVistra: { lines: [s("동전에 목숨을 맡기는 사람과 한 대열에 서 본 적은 없습니다."), v("맡기는 게 아니라 물어보는 거야!", "shy"), s("…그래도 등 뒤에 있으면 든든하더군요.", "smile")], to: "camp" },
@@ -136,8 +148,8 @@ const surina: Scene = {
 };
 
 /** 비스트라: 이정표 곁에서 동전을 던지는 사제. */
-const vistra: Scene = {
-  start: [{ if: { flag: "vistra_in" }, to: "camp" }, { if: { flag: "vistra_no", not: "won" }, to: "wait" }, { if: { flag: "vistra_no" }, to: "again" }, { if: { flag: "vistra_met" }, to: "back" }, { to: "meet" }],
+export const vistra: Scene = {
+  start: [{ if: { flag: "vistra_in" }, to: "camp" }, { if: { flag: "vistra_camp" }, to: "waits" }, { if: { flag: "vistra_no", not: "won" }, to: "wait" }, { if: { flag: "vistra_no" }, to: "again" }, { if: { flag: "vistra_met" }, to: "back" }, { to: "meet" }],
   beats: {
     meet: {
       lines: [
@@ -199,9 +211,25 @@ const vistra: Scene = {
         { text: "수리나를 어떻게 생각해요?", if: { with: "surina" }, once: true, to: "ofSurina" },
         { text: "고백할 게 있어요. 그때 그 동전, 제가 바람을 일으켰어요.", if: { flag: "vistra_trick" }, once: true, to: "confess" },
         { text: "니브를 살려 보내서 다행이에요.", if: { flag: "nib_free" }, once: true, to: "ofNib" },
+        { text: "야영지에서 기다려 줘요.", if: { not: "camp" }, to: "dismiss" },
+        { text: "당분간 여기 남아 줘요.", if: { flag: "camp" }, to: "dismiss" },
         { text: "아무것도 아니에요. 갑시다." },
       ],
     },
+    dismiss: {
+      lines: [v("어? 나 잘렸어?", "surprise"), v("농담이야. 솥 지키는 사람도 있어야지. 근데 내 몫은 남겨 놔야 한다?", "smile")],
+      opts: [{ text: "그럼 부탁해요.", do: [{ part: true }] }, { text: "아니, 역시 같이 가요.", to: "stay" }],
+    },
+    stay: { lines: [v("그치? 나 없으면 심심하다니까!", "laugh")] },
+    waits: {
+      lines: [v("왔다! 심심해서 동전이랑 얘기하고 있었어. 걔가 자꾸 이겨.", "laugh")],
+      opts: [
+        { text: "다시 같이 가요.", if: { room: true }, to: "rejoin" },
+        { text: "일행이 꽉 찼어요. 자리가 나면 부를게요.", if: { room: false } },
+        { text: "조금만 더 있어 줘요." },
+      ],
+    },
+    rejoin: { lines: [v("좋았어! 엉덩이가 쑤시던 참이야.", "laugh"), n("비스트라가 다시 일행이 되었다.")], do: [{ flag: "vistra_in" }, { join: true }] },
     timora: { lines: [v("어릴 때 광산이 무너졌어. 갱도가 둘이었는데, 아버지는 왼쪽이라 했고 나는 동전을 던졌지.", "sad"), v("오른쪽이 나왔어. 그래서 아버지를 끌고 오른쪽으로 갔고.", "smile"), v("그 뒤로 아버지는 도박을 말리지 않으셔.", "wink")], to: "camp" },
     real: { lines: [v("중요할수록 더 그래. 사람은 중요한 일일수록 자기한테 거짓말을 하거든."), v("동전은 거짓말을 못 해. 가끔 옆으로 설 뿐이지.", "smile")], to: "camp" },
     ofSurina: { lines: [v("멋있잖아! 근데 혼자 다 지려고 해. 짐꾼도 아니면서.", "laugh"), s("다 들립니다.", "shy"), v("들으라고 한 거야.", "smile")], to: "camp" },
@@ -211,7 +239,7 @@ const vistra: Scene = {
 };
 
 /** 니브: 다리에 화살을 맞고 버려진 고블린. */
-const nib: Scene = {
+export const nib: Scene = {
   start: [{ if: { flag: "nib_met" }, to: "again" }, { to: "meet" }],
   beats: {
     meet: {
@@ -262,6 +290,3 @@ const nib: Scene = {
     stay: { lines: [g("니브 얌전하다. 원래 얌전하다.")] },
   },
 };
-
-export const SCENES = { wake, surina, vistra, nib } as const satisfies Record<string, Scene>;
-export type SceneId = keyof typeof SCENES;

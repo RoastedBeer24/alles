@@ -48,6 +48,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "parry" }
   /** 짧은 휴식을 시작한다. 움직이면 그만둔다. */
   | { kind: "rest" }
+  /** 야영지로 떠난다. 야영지에서는 왔던 자리로 돌아간다. */
+  | { kind: "camp" }
   /** 곁의 것과 어울린다: 들고 있으면 내려놓고, 뒤질 것이 있으면 뒤지고, 통이나 상자가 있으면 든다. */
   | { kind: "interact" }
   /** 가리킨 쪽의 상대나 물건을 민다. */
@@ -90,7 +92,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "cast" | "shove" | "throw" | "aid";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -172,11 +174,12 @@ export interface EntityState {
   /** 기술마다 [다시 쓸 때까지의 초, 남은 횟수 (-1이면 세지 않는다)]. 마지막이 보조 기술이다. */
   arts: { id: SkillId; wait: number; left: number }[];
   flasks: number;
+  food: number;
 }
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "grab" | "hoist" | "gate";
+  does: "talk" | "aid" | "loot" | "grab" | "hoist" | "gate" | "bed";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -226,6 +229,18 @@ export interface PartyState {
   order: Order;
   mark: number;
   thrift: boolean;
+  /** 야영지에 있으면 그 밤의 모습. */
+  night: NightState | null;
+}
+/** 야영지의 하늘과 잠자리. */
+export interface NightState {
+  /** 날이 밝았다. */
+  dawn: boolean;
+  /** 화면을 어둡게 덮고 text를 보인다. */
+  dark: boolean;
+  text: string;
+  /** [누운 사람, 누워야 할 사람]. */
+  abed: [number, number];
 }
 
 export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body";
@@ -317,17 +332,19 @@ export type SimEvent =
   | { kind: "parry"; tick: number; by: number; to: number; arrow: boolean; heavy: boolean; x: number; y: number; z: number }
   /** 받아치려고 무기를 세웠다. */
   | { kind: "brace"; tick: number; by: number; x: number; y: number; z: number }
-  /** 다른 맵으로 떠난다. gate는 맵에 적힌 나가는 자리의 순서. 월드를 새로 세우는 일은 밖에서 한다. */
+  /** 다른 맵으로 떠난다. gate는 맵에 적힌 나가는 자리의 순서이고, 음수면 야영지로 가거나 야영지에서 돌아간다. 월드를 새로 세우는 일은 밖에서 한다. */
   | { kind: "travel"; tick: number; by: number; gate: number }
   /** 떠나려 했지만 일행이 모이지 않았거나 싸우는 중이다. */
-  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" }
+  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" }
+  /** 긴 휴식을 마쳤다. 보급품이 모자랐으면 full이 false다. */
+  | { kind: "slept"; tick: number; full: boolean; food: number }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
   /** 휴식을 시작했거나, 할 수 없거나, 그만두었다. */
   | { kind: "rest"; tick: number; by: number; why: "start" | "fight" | "full" | "none" | "near" | "stop" }
   | { kind: "level"; tick: number; by: number; level: number; x: number; y: number; z: number }
   | { kind: "surge"; tick: number; by: number; x: number; y: number; z: number }
   /** 시신을 뒤져 얻은 것. items는 새로 얻은 장비, spare는 이미 있어서 금화로 친 장비다. */
-  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; flasks: number; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
+  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; flasks: number; food?: number; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
   | { kind: "equip"; tick: number; by: number; item: ItemId }
   /** 굴리지 않고 맞는 피해나 내성 굴림이 있는 피해. die가 0이면 굴리지 않았다. by가 0이면 임자가 없다. */
   | { kind: "harm"; tick: number; by: number; to: number; dmg: number; type: DmgType; die: number; bonus: number; dc: number; saved: boolean; kill: boolean; dx: number; dz: number; x: number; y: number; z: number }

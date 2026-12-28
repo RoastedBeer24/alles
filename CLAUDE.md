@@ -11,7 +11,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 - **지인 전용이다.** 포가튼 렐름 설정을 그대로 쓰므로 공개 배포하거나 공개 게임 플랫폼에 올리지 않는다.
 - 서비스 계정 키, 메일 주소, 파이어베이스 프로젝트 이름을 저장소에 적지 않는다. 열쇠는 깃허브의 비밀값에만 있다.
 - 맵, 소품, 텍스처, 이펙트는 코드로 그린다 (`src/art/`). 그림 파일을 손으로 넣지 않는다. 효과음도 코드로 합성한다 (`src/ui/sound.ts`).
-- 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차)은 블록형 3D 모델이다 (`src/art/model/props.ts`).
+- 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차, 천막, 잠자리, 솥걸이)은 블록형 3D 모델이다 (`src/art/model/props.ts`).
   나무, 덤불, 바위도 블록형 3D다 (`src/art/model/nature.ts`). 각진 네모 느낌이 의도한 화풍이므로 둥글게 다듬지 않는다.
   풀포기, 꽃, 부들, 자루, 화살만 납작한 그림이다 (`src/art/props.ts`).
 - 캐릭터는 블록형 3D 모델이다 (`src/art/model/hero.ts`, 고블린은 `goblin.ts`, 우두머리는 `boss.ts`, 늑대는 `wolf.ts`, 수리나와 비스트라는 전용 `surina.ts`와 `vistra.ts`, 전투 동작은 `moves.ts`, 얼굴과 표정은 `faces.ts`, 갈아 칠하는 색은 `dyes.ts`). 2D 도트 캐릭터는 쓰지 않는다.
@@ -66,11 +66,11 @@ npm run rules         # 데이터베이스 규칙 뽑기 (tools/rules.mjs → da
 ```
 src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts,
               캐릭터는 hero.ts, 외형의 목록은 appearance.ts, 클래스와 기술은 classes.ts와 cast.ts, 소품은 things.ts, 바닥 효과는 ground.ts,
-              대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 지난 대화는 log.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts)
-src/story/    인물과 대본
+              대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 지난 대화는 log.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts, 야영지와 긴 휴식은 camp.ts)
+src/story/    인물과 대본 (장면의 목록은 index.ts, 습격 현장은 ambush.ts, 야영지의 밤은 camp.ts)
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
-src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts, 나무와 풀을 심는 plant.ts
+src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts, 야영지 camp.ts, 나무와 풀을 심는 plant.ts
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/art/stand/ 스탠딩 일러스트를 넣는 자리 (사용자가 전달한 그림만. 없으면 3D 반신이 선다)
 src/render/   Three.js 렌더러 (맵에 딸린 것은 site.ts 하나로 묶어 갈아 끼운다. 땅은 land.ts가 조각으로 만들고 land-worker.ts가 따로 돌린다. 지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts)

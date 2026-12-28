@@ -170,19 +170,21 @@ export interface Loot {
   gold: number;
   potions: number;
   flasks: number;
+  /** 보급품. 긴 휴식에 쓴다. */
+  food?: number;
   items: ItemId[];
 }
 /** 금화는 주사위로, 물약은 확률로 정한다. 장비는 맵에서 누가 지니는지 정해 둔다. */
-const PURSE: Record<Kind, { gold: [number, number] | null; potion: number }> = {
-  player: { gold: null, potion: 0 },
-  goblin: { gold: [1, 6], potion: 0.15 },
-  archer: { gold: [1, 6], potion: 0.25 },
-  wolf: { gold: null, potion: 0 },
-  boss: { gold: [4, 6], potion: 1 },
+const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food: number }> = {
+  player: { gold: null, potion: 0, food: 0 },
+  goblin: { gold: [1, 6], potion: 0.15, food: 0.35 },
+  archer: { gold: [1, 6], potion: 0.25, food: 0.35 },
+  wolf: { gold: null, potion: 0, food: 1 },
+  boss: { gold: [4, 6], potion: 1, food: 1 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
-  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, items: [...carry] };
-  return loot.gold || loot.potions || loot.flasks || loot.items.length ? loot : null;
+  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? 1 : 0, items: [...carry] };
+  return loot.gold || loot.potions || loot.flasks || loot.food || loot.items.length ? loot : null;
 }
 /** 이미 가진 장비를 또 주우면 금화로 친다. */
 export const SPARE_GOLD = 10;
@@ -194,5 +196,6 @@ export function rollCrate(dice: Dice): Loot | null {
   const n = dice.d(20);
   if (n >= 19) return { gold: 0, potions: 1, flasks: 0, items: [] };
   if (n >= 17) return { gold: 0, potions: 0, flasks: 1, items: [] };
-  return n >= 12 ? { gold: dice.d(6), potions: 0, flasks: 0, items: [] } : null;
+  if (n >= 9) return { gold: 0, potions: 0, flasks: 0, food: n >= 14 ? 2 : 1, items: [] };
+  return n >= 6 ? { gold: dice.d(6), potions: 0, flasks: 0, items: [] } : null;
 }

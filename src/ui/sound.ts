@@ -269,6 +269,7 @@ export class Sound {
       case "refuse": return ev.by === me && this.at("refuse", null, ear), true;
       case "broke": return ev.by === me && this.at("save-bad", null, ear), true;
       case "endure": return this.at("surge", ev, ear), true;
+      case "slept": return this.at("win", null, ear), true;
       case "buff": return true;
     }
     return false;

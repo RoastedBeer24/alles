@@ -65,6 +65,13 @@ const LIGHTS = 4;
 /** 이보다 먼 인물은 세우지 않는다 (칸). 화면 밖이고 안개 너머다. */
 const FAR = 46;
 
+/** 하늘마다의 빛: 먼 곳의 색, 위아래에서 드는 빛, 해나 달. */
+const SKY = {
+  dusk: { far: "#141a2c", air: "#8a94d6", earth: "#3a2c3e", fill: 2.1, sun: "#ffb07a", key: 3.3 },
+  night: { far: "#080d1c", air: "#5f74cc", earth: "#1c1a34", fill: 1.55, sun: "#93acff", key: 1.15 },
+  dawn: { far: "#39405a", air: "#aab4e6", earth: "#54424a", fill: 2.3, sun: "#ffcf9c", key: 2.9 },
+};
+
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -92,6 +99,10 @@ export class GameView {
   private fx: FxLayer;
   private post: Post;
   private sun: THREE.DirectionalLight;
+  private air: THREE.HemisphereLight;
+  /** 하늘: 해 질 녘, 밤, 동틀 녘. 천천히 바뀐다. */
+  sky: keyof typeof SKY = "dusk";
+  private lit = "";
   private actors = new Map<number, Actor>();
   private debris: Debris;
   /** 때린 쪽으로 쏠린 카메라 (x, z)와 당겨진 정도. */
@@ -140,12 +151,11 @@ export class GameView {
 
     this.portraits = new Portraits(this.renderer);
 
-    const dusk = new THREE.Color("#141a2c");
-    this.scene.background = dusk;
-    this.scene.fog = new THREE.Fog(dusk, 30, 66);
+    this.scene.background = new THREE.Color();
+    this.scene.fog = new THREE.Fog(0, 30, 66);
 
-    this.scene.add(new THREE.HemisphereLight("#8a94d6", "#3a2c3e", 2.1));
-    this.sun = new THREE.DirectionalLight("#ffb07a", 3.3);
+    this.scene.add((this.air = new THREE.HemisphereLight()));
+    this.sun = new THREE.DirectionalLight();
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -623,6 +633,19 @@ export class GameView {
     this.sun.target.position.set(sx, 0, sz);
     this.sun.position.set(sx + SUN.x * 2.4, SUN.y * 2.4, sz + SUN.z * 2.4);
 
+    // 하늘빛
+    if (this.lit !== this.sky) {
+      const s = SKY[this.sky], k = this.lit ? 1 - Math.exp(-dt * 1.6) : 1, bg = this.scene.background as THREE.Color;
+      bg.lerp(new THREE.Color(s.far), k);
+      (this.scene.fog as THREE.Fog).color.copy(bg);
+      this.air.color.lerp(new THREE.Color(s.air), k);
+      this.air.groundColor.lerp(new THREE.Color(s.earth), k);
+      this.air.intensity += (s.fill - this.air.intensity) * k;
+      this.sun.color.lerp(new THREE.Color(s.sun), k);
+      this.sun.intensity += (s.key - this.sun.intensity) * k;
+      if (k === 1 || Math.abs(s.key - this.sun.intensity) < 0.004) this.lit = this.sky;
+      else this.lit ||= "~";
+    }
     this.busts.dim = this.talkTo !== null ? 0.34 : 0;
     this.busts.update(dt);
     this.fx.update(dt);

@@ -112,6 +112,10 @@ export interface GameMap {
   /** 말을 걸 수 있는 인물. sits면 앉아 있고, hurt면 다쳐 있다. */
   folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean }[];
   gates?: Gate[];
+  /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
+  camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
+  /** 하늘. 없으면 해 질 녘이다. */
+  sky?: "night";
   /** 떠나는 인물이 향하는 곳. */
   exit?: { x: number; z: number };
   /** 항상 켜져 있는 이펙트. */

@@ -84,7 +84,7 @@ function sink(mat: THREE.Material, show: { value: number }, water: { value: numb
   };
 }
 
-type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "cast" | "shove" | "throw" | "carry";
+type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "carry";
 /** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
 const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry", "cast", "shove", "throw"]);
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
@@ -319,7 +319,7 @@ export class ActorModel {
       // 두 손이 비어야 할 때(들기, 밀기, 시전)는 무기를 메어 둔다. 지팡이와 막대는 시전에 쓴다.
       const free = e.hold !== null || e.act === "shove" || e.act === "throw", hand = (held || e.act === "down") && !free;
       for (const o of this.inHand) o.visible = hand;
-      for (const o of this.onBack) o.visible = !hand;
+      for (const o of this.onBack) o.visible = !hand && e.act !== "sleep";
     }
 
     const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : e.stunned && this.actions.has("cower") ? "cower" : armed && this.actions.has("guard") ? "guard" : "idle";
@@ -327,6 +327,7 @@ export class ActorModel {
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
       : e.act === "aid" ? "rest"
+      : e.act === "sleep" ? (this.actions.has("sleep") ? "sleep" : "down")
       : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? e.act
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
@@ -372,7 +373,7 @@ export class ActorModel {
     this.blink = (this.blink + dt) % 3.7;
     let mood = this.mood;
     if (!mood) {
-      if (e.act === "down" || e.act === "prone" || e.act === "rest") mood = "blink";
+      if (e.act === "down" || e.act === "sleep" || e.act === "prone" || (e.act === "rest" && e.actT > 0.015)) mood = "blink";
       else if (e.act === "hurt" || e.stunned) mood = "hurt";
       else if (e.act === "attack" || e.act === "shove" || e.act === "throw") mood = "shout";
       else if (e.act === "parry" || e.act === "cast" || e.mode === "combat") mood = "fight";

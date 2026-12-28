@@ -1,0 +1,148 @@
+// 야영지의 밤 (docs/design.md 6장). 밤마다 조건이 맞는 첫 일이 하나씩 벌어진다.
+
+import { n, voice } from "./say";
+import type { Cond, Npc, Scene } from "./types";
+
+const s = voice("surina"), v = voice("vistra");
+
+/** 첫날 밤의 꿈: 따뜻하던 상자. */
+export const dream: Scene = {
+  title: "꿈",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("당신은 잠들었다. 그런데도 바퀴 소리가 들린다."),
+        n("마차 안이다. 포장 틈으로 달빛이 한 줄 들어와 큰 상자 위에 걸린다. 채굴 장비라고 적힌 그 상자다."),
+        n("상자가 숨을 쉰다. 들이쉬고, 내쉰다."),
+      ],
+      opts: [
+        { text: "뚜껑에 손을 댄다.", to: "warm" },
+        { text: "귀를 대고 듣는다.", check: { skill: "통찰", dc: 12, ok: "words", no: "wheels" } },
+        { text: "'거기 누구예요?'", to: "ask" },
+        { text: "물러선다.", to: "back" },
+      ],
+    },
+    warm: { lines: [n("따뜻하다. 사람의 이마만큼."), n("안쪽에서 누군가 같은 자리에 손을 댄다. 널빤지 한 장을 사이에 두고 두 손바닥이 겹친다.")], do: [{ flag: "dream_touch" }], to: "end" },
+    words: { lines: [n("숨소리 사이에 말이 섞여 있다. 수를 세는 소리다. 바퀴가 돌 때마다 하나씩, 틀리지 않고."), n("겁에 질린 사람의 셈이 아니다. 길을 외우는 사람의 셈이다.")], do: [{ flag: "dream_count" }, { xp: 25 }], to: "end" },
+    wheels: { lines: [n("바퀴 소리가 숨소리를 덮는다. 무슨 말인가 들린 것 같지만, 귀에 남은 것은 삐걱거림뿐이다.")], to: "end" },
+    ask: { lines: [n("숨소리가 멎는다."), n("한참 뒤에 안에서 똑똑, 두 번 두드리는 소리가 난다. 대답인지, 같은 물음인지는 알 수 없다.")], do: [{ flag: "dream_knock" }], to: "end" },
+    back: { lines: [n("당신이 한 걸음 물러서자 상자도 그만큼 멀어진다. 마차가 끝없이 길어진다.")], to: "end" },
+    end: { lines: [n("포장이 타는 냄새. 당신은 눈을 뜬다. 불은 거의 꺼졌고, 하늘 끝이 희다.")] },
+  },
+};
+
+/** 수리나가 잃은 사람을 센다. */
+export const tally: Scene = {
+  title: "열네 개의 금",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("불이 낮아진 뒤에도 한 사람이 앉아 있다. 수리나가 칼끝으로 흙에 금을 긋고 있다."),
+        n("금은 모두 열넷. 그 가운데 몇 개만 지워져 있다."),
+        s("…깨웠습니까. 미안합니다. 조용히 한다고 했는데요."),
+      ],
+      opts: [
+        { text: "상단 사람들이군요.", to: "names" },
+        { text: "당신 탓이 아니에요.", to: "blame" },
+        { text: "말없이 곁에 앉는다.", to: "sit" },
+        { text: "돌아가 눕는다.", to: "leave" },
+      ],
+    },
+    names: {
+      lines: [
+        s("마부 둘은 형제였습니다. 요리사는 소금을 아꼈고, 길잡이는 휘파람을 못 불면서 늘 불었지요.", "sad"),
+        s("이름을 말하면 셈이 틀리지 않습니다. 그래서 외웁니다."),
+        n("그녀는 끝까지 센다. 서두르지 않는다."),
+      ],
+      do: [{ flag: "surina_names" }, { xp: 25 }],
+      to: "end",
+    },
+    blame: {
+      lines: [s("압니다. 그 말을 해 준 사람은 전에도 있었습니다.", "blink"), s("탓을 가리려는 게 아닙니다. 다음에는 하나라도 덜 긋고 싶어서 세는 겁니다.")],
+      to: "end",
+    },
+    sit: {
+      lines: [n("당신은 불 앞에 앉는다. 그녀는 아무 말도 하지 않는다. 당신도 그렇다."), n("장작이 한 번 내려앉을 만큼의 시간이 지난다."), s("…고맙습니다.", "shy")],
+      do: [{ flag: "surina_sat" }, { xp: 25 }],
+      to: "end",
+    },
+    leave: { lines: [n("등 뒤에서 흙 긋는 소리가 이어진다.")] },
+    end: { lines: [s("이제 주무십시오. 불침번은 제가 섭니다.", "smile")] },
+  },
+};
+
+/** 비스트라가 보급품을 걸고 내기를 했다. */
+export const stakes: Scene = {
+  title: "고기 두 조각",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("비스트라가 불가에 마른 고기 두 조각을 늘어놓고, 그 사이에 동전을 세워 두었다."),
+        v("안 잤구나! 잘됐다. 증인이 필요했거든.", "laugh"),
+        v("앞면이면 이 고기는 내일 아침이고, 뒷면이면 오늘 밤이야. 여신께서 정하시는 거지, 내가 배고파서가 아니라고.", "wink"),
+      ],
+      opts: [
+        { text: "저는 뒷면에 걸게요.", to: "tails" },
+        { text: "제 몫을 나눠 줄게요.", to: "share" },
+        { text: "동전이 한 번이라도 틀린 적은 없어요?", to: "wrong" },
+        { text: "내일 먹죠. 주워서 주머니에 넣는다.", to: "keep" },
+      ],
+    },
+    tails: { lines: [n("동전이 넘어진다. 뒷면이다."), v("봐! 여신께서도 출출하신 거야.", "laugh"), n("고기는 질기고 짜고, 이상하게 맛있다.")], do: [{ flag: "vistra_feast" }], to: "end" },
+    share: { lines: [v("…어, 진짜로?", "surprise"), v("성전에 있을 때는 다들 자기 접시만 봤는데. 좋아. 그럼 이건 내기가 아니라 잔치다.", "smile")], do: [{ flag: "vistra_feast" }, { xp: 25 }], to: "end" },
+    wrong: {
+      lines: [
+        v("한 번.", "blink"),
+        v("언니가 아플 때 던졌어. 앞면이 나왔는데, 언니는 안 나았어.", "sad"),
+        v("그때 알았지. 동전은 앞일을 알려 주는 게 아니더라. 그냥… 던지는 동안은 덜 무서운 거야."),
+      ],
+      do: [{ flag: "vistra_coin" }, { xp: 50 }],
+      to: "end",
+    },
+    keep: { lines: [v("야! 그건 여신 모독… 까지는 아니지만 비슷한 거야!", "shout"), v("알았어, 알았어. 아침에 두 배로 줘.", "smile")], to: "end" },
+    end: { lines: [v("자자. 꿈에서도 따면 그건 진짜로 따는 거래.", "wink")] },
+  },
+};
+
+/** 수리나와 비스트라가 불침번을 두고 다툰다. */
+export const firewatch: Scene = {
+  title: "불침번",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("낮춘 목소리들이 당신을 깨운다. 낮췄다고 생각하는 것은 본인들뿐이다."),
+        s("불침번을 동전으로 정하는 사람은 처음 봅니다."),
+        v("그래서 공평한 거야! 너는 어제도 섰고 그제도 섰잖아. 그건 책임감이 아니라 욕심이지.", "shout"),
+        s("졸다가 목이 달아나는 것보다는 욕심이 낫습니다."),
+        n("두 사람이 동시에 당신을 본다."),
+      ],
+      opts: [
+        { text: "수리나 말이 맞아요. 순번은 미리 정해야죠.", to: "order" },
+        { text: "비스트라 말이 맞아요. 수리나, 오늘은 자요.", to: "rest" },
+        { text: "제가 설게요. 둘 다 자요.", to: "mine" },
+        { text: "둘은 왜 서로 걱정한다고 말을 못 해요?", check: { skill: "통찰", dc: 13, ok: "truth", no: "deny" } },
+      ],
+    },
+    order: { lines: [s("들으셨지요.", "smile"), v("흥. 그럼 순번표 맨 위에 내 이름 적어. 크게.", "blink")], do: [{ flag: "watch_surina" }], to: "end" },
+    rest: { lines: [v("들었지? 누워!", "laugh"), s("…두 시간입니다. 두 시간만 눈을 붙이겠습니다.", "shy"), n("그녀는 해가 뜰 때까지 깨지 않는다. 비스트라는 아무 말도 하지 않는다.")], do: [{ flag: "watch_vistra" }], to: "end" },
+    mine: { lines: [s("안 될 말씀입니다."), v("절대 안 돼."), n("두 사람은 같은 대답을 했다는 것을 깨닫고 잠시 말이 없다."), v("…그럼 셋이 나눠서 하자.", "shy")], do: [{ flag: "watch_all" }, { xp: 25 }], to: "end" },
+    truth: { lines: [n("장작이 탁 하고 튄다."), v("누, 누가 걱정을 해! 쟤가 쓰러지면 내가 업어야 하잖아. 무겁다고!", "shy"), s("저는 갑옷까지 하면 꽤 무겁습니다.", "blink"), v("거봐!", "laugh")], do: [{ flag: "watch_all" }, { xp: 50 }], to: "end" },
+    deny: { lines: [s("걱정이 아니라 운용의 문제입니다."), v("걱정이 아니라 확률의 문제야.")], to: "end" },
+    end: { lines: [n("불침번은 결국 돌아가며 선다. 밤은 조용히 지나간다.")] },
+  },
+};
+
+/** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
+export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+  { scene: "dream", dark: true },
+  { scene: "tally", who: "surina" },
+  { scene: "stakes", who: "vistra" },
+  { scene: "firewatch", who: "surina", if: { here: "vistra" } },
+];
+
+/** 아무 일도 없는 밤. */
+export const QUIET = ["밤새 부엉이가 울었다", "아무 일도 없는 밤이었다", "멀리서 늑대가 울었지만, 가까이 오지는 않았다", "새벽에 비가 조금 뿌리다 그쳤다", "불씨가 아침까지 살아 있었다"];

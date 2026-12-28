@@ -2,10 +2,12 @@
 
 import type { GameMap } from "../sim/map";
 import { createAmbushSite } from "./ambush-site";
+import { createCamp } from "./camp";
 import { createWilds } from "./wilds";
 
 const MAPS = {
   ambush: { name: "습격 현장", make: createAmbushSite },
+  camp: { name: "야영지", make: createCamp },
   wilds: { name: "트라이보어 길 외곽", make: createWilds },
 };
 export type MapId = keyof typeof MAPS;

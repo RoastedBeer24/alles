@@ -10,7 +10,8 @@ import { recall } from "../src/sim/log";
 import { HOIST, liftOf, ROUND_TICKS, TALK } from "../src/sim/rules";
 import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
 import { World } from "../src/sim/world";
-import { SCENES } from "../src/story/ambush";
+import { SCENES } from "../src/story";
+import { NIGHTS } from "../src/story/camp";
 import type { Beat, Npc, Scene } from "../src/story/types";
 
 type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number };
@@ -96,7 +97,8 @@ describe("대본", () => {
   }
   it("조건에 쓰는 일은 모두 어딘가에서 일어난다", () => {
     const text = JSON.stringify(SCENES), made = new Set([...text.matchAll(/"do":\[(.*?)\]/g)].flatMap((m) => [...m[1].matchAll(/"flag":"(\w+)"/g)].map((q) => q[1])));
-    for (const f of ["won", "won_boss"]) made.add(f);
+    // 규칙이 세우는 것: 싸움의 끝, 야영지에 있음, 야영지에 남은 동료
+    for (const f of ["won", "won_boss", "camp", "surina_camp", "vistra_camp"]) made.add(f);
     for (const m of text.matchAll(/"(?:flag|not)":"(\w+)"/g)) expect(made, m[1]).toContain(m[1]);
   });
 });
@@ -226,8 +228,8 @@ describe("대화", () => {
     }
     expect(seen.size).toBe(2);
   });
-  it("모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
-    const all = Object.entries(SCENES).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
+  it("길에서 하는 모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
+    const all = Object.entries(SCENES).filter(([id]) => !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
     expect(all.length).toBe(13);
     for (const { id, who } of all) {
       expect(who.length).toBe(id === "wake" ? 0 : id === "nib" ? 2 : 1);

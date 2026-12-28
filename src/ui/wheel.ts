@@ -24,7 +24,7 @@ const HOLD = 200;
 const INNER = 46, OUTER = 124, DEAD = 30, GAP = 0.022;
 const NS = "http://www.w3.org/2000/svg";
 
-export function pies(me: EntityState): Pie[] {
+export function pies(me: EntityState, camp = false): Pie[] {
   const fight = me.mode === "combat", cool = me.bonusWait > 0 ? `${me.bonusWait.toFixed(1)}초 뒤` : undefined;
   return [
     { name: "밀기", note: "가리킨 쪽의 적이나 물건을 밀친다", icon: "shove", action: { kind: "shove" }, act: "shove", off: me.hold ? "손에 든 것이 있다" : cool },
@@ -33,6 +33,8 @@ export function pies(me: EntityState): Pie[] {
     { name: "회복 물약", note: "2d4+2만큼 회복한다", icon: "potion", action: { kind: "potion" }, act: "potion", count: me.potions, off: me.potions ? cool : "남은 것이 없다" },
     { name: me.sneak ? "일어서기" : "은신", note: "몸을 낮추고 숨어 다닌다", icon: "sneak", action: { kind: "sneak" }, act: "sneak", off: fight ? "싸우는 중이다" : undefined },
     { name: "짧은 휴식", note: "체력과 기술을 되찾는다", icon: "rest", action: { kind: "rest" }, act: "rest", count: me.rests, off: fight ? "싸우는 중이다" : me.rests ? undefined : "모두 썼다" },
+    camp ? { name: "길로 돌아가기", note: "야영지를 떠나 왔던 자리로 간다", icon: "camp", action: { kind: "camp" }, act: "camp", off: fight ? "싸우는 중이다" : undefined }
+      : { name: "야영지로", note: "긴 휴식을 할 수 있는 곳으로 떠난다. 둘레에 적이 없어야 한다", icon: "camp", action: { kind: "camp" }, act: "camp", count: me.food, off: fight ? "싸우는 중이다" : undefined },
     { name: "무기 뽑기 · 넣기", note: "싸울 채비를 한다", icon: "longsword", action: { kind: "draw" }, act: "draw", off: fight ? "싸우는 중이다" : undefined },
     { name: "뒤지기", note: "가까운 시신에서 쓸 만한 것을 챙긴다", icon: "hand", action: { kind: "loot" }, off: fight ? "싸우는 중이다" : undefined },
   ];

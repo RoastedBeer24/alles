@@ -2,7 +2,7 @@
 //
 // 회전의 부호: x가 양수면 매달린 팔다리가 앞으로 나가고, 몸통은 뒤로 젖혀진다.
 //      z가 양수면 오른팔(+X)이 바깥으로 들린다.
-import { fightMoves, heroMoves } from "./moves";
+import { fightMoves, heroMoves, poses } from "./moves";
 import type { AnimDef, Key } from "./types";
 
 const R = (...k: Key[]) => k;
@@ -134,4 +134,9 @@ const rest: AnimDef = {
 /** 모든 두 발 캐릭터가 함께 쓰는 동작. */
 export const baseMoves: AnimDef[] = [idle, walk, run, jump, fall];
 /** 주인공과 동료가 쓰는 동작 모두. */
-export const heroAnims: AnimDef[] = [...baseMoves, roll, sneak, crouch, rest, ...heroMoves(), ...fightMoves({ weapon: "sword", lie: 12.5 })];
+/** 반듯이 누워 잔다. 두 손은 배 위에 얹고, 숨을 쉬며 가슴이 조금씩 오르내린다. */
+const sleep = poses("sleep", 3.6, "loop", [0, 1.7, 3.6].map((t, i) => [t, { tumble: [-88, 0, 0], body: [i % 2 ? 1.6 : 0, 0, 0], armR: [22 + (i % 2) * 3, 0, -20], armL: [22 + (i % 2) * 3, 0, 20], legR: [2, 0, 3], legL: [2, 0, -3], head: [6, 14, 0] }]), {
+  tumble: [0, 1.7, 3.6].map((t) => [t, 0, -14.4, -6]),
+});
+
+export const heroAnims: AnimDef[] = [...baseMoves, roll, sneak, crouch, rest, sleep, ...heroMoves(), ...fightMoves({ weapon: "sword", lie: 12.5 })];

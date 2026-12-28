@@ -14,6 +14,7 @@ const SPOTS = {
     wreck: [52, 176], wagon: [77, 142], reeds: [108, 127], lookout: [92, 86], shrine: [134, 183], camp: [122, 158], wolves: [33, 92], outpost: [140, 50], mill: [261, 189], sluice: [226, 141],
     isle: [183, 107], inn: [307, 138], gate: [336, 121], stones: [322, 61], tower: [314, 26], lair: [229, 52], creek: [200, 52], chimney: [236, 24], field: [258, 206], shore: [150, 120],
   },
+  camp: { fire: [24, 21], beds: [19, 19], pond: [30, 25] },
   ambush: { wreck: [22.4, 24.6], stream: [45.5, 27.4] },
 };
 const spots = want.length ? want.map((s) => [s.replace(",", "-"), s.split(",").map(Number)]) : Object.entries(SPOTS[id]);
