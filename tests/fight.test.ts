@@ -3,7 +3,7 @@ import { createAmbushSite } from "../src/maps/ambush-site";
 import { Field } from "../src/sim/field";
 import type { GameMap, PropInst } from "../src/sim/map";
 import { Nav } from "../src/sim/nav";
-import { qualityOf, ROUND_TICKS, SAVE_ROLL_TICKS, STATS, SURPRISE_TICKS, TURN } from "../src/sim/rules";
+import { qualityOf, ROUND_TICKS, SAVE_ROLL_TICKS, STAMINA, STATS, SURPRISE_TICKS, TURN } from "../src/sim/rules";
 import { makeShape, uprightBox } from "../src/sim/shape";
 import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
 import { turnGap, World } from "../src/sim/world";
@@ -309,6 +309,65 @@ describe("타격의 멈춤", () => {
     g.run(1);
     expect(g.me().still).toBe(false);
     expect(g.me().act).toBe("roll");
+  });
+});
+
+describe("스태미나", () => {
+  const armed = () => {
+    const g = play(field([]));
+    g.w.act(g.id, { kind: "draw" });
+    g.run(2);
+    return g;
+  };
+  it("모험 상태에서는 달리고 굴러도 닳지 않는다", () => {
+    const g = play(field([]));
+    g.hold({ mx: 1, run: true });
+    g.w.act(g.id, { kind: "roll" });
+    g.run(40);
+    expect(g.me().stamina).toBe(STAMINA.max);
+  });
+
+  it("전투 상태에서는 세 번 구르면 네 번째는 막히고, 쉬면 다시 구른다", () => {
+    const g = armed();
+    let rolls = 0;
+    for (let i = 0; i < 4; i++) {
+      // 차오를 틈을 주지 않고 잇달아 구른다
+      g.me().cool = 0;
+      g.w.act(g.id, { kind: "roll" });
+      rolls += g.me().roll > 0 ? 1 : 0;
+      g.run(13);
+    }
+    expect(rolls).toBe(3);
+    expect(g.of("tired").length).toBeGreaterThan(0);
+    g.run(60);
+    g.w.act(g.id, { kind: "roll" });
+    expect(g.me().roll).toBeGreaterThan(0);
+  });
+
+  it("바닥나면 걷는 빠르기로 떨어지고, 숨을 고르면 다시 달린다", () => {
+    const g = armed();
+    g.me().stamina = 1;
+    g.hold({ mx: 1, run: true });
+    g.run(8);
+    expect(g.me().winded).toBe(true);
+    expect(g.me().speed).toBeLessThan(3.5);
+    g.run(45);
+    expect(g.me().speed).toBeGreaterThan(5);
+  });
+
+  it("바닥나도 공격은 나가지만 느리다", () => {
+    const time = (stamina: number) => {
+      const g = play(field([foe(12, 11, NORTH)]));
+      g.me().stamina = stamina;
+      g.w.act(g.id, { kind: "draw" });
+      g.me().mode = "combat";
+      g.hold({ attack: true, ax: 12, az: 11 });
+      let n = 0;
+      while (!g.of("hit").length && n < 60) g.run(1), n++;
+      return n;
+    };
+    expect(time(0)).toBeGreaterThan(time(100));
+    expect(time(0)).toBeLessThan(14);
   });
 });
 

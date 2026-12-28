@@ -90,6 +90,7 @@ export class Synth {
       case "thunk": return this.tone(to, at, "triangle", 240 * r, 110, 0.9, 0.001, 0.07), this.hiss(to, at, "lowpass", 1800, 500, 1, 0.35, 0.001, 0.04);
       case "dodge": return this.hiss(to, at, "bandpass", 1900, 600, 0.9, 0.35, 0.02, 0.14);
       case "roll": return this.hiss(to, at, "lowpass", 900, 320, 0.8, 0.7, 0.04, 0.22);
+      case "tired": return this.hiss(to, at, "bandpass", 900, 480, 1.6, 0.4, 0.07, 0.2);
       case "land": return this.tone(to, at, "sine", 95, 45, 0.45, 0.002, 0.09), this.hiss(to, at, "lowpass", 700, 250, 0.7, 0.3, 0.002, 0.08);
       case "drop": return this.tone(to, at, "sine", 85, 38, 0.8, 0.003, 0.16), this.hiss(to, at, "lowpass", 600, 180, 0.7, 0.5, 0.003, 0.16);
       case "heal": return [523, 659, 784, 1047].forEach((f, i) => this.tone(to, at + i * 0.06, "sine", f, f, 0.2, 0.01, 0.3));
@@ -147,6 +148,7 @@ export class Sound {
     else if (ev.kind === "fallDamage") this.at("hurt", ev, ear);
     else if (ev.kind === "land") this.at(ev.hard ? "drop" : "land", ev, ear);
     else if (!("by" in ev) || ev.by !== me) return;
+    else if (ev.kind === "tired") this.at("tired", null, ear);
     else if (ev.kind === "initiative") this.at("alarm", null, ear);
     else if (ev.kind === "end" && ev.won) this.at("win", null, ear);
     else if (ev.kind === "save") {

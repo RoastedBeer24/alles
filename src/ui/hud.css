@@ -162,6 +162,46 @@ kbd {
   font-size: 12px;
   line-height: 16px;
 }
+/* 스태미나: 전투 상태에서만 보인다 */
+.wind {
+  position: relative;
+  width: 236px;
+  height: 7px;
+  margin-top: 3px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.combat .wind {
+  opacity: 1;
+}
+.wind i,
+.stam i {
+  display: block;
+  height: 100%;
+  background: #a8c860;
+}
+.wind.winded i,
+.stam.winded i {
+  background: #d88a3c;
+}
+.wind.no {
+  animation: refuse 0.32s;
+}
+@keyframes refuse {
+  0%, 100% { translate: 0; border-color: var(--line); }
+  25% { translate: -5px; border-color: #ff9a4a; }
+  50% { translate: 5px; border-color: #ff9a4a; }
+  75% { translate: -3px; border-color: #ff9a4a; }
+}
+.stam {
+  width: 40px;
+  height: 5px;
+  margin: 0 0 0 -20px;
+  background: #1a0f14;
+  border: 1px solid #000;
+}
 .life .info {
   font-size: 11px;
   color: var(--dim);

@@ -82,6 +82,12 @@ export const TURN = { free: 0.2, melee: 0.06, ranged: 0.035 };
 export const LOSE_TRACK_TICKS = 20;
 /** 한 번 본 적은 시야에서 벗어나도 이만큼은 보인다. 고개를 돌릴 때마다 깜빡이지 않는다. */
 export const REMEMBER_TICKS = 24;
+/**
+ * 스태미나. 플레이어가 전투 상태에서만 쓴다. 모험 상태에서는 닳지 않고 빠르게 찬다.
+ * roll: 구르기 한 번. run, regen: 1초에. blows: 공격 셋. rest: 쓰고 나서 차오르기 시작할 때까지의 틱.
+ * again: 바닥난 뒤 다시 달릴 수 있는 양. 모자란 채로 휘두르면 1.5배 느리다.
+ */
+export const STAMINA = { max: 100, roll: 30, run: 12, blows: [6, 6, 12], rest: 18, regen: 35, calm: 90, again: 20 };
 export const POTIONS = 2;
 /** 이만큼(10피트) 떨어질 때마다 1d6. */
 export const FALL_UNIT = 2;

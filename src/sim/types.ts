@@ -67,6 +67,9 @@ export interface EntityState {
   seenBy: number[];
   /** 적: 기습당하거나 머뭇거리느라 움직이지 못한다. */
   stunned: boolean;
+  /** 스태미나 (0..100). winded면 바닥나서 숨을 고르는 중이다. */
+  stamina: number;
+  winded: boolean;
   /** 다시 쓸 수 있을 때까지 남은 시간 (초). */
   rollWait: number;
   bonusWait: number;
@@ -109,6 +112,8 @@ export type SimEvent =
   | { kind: "save"; tick: number; by: number; die: number; ok: boolean; result: "" | "up" | "dead" }
   /** 화살을 놓았다. 화살이 땅이나 물건에 꽂혔다. */
   | { kind: "loose" | "thunk"; tick: number; by: number; x: number; y: number; z: number }
+  /** 스태미나가 모자라 구르지 못했거나, 바닥났다. */
+  | { kind: "tired"; tick: number; by: number }
   | { kind: "reset"; tick: number; by: number };
 
 export interface Snapshot {

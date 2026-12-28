@@ -1,6 +1,6 @@
 // 화면 위 UI: 장소 이름, 속도 표시, 조작 안내, 체력과 전투 칸, 알림.
 
-import { SAVE_ROLL_TICKS, STATS } from "../sim/rules";
+import { SAVE_ROLL_TICKS, STAMINA, STATS } from "../sim/rules";
 import { DT, type EntityState, type SimEvent } from "../sim/types";
 
 export interface HudStats {
@@ -41,6 +41,8 @@ export class Hud {
   private lifeLag = el("div", "fill lag");
   private ouch = el("div", "ouch");
   private lifeText = el("span", "num");
+  private wind = el("div", "wind");
+  private windFill = el("i", "");
   private info = el("span", "info");
   private bar = el("div", "bar");
   private slots: Record<"attack" | "roll" | "potion", Slot>;
@@ -71,10 +73,12 @@ export class Hud {
 
     const track = el("div", "track");
     track.append(this.lifeLag, this.lifeFill, this.lifeText);
-    this.life.append(track, this.info);
+    this.wind.append(this.windFill);
+    this.wind.addEventListener("animationend", () => this.wind.classList.remove("no"));
+    this.life.append(track, this.wind, this.info);
 
     const help = el("div", "panel help");
-    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["M", "소리 끄기 · 켜기"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
+    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기 (전투에서는 스태미나를 쓴다)"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["M", "소리 끄기 · 켜기"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
       const row = el("div", "row");
       row.append(el("kbd", "", k), el("span", "", v));
       help.append(row);
@@ -104,6 +108,9 @@ export class Hud {
     this.lifeText.textContent = `${me.hp} / ${me.maxHp}`;
     this.info.textContent = `방어도 ${STATS[me.kind].ac} · 경험치 ${me.xp}`;
     this.slots.roll.shade.style.height = `${Math.min(1, me.rollWait) * 100}%`;
+    this.windFill.style.width = `${(100 * me.stamina) / STAMINA.max}%`;
+    this.wind.classList.toggle("winded", me.winded);
+    this.slots.roll.root.classList.toggle("empty", me.mode === "combat" && me.stamina < STAMINA.roll);
     this.slots.potion.shade.style.height = `${Math.min(1, me.bonusWait / 6) * 100}%`;
     this.slots.potion.count.textContent = String(me.potions);
     this.slots.potion.root.classList.toggle("empty", me.potions === 0);
@@ -174,7 +181,11 @@ export class Hud {
     }
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
-    else if (ev.kind === "initiative") {
+    else if (ev.kind === "tired") {
+      this.wind.classList.remove("no");
+      void this.wind.offsetWidth;
+      this.wind.classList.add("no");
+    } else if (ev.kind === "initiative") {
       if (ev.surprise) this.say("기습!", "적이 잠시 아무것도 하지 못한다", "good", 2.4);
       else this.say(ev.first ? "먼저 움직인다" : "적이 먼저 움직인다", `우선권 ${ev.you} 대 ${ev.foe}`, ev.first ? "good" : "bad", 2.4);
     } else if (ev.kind === "end") {

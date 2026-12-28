@@ -6,7 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
-import { ROUND_TICKS, TURN } from "./rules";
+import { ROUND_TICKS, STAMINA, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -181,6 +181,10 @@ export class World {
       this.events.push({ kind: "jump", tick: this.tick, by: id, x: e.x, y: e.y, z: e.z });
     } else if (a.kind === "roll") {
       if (!e.grounded || e.roll > 0 || e.cool > 0) return;
+      if (e.mode === "combat") {
+        if (e.stamina < STAMINA.roll) return void this.events.push({ kind: "tired", tick: this.tick, by: id });
+        this.fight.spend(e, STAMINA.roll);
+      }
       // 누르고 있는 방향으로, 없으면 보는 방향으로 구른다
       let dx = e.input.mx, dz = e.input.mz;
       const len = Math.hypot(dx, dz);
@@ -354,7 +358,10 @@ export class World {
         const len = Math.hypot(mx, mz);
         if (len >= 0.05 && e.hp > 0 && e.hurt <= 0) {
           if (len > 1) (mx /= len), (mz /= len);
-          let sp = ((e.grounded ? e.input.run : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace;
+          // 전투 상태의 달리기는 스태미나를 쓴다. 바닥나면 숨을 고를 때까지 걷는다.
+          const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
+          if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
+          let sp = ((e.grounded ? e.input.run && !tired : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace;
           if (e.swing) sp *= SWING_SLOW;
           if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
@@ -459,7 +466,7 @@ export class World {
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
+        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
       });
     const events = this.events;
     this.events = [];

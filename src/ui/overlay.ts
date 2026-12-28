@@ -1,6 +1,7 @@
 // 장면 위에 떠 있는 표시: 적의 체력, 낌새(?)와 발각(!), 튀어 오르는 피해 숫자.
 
 import type { GameView } from "../render/game-view";
+import { STAMINA } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 
 interface Pop {
@@ -28,7 +29,15 @@ export class Overlay {
   private found = new Map<number, number>();
   private wasFighting = new Set<number>();
 
-  constructor(private root: HTMLElement, private view: GameView) {}
+  /** 발밑의 스태미나. 싸우는 동안 눈을 떼지 않고 볼 수 있게, 닳았을 때만 뜬다. */
+  private stam = document.createElement("div");
+
+  constructor(private root: HTMLElement, private view: GameView) {
+    this.stam.className = "stam";
+    this.stam.append(document.createElement("i"));
+    this.stam.style.display = "none";
+    root.append(this.stam);
+  }
 
   private pop(cls: string, text: string, sub: string, x: number, y: number, z: number): void {
     const el = document.createElement("div");
@@ -77,6 +86,13 @@ export class Overlay {
     };
     const seen = new Set<number>();
     for (const { e, x, y, z, seen: visible } of this.view.shown()) {
+      if (e.id === me) {
+        if (e.mode === "combat" && e.hp > 0 && e.stamina < STAMINA.max - 0.5) {
+          put(this.stam, x, y, z, 0, 12);
+          this.stam.classList.toggle("winded", e.winded);
+          (this.stam.firstChild as HTMLElement).style.width = `${(100 * e.stamina) / STAMINA.max}%`;
+        } else this.stam.style.display = "none";
+      }
       if (e.id === me || e.kind === "player") continue;
       seen.add(e.id);
       const p = this.plate(e.id), fighting = e.mode === "combat" && e.hp > 0;

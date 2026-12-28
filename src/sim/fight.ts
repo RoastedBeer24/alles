@@ -4,7 +4,7 @@
 import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Dice } from "./rng";
-import { CARELESS, FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, PATIENCE_TICKS, POTIONS, qualityOf, REMEMBER_TICKS, ROUND_TICKS, SAVE_ROLL_TICKS, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TURN } from "./rules";
+import { CARELESS, FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, PATIENCE_TICKS, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, SAVE_ROLL_TICKS, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TURN } from "./rules";
 import { DT, type Kind, type ShotState } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -38,6 +38,8 @@ interface Swing {
   dx: number;
   dz: number;
   /** 이어서 또 휘두르려고 눌러 두었다. */
+  /** 스태미나가 모자라 세 틱에 두 번만 나아간다. */
+  slow: boolean;
   more: boolean;
 }
 
@@ -88,6 +90,10 @@ export interface Body {
   downFor: number;
   bonus: number;
   potions: number;
+  stamina: number;
+  winded: boolean;
+  /** 스태미나가 차오르기 시작할 때까지 남은 틱. */
+  rest: number;
   xp: number;
   saves: [number, number];
   /** 구르고 있는 죽음 내성 주사위의 눈. 없으면 0. */
@@ -107,7 +113,7 @@ export interface Body {
 export function freshBody(kind: Kind): Body {
   const s = STATS[kind];
   return {
-    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0,
+    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
   };
 }
@@ -189,12 +195,31 @@ export class Fight {
     this.world.events.push({ kind: "reset", tick: this.world.tick, by: p.id });
   }
 
+  /** 스태미나를 쓴다. 바닥나면 숨이 찬다. */
+  spend(p: Ent, n: number): void {
+    p.rest = STAMINA.rest;
+    p.stamina = Math.max(0, p.stamina - n);
+    if (p.stamina > 0 || p.winded) return;
+    p.winded = true;
+    this.world.events.push({ kind: "tired", tick: this.world.tick, by: p.id });
+  }
+
+  private breathe(p: Ent): void {
+    const calm = p.mode !== "combat";
+    if (p.rest > 0) p.rest--;
+    if (calm || p.rest === 0) p.stamina = Math.min(STAMINA.max, p.stamina + (calm ? STAMINA.calm : STAMINA.regen) * DT);
+    if (p.stamina >= STAMINA.again) p.winded = false;
+  }
+
   private strikeAt(e: Ent, dx: number, dz: number, n: number): void {
     const l = Math.hypot(dx, dz);
     if (l < 1e-4) (dx = -Math.sin(e.yaw)), (dz = -Math.cos(e.yaw));
     else (dx /= l), (dz /= l);
     const b = STATS[e.kind].blows[n];
-    e.swing = { n, t: 0, len: b.len, dx, dz, more: false };
+    // 스태미나가 모자라도 공격은 나가지만 느리다
+    const slow = !e.mind && e.stamina < STAMINA.blows[n];
+    if (!e.mind) this.spend(e, STAMINA.blows[n]);
+    e.swing = { n, t: 0, len: b.len, dx, dz, more: false, slow };
     e.yaw = yawOf(dx, dz);
     this.world.events.push({ kind: "windup", tick: this.world.tick, by: e.id, blow: n });
     if (!e.mind) this.scare(e, dx, dz);
@@ -262,6 +287,7 @@ export class Fight {
   /** 휘두르기를 한 틱 나아간다. */
   private advance(e: Ent, s: Swing): void {
     const st = STATS[e.kind], b = st.blows[s.n];
+    if (s.slow && this.world.tick % 3 === 0) return;
     s.t++;
     // 적은 닿기 조금 전까지 상대를 따라 겨눈다. 몸을 돌리는 빠르기에 한계가 있어서, 옆으로 빠르게 비키면 따라오지 못한다.
     if (e.mind && s.t < b.hit - (st.ranged ? 7 : 8)) {
@@ -616,6 +642,7 @@ export class Fight {
     this.spread();
     for (const p of this.players()) {
       if (p.hp <= 0) this.dying(p);
+      this.breathe(p);
       if (p.sheathe > 0) p.sheathe--;
       p.mode = p.hp > 0 && (this.inFight(p) || p.drawn || p.sheathe > 0) ? "combat" : "adventure";
     }
