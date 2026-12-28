@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-cloud/
+dist-emu/
 records/
 *.log
 .DS_Store

@@ -1,0 +1,44 @@
+# 이 가지에 올릴 때마다 시험하고, 파이어베이스의 주소에 올린다.
+# 저장소의 비밀값 FIREBASE_SERVICE_ACCOUNT(서비스 계정의 JSON 키)가 없으면 올리는 일은 건너뛴다.
+name: deploy
+on:
+  push:
+    branches: [claude/relaxed-goodall-6jwdj6, main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+concurrency: deploy
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      READY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # pixelfx는 깃허브에서 바로 받는다. 여기에는 ssh 열쇠가 없으므로 https로 돌린다
+      - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:cloud
+      - name: 규칙과 게임 올리기
+        if: env.READY == 'true'
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/key.json"
+          printf '%s' "$KEY" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          PROJECT=$(jq -er .project_id "$GOOGLE_APPLICATION_CREDENTIALS")
+          # 규칙이 먼저다. 규칙 없이 게임이 열리지 않게 한다
+          npx --yes firebase-tools@15.40.0 deploy --only database --project "$PROJECT" --non-interactive
+          npx --yes firebase-tools@15.40.0 deploy --only hosting --project "$PROJECT" --non-interactive
+          echo "주소: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"
+      - name: 아직 준비되지 않음
+        if: env.READY != 'true'
+        run: echo "비밀값 FIREBASE_SERVICE_ACCOUNT가 없어 올리지 않았다" >> "$GITHUB_STEP_SUMMARY"

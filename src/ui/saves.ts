@@ -30,6 +30,31 @@ export function dropSave(id: string): void {
     // 막힌 곳에는 지울 것도 없다
   }
 }
+/** 담긴 글 그대로. 서버와 맞출 때 쓴다. */
+export function rawSave(id: string): string | null {
+  try {
+    return spare.get(id) ?? localStorage.getItem(STORE + id);
+  } catch {
+    return null;
+  }
+}
+export function putRaw(id: string, raw: string): void {
+  try {
+    localStorage.setItem(STORE + id, raw);
+    spare.delete(id);
+  } catch {
+    spare.set(id, raw);
+  }
+}
+/** 다른 기기의 진행에 밀린 것을 하나 남겨 둔다. */
+export function keepSpare(id: string, raw: string): void {
+  try {
+    localStorage.setItem(`alles.spare.1.${id}`, raw);
+  } catch {
+    // 남길 곳이 없다
+  }
+}
+
 /** 브라우저에 담았으면 true. */
 function writeSave(id: string, s: Save): boolean {
   const raw = JSON.stringify(s);
@@ -50,6 +75,8 @@ export class Keeper {
   private age = 0;
   private tick = -1;
   private wrote = false;
+  /** 새로 적었다. */
+  onWrote: () => void = () => {};
   /** 브라우저에 담지 못하고 있으면 false. */
   kept = true;
 
@@ -82,6 +109,7 @@ export class Keeper {
     this.age = 0;
     this.kept = writeSave(this.id, save);
     this.wrote = true;
+    this.onWrote();
   }
 
   /** 마지막으로 적은 진행. */

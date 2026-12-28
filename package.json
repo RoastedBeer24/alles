@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:cloud": "tsc --noEmit && vite build --mode cloud",
+    "rules": "node tools/rules.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "art": "tsx tools/art-sheet.ts",
@@ -13,6 +15,7 @@
     "model": "tsx tools/model.ts"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "pixelfx": "github:patch-gg/pixelfx#5294518",
     "three": "^0.171.0"
   },

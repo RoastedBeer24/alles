@@ -13,7 +13,7 @@ import { type Opener, OPENERS, type Wire } from "./wire";
 
 /** 규칙이나 형식이 바뀌면 올린다. 다른 판끼리는 잇지 않는다. */
 export const VERSION = 1;
-export type No = "full" | "old" | "closed";
+export type No = "full" | "old" | "closed" | "same";
 /** 이만큼 조용하면 손을 놓은 것으로 보고, 더 지나면 떠난 것으로 본다 (틱). */
 const HUSH = TICK_HZ / 2, GONE = TICK_HZ * 12;
 /** 되짚어 볼 수 있게 남겨 두는 틱. */
@@ -62,7 +62,7 @@ export class Host {
   private flats = new Map<number, Flat>();
   private log: [number, SimEvent[]][] = [];
   /** 손님이 들고 났다. */
-  onGuest: (name: string, come: boolean) => void = () => {};
+  onGuest: (name: string, come: boolean, key: string, uid: string) => void = () => {};
 
   constructor(private session: HostSession, readonly code: string, openers: Opener[] = OPENERS) {
     for (const open of openers) {
@@ -115,6 +115,8 @@ export class Host {
     if (!g) {
       const hero = tidyHero(m.hero), w = this.session.world;
       if (!hero || !isKey(m.key)) return;
+      // 판을 연 캐릭터와 같은 캐릭터로는 들어올 수 없다
+      if (m.key === this.session.own) return this.say(wire, m.from, "same");
       // 창을 새로 고쳐 다시 들어온 사람은 앞의 자리를 물려받는다
       const old = this.guests.find((q) => q.key === m.key);
       if (old) this.leave(old, true);
@@ -122,7 +124,7 @@ export class Host {
       if (!id) return this.say(wire, m.from, "full");
       g = { from: m.from, key: m.key, name: hero.name, id, wire, ack: 0, since: this.n, done: 0, quiet: 0, next: this.n };
       this.guests.push(g);
-      if (!old) this.onGuest(g.name, true);
+      if (!old) this.onGuest(g.name, true, g.key, typeof m.uid === "string" ? m.uid : "");
     }
     // 여러 통로로 함께 들려도 처음 이어진 것만 쓴다
     if (g.wire !== wire) return;
@@ -144,7 +146,7 @@ export class Host {
     if (i < 0) return;
     this.guests.splice(i, 1);
     unseat(this.session.world, g.key, g.id, this.session.playerId);
-    if (!hush) this.onGuest(g.name, false);
+    if (!hush) this.onGuest(g.name, false, g.key, "");
   }
   private dismiss(g: Guest, no: No): void {
     this.say(g.wire, g.from, no);

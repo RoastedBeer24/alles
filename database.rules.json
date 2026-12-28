@@ -1,0 +1,128 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "owner": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email_verified === true && !data.exists() && newData.val() === auth.uid"
+    },
+    "members": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      "$mail": {
+        ".read": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $mail",
+        ".write": "auth != null && root.child('owner').val() === auth.uid",
+        ".validate": "newData.val() === true"
+      }
+    },
+    "heroes": {
+      "$uid": {
+        ".read": "(auth.uid === $uid) && (auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true)))",
+        "$id": {
+          ".write": "(auth.uid === $uid) && (auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true)))",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 4000"
+        }
+      }
+    },
+    "shelf": {
+      "$uid": {
+        ".read": "(auth.uid === $uid) && (auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true)))",
+        "$game": {
+          ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (auth.uid === $uid || root.child('games/' + $game + '/who/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 20"
+        }
+      }
+    },
+    "games": {
+      "$game": {
+        ".read": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (!data.exists() || root.child('games/' + $game + '/who/' + auth.uid).exists())",
+        "who": {
+          "$uid": {
+            ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('games/' + $game + '/who/' + auth.uid).exists() || (auth.uid === $uid && !root.child('games/' + $game).exists()))",
+            ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 20"
+          }
+        },
+        "save": {
+          ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('games/' + $game + '/who/' + auth.uid).exists())",
+          ".validate": "newData.hasChildren(['rev', 'by', 'raw', 'at']) && newData.child('rev').val() === (data.exists() ? data.child('rev').val() + 1 : 1)",
+          "rev": {
+            ".validate": "newData.isNumber()"
+          },
+          "by": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "raw": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60000"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "$x": {
+            ".validate": false
+          }
+        },
+        "busy": {
+          ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('games/' + $game + '/who/' + auth.uid).exists()) && (!data.exists() || data.child('uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid', 'name'])",
+          "uid": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+          },
+          "code": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)"
+          },
+          "$x": {
+            ".validate": false
+          }
+        },
+        "$x": {
+          ".validate": false
+        }
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[0-9]{6}$/)",
+        ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (!data.exists() || data.child('host').val() === auth.uid || data.child('at').val() < now - 43200000) && (!newData.exists() || newData.child('host').val() === auth.uid)",
+        "host": {
+          ".read": "auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))",
+          ".validate": "newData.val() === auth.uid || newData.val() === data.val()"
+        },
+        "at": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "calls": {
+          ".read": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('rooms/' + $code + '/host').val() === auth.uid)",
+          "$call": {
+            ".read": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (data.child('from').val() === auth.uid)",
+            ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('rooms/' + $code + '/host').exists()) && (data.child('from').val() === auth.uid || (!data.exists() && newData.child('from').val() === auth.uid))",
+            "from": {
+              ".validate": "newData.isString()"
+            },
+            "offer": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20000"
+            },
+            "up": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20000"
+            },
+            "answer": {
+              ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('rooms/' + $code + '/host').val() === auth.uid) && (data.parent().exists())",
+              ".validate": "(newData.isString() && newData.val().length >= 1 && newData.val().length <= 20000) && (newData.val() === data.val() || root.child('rooms/' + $code + '/host').val() === auth.uid)"
+            },
+            "down": {
+              ".write": "(auth != null && (root.child('owner').val() === auth.uid || (auth.token.email_verified === true && root.child('members/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true))) && (root.child('rooms/' + $code + '/host').val() === auth.uid) && (data.parent().exists())",
+              ".validate": "(newData.isString() && newData.val().length >= 1 && newData.val().length <= 200000) && (newData.val() === data.val() || root.child('rooms/' + $code + '/host').val() === auth.uid)"
+            },
+            "$x": {
+              ".validate": false
+            }
+          }
+        },
+        "$x": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

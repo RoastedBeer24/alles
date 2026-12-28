@@ -6,11 +6,12 @@ import { type ClassId, CLASSES, SKILLS, type SkillId } from "../sim/classes";
 import { type Abil, ABIL_NAME, ABIL_NOTE, ABILS, type Abils, type BackId, BACKS, BUDGET, DEFAULT_HERO, type Hero, MAX_SCORE, MIN_SCORE, modOf, type RaceId, RACES, type RoleId, ROLES, rollScores, spent } from "../sim/hero";
 import { type Gear, gearFor, ITEMS, levelFor, maxHpOf, sheetOf } from "../sim/items";
 import { Dice } from "../sim/rng";
-import type { Save } from "../sim/save";
+import { type Save, turnTo } from "../sim/save";
 import { PEOPLE } from "../story/cast";
 import { DT } from "../sim/types";
 import type { Mood } from "../story/types";
-import { btn, el, signed } from "./dom";
+import type { Cloud, Live } from "../cloud/cloud";
+import { btn, el, josa, signed } from "./dom";
 import { MOST, Roster, type Slot } from "./roster";
 import { dropSave, readSave } from "./saves";
 import { tidyCode } from "../net/wire";
@@ -59,7 +60,17 @@ export class Title {
   readonly root = el("div", "title-screen");
   readonly roster = new Roster();
   open = false;
-  private page: "menu" | "pick" | "make" | "join" = "menu";
+  private page: "menu" | "pick" | "make" | "join" | "club" = "menu";
+  /** 로그인과 서버 저장. 주소로 여는 판에만 있다. */
+  private cloud: Cloud | null = null;
+  /** 로그인해야 하는 판이다. 구름이 아직 없어도 문은 닫혀 있다. */
+  gated = false;
+  /** 구름에 닿지 못한 까닭. */
+  private dead = "";
+  /** 판을 여는 중이면 그 까닭을 적은 글. */
+  private waiting = "";
+  private members: string[] | null = null;
+  private mail = "";
   /** 들어가기: 적은 방 번호, 데려갈 캐릭터, 지금 어떤지. */
   private code = "";
   private bring: string | null = null;
@@ -79,8 +90,8 @@ export class Title {
   private swap: Abil | null = null;
   /** 한 번 더 누르면 하는 일. */
   private asked: { slot: Slot; what: "drop" | "anew" } | null = null;
-  /** save가 있으면 거기서 잇는다. */
-  onStart: (s: Slot, save: Save | null) => void = () => {};
+  /** save가 있으면 거기서 잇는다. game은 진행을 담을 이름이다. 남의 판을 이어받으면 캐릭터의 id와 다르다. */
+  onStart: (s: Slot, game: string, save: Save | null) => void = () => {};
   /** 보여 줄 캐릭터가 바뀌었다. */
   onShow: (h: Hero, how: Stand) => void = () => {};
   onTurn: (by: number) => void = () => {};
@@ -103,11 +114,33 @@ export class Title {
     for (const k of ["pointerup", "pointercancel"] as const) this.root.addEventListener(k, () => (on = false));
   }
 
+  /** 구름이 생겼다. 로그인해야 놀 수 있다. */
+  link(c: Cloud): void {
+    this.cloud = c;
+    this.refresh();
+  }
+  /** 구름에 닿지 못했다. */
+  unlinked(why: string): void {
+    this.dead = why;
+    this.refresh();
+  }
+  /** 구름의 사정이 바뀌었다. 적고 있는 것이 있으면 건드리지 않는다. */
+  refresh(): void {
+    if (!this.open || this.waiting || this.page === "make" || this.page === "club") return;
+    if (this.page === "join" && (this.seeking || document.activeElement?.tagName === "INPUT")) return;
+    if (!this.inside) this.page = "menu";
+    this.go(this.page);
+  }
+  private get inside(): boolean {
+    return this.cloud ? this.cloud.where === "in" : !this.gated;
+  }
+
   /** news가 있으면 들어가기 화면에서 그 까닭을 보여 준다. */
   show(news = ""): void {
     this.open = true;
     this.root.classList.add("on");
     this.seeking = false;
+    this.waiting = "";
     this.news = news;
     this.go(news ? "join" : "menu");
   }
@@ -147,7 +180,7 @@ export class Title {
   }
   private tell(): void {
     const making = this.page === "make", dressing = making && this.step === "외형";
-    const last = this.page === "join" ? this.guest : this.roster.list[0], save = !making && last ? readSave(last.id) : null;
+    const last = this.page === "join" ? this.guest : this.roster.list[0], save = !making && last ? this.saved(last) : null;
     this.onShow(making ? this.made() : (last?.hero ?? DEFAULT_HERO), { making, gear: save?.crew.find((c) => !c.who)?.gear, armed: this.armed, near: dressing && (this.part === "얼굴" || this.part === "머리" || this.part === "뿔과 비늘"), mood: dressing ? FACES[this.mood][0] : null });
   }
   /** 지금까지 고른 캐릭터. 고치는 중이면 이름과 외형만 바뀐다. */
@@ -157,10 +190,35 @@ export class Title {
   }
 
   /** 이 캐릭터로 떠난다. 하던 것이 있으면 이어서, anew면 처음부터. */
-  private start(s: Slot, anew = false): void {
-    if (anew) dropSave(s.id);
-    this.roster.use(s);
-    this.onStart(s, readSave(s.id));
+  private start(s: Slot, anew = false, game = s.id): void {
+    const go = () => {
+      if (anew) dropSave(game);
+      this.roster.use(s);
+      this.onStart(s, game, this.saved(s, game));
+    };
+    if (!this.cloud) return go();
+    if (this.waiting) return;
+    this.waiting = "판을 여는 중이다.";
+    this.draw();
+    void this.cloud.take(game, s.id, s.hero.name).then((l) => {
+      this.waiting = "";
+      if (!this.open) return;
+      if (l) return this.taken(s, l);
+      if (game !== s.id && !this.saved(s, game)) return this.go("pick");
+      go();
+    });
+  }
+  /** 이 캐릭터의 눈으로 본 진행. */
+  private saved(s: Slot, game = s.id): Save | null {
+    const save = readSave(game);
+    return save && turnTo(save, s.id, game);
+  }
+  /** 다른 사람이 하고 있는 판이다. 방이 열려 있으면 바로 들어갈 수 있게 번호를 적어 준다. */
+  private taken(s: Slot, l: Live): void {
+    this.bring = s.id;
+    this.code = l.code;
+    this.news = l.code ? `지금 ${l.name}의 차례로 이 판이 열려 있다. 들어가면 함께한다.` : `지금 ${l.name}의 차례로 이 판을 하고 있다. 방을 열어 달라고 한 뒤 번호를 적는다.`;
+    this.go("join");
   }
 
   private make(): void {
@@ -211,10 +269,30 @@ export class Title {
     logo.append(el("h1", "", "alles"), el("p", "", "습격당한 상단의 생존자"));
     box.append(logo);
     const nav = el("nav", "");
+    if (!this.inside) {
+      this.gate(nav);
+      box.append(nav);
+      return box;
+    }
+    if (this.waiting) {
+      const p = el("p", "news", this.waiting);
+      p.setAttribute("role", "status");
+      nav.append(p);
+      box.append(nav);
+      return box;
+    }
     if (this.page === "menu") {
-      const save = last && readSave(last.id);
+      const save = last && this.saved(last);
+      // 함께하던 친구가 방을 열어 두었다
+      for (const g of this.cloud ? [...list.map((s) => ({ id: s.id, key: s.id })), ...this.cloud.shared] : []) {
+        const l = this.cloud!.live(g.id), s = list.find((q) => q.id === g.key);
+        if (!l?.code || !s) continue;
+        const b = btn("main live", "", () => ((this.bring = s.id), (this.code = l.code), this.enter()));
+        b.append(el("b", "", `${l.name}의 판에 들어가기`), el("small", "", `지금 열려 있다 · ${josa(s.hero.name, "으로", "로")} 함께한다`));
+        nav.append(b);
+      }
       if (last) {
-        const b = btn("main", "", () => this.start(last));
+        const b = btn(nav.children.length ? "" : "main", "", () => this.start(last));
         b.append(el("b", "", save ? "이어하기" : "모험을 떠난다"), el("small", "", `${last.hero.name} · ${this.who(last.hero)}`), ...(save ? [el("small", "", this.far(save))] : []));
         nav.append(b);
       }
@@ -225,10 +303,12 @@ export class Title {
       if (last) nav.append(btn("", "캐릭터 고르기", () => this.go("pick")));
       else nav.append(btn("", "준비된 캐릭터로 바로 시작", () => this.start(this.roster.add(DEFAULT_HERO))));
       nav.append(btn("", "친구의 판에 들어가기", () => (last || this.roster.add(DEFAULT_HERO), this.go("join"))), btn("", "설정", () => this.onOptions()));
-    } else if (this.page === "join") this.door(nav);
+      if (this.cloud) nav.append(this.account());
+    } else if (this.page === "club") this.club(nav);
+    else if (this.page === "join") this.door(nav);
     else {
       for (const s of list) {
-        const r = el("div", "saved"), go = btn("", "", () => this.start(s)), save = readSave(s.id);
+        const r = el("div", "saved"), go = btn("", "", () => this.start(s)), save = this.saved(s);
         const sure = (what: "drop" | "anew", name: string, ask: string, act: () => void) => {
           const on = this.asked?.slot === s && this.asked.what === what, b = btn(`drop${on ? " sure" : ""}`, on ? ask : name, () => (on ? act() : ((this.asked = { slot: s, what }), this.draw())));
           b.dataset.f = `${what}-${s.id}`;
@@ -240,15 +320,93 @@ export class Title {
         r.append(go, row);
         nav.append(r);
       }
+      for (const g of this.cloud?.shared ?? []) {
+        const s = list.find((q) => q.id === g.key), save = s && this.saved(s, g.id);
+        if (!s || !save) continue;
+        const pals = (save.away ?? []).map((a) => a.hero!.name), l = this.cloud!.live(g.id), b = btn("", "", () => this.start(s, false, g.id));
+        b.append(el("b", "", `${josa(pals.join(", "), "과", "와")} 함께하던 판`), el("small", "", `${s.hero.name} · ${this.who(s.hero)}`), el("small", "", this.far(save)), ...(l ? [el("small", "", `지금 ${l.name}의 차례로 하고 있다`)] : []));
+        nav.append(b);
+      }
       nav.append(btn("", "돌아가기", () => this.go("menu")));
     }
-    box.append(nav, el("p", "fine", this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
+    // 열려 있는 판이 뜨면 자리가 모자란다
+    if (nav.children.length < 7) box.append(nav, el("p", "fine", this.cloud ? "캐릭터와 진행은 구글 계정에 저절로 저장된다. 다른 PC에서도 이어진다." : this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
+    else box.append(nav);
     return box;
   }
 
   /** 데려갈 캐릭터. */
   private get guest(): Slot | undefined {
     return this.roster.list.find((s) => s.id === this.bring) ?? this.roster.list[0];
+  }
+
+  /** 적힌 번호의 방을 찾는다. */
+  private enter(): void {
+    const s = this.guest;
+    if (!s || this.seeking || this.code.length !== 6) return;
+    this.seeking = true;
+    this.news = "";
+    this.go("join");
+    this.onJoin(s, this.code);
+  }
+
+  /** 로그인하기 전의 화면. */
+  private gate(nav: HTMLElement): void {
+    const c = this.cloud, bad = this.dead || this.news;
+    const p = el("p", "news", bad || (!c || c.where === "wait" ? "로그인을 확인하고 있다." : c.where === "stranger" ? `${c.mail}은 초대받지 않은 계정이다. 이 게임의 주인에게 이 메일을 초대해 달라고 한다.` : "초대받은 친구끼리 하는 게임이다. 구글 계정으로 들어온다."));
+    p.setAttribute("role", "status");
+    p.classList.toggle("bad", !!bad || c?.where === "stranger");
+    nav.append(p);
+    if (this.dead) nav.append(btn("main", "다시 해 보기", () => location.reload()));
+    if (!c) return;
+    if (c.where === "out") {
+      const b = btn("main", "구글로 로그인", () => {
+        b.disabled = true;
+        void c.signIn().then((why) => ((this.news = why), (b.disabled = false), c.where === "out" && this.draw()));
+      });
+      nav.append(b);
+    }
+    if (c.where === "stranger") nav.append(btn("main", "다른 계정으로", () => void c.signOut()));
+  }
+
+  /** 메인 화면의 계정 한 줄. */
+  private account(): HTMLElement {
+    const c = this.cloud!, row = el("div", "account");
+    row.append(el("small", "", c.mail), ...(c.owner ? [btn("", "친구 초대", () => ((this.members = null), (this.mail = this.news = ""), this.go("club"), this.list()))] : []), btn("", "로그아웃", () => void c.signOut()));
+    return row;
+  }
+
+  /** 명단을 다시 읽는다. */
+  private list(): void {
+    void this.cloud!.members().then((l) => ((this.members = l), this.page === "club" && this.draw()));
+  }
+  /** 친구 초대: 여기 적힌 메일로 로그인한 사람만 들어올 수 있다. */
+  private club(nav: HTMLElement): void {
+    const c = this.cloud!, form = el("form", "door"), box = el("label", ""), mail = el("input", "mail"), add = el("button", "main", "초대하기"), who = el("div", "bring");
+    Object.assign(mail, { type: "email", value: this.mail, autocomplete: "off", placeholder: "friend@gmail.com" });
+    mail.dataset.f = "mail";
+    mail.addEventListener("input", () => (this.mail = mail.value));
+    box.append(el("span", "", "친구의 구글 메일"), mail);
+    add.type = "submit";
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void c.invite(this.mail).then((why) => {
+        this.news = why;
+        if (!why) this.mail = "";
+        why ? this.draw() : this.list();
+      });
+    });
+    for (const m of this.members ?? []) {
+      const r = el("div", "guest"), b = btn("", "빼기", () => void c.expel(m).then(() => this.list()));
+      b.setAttribute("aria-label", `${m} 빼기`);
+      r.append(el("span", "", m), b);
+      who.append(r);
+    }
+    const p = el("p", "news", this.news || (!this.members ? "명단을 읽는 중이다." : this.members.length ? "친구는 이 페이지의 주소를 열고 위의 계정으로 로그인하면 된다." : "아직 초대한 사람이 없다. 초대하면 이 주소에서 로그인할 수 있다. 따로 알림이 가지는 않는다."));
+    p.setAttribute("role", "status");
+    p.classList.toggle("bad", !!this.news);
+    form.append(box, add, who, p);
+    nav.append(form, btn("", "돌아가기", () => this.home()));
   }
 
   /** 방 번호를 적고 데려갈 캐릭터를 고른다. */
@@ -262,12 +420,7 @@ export class Title {
     go.type = "submit";
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const s = this.guest;
-      if (!s || this.seeking || this.code.length !== 6) return;
-      this.seeking = true;
-      this.news = "";
-      this.draw();
-      this.onJoin(s, this.code);
+      this.enter();
     });
     for (const s of this.roster.list) {
       const on = s === this.guest, b = btn(on ? "on" : "", "", () => ((this.bring = s.id), this.go("join")));

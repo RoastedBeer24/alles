@@ -83,6 +83,8 @@ wait
 
 - `npx vite build` 뒤에 `node tools/duo.mjs`와 `node tools/duo.mjs --room`을 돌린다 (30~50초). 그림은 `records/duo/`에 남는다.
 - 손으로는 창 둘을 나란히 띄우고 Esc → 함께 → 방 열기, 다른 창에서 "친구의 판에 들어가기".
+- 로그인과 서버까지: `npx vite build --mode emu` 뒤에 `tools/emu.sh node tools/cloud-test.mjs` (WebRTC가 막힌 곳은 `--relay`). 규칙만은 `tools/emu.sh node tools/rules-test.mjs`. 한 번에 하나씩 돌린다. 그림은 `records/cloud/`에 남는다.
+- 흉내 서버에서 로그인은 `__login("메일")`로 한다. 진짜 구글 창은 뜨지 않는다.
 - `EntityState`나 `Snapshot`에 값을 더하면 `src/net/codec.ts`의 표에도 넣는다. 빠뜨리면 `tests/net.test.ts`가 알려 준다.
 - 새 행동(`Action`)을 만들면 손님도 쓸 수 있게 `src/net/host.ts`의 `tidyAction`에 넣는다. 주고받는 모양이 바뀌면 `VERSION`을 올린다.
 

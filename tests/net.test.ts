@@ -7,7 +7,7 @@ import { HostSession } from "../src/net/session";
 import type { Opener } from "../src/net/wire";
 import { DEFAULT_HERO, type Hero } from "../src/sim/hero";
 import type { GameMap } from "../src/sim/map";
-import { tidySave } from "../src/sim/save";
+import { tidySave, turnTo } from "../src/sim/save";
 import { DT, type SimEvent, type Snapshot } from "../src/sim/types";
 
 let map: GameMap;
@@ -221,6 +221,38 @@ describe("둘이서", () => {
     expect(s.world.party.all().length).toBe(1);
     // 그대로 다시 적어도 손님의 몫은 남아 있다
     expect(s.save()!.away!.length).toBe(1);
+  });
+
+  it("함께한 사람이 판을 이어받아 열고, 처음 연 사람은 손님으로 들어온다", async () => {
+    const t = await setup();
+    t.run(20);
+    const own = t.own(), su = [...t.w.ents.values()].find((e) => e.who === "surina")!;
+    t.w.talks.join(t.w.ents.get(t.s.playerId)!, su);
+    t.w.fight.gain(own, 950);
+    const s = tidySave(JSON.parse(JSON.stringify(t.s.save()!)))!;
+    expect(turnTo(s, "stranger", "aren1")).toBeNull();
+    const back = turnTo(s, "aren1", "aren1")!;
+    expect(back.crew).toEqual(s.crew);
+    const mine = tidySave(JSON.parse(JSON.stringify(turnTo(s, "mira1", "aren1")!)))!, b = new HostSession(map, MIRA, mine, "mira1");
+    const me = b.world.ents.get(b.playerId)!;
+    expect([me.hero!.name, me.level, me.seat]).toEqual(["미라", 3, ""]);
+    expect(b.world.party.all().map((e) => e.who).filter(Boolean)).toEqual(["surina"]);
+    expect([...b.world.party.away.keys()]).toEqual(["aren1"]);
+    // 도로 넘겨받아도 그대로다
+    const again = turnTo(b.save()!, "aren1", "")!;
+    expect(again.crew.map((c) => c.hero?.name ?? c.who).sort()).toEqual(["surina", DEFAULT_HERO.name]);
+    expect(again.away!.map((c) => c.key)).toEqual(["mira1"]);
+  });
+
+  it("판을 연 캐릭터와 같은 캐릭터로는 들어올 수 없다", async () => {
+    const air = new Air(), s = new HostSession(map, MIRA, null, "mira1"), why: string[] = [];
+    const host = new Host(s, "123456", [air.open]), g = new GuestSession(map, "mira1", MIRA, "123456", [air.open]);
+    s.onSnapshot = (q) => host.push(q);
+    g.onState = (_, w) => why.push(w);
+    await Promise.resolve();
+    await Promise.resolve();
+    for (let i = 0; i < 20; i++) s.advance(DT + 1e-9), air.step(), g.advance(DT + 1e-9);
+    expect(why).toEqual(["same"]);
   });
 
   it("각자 제 동료만 조종하고, 한 사람이 떠나면 그 동료는 남은 사람을 따른다", async () => {

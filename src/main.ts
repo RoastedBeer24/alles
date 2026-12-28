@@ -4,10 +4,11 @@ import { GuestSession } from "./net/guest";
 import { Host } from "./net/host";
 import { pulse } from "./net/pulse";
 import { HostSession, type Session } from "./net/session";
-import { newCode } from "./net/wire";
+import { newCode, OPENERS } from "./net/wire";
+import { type Cloud, CLOUDY, startCloud } from "./cloud/cloud";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
-import type { Save } from "./sim/save";
+import { type Save, turnTo } from "./sim/save";
 import { gearFor } from "./sim/items";
 import { STATS } from "./sim/rules";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
@@ -38,6 +39,9 @@ function start(): void {
   let session: Session = home;
   /** 열어 둔 방, 그리고 들어갈 방을 찾는 중인 세션. */
   let host: Host | null = null, knock: GuestSession | null = null;
+  /** 로그인과 서버 저장. 주소로 여는 판에만 있다. */
+  let cloud: Cloud | null = null;
+  const ways = () => [...OPENERS, ...(cloud?.openers ?? [])];
   const view = new GameView(canvas, map);
   const hud = new Hud(document.getElementById("hud")!, map.name);
   const bag = new Bag((a) => session.sendAction(a));
@@ -97,10 +101,10 @@ function start(): void {
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
     }
   };
-  /** 판을 연다. save가 있으면 거기서 잇는다. */
-  const open = (hero: Hero, save: Save | null = null) => {
+  /** 판을 연다. save가 있으면 거기서 잇는다. own은 하는 사람의 캐릭터 id. */
+  const open = (hero: Hero, save: Save | null = null, own = "") => {
     const guests = host?.heroes();
-    session = home = new HostSession(map, hero, save);
+    session = home = new HostSession(map, hero, save, own);
     home.onSnapshot = (s) => (host?.push(s), listen(s));
     if (guests) host!.bind(home, guests);
     hud.guest = false;
@@ -123,9 +127,9 @@ function start(): void {
     if (!me || me.hp > 0 || title.open) return;
     if (session !== home) return hud.tell("되돌릴 수 없다", "판을 연 사람이 정한다");
     if (host?.guests.some((g) => (home.world.ents.get(g.id)?.hp ?? 0) > 0)) return hud.tell("아직 싸우는 사람이 있다", "모두 쓰러졌을 때 되돌린다");
-    const save = keeper.last(), hero = title.roster.list[0]?.hero;
+    const last = keeper.last(), own = home.own, hero = title.roster.list[0]?.hero, save = last && turnTo(last, own, own);
     if (!save || !hero) return session.sendAction({ kind: "reset" });
-    open(hero, save);
+    open(hero, save, own);
     session.advance(DT);
     hud.tell("되돌아왔다", "싸우기 전으로");
   };
@@ -162,6 +166,9 @@ function start(): void {
     if (session === home) keeper.flush(home);
     else (session as GuestSession).leave();
     shut();
+    cloud?.wrote(true);
+    cloud?.release();
+    void cloud?.sync();
     keeper.follow(null);
     menu.playing = false;
     // 메인 화면의 장면: 적이 없는 야영지에 캐릭터만 서 있다
@@ -176,12 +183,14 @@ function start(): void {
   };
 
   // ---- 함께하기
-  const shut = () => (host?.close(), (host = null), hold());
+  const shut = () => (host?.close(), host && cloud?.opened(""), (host = null), hold());
   menu.room = {
     state: () => ({ role: session !== home ? "guest" : host ? "host" : "solo", code: host?.code ?? "", ways: host?.ways ?? [], names: session !== home ? foes.filter((e) => e.kind === "player" && !e.npc && !e.who && e.id !== session.playerId).map((e) => e.hero!.name) : (host?.guests.map((g) => g.name) ?? []) }),
     open: () => {
-      host = new Host(home, newCode());
-      host.onGuest = (name, come) => {
+      host = new Host(home, newCode(), ways());
+      cloud?.opened(host.code);
+      host.onGuest = (name, come, key, uid) => {
+        if (come) cloud?.share(uid, key);
         hud.tell(come ? `${name} 합류` : `${name} 떠남`, come ? "함께하는 사람이 들어왔다" : "다시 들어오면 이어서 한다");
         hold();
         menu.refresh();
@@ -191,12 +200,12 @@ function start(): void {
     },
     close: shut,
   };
-  const WHY = { none: "그 번호의 방에서 대답이 없다. 번호를 확인하고, 방이 아직 열려 있는지 물어본다.", full: "방이 이미 찼다.", old: "서로 다른 판의 게임이다. 두 쪽 모두 페이지를 새로 고친다.", closed: "방이 닫혔다.", lost: "연결이 끊겼다. 같은 캐릭터로 다시 들어가면 이어진다." };
+  const WHY = { none: "그 번호의 방에서 대답이 없다. 번호를 확인하고, 방이 아직 열려 있는지 물어본다.", full: "방이 이미 찼다.", old: "서로 다른 판의 게임이다. 두 쪽 모두 페이지를 새로 고친다.", closed: "방이 닫혔다.", same: "그 캐릭터는 이미 이 판에 있다. 다른 캐릭터를 고른다.", lost: "연결이 끊겼다. 같은 캐릭터로 다시 들어가면 이어진다." };
   title.onJoin = (slot, code) => {
     knock?.leave();
     knock = null;
     if (!slot) return;
-    const g = (knock = new GuestSession(map, slot.id, slot.hero, code));
+    const g = (knock = new GuestSession(map, slot.id, slot.hero, code, ways(), cloud?.uid));
     g.onSnapshot = listen;
     g.onFresh = () => {
       if (session !== g) {
@@ -233,10 +242,10 @@ function start(): void {
     sound.wake();
     canvas.focus();
   };
-  title.onStart = (slot, save) => {
+  title.onStart = (slot, game, save) => {
     begin();
-    open(slot.hero, save);
-    keeper.follow(slot.id);
+    open(slot.hero, save, slot.id);
+    keeper.follow(game);
     session.advance(DT);
     if (save) hud.tell("이어서 떠난다", map.name);
     else session.sendAction({ kind: "wake" });
@@ -252,7 +261,8 @@ function start(): void {
   menu.onRestore = () => (me && me.hp > 0 && me.mode === "combat" ? hud.tell("지금은 되돌릴 수 없다", "싸움이 끝난 뒤에 한다") : session.sendAction({ kind: "reset" }));
   menu.saved = () => (session === home ? keeper.says() : "진행은 판을 연 사람에게 저장된다.");
   // 창을 닫거나 다른 앱으로 넘어가면 그 자리에서 적는다. 폰에서는 닫혔다고 알려 주지 않을 때가 많다
-  const keep = () => session === home && keeper.flush(home);
+  const keep = () => session === home && (keeper.flush(home), cloud?.wrote(true));
+  keeper.onWrote = () => cloud?.wrote();
   window.addEventListener("pagehide", () => (keep(), host?.close(), (host = null), session === home || (session as GuestSession).leave()));
   document.addEventListener("visibilitychange", () => document.hidden && keep());
 
@@ -339,6 +349,15 @@ function start(): void {
   };
 
   document.getElementById("loading")?.remove();
+  title.gated = CLOUDY;
+  if (CLOUDY)
+    void startCloud(title.roster.home).then((c) => {
+      if (!c) return;
+      cloud = c;
+      c.onChange = () => title.refresh();
+      c.onTrouble = (text) => hud.tell("저장이 갈라졌다", text);
+      title.link(c);
+    }, () => title.unlinked("서버에 닿지 않는다. 인터넷을 확인하고 다시 해 본다."));
 
   if (shot) {
     // 스크린샷 도구용: 스스로 돌지 않고, 밖에서 시키는 만큼만 나아간다

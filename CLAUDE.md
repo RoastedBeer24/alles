@@ -8,6 +8,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 ## 지켜야 할 것
 
 - **지인 전용이다.** 포가튼 렐름 설정을 그대로 쓰므로 공개 배포하거나 공개 게임 플랫폼에 올리지 않는다.
+- 서비스 계정 키, 메일 주소, 파이어베이스 프로젝트 이름을 저장소에 적지 않는다. 열쇠는 깃허브의 비밀값에만 있다.
 - 맵, 소품, 텍스처, 이펙트는 코드로 그린다 (`src/art/`). 그림 파일을 손으로 넣지 않는다. 효과음도 코드로 합성한다 (`src/ui/sound.ts`).
 - 덩어리진 소품(상자, 통, 통나무, 그루터기, 이정표, 마차)은 블록형 3D 모델이다 (`src/art/model/props.ts`).
   나무, 덤불, 바위도 블록형 3D다 (`src/art/model/nature.ts`). 각진 네모 느낌이 의도한 화풍이므로 둥글게 다듬지 않는다.
@@ -54,6 +55,8 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 npm run dev      # 개발 서버
 npm run build    # 타입 검사 + 빌드
 npm test         # 로직 테스트
+npm run build:cloud   # 주소로 여는 판 (dist-cloud). 이 가지에 올리면 깃허브가 알아서 배포한다
+npm run rules         # 데이터베이스 규칙 뽑기 (tools/rules.mjs → database.rules.json)
 ```
 
 ## 구조
@@ -64,9 +67,10 @@ src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫�
               대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts)
 src/story/    인물과 대본
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
+src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
 src/maps/     맵 데이터
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델)
 src/render/   Three.js 렌더러 (지형, 스프라이트, 이펙트, 후처리)
 src/ui/       화면 위 UI와 효과음 (만든 캐릭터는 roster.ts, 진행을 브라우저에 담는 일은 saves.ts. touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
-tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
+tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. emu.sh 안에서 돌리는 rules-test.mjs 와 cloud-test.mjs 는 로그인과 서버의 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
 ```

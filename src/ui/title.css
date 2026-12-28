@@ -515,7 +515,9 @@
   border-radius: 2px;
 }
 .door input::placeholder {
-  font: 400 16px/1.8 inherit;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
   letter-spacing: 0;
   color: var(--dim);
 }
@@ -545,4 +547,51 @@
 }
 .door .news.bad {
   color: #ffb8a4;
+}
+/* 계정과 초대 */
+.front .account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.front .account small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c8b88e;
+}
+.front .account button,
+.front .guest button {
+  width: auto;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.front nav > .news {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+  color: #c8b88e;
+}
+.front nav > .news.bad {
+  color: #ffb8a4;
+}
+.door input.mail {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.front .guest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.front .guest span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
 }

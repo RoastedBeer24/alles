@@ -1,0 +1,12 @@
+{
+  "database": { "rules": "database.rules.json" },
+  "hosting": {
+    "public": "dist-cloud",
+    "ignore": ["firebase.json", "**/.*"],
+    "headers": [
+      { "source": "**", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }, { "key": "Cache-Control", "value": "no-cache" }, { "key": "Referrer-Policy", "value": "same-origin" }] },
+      { "source": "/assets/**", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+    ]
+  },
+  "emulators": { "auth": { "host": "127.0.0.1", "port": 9099 }, "database": { "host": "127.0.0.1", "port": 9000 }, "hosting": { "enabled": false }, "ui": { "enabled": false }, "singleProjectMode": true }
+}

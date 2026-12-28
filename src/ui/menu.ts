@@ -107,7 +107,7 @@ export class Menu {
     num.setAttribute("aria-label", `방 번호 ${s.code}`);
     copy.addEventListener("click", () => void navigator.clipboard?.writeText(s.code).then(() => (copy.textContent = "복사했다"), () => (copy.textContent = "복사할 수 없다")));
     code.append(num, copy);
-    const where = [...(s.ways.includes("같은 브라우저") ? ["이 브라우저의 다른 창"] : []), ...(s.ways.includes("아티팩트") ? ["이 페이지를 연, 로그인한 다른 기기"] : [])];
+    const where = [...(s.ways.includes("같은 브라우저") ? ["이 브라우저의 다른 창"] : []), ...(s.ways.includes("아티팩트") ? ["이 페이지를 연, 로그인한 다른 기기"] : []), ...(s.ways.includes("인터넷") ? ["초대받은 친구의 PC"] : [])];
     body.append(
       el("p", "say", "들어올 사람은 메인 화면의 \"친구의 판에 들어가기\"에서 이 번호를 적는다."), code,
       el("p", "say", s.names.length ? `함께하는 사람: ${s.names.join(", ")}` : "아직 들어온 사람이 없다."),

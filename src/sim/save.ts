@@ -74,6 +74,8 @@ export interface Save {
   drops: SavedDrop[];
   /** 손님의 캐릭터. 그 손님이 다시 들어와야 나타난다. */
   away?: (SavedHero & { key: string })[];
+  /** 판을 연 사람의 열쇠 (만든 캐릭터의 id). 다른 사람이 이어서 열면 바뀐다. */
+  own?: string;
 }
 
 /** 지금 적어도 되는가: 모두 땅을 딛고 서 있고, 싸움도 대화도 없다. */
@@ -87,8 +89,8 @@ export const packHero = (e: Ent): SavedHero => ({
   who: e.who, hero: e.who ? null : e.hero, x: e.x, z: e.z, yaw: e.yaw, xp: e.xp, hp: Math.max(1, e.hp), gear: { ...e.gear! }, slots: e.slots, ki: e.ki, uses: { ...e.uses }, endure: e.endure, rests: e.rests, sneak: e.sneak,
 });
 
-/** 지금의 판을 적는다. restful일 때만 부른다. id는 조종하는 캐릭터. */
-export function saveOf(w: World, id: number): Save {
+/** 지금의 판을 적는다. restful일 때만 부른다. id는 조종하는 캐릭터, own은 판을 연 사람의 열쇠. */
+export function saveOf(w: World, id: number, own = ""): Save {
   const all = w.party.all(), crew = all.filter((e) => !e.seat), p = w.party, { gold, potions, bag } = p.purse;
   const away = [...[...p.away].map(([key, h]) => ({ key, ...h })), ...all.filter((e) => e.seat).map((e) => ({ key: e.seat, ...packHero(e) }))];
   return {
@@ -101,6 +103,7 @@ export function saveOf(w: World, id: number): Save {
     things: w.things.pack(),
     drops: w.things.drops.map(({ x, z, loot }) => ({ x, z, loot: { ...loot, items: [...loot.items] } })),
     ...(away.length ? { away } : {}),
+    ...(own ? { own } : {}),
   };
 }
 
@@ -230,5 +233,19 @@ export function tidySave(v: unknown): Save | null {
     things: { of: whole(things.of, 0, 1e4), list: list(things.list).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n))) },
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
     ...(away.length ? { away } : {}),
+    ...(isKey(o.own) ? { own: o.own } : {}),
   };
+}
+
+/**
+ * 이 판을 key의 사람이 이어서 연다. 함께하던 사람이면 그때의 캐릭터로 일행의 앞에 서고, 앞서 연 사람의 캐릭터는
+ * 그 사람이 들어올 때까지 거두어 둔다. or는 own이 적히기 전에 저장된 판의 주인. 이 판에 낀 적이 없으면 null.
+ */
+export function turnTo(s: Save, key: string, or: string): Save | null {
+  const own = s.own ?? or;
+  if (own === key) return { ...s, own };
+  const me = s.away?.find((a) => a.key === key), at = s.crew.findIndex((c) => !c.who), was = s.crew[at];
+  if (!me || !was) return null;
+  const { key: _, ...mine } = me, { x, z, yaw } = was;
+  return { ...s, own: key, lead: at, crew: s.crew.map((c, i) => (i === at ? { ...mine, x, z, yaw } : c)), away: [...s.away!.filter((a) => a !== me), { key: own, ...was }] };
 }

@@ -49,7 +49,7 @@ export class GuestSession implements Session {
   private sent = 1;
   private urgent = false;
 
-  constructor(readonly map: GameMap, private key: string, private hero: Hero, code: string, openers: Opener[] = OPENERS) {
+  constructor(readonly map: GameMap, private key: string, private hero: Hero, code: string, openers: Opener[] = OPENERS, private uid = "") {
     for (const open of openers) {
       let wire: Wire | null = null;
       void open(code, "guest", (text) => wire && this.hear(text, wire)).then((w) => {
@@ -58,6 +58,11 @@ export class GuestSession implements Session {
         this.sent = 1;
       });
     }
+  }
+
+  /** 지금 쓰는 통로의 이름. */
+  get way(): string {
+    return this.wire?.name ?? "";
   }
 
   get on(): boolean {
@@ -127,7 +132,7 @@ export class GuestSession implements Session {
   private send(): void {
     const { mx, mz, run, attack, ax, az } = this.cmd, r = (v: number, k: number) => Math.round(v * k) / k;
     const text = JSON.stringify({
-      v: VERSION, to: "host", from: this.from, key: this.key, ...(this.wire ? {} : { hero: this.hero }), era: this.era, ack: this.newest,
+      v: VERSION, to: "host", from: this.from, key: this.key, ...(this.wire ? {} : { hero: this.hero, ...(this.uid ? { uid: this.uid } : {}) }), era: this.era, ack: this.newest,
       in: { mx: r(mx, 1000), mz: r(mz, 1000), run, attack: !!attack, ...(ax === undefined || az === undefined ? {} : { ax: r(ax, 100), az: r(az, 100) }) }, acts: this.acts.slice(0, 24),
     });
     for (const w of this.wires) w.send(text);
