@@ -12,6 +12,14 @@ export interface Blow {
   /** 맞은 쪽이 밀려나는 거리(칸)쯤. */
   push: number;
 }
+/** 눈. 거리(칸), 앞을 기준으로 좌우로 보이는 각도의 절반(라디안), 방향과 상관없이 알아채는 거리. 땅과 물건은 시야를 가린다. */
+export interface Sight {
+  range: number;
+  half: number;
+  near: number;
+}
+const deg = (d: number) => (d * Math.PI) / 180;
+
 export interface Stat {
   name: string;
   foe: boolean;
@@ -29,17 +37,19 @@ export interface Stat {
   /** 사람의 걸음을 1로 본 빠르기. */
   pace: number;
   xp: number;
+  sight: Sight;
   blows: Blow[];
 }
 
 export const STATS: Record<Kind, Stat> = {
   // 1레벨 파이터: 사슬 갑옷과 장검. 클래스를 고르게 되기 전까지의 주인공이다.
   player: {
-    name: "주인공", foe: false, hp: 12, ac: 16, dex: 1, hit: 5, dice: [1, 8], mod: 3, reach: 1.4, arc: 1.15, ranged: false, pace: 1, xp: 0,
+    name: "주인공", foe: false, hp: 12, ac: 16, dex: 1, hit: 5, dice: [1, 8], mod: 3, reach: 1.4, arc: 1.15, ranged: false, pace: 1, xp: 0, sight: { range: 13, half: deg(80), near: 3 },
     blows: [{ len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 24, hit: 10, chain: 21, push: 0.8 }],
   },
-  goblin: { name: "고블린", foe: true, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, blows: [{ len: 30, hit: 16, chain: 30, push: 0.3 }] },
-  archer: { name: "고블린 궁수", foe: true, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, blows: [{ len: 36, hit: 26, chain: 36, push: 0.15 }] },
+  // 근접병은 가까운 데를 넓게, 궁수는 먼 데를 좁게 살핀다
+  goblin: { name: "고블린", foe: true, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, sight: { range: 6.5, half: deg(70), near: 0.8 }, blows: [{ len: 30, hit: 16, chain: 30, push: 0.3 }] },
+  archer: { name: "고블린 궁수", foe: true, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, sight: { range: 9.5, half: deg(42), near: 0.8 }, blows: [{ len: 36, hit: 26, chain: 36, push: 0.15 }] },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
@@ -56,6 +66,14 @@ export const SURPRISE_TICKS = 75;
 export const SLOW_START_TICKS = 32;
 /** 고블린의 날쌘 탈출: 칼이 날아오면 뒤로 폴짝 물러난다. 한 라운드에 한 번, 이 확률로. */
 export const HOP_CHANCE = 0.4;
+/** 죽음 내성 주사위가 구르다 멈추기까지. 결과는 멈춘 다음에 적용된다. */
+export const SAVE_ROLL_TICKS = 40;
+/** 적이 한 틱에 몸을 돌리는 각도 (라디안): 평소, 그리고 공격을 겨누는 동안의 근접병과 궁수. */
+export const TURN = { free: 0.2, melee: 0.06, ranged: 0.035 };
+/** 상대가 구르기 시작하면 이만큼(틱) 눈으로 따라가지 못한다. */
+export const LOSE_TRACK_TICKS = 20;
+/** 한 번 본 적은 시야에서 벗어나도 이만큼은 보인다. 고개를 돌릴 때마다 깜빡이지 않는다. */
+export const REMEMBER_TICKS = 24;
 export const POTIONS = 2;
 /** 이만큼(10피트) 떨어질 때마다 1d6. */
 export const FALL_UNIT = 2;

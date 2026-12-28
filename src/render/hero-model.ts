@@ -47,8 +47,9 @@ function merge(m: Model): Model {
 export const heroReady = (): Promise<unknown> => Promise.all((Object.keys(SOURCE) as Kind[]).map(load));
 
 /** 수면 아래를 물빛에 잠기게 하는 셰이더 조각을 재질에 끼운다. */
-function sink(mat: THREE.Material, water: { value: number }, waterColor: THREE.Color, foamColor: THREE.Color): void {
+function sink(mat: THREE.Material, show: { value: number }, water: { value: number }, waterColor: THREE.Color, foamColor: THREE.Color): void {
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uShow = show;
     sh.uniforms.uWater = water;
     sh.uniforms.uWaterCol = { value: waterColor };
     sh.uniforms.uFoamCol = { value: foamColor };
@@ -56,10 +57,12 @@ function sink(mat: THREE.Material, water: { value: number }, waterColor: THREE.C
       .replace("#include <common>", "#include <common>\nvarying float vWorldY;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vWorldY;\nuniform float uWater;\nuniform vec3 uWaterCol, uFoamCol;")
+      .replace("#include <common>", "#include <common>\nvarying float vWorldY;\nuniform float uWater, uShow;\nuniform vec3 uWaterCol, uFoamCol;")
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+        // 시야에 들고 날 때 픽셀이 흩어지며 나타나고 사라진다
+        if (uShow < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453) >= uShow) discard;
         float under = uWater - vWorldY;
         if (under > ${(PX * 1.2).toFixed(5)}) diffuseColor.rgb = mix(diffuseColor.rgb, uWaterCol, 0.62);
         else if (under > 0.0) diffuseColor.rgb = uFoamCol;`,
@@ -85,6 +88,9 @@ export class ActorModel {
   /** 몸이 보는 방향. 처음에는 카메라 쪽을 본다. */
   private yaw = Math.PI;
   private water = { value: -1e6 };
+  /** 보이는 정도 (0..1). */
+  private show = { value: 0 };
+  private blocks: THREE.Mesh[] = [];
   private ghosts: THREE.Mesh[] = [];
   private inHand: THREE.Object3D[] = [];
   private onBack: THREE.Object3D[] = [];
@@ -121,13 +127,13 @@ export class ActorModel {
         stencilZPass: THREE.ReplaceStencilOp,
       });
       this.body = body;
-      sink(body, this.water, waterColor, foamColor);
-      sink(line, this.water, waterColor, foamColor);
+      sink(body, this.show, this.water, waterColor, foamColor);
+      sink(line, this.show, this.water, waterColor, foamColor);
       const root = t.scene.clone(true), blocks: THREE.Mesh[] = [];
       root.traverse((o) => (o as THREE.Mesh).isMesh && blocks.push(o as THREE.Mesh));
       for (const m of blocks) {
         m.material = body;
-        m.castShadow = true;
+        m.castShadow = this.show.value > 0.5;
         m.receiveShadow = true;
         m.renderOrder = ORDER.actor;
         const hull = new THREE.Mesh(t.hulls.get(m.geometry), line);
@@ -135,6 +141,7 @@ export class ActorModel {
         const g = new THREE.Mesh(m.geometry, ghost);
         g.renderOrder = ORDER.ghost;
         m.add(hull, g);
+        this.blocks.push(m);
         this.ghosts.push(g);
       }
       // 주인공은 칼을 등에 메고 다니다가 전투 상태에서 손에 쥔다. 고블린은 늘 들고 있다.
@@ -164,8 +171,14 @@ export class ActorModel {
     this.glow = power;
   }
 
-  /** waterY는 그 자리의 수면 높이(물이 없으면 null). ghost면 가려진 몸이 비쳐 보인다. */
-  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null, ghost: boolean): void {
+  /** waterY는 그 자리의 수면 높이(물이 없으면 null). ghost면 가려진 몸이 비쳐 보인다. seen이 아니면 흩어져 사라진다. */
+  update(dt: number, x: number, y: number, z: number, e: EntityState, waterY: number | null, ghost: boolean, seen = true): void {
+    const was = this.show.value, show = Math.max(0, Math.min(1, was + (seen ? dt : -dt) / 0.25));
+    this.show.value = show;
+    this.mesh.visible = show > 0;
+    // 보이지 않으면 동작도 계산하지 않는다
+    if (show === 0) return void (this.yaw = e.yaw);
+    if (show > 0.5 !== was > 0.5) for (const b of this.blocks) b.castShadow = show > 0.5;
     // 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다 (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다)
     this.mesh.position.set(x, y + e.front * TAN_PITCH, z + e.front);
     this.water.value = waterY !== null && e.act !== "jump" ? waterY : -1e6;
@@ -175,7 +188,7 @@ export class ActorModel {
     d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
     if (e.act !== "down") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" ? 40 : 14));
     this.pivot.rotation.y = this.yaw;
-    for (const g of this.ghosts) g.visible = ghost;
+    for (const g of this.ghosts) g.visible = ghost && show === 1;
     if (this.body) {
       this.glow = Math.max(0, this.glow - dt * 7);
       this.body.emissive.setScalar(this.glow);

@@ -1,7 +1,7 @@
 // 화면 위 UI: 장소 이름, 속도 표시, 조작 안내, 체력과 전투 칸, 알림.
 
-import { STATS } from "../sim/rules";
-import type { EntityState, SimEvent } from "../sim/types";
+import { SAVE_ROLL_TICKS, STATS } from "../sim/rules";
+import { DT, type EntityState, type SimEvent } from "../sim/types";
 
 export interface HudStats {
   fps: number;
@@ -30,6 +30,10 @@ interface Slot {
   count: HTMLElement;
 }
 
+/** 20면체 주사위의 앞모습: 육각 윤곽 안에 가운데 삼각형 하나와 둘레의 면들. */
+const D20 = `<svg viewBox="-50 -50 100 100"><path class="face" d="M0-46 40-23V23L0 46-40 23V-23Z"/><path class="mid" d="M0-27 25 16H-25Z"/><path class="edge" d="M0-46 40-23V23L0 46-40 23V-23ZM0-27 25 16H-25ZM0-46V-27M-40-23 0-27 40-23 25 16 40 23M-40-23-25 16-40 23M-25 16 0 46 25 16"/></svg>`;
+const ROLL_SECONDS = SAVE_ROLL_TICKS * DT;
+
 export class Hud {
   private stats = el("div", "panel stats");
   private life = el("div", "life");
@@ -41,6 +45,13 @@ export class Hud {
   private toast = el("div", "toast");
   private toastFor = 0;
   private down = false;
+  private verdict = el("div", "verdict");
+  private wait = el("div", "wait");
+  private die = el("div", "die");
+  private dieBody = el("div", "body");
+  private dieNum = el("b", "");
+  /** 구르고 있는 주사위. t는 흐른 시간. */
+  private rolling: { t: number; ev: Extract<SimEvent, { kind: "save" }>; shown: number } | null = null;
   private fallen = el("div", "fallen");
 
   constructor(private root: HTMLElement, place: string) {
@@ -61,11 +72,15 @@ export class Hud {
     this.life.append(track, this.info);
 
     const help = el("div", "panel help");
-    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌 범위"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
+    for (const [k, v] of [["W A S D", "이동"], ["Shift", "누르고 있으면 달리기 · 짧게 누르면 구르기"], ["Space", "점프"], ["클릭", "공격 (평소에는 적을 눌렀을 때만)"], ["X", "무기 뽑기 · 넣기"], ["Q", "회복 물약"], ["R", "처음부터 다시"], ["1 ~ 6", "이펙트 시험 (피해 없음)"], ["P · C", "후처리 · 충돌과 시야 범위"], ["[ ]", "해상도 낮추기 · 높이기"]]) {
       const row = el("div", "row");
       row.append(el("kbd", "", k), el("span", "", v));
       help.append(row);
     }
+    this.dieBody.innerHTML = D20;
+    this.die.append(this.dieBody, this.dieNum);
+    this.wait.append(el("i", ""));
+    this.fallen.append(this.verdict, this.die, this.wait);
     const dock = el("div", "dock");
     dock.append(this.life, this.bar);
     root.append(title, this.stats, help, dock, this.toast, this.fallen);
@@ -88,6 +103,7 @@ export class Hud {
     this.slots.potion.shade.style.height = `${Math.min(1, me.bonusWait / 6) * 100}%`;
     this.slots.potion.count.textContent = String(me.potions);
     this.slots.potion.root.classList.toggle("empty", me.potions === 0);
+    this.tumble(dt, me);
     if (this.toastFor > 0 && (this.toastFor -= dt) <= 0) this.toast.classList.remove("on");
 
     this.down = me.hp <= 0;
@@ -103,13 +119,49 @@ export class Hud {
         };
         const row = el("div", "saves");
         row.append(el("span", "", "성공"), pips(me.saves[0], "ok"), el("span", "", "실패"), pips(me.saves[1], "bad"));
-        this.fallen.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", dead ? "R을 누르면 처음부터 다시 시작한다" : "6초마다 죽음 내성을 굴린다 · R로 바로 다시 시작"));
+        this.verdict.replaceChildren(el("div", "big", dead ? "숨을 거두었다" : "쓰러졌다"), row, el("div", "small", dead ? "R을 누르면 처음부터 다시 시작한다" : "10 이상이면 성공 · 셋이 먼저 차는 쪽으로 정해진다 · R로 바로 다시 시작"));
       }
     }
   }
 
+  /** 죽음 내성 주사위: 눈이 휙휙 바뀌며 구르다가 느려져 멈추고, 멈춘 뒤에 결과를 알린다. */
+  private tumble(dt: number, me: EntityState): void {
+    if (me.hp <= 0) {
+      const dead = me.saves[1] >= 3;
+      this.wait.style.visibility = dead || this.rolling ? "hidden" : "";
+      (this.wait.firstChild as HTMLElement).style.width = `${100 * (1 - Math.min(1, me.saveWait / 6))}%`;
+    }
+    const r = this.rolling;
+    if (!r) return;
+    r.t += dt;
+    const k = Math.min(1, r.t / ROLL_SECONDS), ease = 1 - (1 - k) ** 3;
+    // 두 바퀴 반쯤 돌다 바로 서고, 구르는 동안 튀어 오른다
+    this.dieBody.style.transform = `rotate(${(1 - ease) * -900}deg)`;
+    this.die.style.transform = `translate(${(1 - ease) * -130}px, ${-Math.abs(Math.sin(ease * Math.PI * 3)) * 46 * (1 - ease)}px) scale(${1 + 0.25 * (1 - ease)})`;
+    if (k < 1) {
+      const step = Math.floor(ease * 16);
+      if (step !== r.shown) {
+        r.shown = step;
+        // 보이는 눈은 연출일 뿐이다. 진짜 눈은 이미 정해져 있다.
+        this.dieNum.textContent = String(((r.ev.die + step * 7) % 20) + 1);
+      }
+      return;
+    }
+    const { ev } = r;
+    this.rolling = null;
+    this.dieNum.textContent = String(ev.die);
+    this.die.className = `die set ${ev.die === 20 ? "best" : ev.ok ? "ok" : "bad"}`;
+    if (ev.result === "up") this.say("숨을 돌렸다", "체력 1로 일어난다", "good", 2.6);
+  }
+
   event(ev: SimEvent, me: number): void {
-    if (ev.kind === "hit" && ev.to === me && ev.kill) this.down = true;
+    if ((ev.kind === "hit" && ev.to === me && ev.kill) || (ev.kind === "reset" && ev.by === me)) {
+      this.down = ev.kind === "hit";
+      this.rolling = null;
+      this.die.className = "die idle";
+      this.die.style.transform = this.dieBody.style.transform = "";
+      this.dieNum.textContent = "20";
+    }
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
     else if (ev.kind === "initiative") {
@@ -119,8 +171,8 @@ export class Hud {
       if (ev.won) this.say("승리", `경험치 +${ev.xp}`, "good", 3);
       else if (!this.down) this.say("적이 물러났다", "더는 쫓아오지 않는다", "", 2.4);
     } else if (ev.kind === "save") {
-      if (ev.result === "up") this.say("숨을 돌렸다", `죽음 내성 ${ev.die} · 체력 1로 일어난다`, "good", 3);
-      else this.say(ev.ok ? "버틴다" : "흐려진다", `죽음 내성 ${ev.die}`, ev.ok ? "good" : "bad", 2);
+      this.rolling = { t: 0, ev, shown: -1 };
+      this.die.className = "die";
     }
   }
 

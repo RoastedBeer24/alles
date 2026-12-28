@@ -38,17 +38,19 @@ void main() {
   vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
   float r, side;
   if (uLine > 0.5) {
-    if (abs(p.x) > 0.11 || p.y < 0.45 || p.y > uR) discard;
+    if (abs(p.x) > 0.05 || p.y < 0.45 || p.y > uR) discard;
     r = p.y / uR;
-    side = 0.11 - abs(p.x);
+    side = 1.0;
   } else {
     float a = abs(atan(p.x, p.y));
     r = length(p) / uR;
     if (r > 1.0 || a > uArc || r < 0.2) discard;
     side = min((1.0 - r) * uR, (uArc - a) * r * uR);
   }
-  float fill = step(r, uT), rim = step(side, 0.045), dots = mod(floor(p.x * 32.0) + floor(p.y * 32.0), 2.0);
-  gl_FragColor = vec4(mix(vec3(0.75, 0.1, 0.06), vec3(1.0, 0.45, 0.2), rim), rim > 0.5 ? 0.75 : fill > 0.5 ? 0.5 : 0.16 + 0.1 * dots);
+  // 바닥에 옅은 그늘처럼 깔린다. 닿을 때가 다가올수록 안쪽부터 조금씩 짙어지고, 겨냥선은 멀리 갈수록 흐려진다.
+  float fill = step(r, uT), rim = step(side, 0.035), a = mix(0.1, 0.26, fill) + 0.16 * rim;
+  if (uLine > 0.5) a = mix(0.16, 0.4, uT) * (1.0 - 0.7 * r);
+  gl_FragColor = vec4(0.72, 0.2, 0.12, a);
   #include <colorspace_fragment>
 }`;
 
@@ -124,6 +126,10 @@ export class Marks {
     mesh.renderOrder = 1;
     this.group.add(mesh);
     this.dangers.set(by, { mesh, t, life: 0, by });
+  }
+
+  hasDanger(by: number): boolean {
+    return this.dangers.has(by);
   }
 
   setDanger(by: number, t: number): void {

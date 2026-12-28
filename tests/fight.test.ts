@@ -3,10 +3,10 @@ import { createAmbushSite } from "../src/maps/ambush-site";
 import { Field } from "../src/sim/field";
 import type { GameMap, PropInst } from "../src/sim/map";
 import { Nav } from "../src/sim/nav";
-import { qualityOf, ROUND_TICKS, STATS, SURPRISE_TICKS } from "../src/sim/rules";
+import { qualityOf, ROUND_TICKS, SAVE_ROLL_TICKS, STATS, SURPRISE_TICKS, TURN } from "../src/sim/rules";
 import { makeShape, uprightBox } from "../src/sim/shape";
 import type { InputCmd, Kind, SimEvent } from "../src/sim/types";
-import { World } from "../src/sim/world";
+import { turnGap, World } from "../src/sim/world";
 
 type Foe = { kind: Kind; x: number; z: number; yaw: number; group: number };
 /** 24 x 24 평지. 플레이어는 (12, 12)에서 시작한다. */
@@ -214,6 +214,93 @@ describe("적의 공격", () => {
   });
 });
 
+describe("겨누기", () => {
+  it("적은 한순간에 돌아서지 않는다", () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const g = play(field([foe(12, 6.5, SOUTH, "archer"), foe(10, 7, SOUTH)]), seed);
+      g.me().hp = g.me().maxHp = 900;
+      g.run(60);
+      const last = new Map(g.foes().map((e) => [e.id, e.yaw]));
+      for (let i = 0; i < 500; i++) {
+        g.hold({ mx: Math.sin(i * 0.07), mz: Math.cos(i * 0.05), run: true });
+        if (i % 40 === 0) g.w.act(g.id, { kind: "roll" });
+        g.run(1);
+        for (const e of g.foes()) {
+          expect(Math.abs(turnGap(last.get(e.id)!, e.yaw))).toBeLessThanOrEqual(e.swing && e.swing.t > 1 ? TURN.melee + 1e-9 : TURN.free + 1e-9);
+          last.set(e.id, e.yaw);
+        }
+      }
+    }
+  });
+
+  it("조준하는 동안 옆으로 구르면 화살이 빗나간다. 가만히 있으면 맞는다", () => {
+    const shots = (dodge: boolean) => {
+      let hit = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const g = play(field([foe(12, 6.5, SOUTH, "archer")]), seed);
+        g.run(400, () => (g.foes()[0].swing?.t ?? 0) === 12);
+        if (dodge) {
+          g.hold({ mx: 1 });
+          g.run(1);
+          g.w.act(g.id, { kind: "roll" });
+          g.run(12);
+          g.hold({});
+        }
+        g.run(45);
+        hit += g.of("hit").length ? 1 : 0;
+      }
+      return hit;
+    };
+    expect(shots(false)).toBeGreaterThan(17);
+    expect(shots(true)).toBeLessThan(3);
+  });
+});
+
+describe("시야", () => {
+  const seen = (f: Foe, props: PropInst[] = []) => {
+    const g = play(field([f], props));
+    // 플레이어는 남쪽(+z)을 보고 시작한다
+    g.run(6);
+    return g.foes()[0].seenBy.includes(g.id);
+  };
+  it("앞에 있는 적은 보이고, 등 뒤나 벽 뒤의 적은 보이지 않는다", () => {
+    expect(seen(foe(12, 20, SOUTH))).toBe(true);
+    expect(seen(foe(12, 5, NORTH))).toBe(false);
+    expect(seen(foe(12, 10, NORTH))).toBe(true);
+    expect(seen(foe(12, 20, SOUTH), [wall(12, 16, 3, 0.4)])).toBe(false);
+  });
+
+  it("돌아서면 보이고, 다시 등지면 잠시 뒤 사라진다", () => {
+    const g = play(field([foe(12, 5, NORTH)]));
+    g.me().yaw = NORTH;
+    g.run(6);
+    expect(g.foes()[0].seenBy).toEqual([g.id]);
+    g.me().yaw = SOUTH;
+    g.run(10);
+    expect(g.foes()[0].seenBy).toEqual([g.id]);
+    g.run(30);
+    expect(g.foes()[0].seenBy).toEqual([]);
+  });
+
+  it("궁수는 근접병보다 멀리 보지만 좁게 본다", () => {
+    const found = (kind: Kind, x: number, z: number) => {
+      const g = play(field([foe(x, z, SOUTH, kind)]));
+      // 두리번거리지 않게 고개를 붙들어 둔다
+      for (let i = 0; i < 90 && !g.of("initiative").length; i++) {
+        g.foes()[0].yaw = SOUTH;
+        g.run(1);
+      }
+      return g.of("initiative").length > 0;
+    };
+    // 정면으로 8칸
+    expect(found("goblin", 12, 4)).toBe(false);
+    expect(found("archer", 12, 4)).toBe(true);
+    // 옆으로 비낀 자리 (정면에서 55도쯤)
+    expect(found("goblin", 8.3, 9.4)).toBe(true);
+    expect(found("archer", 8.3, 9.4)).toBe(false);
+  });
+});
+
 describe("쓰러짐과 회복", () => {
   it("쓰러지면 한 라운드마다 죽음 내성을 굴려 일어나거나 죽는다", () => {
     const ends = new Set<string>();
@@ -226,6 +313,16 @@ describe("쓰러짐과 회복", () => {
       expect(g.me().hp).toBe(last.result === "up" ? 1 : 0);
     }
     expect([...ends].sort()).toEqual(["dead", "up"]);
+  });
+
+  it("죽음 내성의 결과는 주사위가 멈춘 뒤에 적용된다", () => {
+    const g = play(field([]), 3);
+    g.me().hp = 0;
+    g.run(ROUND_TICKS + 30, () => g.of("save").length > 0);
+    g.run(SAVE_ROLL_TICKS - 2);
+    expect(g.me().saves).toEqual([0, 0]);
+    g.run(4);
+    expect(g.me().saves[0] + g.me().saves[1] + g.me().hp).toBeGreaterThan(0);
   });
 
   it("물약은 체력을 채우고, 6초가 지나야 또 마신다", () => {

@@ -6,6 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
+import { ROUND_TICKS, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -49,6 +50,13 @@ const NO_INPUT: InputCmd = { mx: 0, mz: 0, run: false };
 const SWING_SLOW = 0.3;
 const faceOf = (dx: number, dz: number) => (Math.abs(dx) > Math.abs(dz) + 0.01 ? (dx > 0 ? 2 : 3) : dz > 0 ? 0 : 1) as Facing;
 export const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+/** from에서 to로 가까운 쪽으로 돌 때의 각도 차이 (-π..π). */
+export const turnGap = (from: number, to: number) => {
+  const d = to - from;
+  return d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+};
+/** from에서 to 쪽으로 max까지만 돈 각도. */
+export const turnTo = (from: number, to: number, max: number) => from + Math.max(-max, Math.min(max, turnGap(from, to)));
 
 export interface Ent extends EntityState, Body {
   input: InputCmd;
@@ -127,7 +135,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, ...freshBody(kind),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, ...freshBody(kind),
     };
   }
 
@@ -343,7 +351,7 @@ export class World {
           dx = mx * sp * DT;
           dz = mz * sp * DT;
           e.facing = faceOf(mx, mz);
-          if (!e.swing && !e.eyes) e.yaw = yawOf(mx, mz);
+          if (!e.swing && !e.eyes) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
       }
       // 얻어맞거나 내디디며 밀리는 힘
@@ -436,7 +444,7 @@ export class World {
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, wary: e.wary, stunned: e.stunned, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]],
+        hp: e.hp, maxHp: e.maxHp, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
       });
     const events = this.events;
     this.events = [];

@@ -72,7 +72,7 @@ export class Overlay {
       return !!p;
     };
     const seen = new Set<number>();
-    for (const { e, x, y, z } of this.view.shown()) {
+    for (const { e, x, y, z, seen: visible } of this.view.shown()) {
       if (e.id === me || e.kind === "player") continue;
       seen.add(e.id);
       const p = this.plate(e.id), fighting = e.mode === "combat" && e.hp > 0;
@@ -80,10 +80,11 @@ export class Overlay {
       fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
       const left = (this.found.get(e.id) ?? 0) - dt;
       this.found.set(e.id, left);
-      if (fighting) {
+      if (fighting && visible) {
         put(p.bar, x, y + 1.06, z);
         p.fill.style.width = `${(100 * e.hp) / e.maxHp}%`;
       } else p.bar.style.display = "none";
+      // 낌새를 챈 적은 보이지 않아도 물음표가 뜬다. 어디선가 이쪽을 보고 있다는 경고다.
       const sign = e.hp <= 0 ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
       p.sign.textContent = sign;
       p.sign.classList.toggle("found", sign === "!");

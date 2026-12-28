@@ -61,6 +61,8 @@ export interface EntityState {
   maxHp: number;
   /** 적: 낌새를 챈 정도 (0..1). 1이면 들켰다. */
   wary: number;
+  /** 적: 이 적이 보이는 플레이어들의 id. 여기 없는 플레이어의 화면에는 그리지 않는다. */
+  seenBy: number[];
   /** 적: 기습당하거나 머뭇거리느라 움직이지 못한다. */
   stunned: boolean;
   /** 다시 쓸 수 있을 때까지 남은 시간 (초). */
@@ -70,6 +72,8 @@ export interface EntityState {
   xp: number;
   /** 쓰러진 뒤의 죽음 내성: [성공, 실패]. 실패 셋이면 죽는다. */
   saves: [number, number];
+  /** 다음 죽음 내성까지 남은 시간 (초). */
+  saveWait: number;
 }
 
 /** 날아가거나 꽂혀 있는 화살. */
@@ -99,6 +103,7 @@ export type SimEvent =
   /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
   | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean }
   | { kind: "end"; tick: number; by: number; won: boolean; xp: number }
+  /** 죽음 내성을 굴리기 시작했다. 눈은 정해졌지만 결과는 SAVE_ROLL_TICKS 뒤에 적용된다. */
   | { kind: "save"; tick: number; by: number; die: number; ok: boolean; result: "" | "up" | "dead" }
   | { kind: "reset"; tick: number; by: number };
 

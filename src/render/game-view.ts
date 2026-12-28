@@ -5,7 +5,7 @@ import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import { STATS } from "../sim/rules";
-import type { EntityState, ShotState, Snapshot } from "../sim/types";
+import type { EntityState, Kind, ShotState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Post } from "./post";
 import { ActorModel } from "./hero-model";
@@ -30,6 +30,10 @@ interface Actor {
   x: number;
   y: number;
   z: number;
+  /** 조종하는 캐릭터의 눈에 보이는가. */
+  seen: boolean;
+  /** 시야를 보여 주는 선 (C 키). */
+  cone: THREE.LineLoop;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -62,6 +66,8 @@ export class GameView {
   private waterCol = new THREE.Color(WATER.shallow);
   private foamCol = new THREE.Color(WATER.foam);
   private solids: THREE.LineSegments;
+  private foeLine = new THREE.LineBasicMaterial({ color: 0xff7050, depthTest: false, transparent: true, fog: false });
+  private myLine = new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false });
   private bodyRing: THREE.LineLoop;
   /** 부딪히는 범위를 선으로 보여 준다 (C 키). */
   get showSolids(): boolean {
@@ -155,6 +161,20 @@ export class GameView {
     this.resize();
   }
 
+  private sightCone(kind: Kind): THREE.LineLoop {
+    const { range, half } = STATS[kind].sight, pts = [0, 0, 0];
+    for (let i = 0; i <= 24; i++) {
+      const a = -half + (2 * half * i) / 24;
+      pts.push(Math.sin(a) * range, 0, -Math.cos(a) * range);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    const l = new THREE.LineLoop(g, STATS[kind].foe ? this.foeLine : this.myLine);
+    l.renderOrder = 10;
+    this.scene.add(l);
+    return l;
+  }
+
   resize(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(2, Math.round(this.canvas.clientWidth * dpr * this.scale));
@@ -182,13 +202,15 @@ export class GameView {
       } else {
         const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, cone: this.sightCone(e.kind) });
       }
     }
     for (const [id, a] of this.actors)
       if (!seen.has(id)) {
         this.scene.remove(a.sprite.mesh);
         this.marks.endDanger(id);
+        this.scene.remove(a.cone);
+        a.cone.geometry.dispose();
         this.actors.delete(id);
       }
     this.shots = s.shots;
@@ -201,7 +223,7 @@ export class GameView {
       }
       if (ev.kind === "swing") {
         const a = this.actors.get(ev.by), st = a && STATS[a.curr.kind];
-        if (st && !st.ranged) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, st.reach, st.foe);
+        if (st && !st.ranged && (!st.foe || a.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, st.reach, st.foe);
         continue;
       }
       if (ev.kind === "hit") {
@@ -248,8 +270,8 @@ export class GameView {
   }
 
   /** 지금 화면에 그려진 캐릭터들. */
-  *shown(): Iterable<{ e: EntityState; x: number; y: number; z: number }> {
-    for (const a of this.actors.values()) yield { e: a.curr, x: a.x, y: a.y, z: a.z };
+  *shown(): Iterable<{ e: EntityState; x: number; y: number; z: number; seen: boolean }> {
+    for (const a of this.actors.values()) yield { e: a.curr, x: a.x, y: a.y, z: a.z, seen: a.seen };
   }
 
   /** 시간을 흘린다: 보간, 카메라, 이펙트. */
@@ -263,16 +285,21 @@ export class GameView {
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
       const wl = this.map.waterLevel, inWater = wl !== null && waterDepth(this.map, x, z) > 0.02;
+      const seen = (a.seen = a.curr.kind === "player" || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
+      a.cone.visible = this.showSolids && a.curr.hp > 0;
+      a.cone.position.set(x, y + 0.3, z);
+      a.cone.rotation.y = a.curr.yaw;
       a.sprite.update(dt, x, y, z, a.curr, inWater ? wl : null,
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
-        a.curr.kind === "player" || (fighting && a.curr.hp > 0));
+        a.curr.kind === "player" || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
       const st = STATS[a.curr.kind];
-      if (st.foe) {
+      if (!seen) this.marks.endDanger(id);
+      else if (st.foe) {
         const hit = st.blows[0].hit / st.blows[0].len, wind = a.curr.act === "attack" && a.curr.actT < hit;
         if (wind) {
           // 겨누는 방향이 정해질 때까지는 범위도 따라 돈다
-          if (a.prev.act !== "attack" || a.prev.yaw !== a.curr.yaw) this.marks.danger(id, a.curr.x, a.curr.z, a.curr.yaw, st.reach, st.arc, st.ranged);
+          if (a.prev.act !== "attack" || !this.marks.hasDanger(id) || a.prev.yaw !== a.curr.yaw) this.marks.danger(id, a.curr.x, a.curr.z, a.curr.yaw, st.reach, st.arc, st.ranged);
           this.marks.setDanger(id, a.curr.actT / hit);
         } else this.marks.endDanger(id);
       }
