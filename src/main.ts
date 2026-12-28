@@ -26,6 +26,7 @@ import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
 import { fullscreen, Touch } from "./ui/touch";
+import { TellBox } from "./ui/tell";
 import { Veil } from "./ui/veil";
 import { orders, pies, Wheel } from "./ui/wheel";
 
@@ -43,10 +44,10 @@ function start(): void {
   /** 로그인과 서버 저장. 주소로 여는 판에만 있다. */
   let cloud: Cloud | null = null;
   const ways = () => [...OPENERS, ...(cloud?.openers ?? [])];
-  const view = new GameView(canvas, session.map), veil = new Veil();
+  const view = new GameView(canvas, session.map), veil = new Veil(), tells = new TellBox();
   const hud = new Hud(document.getElementById("hud")!);
   const bag = new Bag((a) => session.sendAction(a));
-  document.getElementById("hud")!.append(bag.root);
+  document.getElementById("hud")!.append(tells.root, bag.root);
   const keys = new Keys(canvas), menu = new Menu();
   const send = (a: Action) => {
     if (a.kind === "say") sound.tap("say");
@@ -106,6 +107,7 @@ function start(): void {
     for (const ev of s.events) keeper.event(ev);
     for (const ev of s.events) if (ev.kind === "travel") depart(ev.gate);
     for (const ev of events) {
+      if (ev.kind === "tell" && ev.by === session.playerId) tells.push(ev);
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
@@ -147,6 +149,7 @@ function start(): void {
     }
     if (veil.down) void view.whole().then(() => veil.lift());
     overlay.clear();
+    tells.clear();
     wheel.close();
     command.close();
     aim.cancel();
@@ -381,7 +384,8 @@ function start(): void {
     view.update(dt, session.alpha, session.playerId);
     if (title.open) return;
     overlay.update(dt, session.playerId);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined);
+    if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

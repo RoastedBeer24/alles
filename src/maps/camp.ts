@@ -67,6 +67,6 @@ export function createCamp(): GameMap {
     fire: FIRE, beds: lay,
     seats: [[22.7, 18.2], [25.4, 18.1], [22.2, 20.3], [25.9, 20.3], [21.6, 19.0], [26.5, 19.2], [23.3, 17.7], [24.8, 21.3]].map(([x, z]) => ({ x, z })),
   };
-  map.gates = [];
+  map.tells = [{ id: "camp", x: FIRE.x, z: FIRE.z, r: 6 }, { id: "pond", x: POND.x - POND.rx * 0.9, z: POND.z - 1.6, r: 2 }];
   return map;
 }

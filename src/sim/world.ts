@@ -16,6 +16,7 @@ import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { Party } from "./party";
 import { Talks } from "./talk";
+import { Tells } from "./tell";
 import { Ground } from "./ground";
 import { Things } from "./things";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -123,6 +124,7 @@ export class World {
   readonly party: Party;
   readonly talks: Talks;
   readonly camp: Camp;
+  readonly tells: Tells;
   readonly things: Things;
   readonly ground: Ground;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
@@ -141,6 +143,7 @@ export class World {
     this.party = new Party(this);
     this.talks = new Talks(this);
     this.camp = new Camp(this);
+    this.tells = new Tells(this);
     this.fight = new Fight(this, seed);
     this.spawnFolk();
   }
@@ -633,6 +636,7 @@ export class World {
     this.ground.step();
     this.talks.step();
     this.camp.step();
+    this.tells.step();
     this.fight.settle();
   }
 

@@ -205,7 +205,8 @@ export class Talks {
     this.world.events.push({ kind: "check", tick: this.world.tick, by: p.id, die, ok: p.talk!.roll.ok });
   }
 
-  private run(p: Ent, list: Effect[]): void {
+  /** 대본에 적힌 결과를 치른다. */
+  run(p: Ent, list: Effect[]): void {
     const w = this.world, party = w.party, to = w.ents.get(p.talk?.to ?? 0);
     const spoil = (o: { gold?: number; potions?: number }) => w.events.push({ kind: "loot", tick: w.tick, by: p.id, gold: o.gold ?? 0, potions: o.potions ?? 0, flasks: 0, items: [], spare: [], x: p.x, y: p.y, z: p.z });
     for (const e of list) {

@@ -66,8 +66,8 @@ npm run rules         # 데이터베이스 규칙 뽑기 (tools/rules.mjs → da
 ```
 src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts,
               캐릭터는 hero.ts, 외형의 목록은 appearance.ts, 클래스와 기술은 classes.ts와 cast.ts, 소품은 things.ts, 바닥 효과는 ground.ts,
-              대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 지난 대화는 log.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts, 야영지와 긴 휴식은 camp.ts)
-src/story/    인물과 대본 (장면의 목록은 index.ts, 습격 현장은 ambush.ts, 야영지의 밤은 camp.ts)
+              대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 지난 대화는 log.ts, 걸어 다닐 때의 내레이션은 tell.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts, 야영지와 긴 휴식은 camp.ts)
+src/story/    인물과 대본 (장면의 목록은 index.ts, 걸어 다닐 때의 내레이션은 tells.ts, 습격 현장은 ambush.ts, 야영지의 밤은 camp.ts)
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
 src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts, 야영지 camp.ts, 나무와 풀을 심는 plant.ts

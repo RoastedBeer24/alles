@@ -252,7 +252,7 @@ export class Touch {
     this.root.classList.toggle("idle", !on);
     this.root.classList.toggle("aiming", aiming);
     // "행동" 단추는 지금 할 수 있는 일을 이름으로 보여 준다
-    const near = me.hold ? "내려놓기" : me.near ? (me.near.need ? "무겁다" : { talk: "말 걸기", loot: "뒤지기", grab: "들기", hoist: "들기", aid: "일으키기", bed: "눕기", gate: "떠나기" }[me.near.does]) : "행동";
+    const near = me.hold ? "내려놓기" : me.near ? (me.near.need ? "무겁다" : { talk: "말 걸기", loot: "뒤지기", grab: "들기", hoist: "들기", aid: "일으키기", bed: "눕기", look: "살피기", gate: "떠나기" }[me.near.does]) : "행동";
     if (this.hand.textContent !== near) this.hand.textContent = near;
     this.hand.classList.toggle("ready", near !== "행동" && near !== "무겁다");
     this.full.hidden = !document.fullscreenEnabled || !!document.fullscreenElement;

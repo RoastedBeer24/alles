@@ -112,6 +112,8 @@ export interface GameMap {
   /** 말을 걸 수 있는 인물. sits면 앉아 있고, hurt면 다쳐 있다. */
   folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean }[];
   gates?: Gate[];
+  /** 내레이션이 나오는 자리. 글은 src/story/tells.ts에 id로 적는다. */
+  tells?: { id: string; x: number; z: number; r: number }[];
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */

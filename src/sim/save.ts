@@ -204,7 +204,7 @@ const obj = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v
 const list = (v: unknown, most = 400): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
 const real = (v: unknown, or = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : or);
 const whole = (v: unknown, lo: number, hi: number, or = lo): number => Math.max(lo, Math.min(hi, Math.floor(real(v, or))));
-const words = (v: unknown): string[] => [...new Set(list(v).filter((s): s is string => typeof s === "string" && s.length < 80))];
+const words = (v: unknown): string[] => [...new Set(list(v, 2000).filter((s): s is string => typeof s === "string" && s.length < 80))];
 const isItem = (v: unknown): v is ItemId => typeof v === "string" && Object.hasOwn(ITEMS, v);
 const items = (v: unknown): ItemId[] => [...new Set(list(v).filter(isItem))];
 const loot = (v: unknown): Loot | null => {

@@ -1,0 +1,36 @@
+/* 걸어 다닐 때의 내레이션 */
+.tell {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  width: min(620px, 82vw);
+  padding: 12px 40px;
+  color: #d9d2c0;
+  font-size: 15px;
+  line-height: 1.55;
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  background: linear-gradient(90deg, transparent, #0b0d16b8 18%, #0b0d16b8 82%, transparent);
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.4s, transform 0.4s;
+}
+.tell.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.tell em {
+  display: block;
+  color: #e2b450;
+  font-size: 12px;
+  font-style: normal;
+}
+.tell.found em::before {
+  content: "◆ ";
+}
+.talking .tell,
+.titled .tell {
+  opacity: 0;
+}

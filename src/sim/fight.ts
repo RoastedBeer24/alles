@@ -660,11 +660,13 @@ export class Fight {
       if (down) return at("aid", down);
       if (!fight) {
         const loot = pick(all, LOOT_REACH, (e) => !!e.spoils), folk = pick(all, TALK.reach, (e) => !!e.npc && !e.away), pal = pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0 && Math.hypot(e.x - ax, e.z - az) < 0.7);
-        if (folk && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
+        const spot = w.tells.near(p), by = spot ? Math.hypot(spot.x - p.x, spot.z - p.z) : 1e9;
+        if (folk && gap(folk, p) < by && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
         if (loot) return at("loot", loot);
         if (pal) return at("talk", pal);
         const bed = w.camp.bed(p);
         if (bed) return { ...at("bed", { id: 0, x: bed.x, y: w.floor(bed.x, bed.z), z: bed.z }) };
+        if (spot) return { ...at("look", { id: 0, x: spot.x, y: w.floor(spot.x, spot.z), z: spot.z }), label: spot.label };
         const i = (w.map.gates ?? []).findIndex((g) => Math.hypot(g.x - p.x, g.z - p.z) < g.r);
         if (i >= 0) {
           const g = w.map.gates![i];
@@ -696,6 +698,7 @@ export class Fight {
     if (q.does === "aid") this.aid(p, to!);
     else if (q.does === "loot") this.loot(p);
     else if (q.does === "talk") to!.who && this.world.talks.open(p, to!.who, to!);
+    else if (q.does === "look") this.world.tells.look(p);
     else if (q.does === "bed") this.world.camp.lie(p);
     else if (q.does === "gate") this.world.depart(p, -1 - q.to);
   }

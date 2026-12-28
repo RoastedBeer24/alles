@@ -1,0 +1,95 @@
+// 걸어 다닐 때의 내레이션: 맵에 적힌 자리(GameMap.tells)에 들어서거나 F로 살피면 해설자가 한 줄씩 말한다.
+// 장면은 가까이 있는 모두에게, 나만의 앎과 조용한 판정은 알아챈 사람에게만 간다.
+
+import { PEOPLE } from "../story/cast";
+import { TELLS, type TellLine } from "../story/tells";
+import type { Cond } from "../story/types";
+import { CLASSES } from "./classes";
+import { BACKS, type Hero, RACES, ROLES } from "./hero";
+import { skillBonus } from "./items";
+import { TELL } from "./rules";
+import type { Ent, World } from "./world";
+
+/** 나만의 앎이면 그 까닭의 이름. */
+export function reason(c: Cond | undefined, h: Hero): string {
+  return c?.cls ? CLASSES[h.cls].name : c?.race ? RACES[h.race].name : c?.back ? BACKS[h.back].name : c?.role ? ROLES[h.role].name : "";
+}
+
+export class Tells {
+  constructor(private world: World) {}
+
+  private get spots() {
+    return this.world.map.tells ?? [];
+  }
+
+  /** p를 조종하는 사람의 일행: 자신과 따르는 동료. */
+  private band(p: Ent): Ent[] {
+    return [p, ...this.world.party.all().filter((e) => e.bot?.leader === p.id && e.hp > 0 && Math.hypot(e.x - p.x, e.z - p.z) < TELL.band)];
+  }
+  /** 사람마다의 표. 다른 동료를 조종해도 같은 사람이다. */
+  private mine(id: string, p: Ent): string {
+    const all = this.world.party.all(), own = [p, ...all.filter((e) => e.bot?.leader === p.id)].find((e) => !e.who);
+    return `~${id}/${own?.seat || "me"}`;
+  }
+
+  /** 살필 수 있는 것. 한 번 살핀 것은 다시 묻지 않는다. */
+  near(p: Ent): { i: number; x: number; z: number; label: string } | null {
+    const w = this.world;
+    for (const [i, s] of this.spots.entries()) {
+      const t = TELLS[s.id];
+      if (t.look && Math.hypot(s.x - p.x, s.z - p.z) < s.r && !w.party.done.has(this.mine(s.id, p)) && w.talks.meets(p, t.if)) return { i, x: s.x, z: s.z, label: t.look };
+    }
+    return null;
+  }
+
+  look(p: Ent): void {
+    const s = this.near(p);
+    if (!s) return;
+    p.yaw = Math.atan2(s.x - p.x, s.z - p.z);
+    this.tell(p, this.spots[s.i].id);
+  }
+
+  step(): void {
+    const w = this.world;
+    if (!this.spots.length || w.tick % 5) return;
+    for (const p of w.party.all()) {
+      if (p.bot || p.hp <= 0 || p.mode === "combat" || p.talk || p.abed || p.lifted) continue;
+      for (const s of this.spots) {
+        if (Math.hypot(s.x - p.x, s.z - p.z) > s.r || TELLS[s.id].look || w.party.done.has(this.mine(s.id, p)) || !w.talks.meets(p, TELLS[s.id].if)) continue;
+        this.tell(p, s.id);
+        break;
+      }
+    }
+  }
+
+  private tell(p: Ent, id: string): void {
+    const w = this.world, t = TELLS[id], done = w.party.done;
+    done.add(this.mine(id, p));
+    // 장면은 처음 온 사람이 곁의 사람들과 함께 듣는다
+    if (t.lines && !done.has(`~${id}`)) {
+      done.add(`~${id}`);
+      for (const q of w.party.all()) if (q === p || (!q.bot && q.hp > 0 && !q.talk && q.mode !== "combat" && Math.hypot(q.x - p.x, q.z - p.z) < TELL.hear)) this.speak(q, id, ".", t.lines);
+      w.talks.run(p, t.do ?? []);
+    }
+    if (!t.check || !t.found) return;
+    const c = t.check;
+    for (const e of this.band(p)) {
+      const sum = w.fight.d20(e) + skillBonus(e.hero!, c.skill);
+      if (sum < c.dc) continue;
+      this.speak(p, id, "+", t.found, e.who && e !== p ? `${PEOPLE[e.who].name} · ${c.skill}` : c.skill);
+      // 두 사람이 따로 알아채도 얻는 것은 한 번이다
+      if (!done.has(`~${id}/+`)) done.add(`~${id}/+`), w.talks.run(p, t.win ?? []);
+      return;
+    }
+  }
+
+  private speak(p: Ent, id: string, mark: "." | "+", lines: TellLine[], tag = ""): void {
+    const w = this.world, h = p.hero!;
+    for (const [i, l] of lines.entries()) {
+      if (!w.talks.meets(p, l.if)) continue;
+      const why = tag || reason(l.if, h), say = `~${id}${mark}${i}`;
+      w.events.push({ kind: "tell", tick: w.tick, by: p.id, text: l.text, tag: why, found: mark === "+" });
+      if (!w.party.log.some((r) => r.say === say)) w.party.note(say, h.name);
+    }
+  }
+}

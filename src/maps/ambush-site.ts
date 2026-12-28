@@ -330,6 +330,14 @@ export function createAmbushSite(): GameMap {
     { who: "vistra", x: 15.8, z: 21.5, yaw: look(0, 0, 1, 0.8) },
     { who: "nib", x: 23.4, z: 27.6, yaw: look(0, 0, -0.2, -1), hurt: true },
   ];
+  map.tells = [
+    { id: "wreck", x: WAGON.x, z: WAGON.z + 1.6, r: 3.6 },
+    { id: "arrows", x: WAGON.x + 3.6, z: WAGON.z + 1.9, r: 1.3 },
+    { id: "sign", x: 14.6, z: roadZ(14.6) - 1.6, r: 1.5 },
+    { id: "smoke", x: 19.6, z: 26.8, r: 2.6 },
+    { id: "creek", x: 38.6, z: 23.6, r: 3 },
+    { id: "hill", x: 25.4, z: 17.4, r: 2.6 },
+  ];
   map.exit = { x: 12, z: 23.4 };
   // 세워 둘 자리의 높이를 한 번 읽어 맵이 온전한지 확인한다
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z))) throw new Error("맵의 높이를 구할 수 없다");

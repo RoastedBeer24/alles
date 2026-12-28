@@ -1,23 +1,32 @@
 // 지난 대화. 글 대신 대본의 자리만 적으므로 저장이 가볍고, 대본의 글을 고치면 지난 대화도 함께 바뀐다.
 //
 // 한 줄은 "장면/마디"에 표를 붙인 것이다: ".2" 세 번째 줄, ">1" 고른 것, "=1+17" 판정의 합과 성패, "!1-vistra" 지켜본 동료의 말.
+// 걸어 다니다 들은 내레이션은 "~자리.0", 조용히 알아챈 것은 "~자리+0"이다 (src/story/tells.ts).
 
 import { SCENES, type SceneId } from "../story";
+import { TELLS } from "../story/tells";
 import type { Beat, Mood, Npc } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";
 
 const FORM = /^([a-z]{1,20})\/([A-Za-z]{1,20})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
+const HEARD = /^~([a-zA-Z]{1,24})([.+])(\d{1,2})$/;
 export const stamp = (scene: SceneId, beat: string, mark: string): string => `${scene}/${beat}${mark}`;
 
 /** 화면에 보일 지난 대화의 한 줄. */
 export type Said =
-  | { kind: "line"; by: Npc | "n"; text: string; mood: Mood }
+  /** own은 그 사람만 알아챈 것이다. 함께하는 친구의 지난 대화에는 보이지 않는다. */
+  | { kind: "line"; by: Npc | "n"; text: string; mood: Mood; own?: true }
   | { kind: "pick"; text: string }
   | { kind: "roll"; skill: SkillName; sum: number; ok: boolean };
 
 /** 적어 둔 것을 대본에서 찾아 읽는다. 대본이 바뀌어 없어진 줄은 null. */
-export function recall(say: string): (Said & { scene: SceneId }) | null {
+export function recall(say: string): (Said & { scene: SceneId | null }) | null {
+  const h = HEARD.exec(say);
+  if (h) {
+    const t = Object.hasOwn(TELLS, h[1]) ? TELLS[h[1]] : null, l = (h[2] === "+" ? t?.found : t?.lines)?.[Number(h[3])];
+    return l ? { scene: null, kind: "line", by: "n", text: l.text, mood: "calm", ...(h[2] === "+" || l.if ? { own: true as const } : {}) } : null;
+  }
   const m = FORM.exec(say);
   if (!m || !Object.hasOwn(SCENES, m[1])) return null;
   const scene = m[1] as SceneId, beats = SCENES[scene].beats as Record<string, Beat>, b = Object.hasOwn(beats, m[2]) ? beats[m[2]] : null, i = Number(m[4]);

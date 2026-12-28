@@ -190,6 +190,8 @@ export const SEARCH = { range: 9, bonus: 1, close: 2.6 };
 export const PARRY = { window: 9, daze: 42, miss: 45, pose: 12 };
 /** 짧은 휴식: 앉아 있는 시간(틱), 횟수, 레벨마다 굴리는 히트 다이스와 건강 보정, 적이 이보다 가까우면 쉴 수 없다. */
 export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
+/** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
+export const TELL = { hear: 14, band: 8 };
 /** 야영지: 하룻밤에 먹는 보급품, 처음 지닌 보급품, 적이 이만큼 가까우면 떠나지 못한다. 뒤는 밤이 지나가는 틱. */
 export const CAMP = { food: 4, start: 4, near: 14, crew: 4, fall: 45, quiet: 75, dawn: 60 };
 /** 이만큼(10피트) 떨어질 때마다 1d6. */

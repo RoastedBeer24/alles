@@ -154,6 +154,7 @@ export class Synth {
       case "tired": return this.hiss(to, at, "bandpass", 900, 480, 1.6, 0.4, 0.07, 0.2);
       case "land": return this.tone(to, at, "sine", 95, 45, 0.45, 0.002, 0.09), this.hiss(to, at, "lowpass", 700, 250, 0.7, 0.3, 0.002, 0.08);
       case "drop": return this.tone(to, at, "sine", 85, 38, 0.8, 0.003, 0.16), this.hiss(to, at, "lowpass", 600, 180, 0.7, 0.5, 0.003, 0.16);
+      case "notice": return [660, 990].forEach((f, i) => this.tone(to, at + i * 0.1, "sine", f, f, 0.13, 0.02, 0.5));
       case "heal": return [523, 659, 784, 1047].forEach((f, i) => this.tone(to, at + i * 0.06, "sine", f, f, 0.2, 0.01, 0.3));
       case "alarm": return this.tone(to, at, "sine", 82, 55, 0.3, 0.004, 0.45), this.tone(to, at + 0.16, "sine", 82, 50, 0.36, 0.004, 0.6), this.tone(to, at + 0.16, "sawtooth", 147, 145, 0.08, 0.05, 0.6);
       case "win": return [392, 494, 587, 784].forEach((f, i) => this.tone(to, at + i * 0.11, "triangle", f, f, 0.24, 0.01, i === 3 ? 0.9 : 0.28));
@@ -223,7 +224,7 @@ export class Sound {
   }
 
   /** 화면에서 누른 것의 소리. */
-  tap(name: "say" | "command"): void {
+  tap(name: "say" | "command" | "notice"): void {
     this.at(name, null, { x: 0, z: 0 });
   }
 
@@ -269,6 +270,7 @@ export class Sound {
       case "refuse": return ev.by === me && this.at("refuse", null, ear), true;
       case "broke": return ev.by === me && this.at("save-bad", null, ear), true;
       case "endure": return this.at("surge", ev, ear), true;
+      case "tell": return true;
       case "slept": return this.at("win", null, ear), true;
       case "buff": return true;
     }

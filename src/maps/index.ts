@@ -15,6 +15,7 @@ export type MapId = keyof typeof MAPS;
 /** 새로 떠나는 사람이 시작하는 곳. */
 export const FIRST: MapId = "ambush";
 
+export const MAP_IDS = Object.keys(MAPS) as MapId[];
 export const isMap = (id: unknown): id is MapId => typeof id === "string" && Object.hasOwn(MAPS, id);
 export const mapName = (id: string): string => (isMap(id) ? MAPS[id].name : "알 수 없는 곳");
 

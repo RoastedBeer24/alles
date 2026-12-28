@@ -179,7 +179,7 @@ export interface EntityState {
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "grab" | "hoist" | "gate" | "bed";
+  does: "talk" | "aid" | "loot" | "grab" | "hoist" | "gate" | "bed" | "look";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -336,6 +336,8 @@ export type SimEvent =
   | { kind: "travel"; tick: number; by: number; gate: number }
   /** 떠나려 했지만 일행이 모이지 않았거나 싸우는 중이다. */
   | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" }
+  /** 해설자의 한 줄. by에게만 보인다. tag는 나만의 앎이나 판정의 이름이고, found면 조용한 판정에 성공한 것이다. */
+  | { kind: "tell"; tick: number; by: number; text: string; tag: string; found: boolean }
   /** 긴 휴식을 마쳤다. 보급품이 모자랐으면 full이 false다. */
   | { kind: "slept"; tick: number; full: boolean; food: number }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }

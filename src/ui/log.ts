@@ -9,7 +9,7 @@ import { btn, el, josa } from "./dom";
 import { settings, TOUCH } from "./settings";
 
 /** 장면의 머리말. 상대가 있으면 그 이름이고, 밤의 일에는 제목이 있다. */
-const headOf = (scene: SceneId, by: string): string => (SCENES[scene] as Scene).title ?? (Object.hasOwn(PEOPLE, scene) ? `${josa(by, "과", "와")} ${PEOPLE[scene as Npc].name}` : by);
+const headOf = (scene: SceneId | null, by: string): string => (!scene ? "길에서" : (SCENES[scene] as Scene).title ?? (Object.hasOwn(PEOPLE, scene) ? `${josa(by, "과", "와")} ${PEOPLE[scene as Npc].name}` : by));
 
 export class LogPanel {
   readonly root = el("div", "past");
@@ -36,8 +36,8 @@ export class LogPanel {
     if (!on) this.list.replaceChildren();
   }
 
-  /** talking은 지금 이야기하는 상대. 대화 중이 아니면 undefined. */
-  update(log: LogRow[], talking: Npc | null | undefined): void {
+  /** talking은 지금 이야기하는 상대. 대화 중이 아니면 undefined. friends는 함께하는 다른 사람들의 이름. */
+  update(log: LogRow[], talking: Npc | null | undefined, friends: string[]): void {
     if (!this.open || (log === this.last && this.scene === talking)) return;
     // 맨 아래를 보고 있었으면 새 줄을 따라간다
     const l = this.list, low = !this.last || l.scrollHeight - l.scrollTop - l.clientHeight < 40;
@@ -47,8 +47,8 @@ export class LogPanel {
     let with_ = "";
     for (const r of log) {
       const s = recall(r.say);
-      if (!s) continue;
-      const block = `${s.scene}|${r.by}`;
+      if (!s || (s.kind === "line" && s.own && friends.includes(r.by))) continue;
+      const block = s.scene ? `${s.scene}|${r.by}` : "~";
       if (block !== with_) {
         with_ = block;
         out.push(el("h4", "", headOf(s.scene, r.by)));
