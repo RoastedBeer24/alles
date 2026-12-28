@@ -9,7 +9,7 @@ export const DT = 1 / TICK_HZ;
 export type Facing = 0 | 1 | 2 | 3;
 
 /** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
-export type Kind = "player" | "goblin" | "archer";
+export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss";
 
 /** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";
@@ -48,7 +48,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -102,8 +102,8 @@ export type SimEvent =
   | { kind: "windup"; tick: number; by: number; blow: number }
   /** 무기가 지나가는 순간. */
   | { kind: "swing"; tick: number; by: number; blow: number; x: number; y: number; z: number; yaw: number }
-  /** die는 d20의 눈. x, y, z는 맞은 자리, dx, dz는 맞은 방향. friend면 적이 제 편을 맞혔다. */
-  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; friend: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
+  /** die는 d20의 눈. x, y, z는 맞은 자리, dx, dz는 맞은 방향. adv면 두 번 굴려 높은 눈을 썼다. */
+  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; adv: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; kill: boolean; x: number; y: number; z: number }
   | { kind: "dodge" | "fallDamage" | "heal"; tick: number; by: number; dmg: number; x: number; y: number; z: number }
   /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
   | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean }
@@ -114,6 +114,14 @@ export type SimEvent =
   | { kind: "loose" | "thunk"; tick: number; by: number; x: number; y: number; z: number }
   /** 스태미나가 모자라 구르지 못했거나, 바닥났다. */
   | { kind: "tired"; tick: number; by: number }
+  /** 물려서 넘어졌다. die는 근력 내성의 눈. */
+  | { kind: "trip"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
+  /** 늑대가 울부짖으며 싸움을 건다. */
+  | { kind: "howl"; tick: number; by: number; x: number; y: number; z: number }
+  /** 우두머리가 졸개를 끌어다 방패로 썼다. */
+  | { kind: "shield"; tick: number; by: number; to: number; x: number; y: number; z: number }
+  /** 우두머리가 쓰러져 졸개들이 얼어붙었다. by는 싸우던 플레이어. */
+  | { kind: "rout"; tick: number; by: number }
   | { kind: "reset"; tick: number; by: number };
 
 export interface Snapshot {

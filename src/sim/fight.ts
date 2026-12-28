@@ -4,7 +4,7 @@
 import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Dice } from "./rng";
-import { CARELESS, FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, PATIENCE_TICKS, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, SAVE_ROLL_TICKS, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TURN } from "./rules";
+import { FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, PACK_RANGE, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, SAVE_ROLL_TICKS, SHIELD_RANGE, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TRIP, TURN } from "./rules";
 import { DT, type Kind, type ShotState } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -37,9 +37,9 @@ interface Swing {
   /** 겨눈 방향. */
   dx: number;
   dz: number;
-  /** 이어서 또 휘두르려고 눌러 두었다. */
   /** 스태미나가 모자라 세 틱에 두 번만 나아간다. */
   slow: boolean;
+  /** 이어서 또 휘두르려고 눌러 두었다. */
   more: boolean;
 }
 
@@ -59,8 +59,6 @@ interface Mind {
   spotted: Map<number, number>;
   /** 다시 물러날 수 있을 때까지 남은 틱. */
   hop: number;
-  /** 제 편에 막혀 공격을 참은 시간. */
-  fuss: number;
   /** 한눈팔 때까지 남은 틱. */
   idle: number;
 }
@@ -82,6 +80,8 @@ export interface Body {
   blow: number;
   hurt: number;
   mercy: number;
+  /** 넘어져 있는 남은 틱. */
+  prone: number;
   /** 타격의 충격으로 굳어 있는 남은 틱. */
   stop: number;
   /** 밀리는 속도 (틱당 칸). */
@@ -113,7 +113,7 @@ export interface Body {
 export function freshBody(kind: Kind): Body {
   const s = STATS[kind];
   return {
-    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
+    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
   };
 }
@@ -148,7 +148,7 @@ export class Fight {
         this.groups.push(g);
       }
       const e = this.world.addFoe(f.kind, f.x, f.z, f.yaw);
-      e.mind = { group: g, homeX: f.x, homeZ: f.z, homeYaw: f.yaw, delay: 0, wait: 0, side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, fuss: 0, idle: 60 + this.dice.d(120) };
+      e.mind = { group: g, homeX: f.x, homeZ: f.z, homeYaw: f.yaw, delay: 0, wait: 0, side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120) };
       g.foes.push(e);
     }
   }
@@ -219,7 +219,8 @@ export class Fight {
     // 스태미나가 모자라도 공격은 나가지만 느리다
     const slow = !e.mind && e.stamina < STAMINA.blows[n];
     if (!e.mind) this.spend(e, STAMINA.blows[n]);
-    e.swing = { n, t: 0, len: b.len, dx, dz, more: false, slow };
+    // 적은 이어지는 공격을 끝까지 이어 간다
+    e.swing = { n, t: 0, len: b.len, dx, dz, more: !!e.mind && n < STATS[e.kind].blows.length - 1, slow };
     e.yaw = yawOf(dx, dz);
     this.world.events.push({ kind: "windup", tick: this.world.tick, by: e.id, blow: n });
     if (!e.mind) this.scare(e, dx, dz);
@@ -229,7 +230,7 @@ export class Fight {
   private scare(p: Ent, dx: number, dz: number): void {
     for (const t of this.world.ents.values()) {
       const m = t.mind, d = gap(p, t);
-      if (!m || t.hp <= 0 || m.group.state !== "fight" || m.delay > 0 || m.hop > 0 || t.swing || t.hurt > 0 || !t.grounded || d > STATS[p.kind].reach) continue;
+      if (!m || (t.kind !== "goblin" && t.kind !== "archer") || t.hp <= 0 || m.group.state !== "fight" || m.delay > 0 || m.hop > 0 || t.swing || t.hurt > 0 || !t.grounded || d > STATS[p.kind].reach) continue;
       if (((t.x - p.x) * dx + (t.z - p.z) * dz) / (d || 1) < 0.7 || this.dice.next() > HOP_CHANCE) continue;
       m.hop = ROUND_TICKS;
       m.wait = Math.max(m.wait, 12);
@@ -238,7 +239,7 @@ export class Fight {
   }
 
   private think1(p: Ent): void {
-    const i = p.input, able = p.hp > 0 && p.roll <= 0 && p.grounded;
+    const i = p.input, able = p.hp > 0 && p.roll <= 0 && p.grounded && p.prone <= 0;
     const ax = (i.ax ?? p.x) - p.x, az = (i.az ?? p.z) - p.z;
     if (p.mode === "combat" && able && !p.swing && Math.hypot(i.mx, i.mz) < 0.05 && Math.hypot(ax, az) > 0.2) p.yaw = yawOf(ax, az);
     if (!i.attack || !able) return;
@@ -264,19 +265,11 @@ export class Fight {
       if (e.stop > 0) continue;
       if (e.hurt > 0) e.hurt--;
       if (e.mercy > 0) e.mercy--;
+      if (e.prone > 0) e.prone--;
       if (e.bonus > 0) e.bonus--;
       if (e.hp <= 0) e.downFor++;
       if (e.swing) this.advance(e, e.swing);
     }
-  }
-
-  /** e에서 (dx, dz) 쪽 d까지의 길을 제 편이 막고 있는가. */
-  private fouled(e: Ent, dx: number, dz: number, d: number): boolean {
-    return e.mind!.group.foes.some((q) => {
-      if (q === e || q.hp <= 0) return false;
-      const qx = q.x - e.x, qz = q.z - e.z, along = qx * dx + qz * dz;
-      return along > 0 && along < d && Math.abs(qx * dz - qz * dx) < 0.42;
-    });
   }
 
   /** 막 굴러서 눈으로 따라가지 못하는 상대인가. */
@@ -299,13 +292,13 @@ export class Fight {
         s.dz = -Math.cos(e.yaw);
       }
     }
-    // 방향을 굳히려는데 제 편이 끼어들었으면 대개는 시위를 늦춘다. 가끔은 못 보고 쏜다.
-    if (e.mind && st.ranged && s.t === b.hit - 7) {
-      const t = this.targetOf(e);
-      if (t && this.fouled(e, s.dx, s.dz, gap(e, t)) && this.dice.next() > CARELESS) return (e.swing = null), void (e.mind.wait = 10);
+    // 늑대는 닿기 직전에 땅을 박차고 뛰어든다. 상대 바로 앞에서 멈출 만큼만 뛴다.
+    if (st.leap && s.t === b.hit - 5) {
+      const t = this.targetOf(e), k = 0.36 * Math.min(st.leap.dist, Math.max(0.2, (t ? gap(e, t) : 9) - 0.5));
+      (e.kx += s.dx * k), (e.kz += s.dz * k);
     }
     // 휘두르며 한 걸음 내디딘다
-    if (s.t === b.hit - 2 && !st.ranged) (e.kx += s.dx * 0.07), (e.kz += s.dz * 0.07);
+    if (s.t === b.hit - 2 && !st.ranged && !st.leap) (e.kx += s.dx * 0.07), (e.kz += s.dz * 0.07);
     if (s.t === b.hit) {
       this.world.events.push({ kind: "swing", tick: this.world.tick, by: e.id, blow: s.n, x: e.x, y: e.y, z: e.z, yaw: e.yaw });
       if (st.ranged) this.shoot(e, s);
@@ -322,12 +315,12 @@ export class Fight {
     }
   }
 
-  /** 휘두른 자리에 있는 상대 하나. 플레이어의 기본 공격은 아군을 지나치지만, 적의 공격은 제 편도 맞는다. 겨눈 쪽에 가까운 상대가 먼저다. */
+  /** 휘두른 자리에 있는 상대 하나. 기본 공격은 한 대상만 노리고 아군은 지나친다. 겨눈 쪽에 가까운 상대가 먼저다. */
   private reached(e: Ent, s: Swing): Ent | null {
     const st = STATS[e.kind];
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (t === e || t.hp <= 0 || (!t.mind && !e.mind) || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      if (t.hp <= 0 || !t.mind === !e.mind || Math.abs(t.y - e.y) > SWING_TALL) continue;
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz), a = Math.acos(Math.max(-1, Math.min(1, (dx * s.dx + dz * s.dz) / (d || 1))));
       if (d > st.reach || (a > st.arc && d > 0.45)) continue;
       const v = d + a * 0.7;
@@ -341,11 +334,24 @@ export class Fight {
     const w = this.world, at = { x: t.x, y: t.y + 0.55, z: t.z };
     if (t.safe) return void w.events.push({ kind: "dodge", tick: w.tick, by: t.id, dmg: 0, ...at });
     if (t.mercy > 0) return;
+    // 우두머리는 곁의 졸개를 끌어다 대신 맞힌다
+    if (t.kind === "boss" && t.mind!.hop <= 0 && t.mind!.group.state === "fight" && !t.stunned) {
+      const q = t.mind!.group.foes.find((q) => (q.kind === "goblin" || q.kind === "archer") && q.hp > 0 && q.grounded && gap(q, t) < SHIELD_RANGE && Math.abs(q.y - t.y) < 0.4);
+      if (q) {
+        const { x, y, z } = t;
+        (t.x = q.x), (t.y = q.y), (t.z = q.z), (q.x = x), (q.y = y), (q.z = z);
+        t.mind!.hop = ROUND_TICKS;
+        w.events.push({ kind: "shield", tick: w.tick, by: t.id, to: q.id, ...at });
+        return this.strike(a, q, dx, dz, blow, arrow);
+      }
+    }
     const s = STATS[a.kind], ac = STATS[t.kind].ac;
     // 눈치채지 못했거나 기습당한 상대에게는 유리함: 두 번 굴려 높은 눈을 쓴다
-    const g = t.mind?.group, friend = !!a.mind && !!t.mind, unaware = !!g && !friend && (g.state !== "fight" || t.stunned);
+    const g = t.mind?.group, unaware = !!g && (g.state !== "fight" || t.stunned);
+    // 무리 전술: 상대 곁에 제 편이 있으면 늑대도 유리함을 받는다
+    const adv = unaware || (a.kind === "wolf" && a.mind!.group.foes.some((q) => q !== a && q.hp > 0 && gap(q, t) < PACK_RANGE));
     let die = this.dice.d(20);
-    if (unaware) die = Math.max(die, this.dice.d(20));
+    if (adv) die = Math.max(die, this.dice.d(20));
     const quality = qualityOf(die, s.hit, ac);
     const full = this.dice.roll(s.dice[0] * (quality === "crit" ? 2 : 1), s.dice[1]) + s.mod;
     const dmg = quality === "graze" ? Math.max(1, Math.floor(full / 2)) : full;
@@ -361,16 +367,33 @@ export class Fight {
     if (t.mind) {
       // 제대로 맞으면 하던 공격이 끊긴다. 스치면 버틴다.
       if (quality !== "graze") (t.swing = null), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
-      // 싸움을 모르던 무리도 제 편의 화살에 맞으면 두리번거린다
-      if (friend && g!.state === "calm") t.wary = 0.9;
     } else t.mercy = MERCY_TICKS;
     // 쓰러지는 몸은 붕 떠서 날아간다
     if (kill && t.grounded) (t.vy = 3), (t.grounded = false), (t.peak = t.y);
-    w.events.push({ kind: "hit", tick: w.tick, by: a.id, to: t.id, blow, arrow, friend, dx, dz, die, bonus: s.hit, ac, quality, dmg, kill, ...at });
+    w.events.push({ kind: "hit", tick: w.tick, by: a.id, to: t.id, blow, arrow, adv, dx, dz, die, bonus: s.hit, ac, quality, dmg, kill, ...at });
     if (kill) this.fell(t);
+    else if (a.kind === "wolf" && quality !== "graze" && !t.mind) this.trip(t);
+  }
+
+  /** 늑대에게 제대로 물렸다. 근력 내성을 못 넘으면 넘어진다. */
+  private trip(t: Ent): void {
+    const die = this.dice.d(20);
+    if (die + TRIP.save >= TRIP.dc) return;
+    t.swing = null;
+    t.prone = TRIP.ticks;
+    // 넘어진 채로 잇달아 물려 죽지는 않게 한다
+    t.mercy = TRIP.ticks;
+    this.world.events.push({ kind: "trip", tick: this.world.tick, by: t.id, die, bonus: TRIP.save, dc: TRIP.dc, x: t.x, y: t.y + 0.55, z: t.z });
   }
 
   private fell(t: Ent): void {
+    if (t.kind === "boss") {
+      // 우두머리를 잃은 졸개들은 잠시 얼어붙는다
+      const rest = t.mind!.group.foes.filter((q) => q !== t && q.hp > 0);
+      for (const q of rest) (q.swing = null), (q.stunned = true), (q.mind!.delay = ROUT_TICKS + this.dice.d(20));
+      if (rest.length) for (const id of t.mind!.group.with) this.world.events.push({ kind: "rout", tick: this.world.tick, by: id });
+    }
+    t.prone = 0;
     t.swing = null;
     t.hurt = 0;
     t.roll = 0;
@@ -410,8 +433,8 @@ export class Fight {
         s.y += s.dy / 2;
         s.z += s.dz / 2;
         for (const t of w.ents.values()) {
-          // 화살은 편을 가리지 않는다. 쏜 이만 빼고 먼저 닿는 몸에 맞는다.
-          if (t.id === s.by || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + (t.mind ? 0.9 : 1.05)) continue;
+          // 적의 화살은 제 편을 지나친다
+          if (t.mind || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
           // 구르는 사람은 빗나가고 화살은 계속 날아간다
           if (t.safe) continue;
           const by = w.ents.get(s.by), l = Math.hypot(s.dx, s.dz) || 1;
@@ -494,6 +517,8 @@ export class Fight {
       e.mind!.wait = this.dice.d(20);
       e.stunned = surprise;
     }
+    const wolf = surprise ? undefined : g.foes.find((e) => e.kind === "wolf" && e.hp > 0);
+    if (wolf) this.world.events.push({ kind: "howl", tick: this.world.tick, by: wolf.id, x: wolf.x, y: wolf.y, z: wolf.z });
     this.world.events.push({ kind: "initiative", tick: this.world.tick, by: p.id, you, foe, surprise, first });
   }
 
@@ -555,7 +580,7 @@ export class Fight {
     for (const p of this.players()) {
       const d = gap(e, p);
       if (p.hp <= 0 || d > eye.range) continue;
-      const sight = w.inBush(p.x, p.z, p.y) ? BUSH_SIGHT : eye.range, hear = p.speed < 0.3 ? eye.near : p.speed > 4.2 ? HEAR.run : HEAR.walk;
+      const sight = w.inBush(p.x, p.z, p.y) ? BUSH_SIGHT : eye.range, hear = p.speed < 0.3 ? eye.near : (p.speed > 4.2 ? HEAR.run : HEAR.walk) * (eye.ears ?? 1);
       const seen = d < sight && this.inCone(e, p) && this.sees(e, p);
       if (!seen && d > hear) continue;
       // 가까울수록 빨리 알아챈다
@@ -604,18 +629,10 @@ export class Fight {
       if (!this.world.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) (m.side = -m.side), (m.sideFor = 40);
       e.input = { mx: (mx / l) * speed, mz: (mz / l) * speed, run: false };
     };
-    /** 공격할 길을 제 편이 막고 있으면 비켜선다. 참을 만큼 참았으면 그냥 공격한다. */
-    const blocked = (patience: number) => {
-      const foul = this.fouled(e, dx / d, dz / d, d);
-      if (!foul || ++m.fuss > patience) return (m.fuss = 0), false;
-      circle(0, 0.9);
-      return true;
-    };
     if (st.ranged) {
       if (!see || d > 7.2) this.walk(e, t.x, t.z, d > 9, t.id);
       else if (m.wait <= 0 && !facing) face();
       else if (m.wait <= 0) {
-        if (blocked(PATIENCE_TICKS.ranged)) return;
         this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), 0);
         m.wait = st.blows[0].len + 14 + this.dice.d(30);
       } else if (d < 3.4) circle(1.6, 0.95);
@@ -624,12 +641,14 @@ export class Fight {
     }
     const busy = alive.filter((q) => q !== e && q.swing && !STATS[q.kind].ranged && this.targetOf(q) === t).length;
     if (m.wait <= 0 && busy < CROWD) {
-      if (d < st.reach * 0.85 && Math.abs(t.y - e.y) < SWING_TALL) {
+      if (d < (st.leap?.dist ?? 0) + st.reach * 0.85 && Math.abs(t.y - e.y) < SWING_TALL) {
         if (!facing) return face();
-        if (blocked(PATIENCE_TICKS.melee)) return;
         this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), 0);
-        m.wait = st.blows[0].len + 6 + this.dice.d(28);
+        m.wait = st.blows.reduce((n, b) => n + b.len, 0) + 6 + this.dice.d(28);
       } else this.walk(e, t.x, t.z, d > 4, t.id);
+    } else if (st.leap && see && d < 5) {
+      // 늑대는 멀찍이서 빠르게 맴돈다
+      circle(d < 2.6 ? 1.2 : d > 3.6 ? -0.7 : 0, 0.85);
     } else if (d > 3.2 || !see) this.walk(e, t.x, t.z, false, t.id);
     else circle(d < 1.7 ? 1.1 : d > 2.4 ? -0.5 : 0, 0.6);
   }

@@ -1,7 +1,7 @@
 // 장면 위에 떠 있는 표시: 적의 체력, 낌새(?)와 발각(!), 튀어 오르는 피해 숫자.
 
 import type { GameView } from "../render/game-view";
-import { STAMINA } from "../sim/rules";
+import { STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 
 interface Pop {
@@ -56,20 +56,27 @@ export class Overlay {
   event(ev: SimEvent, me: number): void {
     if (ev.kind === "hit") {
       const mine = ev.to === me;
-      // 보이지 않는 적끼리 맞은 것은 알리지 않는다
       if (!mine && ![...this.view.shown()].some((q) => q.e.id === ev.to && q.seen)) return;
-      this.pop(`${ev.quality} ${mine ? "mine" : ""} ${ev.friend ? "friend" : ""}`, (ev.friend ? "오인 " : "") + WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}`, ev.x, ev.y + 0.5, ev.z);
+      this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}${ev.adv ? " 유리함" : ""}`, ev.x, ev.y + 0.5, ev.z);
     } else if (ev.kind === "dodge") this.pop("dodge", "피함", "", ev.x, ev.y + 0.5, ev.z);
+    else if (ev.kind === "trip") this.pop("mine", "넘어짐", `근력 내성 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1, ev.z);
+    else if (ev.kind === "shield") this.pop("shield", "방패막이", "", ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "heal") this.pop("heal", `+${ev.dmg}`, "", ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "fallDamage") this.pop("mine", `낙하 ${ev.dmg}`, "", ev.x, ev.y + 0.5, ev.z);
   }
 
-  private plate(id: number): Plate {
+  private plate(id: number, boss: boolean): Plate {
     let p = this.plates.get(id);
     if (!p) {
       p = { bar: document.createElement("div"), fill: document.createElement("i"), lag: document.createElement("em"), sign: document.createElement("div") };
       p.bar.className = "hpbar";
       p.bar.append(p.lag, p.fill);
+      if (boss) {
+        const name = document.createElement("span");
+        name.textContent = STATS.boss.name;
+        p.bar.classList.add("boss");
+        p.bar.append(name);
+      }
       p.sign.className = "sign";
       this.root.append(p.bar, p.sign);
       this.plates.set(id, p);
@@ -95,13 +102,13 @@ export class Overlay {
       }
       if (e.id === me || e.kind === "player") continue;
       seen.add(e.id);
-      const p = this.plate(e.id), fighting = e.mode === "combat" && e.hp > 0;
+      const p = this.plate(e.id, e.kind === "boss"), top = e.kind === "boss" ? 1.45 : e.kind === "wolf" ? 0.92 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);
       fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
       const left = (this.found.get(e.id) ?? 0) - dt;
       this.found.set(e.id, left);
       if (fighting && visible) {
-        put(p.bar, x, y + 1.06, z);
+        put(p.bar, x, y + top, z);
         p.fill.style.width = p.lag.style.width = `${(100 * e.hp) / e.maxHp}%`;
       } else p.bar.style.display = "none";
       // 낌새를 챈 적은 보이지 않아도 물음표가 뜬다. 어디선가 이쪽을 보고 있다는 경고다.
@@ -109,7 +116,7 @@ export class Overlay {
       p.sign.textContent = sign;
       p.sign.classList.toggle("found", sign === "!");
       if (sign) {
-        put(p.sign, x, y + 1.2, z, 0, -24);
+        put(p.sign, x, y + top + 0.14, z, 0, e.kind === "boss" ? -38 : -24);
         p.sign.style.opacity = sign === "?" ? String(0.35 + 0.65 * e.wary) : "1";
       } else p.sign.style.display = "none";
     }

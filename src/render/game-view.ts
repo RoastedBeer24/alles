@@ -40,7 +40,7 @@ interface Actor {
 }
 
 /** 맞았을 때 튀는 조각의 색. */
-const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"] };
+const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"] };
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -235,9 +235,13 @@ export class GameView {
       }
       if (ev.kind === "swing") {
         const a = this.actors.get(ev.by), st = a && STATS[a.curr.kind];
-        if (st && !st.ranged && (!st.foe || a.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, st.reach, st.foe);
+        if (st?.leap && a!.seen) {
+          // 위아래 이빨이 맞물린다
+          const bx = ev.x - Math.sin(ev.yaw) * 0.6, bz = ev.z - Math.cos(ev.yaw) * 0.6 + 0.3;
+          for (const s of [1, -1]) this.marks.cut(bx, ev.y + 0.55 + s * 0.09, bz, s * 0.5, 0.8, 0.1, ["#ffffff", "#ffb8a0"]);
+        } else if (st && !st.ranged && (!st.foe || a!.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, st.reach, st.foe);
         // 내려치기는 빗나가도 땅을 울린다
-        if (st && !st.foe && ev.blow === 2) {
+        if (st && ((!st.foe && ev.blow === 2) || (a!.curr.kind === "boss" && ev.blow === 1 && a!.seen))) {
           this.fx.spawn("alles/dust-big", ev.x - Math.sin(ev.yaw) * 0.9, ev.y, ev.z - Math.cos(ev.yaw) * 0.9, { seed: ev.tick });
           this.jolt = Math.max(this.jolt, 0.04);
         }
@@ -254,7 +258,7 @@ export class GameView {
         this.jolt = Math.max(this.jolt, graze ? 0.012 : mine || crit ? 0.1 : 0.045 * (1 + w));
         if (crit || (ev.kill && !mine)) this.punch = crit ? 1 : 0.6;
         // 베인 방향으로 섬광이 지나가고, 조각이 튄다
-        const slant = ev.arrow ? Math.atan2(-ev.dz, ev.dx) : ev.blow === 2 || mine || ev.friend ? 1.25 : ev.blow === 0 ? 0.35 : -0.35;
+        const slant = ev.arrow ? Math.atan2(-ev.dz, ev.dx) : ev.blow === 2 || mine ? 1.25 : ev.blow === 0 ? 0.35 : -0.35;
         this.marks.cut(ev.x, ev.y, ev.z + 0.35, slant, graze ? 0.7 : 1.1 + w * 0.9, graze ? 0.08 : 0.08 + w * 0.1, graze ? ["#ffffff", "#ffd890"] : mine ? ["#fff0e0", "#ff7a50"] : ["#ffffff", crit ? "#ffd23e" : "#ffc890"]);
         this.debris.burst(ev.x, ev.y, ev.z, ev.dx, ev.dz, graze ? 6 : Math.round(9 + 16 * w), 2.2 + 2.6 * w, graze ? SPARKS : CHIPS[a.curr.kind]);
         if (crit) this.fx.spawn("impacts/crit-hit", ev.x, ev.y, ev.z, { lift: 0.02, zBias: 0.3, seed: ev.tick });
@@ -262,6 +266,11 @@ export class GameView {
       }
       if (ev.kind === "thunk") {
         this.debris.burst(ev.x, ev.y, ev.z, 0, 0.5, 5, 1.6, WOOD);
+        continue;
+      }
+      if (ev.kind === "trip") {
+        this.fx.spawn("alles/dust-big", ev.x, ev.y - 0.55, ev.z, { seed: ev.tick });
+        this.jolt = Math.max(this.jolt, 0.08);
         continue;
       }
       if (ev.kind === "heal") {
@@ -327,13 +336,15 @@ export class GameView {
       const st = STATS[a.curr.kind];
       if (!seen) this.marks.endDanger(id);
       else if (st.foe) {
-        const hit = st.blows[0].hit / st.blows[0].len, wind = a.curr.act === "attack" && a.curr.actT < hit;
+        const b = st.blows[a.curr.blow] ?? st.blows[0], hit = b.hit / b.len, wind = a.curr.act === "attack" && a.curr.actT < hit;
         if (wind) {
           // 겨누는 방향이 정해질 때까지는 범위도 따라 돈다
-          if (a.prev.act !== "attack" || !this.marks.hasDanger(id) || a.prev.yaw !== a.curr.yaw) this.marks.danger(id, a.curr.x, a.curr.z, a.curr.yaw, st.reach, st.arc, st.ranged);
+          if (a.prev.act !== "attack" || !this.marks.hasDanger(id) || a.prev.blow !== a.curr.blow || (!st.leap && Math.hypot(a.prev.x - a.curr.x, a.prev.z - a.curr.z) > 0.35) || a.prev.yaw !== a.curr.yaw)
+            // 늑대는 뛰어드는 길을 깐다
+            this.marks.danger(id, a.curr.x, a.curr.z, a.curr.yaw, st.reach + (st.leap?.dist ?? 0) * 0.9, st.leap?.lane ?? st.arc, st.ranged);
           this.marks.setDanger(id, a.curr.actT / hit);
           // 방향이 굳는 순간 무기 끝이 반짝인다. 지금 비키라는 신호다.
-          const lock = (st.blows[0].hit - (st.ranged ? 7 : 8)) / st.blows[0].len;
+          const lock = (b.hit - (st.ranged ? 7 : 8)) / b.len;
           if (a.prev.actT < lock && a.curr.actT >= lock && a.glint !== a.curr) {
             a.glint = a.curr;
             this.marks.cut(x - Math.sin(a.curr.yaw) * (st.ranged ? 0.4 : -0.1), y + (st.ranged ? 0.6 : 1.05), z - Math.cos(a.curr.yaw) * (st.ranged ? 0.4 : -0.1) + 0.2, 0, 0.75, 0.75, ["#ffffff", "#ffb070"], true);

@@ -1,7 +1,7 @@
 // 효과음. 소리 파일 없이 잡음과 파형을 섞어 그 자리에서 만든다.
 // 브라우저는 누르기 전에는 소리를 막으므로, 첫 입력에서 켠다.
 
-import type { SimEvent } from "../sim/types";
+import type { Kind, SimEvent } from "../sim/types";
 
 const VOLUME = 1.25;
 
@@ -86,6 +86,12 @@ export class Synth {
       case "hurt": return this.thud(to, at, 0.6), this.tone(to, at + 0.01, "square", 190 * r, 96, 0.12, 0.005, 0.14);
       case "yelp": return this.tone(to, at, "sawtooth", 620 * r, 210 * r, 0.36, 0.012, 0.2), this.tone(to, at, "square", 930 * r, 300 * r, 0.11, 0.012, 0.16);
       case "die": return this.tone(to, at, "sawtooth", 540 * r, 95 * r, 0.42, 0.015, 0.42), this.tone(to, at, "square", 805 * r, 140 * r, 0.13, 0.015, 0.36);
+      case "snap": return this.tone(to, at, "sawtooth", 150 * r, 88, 0.3, 0.03, 0.16), this.hiss(to, at + 0.05, "highpass", 2600, 4200, 0.8, 0.5, 0.001, 0.035);
+      case "wolf-yelp": return this.tone(to, at, "triangle", 760 * r, 1180 * r, 0.3, 0.02, 0.05), this.tone(to, at + 0.06, "triangle", 1150 * r, 480 * r, 0.42, 0.005, 0.16);
+      case "wolf-die": return this.tone(to, at, "triangle", 1050 * r, 260 * r, 0.45, 0.02, 0.55), this.hiss(to, at + 0.1, "bandpass", 700, 300, 1.4, 0.2, 0.05, 0.4);
+      case "boss-yelp": return this.tone(to, at, "sawtooth", 260 * r, 105 * r, 0.42, 0.015, 0.24), this.tone(to, at, "square", 131 * r, 70 * r, 0.16, 0.015, 0.22);
+      case "boss-die": return this.tone(to, at, "sawtooth", 300 * r, 48, 0.5, 0.03, 0.9), this.tone(to, at, "square", 152 * r, 40, 0.18, 0.03, 0.8);
+      case "howl": return this.tone(to, at, "triangle", 300, 610, 0.2, 0.25, 0.15), this.tone(to, at + 0.3, "triangle", 610, 420, 0.24, 0.12, 0.8);
       case "loose": return this.tone(to, at, "triangle", 330 * r, 120, 0.9, 0.002, 0.1), this.hiss(to, at, "bandpass", 2400, 4200, 1.5, 0.25, 0.01, 0.13);
       case "thunk": return this.tone(to, at, "triangle", 240 * r, 110, 0.9, 0.001, 0.07), this.hiss(to, at, "lowpass", 1800, 500, 1, 0.35, 0.001, 0.04);
       case "dodge": return this.hiss(to, at, "bandpass", 1900, 600, 0.9, 0.35, 0.02, 0.14);
@@ -139,12 +145,20 @@ export class Sound {
     setTimeout(() => p.disconnect(), 2500);
   }
 
-  event(ev: SimEvent, me: number, ear: Ear, foe: (id: number) => boolean): void {
-    if (ev.kind === "swing") this.at(foe(ev.by) ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+  event(ev: SimEvent, me: number, ear: Ear, kindOf: (id: number) => Kind | undefined): void {
+    const foe = (id: number) => kindOf(id) !== "player";
+    if (ev.kind === "swing") {
+      const k = kindOf(ev.by);
+      this.at(k === "wolf" ? "snap" : k === "boss" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+    }
     else if (ev.kind === "hit") {
       this.at(ev.to === me && ev.quality !== "graze" ? "hurt" : ev.quality === "hit" ? (ev.blow === 2 ? "hit-heavy" : "hit") : ev.quality, ev, ear);
-      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at(ev.kill ? "die" : "yelp", ev, ear);
+      const k = kindOf(ev.to);
+      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" || k === "boss" ? `${k}-` : "") + (ev.kill ? "die" : "yelp"), ev, ear);
     } else if (ev.kind === "loose" || ev.kind === "thunk" || ev.kind === "dodge" || ev.kind === "roll" || ev.kind === "heal") this.at(ev.kind, ev, ear);
+    else if (ev.kind === "trip") this.at("drop", ev, ear);
+    else if (ev.kind === "shield") this.at("graze", ev, ear);
+    else if (ev.kind === "howl") this.at("howl", ev, ear);
     else if (ev.kind === "fallDamage") this.at("hurt", ev, ear);
     else if (ev.kind === "land") this.at(ev.hard ? "drop" : "land", ev, ear);
     else if (!("by" in ev) || ev.by !== me) return;

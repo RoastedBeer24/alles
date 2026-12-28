@@ -419,6 +419,23 @@ kbd {
   background: #1a0f14;
   border: 1px solid #000;
 }
+.hpbar.boss {
+  width: 84px;
+  height: 8px;
+  margin-left: -42px;
+  border-color: #d8a640;
+}
+.hpbar span {
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f0cc80;
+  text-shadow: 0 0 2px #000, 0 1px 0 #000;
+}
 .hpbar i,
 .hpbar em {
   position: absolute;
@@ -501,8 +518,9 @@ kbd {
 .num-pop.mine {
   color: #ff6a52;
 }
-.num-pop.friend {
-  color: #b8d8a0;
+.num-pop.shield {
+  font-size: 16px;
+  color: #e8c070;
 }
 .num-pop.heal {
   color: #96e070;

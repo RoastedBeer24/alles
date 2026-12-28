@@ -6,7 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
-import { ROUND_TICKS, STAMINA, TURN } from "./rules";
+import { ROUND_TICKS, STAMINA, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -171,7 +171,7 @@ export class World {
       this.events.push({ kind: "cast", tick: this.tick, by: id, fx: String(a.fx), x, z, y: heightAt(this.map, x, z) });
     } else if (a.kind === "jump") {
       // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
-      if (!e.grounded || e.roll > 0) return;
+      if (!e.grounded || e.roll > 0 || e.prone > 0) return;
       e.swing = null;
       e.stop = 0;
       e.vy = JUMP_SPEED;
@@ -181,6 +181,8 @@ export class World {
       this.events.push({ kind: "jump", tick: this.tick, by: id, x: e.x, y: e.y, z: e.z });
     } else if (a.kind === "roll") {
       if (!e.grounded || e.roll > 0 || e.cool > 0) return;
+      // 넘어졌으면 굴러서 일찍 일어난다
+      if (e.prone > TRIP.ticks - TRIP.rollAfter) return;
       if (e.mode === "combat") {
         if (e.stamina < STAMINA.roll) return void this.events.push({ kind: "tired", tick: this.tick, by: id });
         this.fight.spend(e, STAMINA.roll);
@@ -193,6 +195,7 @@ export class World {
       // 구르기는 휘두르던 것을 끊고 언제든 나간다
       e.swing = null;
       e.stop = 0;
+      e.prone = 0;
       e.roll = ROLL_TICKS;
       e.yaw = yawOf(dx, dz);
       e.rollX = dx;
@@ -356,7 +359,7 @@ export class World {
       } else {
         let { mx, mz } = e.input;
         const len = Math.hypot(mx, mz);
-        if (len >= 0.05 && e.hp > 0 && e.hurt <= 0) {
+        if (len >= 0.05 && e.hp > 0 && e.hurt <= 0 && e.prone <= 0) {
           if (len > 1) (mx /= len), (mz /= len);
           // 전투 상태의 달리기는 스태미나를 쓴다. 바닥나면 숨을 고를 때까지 걷는다.
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
@@ -445,6 +448,10 @@ export class World {
     } else if (rolling) {
       e.act = "roll";
       e.actT = 1 - e.roll / ROLL_TICKS;
+    } else if (e.prone > 0) {
+      // 쓰러지는 동작을 빠르게 틀고, 끝 무렵에는 거꾸로 틀어 일어난다
+      e.act = "prone";
+      e.actT = Math.min(1, (TRIP.ticks - e.prone) / 7, e.prone / 12);
     } else if (!e.grounded) {
       e.act = "jump";
       e.actT = e.vy > 0 ? 0 : 1;

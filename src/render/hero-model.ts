@@ -3,8 +3,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import archerGltf from "../art/model/archer.gltf?raw";
+import bossGltf from "../art/model/boss.gltf?raw";
 import goblinGltf from "../art/model/goblin.gltf?raw";
 import heroGltf from "../art/model/hero.gltf?raw";
+import wolfGltf from "../art/model/wolf.gltf?raw";
 import type { EntityState, Kind } from "../sim/types";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, SEEN } from "./models";
 import { ORDER } from "./sprites";
@@ -17,7 +19,7 @@ const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
 
-const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf };
+const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf };
 const templates = new Map<Kind, Promise<Model>>();
 function load(kind: Kind): Promise<Model> {
   let t = templates.get(kind);
@@ -208,7 +210,7 @@ export class ActorModel {
     // 모델의 앞은 -Z다
     let d = e.yaw - this.yaw;
     d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-    if (e.act !== "down") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" ? 40 : 14));
+    if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" ? 40 : 14));
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
     if (this.body) {
@@ -231,6 +233,7 @@ export class ActorModel {
     const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : armed && this.actions.has("guard") ? "guard" : "idle";
     const next: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
+      : e.act === "prone" ? "down"
       : e.act === "hurt" || e.act === "down" || e.act === "roll" ? e.act
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.speed > 4.5 ? "run" : e.speed > 0.2 ? "walk" : still;

@@ -17,6 +17,8 @@ export interface Sight {
   range: number;
   half: number;
   near: number;
+  /** 귀의 밝기. 소리가 들리는 거리에 곱한다. */
+  ears?: number;
 }
 const deg = (d: number) => (d * Math.PI) / 180;
 
@@ -38,6 +40,8 @@ export interface Stat {
   pace: number;
   xp: number;
   sight: Sight;
+  /** 뛰어들며 문다: 달려드는 거리(칸)와, 바닥에 깔리는 길의 폭(라디안의 절반). */
+  leap?: { dist: number; lane: number };
   blows: Blow[];
 }
 
@@ -50,6 +54,10 @@ export const STATS: Record<Kind, Stat> = {
   // 근접병은 가까운 데를 넓게, 궁수는 먼 데를 좁게 살핀다
   goblin: { name: "고블린", foe: true, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, sight: { range: 6.5, half: deg(70), near: 0.8 }, blows: [{ len: 30, hit: 16, chain: 30, push: 0.3 }] },
   archer: { name: "고블린 궁수", foe: true, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, sight: { range: 9.5, half: deg(42), near: 0.8 }, blows: [{ len: 36, hit: 26, chain: 36, push: 0.15 }] },
+  // 늑대는 멀리 못 보는 대신 귀가 밝다. 빠르게 돌다가 뛰어들어 문다.
+  wolf: { name: "늑대", foe: true, hp: 11, ac: 13, dex: 2, hit: 4, dice: [2, 4], mod: 2, reach: 0.85, arc: 1, ranged: false, pace: 1.3, xp: 50, sight: { range: 7, half: deg(65), near: 1.4, ears: 1.5 }, leap: { dist: 1.7, lane: 0.3 }, blows: [{ len: 30, hit: 17, chain: 30, push: 0.3 }] },
+  // 우두머리는 두 번 잇달아 벤다. 둘째가 묵직하다.
+  boss: { name: "고블린 우두머리", foe: true, hp: 21, ac: 17, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.35, arc: 0.85, ranged: false, pace: 0.9, xp: 200, sight: { range: 8, half: deg(75), near: 0.8 }, blows: [{ len: 28, hit: 17, chain: 23, push: 0.35 }, { len: 36, hit: 15, chain: 36, push: 0.7 }] },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
@@ -60,11 +68,6 @@ export function qualityOf(die: number, bonus: number, ac: number): Quality {
 
 /** 닿는 순간 때린 쪽과 맞은 쪽이 함께 굳는 시간(틱). 묵직한 공격일수록 길다. */
 export const stillOf = (q: Quality, heavy: boolean, kill: boolean): number => ({ graze: 1, hit: 3, crit: 5 })[q] + (heavy && q !== "graze" ? 1 : 0) + (kill ? 1 : 0);
-/** 제 편이 앞을 막으면 적은 비켜서지만, 이만큼(틱) 참다가는 그냥 공격한다. */
-export const PATIENCE_TICKS = { melee: 24, ranged: 90 };
-
-/** 겨누는 사이에 제 편이 끼어들어도 그냥 쏴 버릴 확률. */
-export const CARELESS = 0.35;
 
 /** D&D의 한 라운드. 보조 행동과 죽음 내성의 간격이다. */
 export const ROUND_TICKS = 180;
@@ -74,6 +77,14 @@ export const SURPRISE_TICKS = 75;
 export const SLOW_START_TICKS = 32;
 /** 고블린의 날쌘 탈출: 칼이 날아오면 뒤로 폴짝 물러난다. 한 라운드에 한 번, 이 확률로. */
 export const HOP_CHANCE = 0.4;
+/** 늑대의 무리 전술: 상대 곁에 다른 늑대나 제 편이 이 안에 있으면 유리함을 받는다. */
+export const PACK_RANGE = 1.8;
+/** 늑대에게 제대로 물리면 근력 내성을 굴린다. 못 넘으면 넘어져 이만큼(틱) 일어나지 못한다. 구르면 일찍 일어난다. */
+export const TRIP = { dc: 11, save: 5, ticks: 34, rollAfter: 8 };
+/** 우두머리의 방패막이: 이 안에 고블린이 있으면 끌어다 대신 맞힌다. 한 라운드에 한 번. */
+export const SHIELD_RANGE = 1.4;
+/** 우두머리가 쓰러지면 남은 졸개들이 얼어붙는 시간. */
+export const ROUT_TICKS = 60;
 /** 죽음 내성 주사위가 구르다 멈추기까지. 결과는 멈춘 다음에 적용된다. */
 export const SAVE_ROLL_TICKS = 40;
 /** 적이 한 틱에 몸을 돌리는 각도 (라디안): 평소, 그리고 공격을 겨누는 동안의 근접병과 궁수. */

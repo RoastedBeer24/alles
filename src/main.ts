@@ -33,7 +33,7 @@ function start(): void {
     for (const ev of s.events) {
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
-      if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id) !== "player");
+      if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
     }
   };
   session.advance(DT);

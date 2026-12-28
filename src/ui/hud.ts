@@ -181,6 +181,7 @@ export class Hud {
     }
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
+    else if (ev.kind === "rout") this.say("우두머리가 쓰러졌다", "남은 졸개들이 얼어붙었다", "good", 2.4);
     else if (ev.kind === "tired") {
       this.wind.classList.remove("no");
       void this.wind.offsetWidth;
