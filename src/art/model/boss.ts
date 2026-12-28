@@ -2,7 +2,7 @@
 // 뿔 달린 투구와 붉은 망토가 멀리서도 눈에 띄게 한다.
 
 import { baseMoves } from "./hero";
-import { fightMoves } from "./moves";
+import { fightMoves, merged } from "./moves";
 import type { BoneDef, BoxDef, ModelDef, RGBA, Texel } from "./types";
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
@@ -85,5 +85,5 @@ const boxes: BoxDef[] = [
 const names = new Set(bones.map((b) => b.name));
 export const boss: ModelDef = {
   name: "boss", bones, boxes,
-  anims: [...baseMoves, ...fightMoves({ weapon: "cleaver", lie: 8.8 })].map((a) => ({ ...a, tracks: Object.fromEntries(Object.entries(a.tracks).filter(([b]) => names.has(b))) })),
+  anims: merged(baseMoves, fightMoves({ weapon: "cleaver", lie: 8.8 })).map((a) => ({ ...a, tracks: Object.fromEntries(Object.entries(a.tracks).filter(([b]) => names.has(b))) })),
 };

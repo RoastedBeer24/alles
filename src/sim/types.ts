@@ -90,6 +90,10 @@ export interface EntityState {
   /** 행동 연쇄가 이어지는 남은 시간 (초)과, 이번 전투에서 아직 쓸 수 있는가. */
   surge: number;
   surgeReady: boolean;
+  /** 적: 뛰어올라 내려찍으려는 자리. */
+  aim: { x: number; z: number } | null;
+  /** 적: 호령을 듣고 서두르는 중이다. */
+  rush: boolean;
   /** 쓰러진 적: 뒤질 것이 남아 있다. */
   loot: boolean;
   /** 쓰러진 뒤의 죽음 내성: [성공, 실패]. 실패 셋이면 죽는다. */
@@ -135,6 +139,8 @@ export type SimEvent =
   | { kind: "trip"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
   /** 늑대가 울부짖으며 싸움을 건다. */
   | { kind: "howl"; tick: number; by: number; x: number; y: number; z: number }
+  /** 우두머리가 호령해 졸개들이 달려든다. */
+  | { kind: "order"; tick: number; by: number; x: number; y: number; z: number }
   /** 우두머리가 졸개를 끌어다 방패로 썼다. */
   | { kind: "shield"; tick: number; by: number; to: number; x: number; y: number; z: number }
   /** 우두머리가 쓰러져 졸개들이 얼어붙었다. by는 싸우던 플레이어. */

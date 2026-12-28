@@ -5,7 +5,7 @@ import { ITEMS, LEVEL_HP, levelFor, LOOT_REACH, type Gear, type ItemId, type Loo
 import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Dice } from "./rng";
-import { FALL_UNIT, HOP_CHANCE, LOSE_TRACK_TICKS, PACK_RANGE, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, SAVE_ROLL_TICKS, SHIELD_RANGE, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TRIP, TURN } from "./rules";
+import { FALL_UNIT, HOP_CHANCE, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, SAVE_ROLL_TICKS, SHIELD_RANGE, SLOW_START_TICKS, stillOf, STATS, SURPRISE_TICKS, TRIP, TURN } from "./rules";
 import { DT, type Kind, type ShotState } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -28,6 +28,8 @@ const LOSE_TICKS = 150;
 const LEASH = 24;
 /** 한 사람에게 동시에 달려드는 근접병의 수. */
 const CROWD = 3;
+/** 늑대는 한 마리씩만 달려들고 나머지는 둘레를 돈다. */
+const WOLF_CROWD = 1;
 const ARROW_SPEED = 11;
 const ARROW_STAY = 240;
 
@@ -55,6 +57,8 @@ interface Mind {
   delay: number;
   /** 다음 공격까지 남은 틱. */
   wait: number;
+  /** 기술마다 다시 쓸 수 있는 틱 (world.tick 기준). */
+  ready: number[];
   /** 도는 방향. */
   side: number;
   sideFor: number;
@@ -87,6 +91,12 @@ export interface Body {
   prone: number;
   /** 타격의 충격으로 굳어 있는 남은 틱. */
   stop: number;
+  /** 뛰어드는 남은 틱과 틱마다의 거리. */
+  fly: number;
+  flyX: number;
+  flyZ: number;
+  /** 호령을 듣고 서두르는 남은 틱. */
+  rushing: number;
   /** 밀리는 속도 (틱당 칸). */
   kx: number;
   kz: number;
@@ -129,12 +139,14 @@ export function freshBody(kind: Kind): Body {
   const s = STATS[kind], gear = s.foe ? null : { ...START_GEAR };
   return {
     level: 1, gold: 0, gear, bag: [], sheet: sheetOf(kind, 1, gear), surging: 0, surgeReady: true, carry: [], spoils: null,
-    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
+    hp: s.hp, maxHp: s.hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: s.foe ? 0 : POTIONS, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
   };
 }
 
 interface Shot extends ShotState {
+  /** 쏜 기술. */
+  blow: number;
   by: number;
   left: number;
 }
@@ -164,7 +176,7 @@ export class Fight {
         this.groups.push(g);
       }
       const e = this.world.addFoe(f.kind, f.x, f.z, f.yaw);
-      e.mind = { group: g, homeX: f.x, homeZ: f.z, homeYaw: f.yaw, delay: 0, wait: 0, side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120) };
+      e.mind = { group: g, homeX: f.x, homeZ: f.z, homeYaw: f.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120) };
       e.carry = f.carry ?? [];
       g.foes.push(e);
     }
@@ -294,8 +306,9 @@ export class Fight {
     const cost = e.mind || e.surging > 0 ? 0 : STAMINA.blows[n] * e.sheet.tire;
     const rate = e.sheet.rate * (e.stamina < cost ? 2 / 3 : 1) * (e.surging > 0 ? SURGE.rate : 1);
     if (cost) this.spend(e, cost);
-    // 적은 이어지는 공격을 끝까지 이어 간다
-    e.swing = { n, t: 0, len: b.len, dx, dz, more: !!e.mind && n < STATS[e.kind].blows.length - 1, rate, part: 0 };
+    if (e.mind && b.cool) e.mind.ready[n] = this.world.tick + b.cool;
+    // 적은 이어질지를 시작할 때 정한다
+    e.swing = { n, t: 0, len: b.len, dx, dz, more: !!e.mind && !!b.then && this.dice.next() < b.then[1], rate, part: 0 };
     e.yaw = yawOf(dx, dz);
     this.world.events.push({ kind: "windup", tick: this.world.tick, by: e.id, blow: n });
     if (!e.mind) this.scare(e, dx, dz);
@@ -347,6 +360,7 @@ export class Fight {
       if (e.bonus > 0) e.bonus--;
       if (e.hp <= 0) e.downFor++;
       if (e.surging > 0) e.surging--;
+      if (e.rushing > 0) e.rushing--;
       // 빠른 무기는 한 틱에 두 번 나아가기도 한다. 이어서 휘두르면 나머지는 새로 센다.
       const s = e.swing;
       if (s) for (s.part += s.rate; s.part >= 1 - 1e-9 && e.swing === s && e.stop <= 0; s.part--) this.advance(e, s);
@@ -363,46 +377,68 @@ export class Fight {
     const st = STATS[e.kind], b = st.blows[s.n];
     s.t++;
     // 적은 닿기 조금 전까지 상대를 따라 겨눈다. 몸을 돌리는 빠르기에 한계가 있어서, 옆으로 빠르게 비키면 따라오지 못한다.
-    if (e.mind && s.t < b.hit - (st.ranged ? 7 : 8)) {
+    if (e.mind && s.t < lockOf(b)) {
       const t = this.targetOf(e);
       if (t && !this.slipped(t)) {
-        const d = gap(e, t) || 1, l = Math.hypot(t.input.mx, t.input.mz) || 1, lead = st.ranged ? ((d / ARROW_SPEED) * 0.5 * Math.min(t.speed, 3.2)) / l : 0;
-        e.yaw = turnTo(e.yaw, yawOf(t.x + t.input.mx * lead - e.x, t.z + t.input.mz * lead - e.z), st.ranged ? TURN.ranged : TURN.melee);
+        const d = gap(e, t) || 1, l = Math.hypot(t.input.mx, t.input.mz) || 1, lead = b.shot ? ((d / ARROW_SPEED) * 0.5 * Math.min(t.speed, 3.2)) / l : 0;
+        e.yaw = turnTo(e.yaw, yawOf(t.x + t.input.mx * lead - e.x, t.z + t.input.mz * lead - e.z), b.shot ? TURN.ranged : TURN.melee);
         s.dx = -Math.sin(e.yaw);
         s.dz = -Math.cos(e.yaw);
       }
     }
-    // 늑대는 닿기 직전에 땅을 박차고 뛰어든다. 상대 바로 앞에서 멈출 만큼만 뛴다.
-    if (st.leap && s.t === b.hit - 5) {
-      const t = this.targetOf(e), k = 0.36 * Math.min(st.leap.dist, Math.max(0.2, (t ? gap(e, t) : 9) - 0.5));
-      (e.kx += s.dx * k), (e.kz += s.dz * k);
+    // 땅을 박차고 뛰어든다. 상대 바로 앞에서 멈출 만큼만 뛴다.
+    if (b.leap && s.t <= b.hit - b.leap.air) {
+      const t = this.targetOf(e), far = Math.min(b.leap.dist, Math.max(0.2, (t ? gap(e, t) : b.leap.dist) - b.leap.keep));
+      // 겨냥이 굳기 전까지만 내려설 자리를 고친다
+      if (s.t < lockOf(b) || !e.aim) e.aim = { x: e.x + s.dx * far, z: e.z + s.dz * far };
+      if (s.t === b.hit - b.leap.air) this.world.fling(e, e.aim.x - e.x, e.aim.z - e.z, b.leap.air, !!b.ring);
     }
     // 휘두르며 한 걸음 내디딘다
-    if (s.t === b.hit - 2 && !st.ranged && !st.leap) (e.kx += s.dx * 0.07), (e.kz += s.dz * 0.07);
-    if (s.t === b.hit) {
-      this.world.events.push({ kind: "swing", tick: this.world.tick, by: e.id, blow: s.n, x: e.x, y: e.y, z: e.z, yaw: e.yaw });
-      if (st.ranged) this.shoot(e, s);
-      else {
-        const t = this.reached(e, s);
-        if (t) this.strike(e, t, s.dx, s.dz, s.n, false);
-      }
-    }
+    if (s.t === b.hit - 2 && !st.ranged && !b.leap && !b.cry) (e.kx += s.dx * 0.07), (e.kz += s.dz * 0.07);
+    if (s.t === b.hit) this.land(e, s);
+    if (b.away && s.t === b.hit + 5 && e.grounded) this.world.hop(e, -s.dx, -s.dz);
+    if (e.swing !== s) return;
     if (s.more && s.t >= b.chain) {
       const i = e.input;
-      this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, (s.n + 1) % st.blows.length);
+      this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, e.mind ? b.then![0] : (s.n + 1) % st.blows.length);
     } else if (s.t >= s.len) {
       e.swing = null;
     }
   }
 
+  /** 닿는 순간: 베거나, 쏘거나, 내려찍거나, 소리친다. */
+  private land(e: Ent, s: Swing): void {
+    const w = this.world, b = STATS[e.kind].blows[s.n], at = { x: e.x, y: e.y, z: e.z };
+    e.aim = null;
+    if (b.cry) {
+      w.events.push({ kind: b.cry, tick: w.tick, by: e.id, ...at });
+      if (b.cry === "order")
+        for (const q of e.mind!.group.foes)
+          if (q !== e && q.hp > 0 && gap(q, e) < ORDER_RUSH.range) (q.rushing = ORDER_RUSH.ticks), (q.mind!.wait = Math.min(q.mind!.wait, this.dice.d(14)));
+      return;
+    }
+    w.events.push({ kind: "swing", tick: w.tick, by: e.id, blow: s.n, ...at, yaw: e.yaw });
+    if (b.shot) return this.shoot(e, s);
+    if (b.ring) {
+      // 둘레의 상대를 모두 맞힌다. 가운데에서 바깥으로 밀어낸다.
+      for (const t of this.players()) {
+        const d = gap(e, t);
+        if (t.hp > 0 && d < b.ring && Math.abs(t.y - e.y) < SWING_TALL) this.strike(e, t, d > 0.05 ? (t.x - e.x) / d : s.dx, d > 0.05 ? (t.z - e.z) / d : s.dz, s.n, false);
+      }
+      return;
+    }
+    const t = this.reached(e, s);
+    if (t) this.strike(e, t, s.dx, s.dz, s.n, false);
+  }
+
   /** 휘두른 자리에 있는 상대 하나. 기본 공격은 한 대상만 노리고 아군은 지나친다. 겨눈 쪽에 가까운 상대가 먼저다. */
   private reached(e: Ent, s: Swing): Ent | null {
-    const { arc } = STATS[e.kind];
+    const b = STATS[e.kind].blows[s.n], arc = b.arc ?? STATS[e.kind].arc, reach = b.reach ?? e.sheet.reach;
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
       if (t.hp <= 0 || !t.mind === !e.mind || Math.abs(t.y - e.y) > SWING_TALL) continue;
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz), a = Math.acos(Math.max(-1, Math.min(1, (dx * s.dx + dz * s.dz) / (d || 1))));
-      if (d > e.sheet.reach || (a > arc && d > 0.45)) continue;
+      if (d > reach || (a > arc && d > 0.45)) continue;
       const v = d + a * 0.7;
       if (v < score) (score = v), (best = t);
     }
@@ -425,20 +461,20 @@ export class Fight {
         return this.strike(a, q, dx, dz, blow, arrow);
       }
     }
-    const s = a.sheet, ac = t.sheet.ac;
+    const s = a.sheet, ac = t.sheet.ac, b = STATS[a.kind].blows[blow], dice = b.dice ?? s.dice, mod = b.mod ?? s.mod;
     // 눈치채지 못했거나 기습당한 상대에게는 유리함: 두 번 굴려 높은 눈을 쓴다
     const g = t.mind?.group, unaware = !!g && (g.state !== "fight" || t.stunned);
-    // 무리 전술: 상대 곁에 제 편이 있으면 늑대도 유리함을 받는다
-    const adv = unaware || (a.kind === "wolf" && a.mind!.group.foes.some((q) => q !== a && q.hp > 0 && gap(q, t) < PACK_RANGE));
+    // 무리 전술: 상대 곁에 다른 늑대가 있으면 유리함을 받는다
+    const adv = unaware || (a.kind === "wolf" && a.mind!.group.foes.some((q) => q !== a && q.kind === "wolf" && q.hp > 0 && gap(q, t) < PACK_RANGE));
     let die = this.dice.d(20);
     if (adv) die = Math.max(die, this.dice.d(20));
     const quality = qualityOf(die, s.hit, ac, s.crit);
-    const full = this.dice.roll(s.dice[0] * (quality === "crit" ? 2 : 1), s.dice[1]) + s.mod;
+    const full = this.dice.roll(dice[0] * (quality === "crit" ? 2 : 1), dice[1]) + mod;
     const dmg = quality === "graze" ? Math.max(1, Math.floor(full / 2)) : full;
     if (g && g.state !== "fight" && !a.mind) this.engage(g, a, g.state === "calm");
     t.hp = Math.max(0, t.hp - dmg);
     // push만큼 밀려나도록 처음 속도를 정한다 (틱마다 0.7배로 줄어든다)
-    const b = STATS[a.kind].blows[blow], kill = t.hp <= 0, k = b.push * 0.3 * (quality === "graze" ? 0.4 : quality === "crit" ? 1.6 : 1) * (kill ? 2.2 : 1);
+    const kill = t.hp <= 0, k = b.push * 0.3 * (quality === "graze" ? 0.4 : quality === "crit" ? 1.6 : 1) * (kill ? 2.2 : 1);
     // 닿는 순간 둘 다 잠깐 굳는다. 화살은 맞은 쪽만.
     t.stop = stillOf(quality, b.push > 0.5, kill);
     if (!arrow) a.stop = t.stop;
@@ -446,13 +482,15 @@ export class Fight {
     t.kz += dz * k;
     if (t.mind) {
       // 제대로 맞으면 하던 공격이 끊긴다. 스치면 버틴다.
-      if (quality !== "graze") (t.swing = null), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
+      // 이미 뛰어오른 우두머리는 멈추지 않는다
+      const flying = t.kind === "boss" && t.fly > 0;
+      if (quality !== "graze" && !flying) (t.swing = null), (t.aim = null), (t.fly = 0), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
     } else t.mercy = MERCY_TICKS;
     // 쓰러지는 몸은 붕 떠서 날아간다
     if (kill && t.grounded) (t.vy = 3), (t.grounded = false), (t.peak = t.y);
     w.events.push({ kind: "hit", tick: w.tick, by: a.id, to: t.id, blow, arrow, adv, dx, dz, die, bonus: s.hit, ac, quality, dmg, kill, ...at });
     if (kill) this.fell(t);
-    else if (a.kind === "wolf" && quality !== "graze" && !t.mind) this.trip(t);
+    else if (b.trip && quality !== "graze" && !t.mind) this.trip(t);
   }
 
   /** 늑대에게 제대로 물렸다. 근력 내성을 못 넘으면 넘어진다. */
@@ -470,11 +508,12 @@ export class Fight {
     if (t.kind === "boss") {
       // 우두머리를 잃은 졸개들은 잠시 얼어붙는다
       const rest = t.mind!.group.foes.filter((q) => q !== t && q.hp > 0);
-      for (const q of rest) (q.swing = null), (q.stunned = true), (q.mind!.delay = ROUT_TICKS + this.dice.d(20));
+      for (const q of rest) (q.swing = null), (q.aim = null), (q.fly = 0), (q.rushing = 0), (q.stunned = true), (q.mind!.delay = ROUT_TICKS + this.dice.d(20));
       if (rest.length) for (const id of t.mind!.group.with) this.world.events.push({ kind: "rout", tick: this.world.tick, by: id });
     }
     if (t.mind) t.spoils = rollLoot(t.kind, t.carry, this.dice);
-    t.surging = 0;
+    t.surging = t.rushing = t.fly = 0;
+    t.aim = null;
     t.prone = 0;
     t.swing = null;
     t.hurt = 0;
@@ -502,7 +541,7 @@ export class Fight {
     const t = this.targetOf(e), d = t ? Math.max(1, gap(e, t)) : 6, y = e.y + 0.55;
     const v = ARROW_SPEED * DT, rise = t ? ((t.y + 0.5 - y) / d) * v : 0;
     this.world.events.push({ kind: "loose", tick: this.world.tick, by: e.id, x: e.x, y, z: e.z });
-    this.shots.push({ id: this.nextShot++, by: e.id, x: e.x + s.dx * 0.4, y, z: e.z + s.dz * 0.4, dx: s.dx * v, dy: rise, dz: s.dz * v, stuck: false, left: 60 });
+    this.shots.push({ id: this.nextShot++, by: e.id, x: e.x + s.dx * 0.4, y, z: e.z + s.dz * 0.4, dx: s.dx * v, dy: rise, dz: s.dz * v, blow: s.n, stuck: false, left: 60 });
   }
 
   private flyShots(): void {
@@ -520,7 +559,7 @@ export class Fight {
           // 구르는 사람은 빗나가고 화살은 계속 날아간다
           if (t.safe) continue;
           const by = w.ents.get(s.by), l = Math.hypot(s.dx, s.dz) || 1;
-          if (by) this.strike(by, t, s.dx / l, s.dz / l, 0, true);
+          if (by) this.strike(by, t, s.dx / l, s.dz / l, s.blow, true);
           s.left = 0;
           break;
         }
@@ -599,8 +638,9 @@ export class Fight {
       e.mind!.wait = this.dice.d(20);
       e.stunned = surprise;
     }
-    const wolf = surprise ? undefined : g.foes.find((e) => e.kind === "wolf" && e.hp > 0);
-    if (wolf) this.world.events.push({ kind: "howl", tick: this.world.tick, by: wolf.id, x: wolf.x, y: wolf.y, z: wolf.z });
+    // 눈을 뜬 채 맞닥뜨린 늑대 하나가 울부짖는다
+    const wolf = surprise ? undefined : g.foes.find((e) => e.kind === "wolf" && e.hp > 0 && !e.swing);
+    if (wolf) this.strikeAt(wolf, p.x - wolf.x, p.z - wolf.z, 2);
     this.world.events.push({ kind: "initiative", tick: this.world.tick, by: p.id, you, foe, surprise, first });
   }
 
@@ -649,7 +689,7 @@ export class Fight {
   private watch(g: Group, e: Ent): void {
     const m = e.mind!, w = this.world, away = Math.hypot(e.x - m.homeX, e.z - m.homeZ);
     e.eyes = false;
-    if (away > 0.6) this.walk(e, m.homeX, m.homeZ, false, -e.id);
+    if (away > 0.6) this.walk(e, m.homeX, m.homeZ, this.world.floor(m.homeX, m.homeZ), false, -e.id);
     else {
       if (g.state === "back" && g.foes.every((q) => q.hp <= 0 || Math.hypot(q.x - q.mind!.homeX, q.z - q.mind!.homeZ) <= 0.6)) g.state = "calm";
       // 이따금 고개를 돌린다
@@ -675,8 +715,8 @@ export class Fight {
     e.wary = Math.max(0, Math.min(1, e.wary + gain));
   }
 
-  private walk(e: Ent, x: number, z: number, run: boolean, key: number): void {
-    const d = this.nav.toward(key, e.x, e.z, x, z);
+  private walk(e: Ent, x: number, z: number, y: number, run: boolean, key: number): void {
+    const d = this.nav.toward(key, e.x, e.z, e.y, x, z, y);
     if (d) e.input = { mx: d[0], mz: d[1], run };
   }
 
@@ -713,27 +753,39 @@ export class Fight {
       if (!this.world.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) (m.side = -m.side), (m.sideFor = 40);
       e.input = { mx: (mx / l) * speed, mz: (mz / l) * speed, run: false };
     };
+    /** 이 거리에서 지금 쓸 수 있는 기술. 다시 쓰기까지 오래 걸리는 것을 먼저 쓴다. */
+    const pick = (): number => {
+      let best = -1;
+      st.blows.forEach((b, n) => {
+        if (!b.use || d < b.use[0] || d > b.use[1] || (m.ready[n] ?? 0) > this.world.tick) return;
+        if (!see || (!b.shot && Math.abs(t.y - e.y) > SWING_TALL)) return;
+        // 부릴 졸개가 없으면 호령하지 않는다
+        if (b.cry === "order" && !alive.some((q) => q !== e && gap(q, e) < ORDER_RUSH.range)) return;
+        if (best < 0 || (b.cool ?? 0) > (st.blows[best].cool ?? 0)) best = n;
+      });
+      return best;
+    };
+    const go = (n: number) => {
+      this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), n);
+      const next = e.swing!.more ? st.blows[st.blows[n].then![0]] : null, [lo, more] = st.rest!;
+      m.wait = st.blows[n].len + (next ? next.len + (next.then ? st.blows[next.then[0]].len : 0) : 0) + lo + this.dice.d(more);
+    };
     if (st.ranged) {
-      if (!see || d > 7.2) this.walk(e, t.x, t.z, d > 9, t.id);
-      else if (m.wait <= 0 && !facing) face();
-      else if (m.wait <= 0) {
-        this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), 0);
-        m.wait = st.blows[0].len + 14 + this.dice.d(30);
-      } else if (d < 3.4) circle(1.6, 0.95);
-      else circle(0, 0.4);
-      return;
+      if (!see || d > 7.2) return this.walk(e, t.x, t.z, t.y, d > 9, t.id);
+      const n = m.wait <= 0 || d < 0.95 ? pick() : -1;
+      // 붙은 상대는 기다리지 않고 밀쳐 낸다
+      if (n >= 0 && (m.wait <= 0 || st.blows[n].away)) return facing ? go(n) : face();
+      return d < 3.4 ? circle(1.6, 0.95) : circle(0, 0.4);
     }
-    const busy = alive.filter((q) => q !== e && q.swing && !STATS[q.kind].ranged && this.targetOf(q) === t).length;
-    if (m.wait <= 0 && busy < CROWD) {
-      if (d < (st.leap?.dist ?? 0) + st.reach * 0.85 && Math.abs(t.y - e.y) < SWING_TALL) {
-        if (!facing) return face();
-        this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), 0);
-        m.wait = st.blows.reduce((n, b) => n + b.len, 0) + 6 + this.dice.d(28);
-      } else this.walk(e, t.x, t.z, d > 4, t.id);
-    } else if (st.leap && see && d < 5) {
-      // 늑대는 멀찍이서 빠르게 맴돈다
-      circle(d < 2.6 ? 1.2 : d > 3.6 ? -0.7 : 0, 0.85);
-    } else if (d > 3.2 || !see) this.walk(e, t.x, t.z, false, t.id);
+    const wolf = e.kind === "wolf", busy = alive.filter((q) => q !== e && q.swing && !STATS[q.kind].ranged && (!wolf || q.kind === "wolf") && this.targetOf(q) === t).length;
+    if (m.wait <= 0 && busy < (wolf ? WOLF_CROWD : CROWD)) {
+      const n = pick();
+      if (n >= 0) return facing ? go(n) : face();
+      // 늑대는 뛰어들 틈을 기다리며 맴돈다
+      if (!(wolf && see && d < 3 && (d < 1.1 || (m.ready[0] ?? 0) > this.world.tick))) return this.walk(e, t.x, t.z, t.y, d > 4 || e.rushing > 0, t.id);
+    }
+    if (wolf && see && d < 5) circle(d < 2.6 ? 1.2 : d > 3.6 ? -0.7 : 0, 0.8);
+    else if (d > 3.2 || !see) this.walk(e, t.x, t.z, t.y, false, t.id);
     else circle(d < 1.7 ? 1.1 : d > 2.4 ? -0.5 : 0, 0.6);
   }
 

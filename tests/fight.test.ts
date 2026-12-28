@@ -181,7 +181,7 @@ describe("적의 공격", () => {
   it("제대로 맞은 적은 하던 공격이 끊긴다", () => {
     let cut = 0;
     for (let seed = 1; seed < 40; seed++) {
-      const g = play(field([foe(12, 10.6, SOUTH)]), seed);
+      const g = play(field([foe(12, 11.1, SOUTH)]), seed);
       g.run(300, () => !!g.foes()[0].swing);
       const f = g.foes()[0];
       f.hp = 100;
@@ -276,7 +276,7 @@ describe("늑대", () => {
       for (let seed = 1; seed <= 20; seed++) {
         const g = play(field([foe(12, 8, SOUTH, "wolf")]), seed);
         g.me().hp = g.me().maxHp = 900;
-        g.run(400, () => g.foes()[0].swing?.t === STATS.wolf.blows[0].hit - 6);
+        g.run(400, () => g.foes()[0].swing?.t === STATS.wolf.blows[0].hit - 7 && g.foes()[0].swing?.n === 0);
         const f = g.foes()[0];
         expect(Math.hypot(f.x - 12, f.z - 12)).toBeGreaterThan(1);
         if (dodge) {
@@ -303,7 +303,7 @@ describe("늑대", () => {
       return h.filter((e) => e.adv).length / h.length;
     };
     expect(adv([foe(12, 9, SOUTH, "wolf")])).toBe(0);
-    expect(adv([foe(12, 9, SOUTH, "wolf"), foe(14, 9, SOUTH, "wolf"), foe(10, 9, SOUTH, "wolf")])).toBeGreaterThan(0.2);
+    expect(adv([foe(12, 9, SOUTH, "wolf"), foe(14, 9, SOUTH, "wolf"), foe(10, 9, SOUTH, "wolf")])).toBeGreaterThan(0.1);
   });
 
   it("제대로 물리면 가끔 넘어지고, 구르면 일찍 일어난다", () => {
@@ -325,6 +325,32 @@ describe("늑대", () => {
   });
 });
 
+describe("고블린의 기술", () => {
+  const used = (kind: Kind, z: number, ticks = 900) => {
+    const n = new Set<number>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const g = play(field([foe(12, z, SOUTH, kind)]), seed);
+      g.me().hp = g.me().maxHp = 9000;
+      g.run(ticks);
+      for (const e of g.of("swing")) n.add(e.blow);
+    }
+    return [...n].sort();
+  };
+
+  it("근접병은 베기, 되베기, 몸을 던져 찌르기를 쓴다", () => expect(used("goblin", 9)).toEqual([0, 1, 2]));
+  it("궁수는 떨어져서 조준 사격과 세 발 연사를 쓴다", () => expect(used("archer", 7)).toEqual([0, 2, 3, 4]));
+
+  it("궁수는 붙으면 활로 밀쳐 내고 물러난다", () => {
+    const g = play(field([foe(12, 11.2, SOUTH, "archer")]), 2);
+    g.me().hp = g.me().maxHp = 900;
+    g.run(120, () => g.of("hit").length > 0);
+    expect(g.of("hit")[0].blow).toBe(1);
+    g.run(25);
+    const f = g.foes()[0];
+    expect(Math.hypot(f.x - g.me().x, f.z - g.me().z)).toBeGreaterThan(1.8);
+  });
+});
+
 describe("고블린 우두머리", () => {
   it("곁의 졸개를 끌어다 한 번 대신 맞히고, 다음 공격은 제가 맞는다", () => {
     const g = play(field([foe(12, 10.8, SOUTH, "boss"), foe(12.6, 10.2, SOUTH)]), 2);
@@ -341,10 +367,40 @@ describe("고블린 우두머리", () => {
   });
 
   it("두 번 잇달아 벤다", () => {
-    const g = play(field([foe(12, 9, SOUTH, "boss")]), 4);
+    const g = play(field([foe(12, 11, SOUTH, "boss")]), 4);
     g.me().hp = g.me().maxHp = 900;
     g.run(500, () => g.of("swing").filter((e) => e.by !== g.id).length >= 2);
     expect(g.of("swing").map((e) => e.blow)).toEqual([0, 1]);
+  });
+
+  it("뛰어올라 내려선 자리 둘레를 내려찍는다. 자리를 벗어나면 맞지 않는다", () => {
+    const go = (flee: boolean) => {
+      const g = play(field([foe(12, 9, SOUTH, "boss")]), 6);
+      g.me().hp = g.me().maxHp = 900;
+      g.run(300, () => g.foes()[0].swing?.n === 2 && !g.foes()[0].grounded);
+      const { aim } = g.foes()[0];
+      expect(aim).not.toBeNull();
+      if (flee) g.hold({ mx: 1, run: true });
+      g.run(20, () => g.of("swing").length > 0);
+      const at = g.of("swing")[0];
+      expect(Math.hypot(at.x - aim!.x, at.z - aim!.z)).toBeLessThan(0.1);
+      return g.of("hit").length;
+    };
+    expect(go(false)).toBe(1);
+    expect(go(true)).toBe(0);
+  });
+
+  it("호령하면 졸개들이 서두른다. 졸개가 없으면 호령하지 않는다", () => {
+    const go = (foes: Foe[]) => {
+      const g = play(field(foes), 3);
+      g.me().hp = g.me().maxHp = 9000;
+      g.run(500, () => g.of("order").length > 0);
+      return g;
+    };
+    const g = go([foe(12, 9, SOUTH, "boss"), foe(9, 7), foe(15, 7)]);
+    expect(g.of("order")).toHaveLength(1);
+    expect(g.foes().slice(1).every((e) => e.rushing > 0)).toBe(true);
+    expect(go([foe(12, 9, SOUTH, "boss")]).of("order")).toHaveLength(0);
   });
 
   it("쓰러지면 남은 졸개들이 얼어붙는다", () => {
@@ -652,9 +708,25 @@ describe("습격 현장의 적", () => {
     const w = new World(map), nav = new Nav(w);
     for (const f of map.foes!) {
       expect(w.clear(f.x, f.z, w.floor(f.x, f.z)), `${f.kind} ${f.x},${f.z}`).toBe(true);
-      expect(nav.toward(-1, f.x, f.z, map.spawn.x, map.spawn.z), `${f.kind} ${f.x},${f.z}`).not.toBeNull();
+      expect(nav.toward(-1, f.x, f.z, w.floor(f.x, f.z), map.spawn.x, map.spawn.z, w.floor(map.spawn.x, map.spawn.z)), `${f.kind} ${f.x},${f.z}`).not.toBeNull();
     }
   });
+  it("절벽 바로 밑에 있으면 벽에 붙어 있지 않고 돌아서 올라온다", () => {
+    const map = createAmbushSite(), w = new World(map, 77), id = w.addPlayer(), me = w.ents.get(id)!, foes = [...w.ents.values()].filter((e) => e.mind);
+    const g = foes.find((e) => e.kind === "goblin" && e.z < 16)!;
+    for (const e of foes) if (e !== g) e.hp = 0;
+    w.teleport(id, 22.64, 11.36);
+    me.hp = me.maxHp = 9999;
+    (g.x = 22.8), (g.z = 12.3), (g.y = w.floor(22.8, 12.3));
+    expect(me.y - g.y).toBeGreaterThan(1.5);
+    let hit = false;
+    for (let i = 0; i < 900 && !hit; i++) {
+      w.step();
+      hit = w.snapshot().events.some((e) => e.kind === "hit" && e.to === id);
+    }
+    expect(hit).toBe(true);
+  });
+
   it("시작하자마자 들키지는 않는다", () => {
     for (let seed = 1; seed <= 6; seed++) {
       const g = play(map, seed);

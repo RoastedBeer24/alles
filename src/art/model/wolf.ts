@@ -3,7 +3,7 @@
 
 import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
-import { poses } from "./moves";
+import { type Pose, poses } from "./moves";
 import type { AnimDef, BoneDef, BoxDef, ModelDef, RGBA, Texel } from "./types";
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
@@ -94,20 +94,53 @@ const run = poses("run", 0.42, "loop", [
 const air = (name: string, a: number): AnimDef => poses(name, 0.2, "hold", [0, 0.2].map((t) => [t, { ...legs(a, a - 8, -a, 8 - a), body: [a * 0.2, 0, 0], head: [-a * 0.2, 0, 0], jaw: [0, 0, 0], tail: [-30, 0, 0] }]));
 /** 머리를 낮추고 이를 드러낸다. */
 const guard = poses("guard", 1, "loop", [0, 0.5, 1].map((t, i) => [t, { ...legs(-10, 12, 8, -8), body: [-7, 0, 0], head: [-6 + (i % 2) * 4, 0, 0], jaw: [-14 - (i % 2) * 5, 0, 0], tail: [-14, i % 2 ? 6 : -6, 0] }]), { tumble: [[0, 0, -1, 0], [0.5, 0, -1.6, 0], [1, 0, -1, 0]] });
-const b = STATS.wolf.blows[0], L = b.len / TICK_HZ, H = b.hit / TICK_HZ, S = (b.hit - 5) / TICK_HZ;
+const GUARD = { ...legs(-10, 12, 8, -8), body: [-7, 0, 0], head: [-6, 0, 0], jaw: [-14, 0, 0], tail: [-14, 0, 0] } as Record<string, [number, number, number]>;
+const [b1, b2, b3] = STATS.wolf.blows, L = b1.len / TICK_HZ, H = b1.hit / TICK_HZ, S = H - b1.leap!.air / TICK_HZ;
 const bite = poses("attack1", L, "hold", [
-  [0, { ...legs(-10, 12, 8, -8), body: [-7, 0, 0], head: [-6, 0, 0], jaw: [-14, 0, 0], tail: [-14, 0, 0] }],
-  // 뒷다리를 접고 웅크렸다가
-  [S * 0.75, { ...legs(24, 28, 34, 30), body: [-15, 0, 0], head: [10, 0, 0], jaw: [-6, 0, 0], tail: [-4, 0, 0] }],
-  [S, { ...legs(24, 28, 36, 32), body: [-17, 0, 0], head: [12, 0, 0], jaw: [-8, 0, 0], tail: [-2, 0, 0] }],
+  [0, GUARD],
+  // 엉덩이를 치켜들고 앞몸을 바닥에 붙여 웅크린다. 꼬리가 바짝 선다
+  [S * 0.6, { ...legs(34, 38, 30, 26), body: [-20, 0, 0], head: [16, 0, 0], jaw: [-20, 0, 0], tail: [-40, 0, 0] }],
+  [S * 0.75, { ...legs(36, 40, 32, 28), body: [-22, 3, 0], head: [18, -3, 0], jaw: [-24, 0, 0], tail: [-44, 8, 0] }],
+  [S * 0.9, { ...legs(36, 40, 32, 28), body: [-22, -3, 0], head: [18, 3, 0], jaw: [-24, 0, 0], tail: [-44, -8, 0] }],
+  [S, { ...legs(30, 34, 40, 36), body: [-18, 0, 0], head: [14, 0, 0], jaw: [-12, 0, 0], tail: [-30, 0, 0] }],
   // 몸을 길게 뻗어 뛰어들며 입을 벌리고
-  [(S + H) / 2, { ...legs(66, 58, -52, -46), body: [13, 0, 0], head: [2, 0, 0], jaw: [-40, 0, 0], tail: [-44, 0, 0] }],
+  [(S + H) / 2, { ...legs(68, 60, -54, -48), body: [15, 0, 0], head: [0, 0, 0], jaw: [-46, 0, 0], tail: [-46, 0, 0] }],
+  [H - 0.02, { ...legs(50, 42, -44, -38), body: [2, 0, 0], head: [-10, 0, 0], jaw: [-40, 0, 0], tail: [-40, 0, 0] }],
   // 다물며 고개를 턴다
-  [H, { ...legs(48, 40, -44, -38), body: [2, 0, 0], head: [-10, 0, 0], jaw: [-34, 0, 0], tail: [-40, 0, 0] }],
-  [H + 0.07, { ...legs(14, 6, -14, -20), body: [-8, 0, 0], head: [-8, 26, 14], jaw: [0, 0, 0], tail: [-26, 0, 0] }],
-  [H + 0.17, { ...legs(6, 0, -4, -8), body: [-8, 0, 0], head: [-6, -24, -12], jaw: [0, 0, 0], tail: [-18, 0, 0] }],
-  [L, { ...legs(-10, 12, 8, -8), body: [-7, 0, 0], head: [-6, 0, 0], jaw: [-14, 0, 0], tail: [-14, 0, 0] }],
-], { tumble: [[0, 0, -1, 0], [S, 0, -3.4, 2], [(S + H) / 2, 0, 3.4, -2], [H, 0, 1.6, -2], [H + 0.08, 0, -0.6, 0], [L, 0, -1, 0]] });
+  [H + 0.05, { ...legs(16, 8, -14, -20), body: [-9, 0, 0], head: [-10, 28, 16], jaw: [0, 0, 0], tail: [-26, 0, 0] }],
+  [H + 0.15, { ...legs(8, 0, -4, -8), body: [-9, 0, 0], head: [-8, -28, -16], jaw: [0, 0, 0], tail: [-18, 0, 0] }],
+  // 앞발로 버티며 미끄러지고, 몸을 부르르 턴 뒤 자세를 잡는다
+  [H + 0.32, { ...legs(44, 38, 20, 26), body: [-13, 0, 4], head: [4, 14, 0], jaw: [-10, 0, 0], tail: [-34, 16, 0] }],
+  [H + 0.5, { ...legs(10, 6, 0, 4), body: [-3, 0, 9], head: [2, 0, -14], jaw: [-4, 0, 0], tail: [-10, -24, 0] }],
+  [H + 0.6, { ...legs(6, 10, 4, 0), body: [-3, 0, -9], head: [2, 0, 14], jaw: [-4, 0, 0], tail: [-10, 24, 0] }],
+  [H + 0.7, { ...legs(4, 6, 2, 0), body: [-3, 0, 6], head: [0, 0, -8], jaw: [-4, 0, 0], tail: [-10, -12, 0] }],
+  [L, GUARD],
+], { tumble: [[0, 0, -1, 0], [S * 0.7, 0, -3.8, 2.5], [S, 0, -3.4, 2.5], [(S + H) / 2, 0, 5.4, -2], [H, 0, 1.6, -2], [H + 0.08, 0, -0.8, 0], [H + 0.32, 0, -1.8, 1], [L, 0, -1, 0]] });
+const L2 = b2.len / TICK_HZ, H2 = b2.hit / TICK_HZ;
+/** 할퀴기: 앞몸을 들어 올렸다가 앞발로 내리긋는다. */
+const claw = poses("attack2", L2, "hold", [
+  [0, GUARD],
+  [H2 * 0.6, { ...legs(70, 30, 12, 6), body: [20, -8, 0], head: [-14, 8, 0], jaw: [-20, 0, 0], tail: [-6, 0, 0] }],
+  [H2 * 0.85, { ...legs(96, 34, 14, 8), body: [25, -10, 0], head: [-16, 10, 0], jaw: [-26, 0, 0], tail: [-2, 0, 0] }],
+  [H2, { ...legs(30, 20, 6, 0), body: [-8, 12, -6], head: [4, -10, 0], jaw: [-22, 0, 0], tail: [-20, 0, 0] }],
+  [H2 + 0.12, { ...legs(-16, 16, 4, -4), body: [-14, 16, -8], head: [8, -14, 0], jaw: [-12, 0, 0], tail: [-20, 0, 0] }],
+  [L2, GUARD],
+], { tumble: [[0, 0, -1, 0], [H2 * 0.8, 0, 0.6, 1], [H2, 0, -1.6, -2], [L2, 0, -1, 0]] });
+const L3 = b3.len / TICK_HZ, H3 = b3.hit / TICK_HZ;
+/** 울음: 고개를 숙였다가 하늘로 젖히고 길게 운다. */
+const howl = poses("attack3", L3, "hold", [
+  [0, GUARD],
+  [H3 * 0.6, { ...legs(6, 6, 4, 4), body: [-10, 0, 0], head: [-24, 0, 0], jaw: [0, 0, 0], tail: [4, 0, 0] }],
+  [H3, { ...legs(-10, -10, 6, 6), body: [9, 0, 0], head: [56, 0, 0], jaw: [-20, 0, 0], tail: [0, 0, 0] }],
+  [H3 + 0.35, { ...legs(-10, -10, 6, 6), body: [11, 0, 0], head: [62, 5, 0], jaw: [-26, 0, 0], tail: [0, 5, 0] }],
+  [H3 + 0.75, { ...legs(-10, -10, 6, 6), body: [10, 0, 0], head: [58, -5, 0], jaw: [-16, 0, 0], tail: [0, -5, 0] }],
+  [L3, GUARD],
+], { tumble: [[0, 0, -1, 0], [H3, 0, 0, 0], [L3, 0, -1, 0]] });
+/** 맴돌기: 머리를 낮추고 어깨를 들썩이며 살금살금 걷는다. */
+const prowl = poses("stalk", 0.62, "loop", [0, 0.155, 0.31, 0.465, 0.62].map((t, i) => {
+  const s = [1, 0, -1, 0, 1][i] * 30;
+  return [t, { ...legs(s, -s, -s, s), body: [-8, 0, s * 0.14], head: [-4, 0, -s * 0.14], jaw: [-16, 0, 0], tail: [-8, s * 0.4, 0] }] as Pose;
+}), { tumble: [[0, 0, -2, 0], [0.155, 0, -1.1, 0], [0.31, 0, -2, 0], [0.465, 0, -1.1, 0], [0.62, 0, -2, 0]] });
 const hurt = poses("hurt", 0.33, "hold", [
   [0, { ...legs(0, 0, 0, 0), body: [0, 0, 0], head: [0, 0, 0], jaw: [0, 0, 0] }],
   [0.07, { ...legs(-24, -14, 20, 12), body: [10, 8, 6], head: [22, 18, 0], jaw: [-26, 0, 0] }],
@@ -119,4 +152,4 @@ const down = poses("down", 0.47, "hold", [
   [0.47, { ...legs(22, 4, -20, -4), tumble: [0, 0, 88], head: [8, 0, -14], jaw: [-12, 0, 0], tail: [-34, 0, 0] }],
 ], { tumble: [[0, 0, 0, 0], [0.3, 0, -5, 0], [0.47, 0, -6.3, 0]] });
 
-export const wolf: ModelDef = { name: "wolf", bones, boxes, anims: [idle, walk, run, air("jump", 40), air("fall", 18), guard, bite, hurt, down] };
+export const wolf: ModelDef = { name: "wolf", bones, boxes, anims: [idle, walk, run, air("jump", 40), air("fall", 18), guard, prowl, bite, claw, howl, hurt, down] };

@@ -64,6 +64,7 @@ export class Overlay {
       this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}${ev.adv ? " 유리함" : ""}`, ev.x, ev.y + 0.5, ev.z);
     } else if (ev.kind === "dodge") this.pop("dodge", "피함", "", ev.x, ev.y + 0.5, ev.z);
     else if (ev.kind === "trip") this.pop("mine", "넘어짐", `근력 내성 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1, ev.z);
+    else if (ev.kind === "order") this.pop("shield", "돌격!", "", ev.x, ev.y + 1.3, ev.z);
     else if (ev.kind === "shield") this.pop("shield", "방패막이", "", ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "heal") this.pop("heal", `+${ev.dmg}`, "", ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "fallDamage") this.pop("mine", `낙하 ${ev.dmg}`, "", ev.x, ev.y + 0.5, ev.z);

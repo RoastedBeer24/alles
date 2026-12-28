@@ -119,9 +119,9 @@ export class Marks {
     this.arrowMat = ["#9a6a3c", "#e6ecee", "#c9563c"].map((color) => new THREE.MeshLambertMaterial({ color }));
   }
 
-  slash(x: number, y: number, z: number, yaw: number, blow: number, reach: number, foe: boolean): void {
+  slash(x: number, y: number, z: number, yaw: number, blow: number, reach: number, foe: boolean, chop: boolean): void {
     const [hot, mid, cold] = (foe ? FOE_TINT : blow === 2 ? HEAVY_TINT : HERO_TINT).map((c) => ({ value: new THREE.Color(c) }));
-    const t = { value: 0 }, R = reach + 0.12, chop = foe || blow === 2;
+    const t = { value: 0 }, R = reach + 0.12;
     // 옆으로 벤 자국은 살짝 기울고, 내려친 자국은 세로로 선다
     const tilt = chop ? 1.05 : blow === 0 ? 0.16 : -0.16, rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const mesh = new THREE.Mesh(sheet(R, R, R, 1, yaw, (dx, dz) => (dx * rx + dz * rz) * tilt), flat(SLASH, { uT: t, uDir: { value: blow === 1 ? 1 : -1 }, uR: { value: R }, uArc: { value: chop ? 1.15 : 1.5 }, uHot: hot, uMid: mid, uCold: cold }));
@@ -145,12 +145,12 @@ export class Marks {
     this.slashes.push({ mesh, t, life: star ? 0.2 : 0.16, by: 0 });
   }
 
-  /** 적이 노리는 범위를 바닥에 깐다. 땅의 굴곡을 따라간다. */
+  /** 적이 노리는 범위를 바닥에 깐다. 땅의 굴곡을 따라간다. arc가 원의 절반을 넘으면 둥글게 깔린다. */
   danger(by: number, x: number, z: number, yaw: number, reach: number, arc: number, ranged: boolean): void {
     this.endDanger(by);
     const t = { value: 0 }, y = heightAt(this.map, x, z), len = reach + 0.1;
     const mesh = new THREE.Mesh(
-      sheet(ranged ? 0.2 : len, len, 0, ranged ? 24 : 8, yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.05),
+      sheet(ranged ? 0.2 : len, len, arc > 3.15 ? len : 0, ranged ? 24 : 8, yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.05),
       flat(DANGER, { uT: t, uR: { value: len }, uArc: { value: arc }, uLine: { value: ranged ? 1 : 0 } }),
     );
     mesh.position.set(x, y, z);

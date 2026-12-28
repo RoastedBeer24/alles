@@ -5,7 +5,7 @@ import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import { sheetOf } from "../sim/items";
-import { STATS } from "../sim/rules";
+import { lockOf, STATS } from "../sim/rules";
 import type { EntityState, Kind, ShotState, Snapshot } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Debris } from "./debris";
@@ -42,7 +42,7 @@ interface Actor {
 
 /** 맞았을 때 튀는 조각의 색. */
 const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"] };
-const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
+const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** 해가 지는 쪽. 그림자는 화면 오른쪽 위로 길게 눕는다. */
@@ -236,14 +236,30 @@ export class GameView {
       }
       if (ev.kind === "swing") {
         const a = this.actors.get(ev.by), st = a && STATS[a.curr.kind];
-        if (st?.leap && a!.seen) {
+        const b = st?.blows[ev.blow];
+        if (!a || !st || !b || (st.foe && !a.seen)) continue;
+        const fx = -Math.sin(ev.yaw), fz = -Math.cos(ev.yaw), reach = b.reach ?? sheetOf(a.curr.kind, a.curr.level, a.curr.gear).reach;
+        const at = (d: number): [number, number, number] => [ev.x + fx * d, ev.y + 0.55, ev.z + fz * d + 0.3];
+        if (b.trail === "bite") {
           // 위아래 이빨이 맞물린다
-          const bx = ev.x - Math.sin(ev.yaw) * 0.6, bz = ev.z - Math.cos(ev.yaw) * 0.6 + 0.3;
-          for (const s of [1, -1]) this.marks.cut(bx, ev.y + 0.55 + s * 0.09, bz, s * 0.5, 0.8, 0.1, ["#ffffff", "#ffb8a0"]);
-        } else if (st && !st.ranged && (!st.foe || a!.seen)) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, ev.blow, sheetOf(a!.curr.kind, a!.curr.level, a!.curr.gear).reach, st.foe);
+          const [x, y, z] = at(0.6);
+          for (const s of [1, -1]) this.marks.cut(x, y + s * 0.09, z, s * 0.5, 0.8, 0.1, ["#ffffff", "#ffb8a0"]);
+        } else if (b.trail === "claw") {
+          // 발톱 자국 셋이 나란히 지나간다
+          const [x, y, z] = at(0.55);
+          for (const s of [-1, 0, 1]) this.marks.cut(x + s * 0.11, y + s * 0.05, z, -1, 0.62, 0.06, ["#ffffff", "#ffb8a0"]);
+        } else if (b.trail === "thrust") {
+          const [x, y, z] = at(0.7), slant = Math.atan2(-fz * Math.sin(PITCH), fx);
+          this.marks.cut(x, y, z, slant, 1.5, 0.11, ["#ffffff", "#ffc890"]);
+        } else if (b.trail === "slam") {
+          for (let i = 0; i < 6; i++) this.fx.spawn("alles/dust-big", ev.x + Math.cos((i / 6) * 6.283) * 0.75, ev.y, ev.z + Math.sin((i / 6) * 6.283) * 0.75, { seed: ev.tick + i });
+          this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 22, 3.4, DIRT);
+          this.jolt = Math.max(this.jolt, 0.16);
+          this.punch = Math.max(this.punch, 0.5);
+        } else if (!b.shot) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, b.trail === "left" ? 1 : b.trail === "right" ? 0 : ev.blow, reach, st.foe, b.trail ? b.trail === "chop" : ev.blow === 2);
         // 내려치기는 빗나가도 땅을 울린다
-        if (st && ((!st.foe && ev.blow === 2) || (a!.curr.kind === "boss" && ev.blow === 1 && a!.seen))) {
-          this.fx.spawn("alles/dust-big", ev.x - Math.sin(ev.yaw) * 0.9, ev.y, ev.z - Math.cos(ev.yaw) * 0.9, { seed: ev.tick });
+        if ((!st.foe && ev.blow === 2) || (a.curr.kind === "boss" && b.trail === "chop")) {
+          this.fx.spawn("alles/dust-big", ev.x + fx * 0.9, ev.y, ev.z + fz * 0.9, { seed: ev.tick });
           this.jolt = Math.max(this.jolt, 0.04);
         }
         continue;
@@ -348,17 +364,21 @@ export class GameView {
       if (!seen) this.marks.endDanger(id);
       else if (st.foe) {
         const b = st.blows[a.curr.blow] ?? st.blows[0], hit = b.hit / b.len, wind = a.curr.act === "attack" && a.curr.actT < hit;
-        if (wind) {
-          // 겨누는 방향이 정해질 때까지는 범위도 따라 돈다
-          if (a.prev.act !== "attack" || !this.marks.hasDanger(id) || a.prev.blow !== a.curr.blow || (!st.leap && Math.hypot(a.prev.x - a.curr.x, a.prev.z - a.curr.z) > 0.35) || a.prev.yaw !== a.curr.yaw)
-            // 늑대는 뛰어드는 길을 깐다
-            this.marks.danger(id, a.curr.x, a.curr.z, a.curr.yaw, st.reach + (st.leap?.dist ?? 0) * 0.9, st.leap?.lane ?? st.arc, st.ranged);
-          this.marks.setDanger(id, a.curr.actT / hit);
+        // 뛰어오른 뒤에는 몸이 움직여도 범위는 그 자리에 남는다
+        if (wind && !b.cry) {
+          const p = a.prev, c = a.curr, moved = b.leap ? p.aim?.x !== c.aim?.x || p.aim?.z !== c.aim?.z : Math.hypot(p.x - c.x, p.z - c.z) > 0.35;
+          if (p.act !== "attack" || !this.marks.hasDanger(id) || p.blow !== c.blow || moved || p.yaw !== c.yaw) {
+            if (b.ring && c.aim) this.marks.danger(id, c.aim.x, c.aim.z, 0, b.ring, 4, false);
+            // 뛰어드는 길은 좁고 길게 깔린다
+            else if (b.leap) this.marks.danger(id, c.x, c.z, c.yaw, (c.aim ? Math.hypot(c.aim.x - c.x, c.aim.z - c.z) : b.leap.dist) + (b.reach ?? st.reach) * 0.85, 0.28, false);
+            else this.marks.danger(id, c.x, c.z, c.yaw, b.reach ?? st.reach, b.arc ?? st.arc, !!b.shot);
+          }
+          this.marks.setDanger(id, c.actT / hit);
           // 방향이 굳는 순간 무기 끝이 반짝인다. 지금 비키라는 신호다.
-          const lock = (b.hit - (st.ranged ? 7 : 8)) / b.len;
-          if (a.prev.actT < lock && a.curr.actT >= lock && a.glint !== a.curr) {
-            a.glint = a.curr;
-            this.marks.cut(x - Math.sin(a.curr.yaw) * (st.ranged ? 0.4 : -0.1), y + (st.ranged ? 0.6 : 1.05), z - Math.cos(a.curr.yaw) * (st.ranged ? 0.4 : -0.1) + 0.2, 0, 0.75, 0.75, ["#ffffff", "#ffb070"], true);
+          const lock = lockOf(b) / b.len;
+          if (p.actT < lock && c.actT >= lock && a.glint !== c) {
+            a.glint = c;
+            this.marks.cut(x - Math.sin(c.yaw) * (b.shot ? 0.4 : -0.1), y + (b.shot ? 0.6 : c.kind === "boss" ? 1.4 : c.kind === "wolf" ? 0.75 : 1.05), z - Math.cos(c.yaw) * (b.shot ? 0.4 : -0.1) + 0.2, 0, 0.75, 0.75, ["#ffffff", "#ffb070"], true);
           }
         } else this.marks.endDanger(id);
       }

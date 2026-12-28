@@ -23,7 +23,8 @@ wait
 
 ## 전투
 
-- 숫자는 `src/sim/rules.ts`. 공격의 길이와 닿는 순간을 바꾸면 동작 길이도 따라 바뀌므로 모델(hero, goblin, archer)을 다시 뽑는다.
+- 숫자는 `src/sim/rules.ts`. 공격의 길이와 닿는 순간을 바꾸면 동작 길이도 따라 바뀌므로 모델(hero, goblin, archer, wolf, boss)을 다시 뽑는다.
+- 적의 기술은 `STATS`의 `blows`에 한 줄로 적고, 같은 순번의 동작 `attack1`, `attack2`…를 `moves.ts`나 `wolf.ts`에 그린다. `use`가 없는 기술은 `then`으로 이어질 때만 나온다.
 - `npm run shot -- fight`로 전투 장면을 찍는다. 다른 장면에서는 적을 치우고 찍는다.
 - 멈춰 놓고 찍으면 CSS 전환(체력 막대, 전투 칸, 알림)이 덜 끝난 채로 찍힌다. UI는 `?shot` 없이 진짜로 켜고 본다.
 - 소리는 들을 수 없으므로 `Synth`에 OfflineAudioContext를 넣어 소리마다의 최대 크기와 길이를 재고, 서로의 크기를 맞춘다.

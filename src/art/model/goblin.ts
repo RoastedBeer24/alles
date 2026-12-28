@@ -2,7 +2,7 @@
 // 뼈 이름은 주인공과 같아서 걷기, 달리기 같은 동작을 함께 쓴다.
 
 import { baseMoves } from "./hero";
-import { fightMoves } from "./moves";
+import { fightMoves, merged } from "./moves";
 import type { AnimDef, BoneDef, BoxDef, ModelDef, RGBA, Texel } from "./types";
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
@@ -108,7 +108,7 @@ const only = (list: AnimDef[], names: Set<string>): AnimDef[] => list.map((a) =>
 
 function make(name: string, boxes: BoxDef[], weapon: "scimitar" | "bow"): ModelDef {
   const used = bones.filter((b) => (b.name !== "blade" && b.name !== "bow") || boxes.some((x) => x.bone === b.name));
-  return { name, bones: used, boxes, anims: only([...baseMoves, ...fightMoves({ weapon, lie: 7.6 })], new Set(used.map((b) => b.name))) };
+  return { name, bones: used, boxes, anims: only(merged(baseMoves, fightMoves({ weapon, lie: 7.6 })), new Set(used.map((b) => b.name))) };
 }
 
 export const goblins: ModelDef[] = [make("goblin", melee, "scimitar"), make("archer", archer, "bow")];

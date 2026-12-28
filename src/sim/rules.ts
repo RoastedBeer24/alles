@@ -11,7 +11,34 @@ export interface Blow {
   chain: number;
   /** 맞은 쪽이 밀려나는 거리(칸)쯤. */
   push: number;
+  // ---- 아래는 적의 기술에만 쓴다. 없으면 STATS의 값을 따른다.
+  /** 이 기술을 시작하는 상대와의 거리. 없으면 이어지는 공격으로만 나온다. */
+  use?: [number, number];
+  /** 다시 쓸 수 있을 때까지의 틱. */
+  cool?: number;
+  /** 이어지는 공격과 그 확률. */
+  then?: [number, number];
+  dice?: [number, number];
+  mod?: number;
+  reach?: number;
+  arc?: number;
+  /** 화살을 쏜다. */
+  shot?: boolean;
+  /** 뛰어든다: 가장 먼 거리(칸), 떠 있는 틱, 상대와 띄우는 거리. */
+  leap?: { dist: number; air: number; keep: number };
+  /** 내려선 자리 둘레를 모두 맞히는 반지름. */
+  ring?: number;
+  /** 제대로 맞으면 넘어뜨린다. */
+  trip?: boolean;
+  /** 때린 뒤 뒤로 물러난다. */
+  away?: boolean;
+  /** 때리지 않는다. 울부짖거나 졸개를 부린다. */
+  cry?: "howl" | "order";
+  /** 베인 자국의 모양. */
+  trail?: "chop" | "left" | "right" | "thrust" | "bite" | "claw" | "slam";
 }
+/** 적의 겨냥이 굳는 때. 이 뒤로는 방향을 바꾸지 못하므로 비키면 빗나간다. */
+export const lockOf = (b: Blow): number => (b.leap ? b.hit - b.leap.air - 2 : b.hit - (b.shot ? 7 : 8));
 /** 눈. 거리(칸), 앞을 기준으로 좌우로 보이는 각도의 절반(라디안), 방향과 상관없이 알아채는 거리. 땅과 물건은 시야를 가린다. */
 export interface Sight {
   range: number;
@@ -40,8 +67,8 @@ export interface Stat {
   pace: number;
   xp: number;
   sight: Sight;
-  /** 뛰어들며 문다: 달려드는 거리(칸)와, 바닥에 깔리는 길의 폭(라디안의 절반). */
-  leap?: { dist: number; lane: number };
+  /** 한 공격을 마치고 쉬는 틱: 적어도 이만큼, 거기에 이만큼까지 더. */
+  rest?: [number, number];
   blows: Blow[];
 }
 
@@ -52,12 +79,52 @@ export const STATS: Record<Kind, Stat> = {
     blows: [{ len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 17, hit: 6, chain: 14, push: 0.35 }, { len: 24, hit: 10, chain: 21, push: 0.8 }],
   },
   // 근접병은 가까운 데를 넓게, 궁수는 먼 데를 좁게 살핀다
-  goblin: { name: "고블린", foe: true, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, sight: { range: 6.5, half: deg(70), near: 0.8 }, blows: [{ len: 30, hit: 16, chain: 30, push: 0.3 }] },
-  archer: { name: "고블린 궁수", foe: true, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, sight: { range: 9.5, half: deg(42), near: 0.8 }, blows: [{ len: 36, hit: 26, chain: 36, push: 0.15 }] },
+  goblin: {
+    name: "고블린", foe: true, hp: 7, ac: 15, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.2, arc: 0.8, ranged: false, pace: 0.92, xp: 50, sight: { range: 6.5, half: deg(70), near: 0.8 }, rest: [8, 30],
+    blows: [
+      // 치켜들어 베고, 가끔 곧바로 되벤다
+      { len: 30, hit: 16, chain: 21, push: 0.3, use: [0, 1.02], then: [1, 0.35], trail: "chop" },
+      { len: 30, hit: 11, chain: 30, push: 0.3, dice: [1, 4], mod: 1, trail: "left" },
+      // 몸을 던져 찌른다. 빗나가면 고꾸라져 한참 빈틈이 생긴다
+      { len: 54, hit: 25, chain: 54, push: 0.45, use: [1.5, 2.6], cool: 170, leap: { dist: 1.9, air: 6, keep: 0.6 }, reach: 0.95, arc: 0.6, trail: "thrust" },
+    ],
+  },
+  archer: {
+    name: "고블린 궁수", foe: true, hp: 7, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 9, arc: 0, ranged: true, pace: 0.88, xp: 50, sight: { range: 9.5, half: deg(42), near: 0.8 }, rest: [14, 30],
+    blows: [
+      { len: 36, hit: 26, chain: 36, push: 0.15, use: [0, 7.2], shot: true },
+      // 붙으면 활대로 밀쳐 내고 물러난다
+      { len: 26, hit: 13, chain: 26, push: 1, use: [0, 0.95], cool: 130, dice: [1, 4], mod: 0, reach: 1.1, arc: 0.9, away: true, trail: "right" },
+      // 화살 셋을 잇달아 쏜다. 하나하나는 약하다
+      { len: 30, hit: 22, chain: 23, push: 0.1, use: [3, 6.5], cool: 260, then: [3, 1], dice: [1, 4], mod: 0, shot: true },
+      { len: 18, hit: 9, chain: 11, push: 0.1, then: [4, 1], dice: [1, 4], mod: 0, shot: true },
+      { len: 30, hit: 9, chain: 30, push: 0.1, dice: [1, 4], mod: 0, shot: true },
+    ],
+  },
   // 늑대는 멀리 못 보는 대신 귀가 밝다. 빠르게 돌다가 뛰어들어 문다.
-  wolf: { name: "늑대", foe: true, hp: 11, ac: 13, dex: 2, hit: 4, dice: [2, 4], mod: 2, reach: 0.85, arc: 1, ranged: false, pace: 1.3, xp: 50, sight: { range: 7, half: deg(65), near: 1.4, ears: 1.5 }, leap: { dist: 1.7, lane: 0.3 }, blows: [{ len: 30, hit: 17, chain: 30, push: 0.3 }] },
-  // 우두머리는 두 번 잇달아 벤다. 둘째가 묵직하다.
-  boss: { name: "고블린 우두머리", foe: true, hp: 21, ac: 17, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.35, arc: 0.85, ranged: false, pace: 0.9, xp: 200, sight: { range: 8, half: deg(75), near: 0.8 }, blows: [{ len: 28, hit: 17, chain: 23, push: 0.35 }, { len: 36, hit: 15, chain: 36, push: 0.7 }] },
+  wolf: {
+    name: "늑대", foe: true, hp: 11, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 0.85, arc: 1, ranged: false, pace: 1.3, xp: 50, sight: { range: 7, half: deg(65), near: 1.4, ears: 1.5 }, rest: [50, 60],
+    blows: [
+      // 웅크렸다가 뛰어들어 문다. 빗나가면 미끄러져 한참 돌아서지 못한다
+      { len: 54, hit: 27, chain: 54, push: 0.3, use: [1.1, 2.5], cool: 130, leap: { dist: 1.9, air: 6, keep: 0.5 }, arc: 0.8, trip: true, trail: "bite" },
+      // 붙은 상대를 앞발로 할퀸다
+      { len: 30, hit: 14, chain: 30, push: 0.15, use: [0, 0.85], dice: [1, 4], mod: 1, trail: "claw" },
+      // 고개를 들어 길게 운다. 싸움을 알리는 것뿐이고, 그동안은 빈틈이다
+      { len: 48, hit: 14, chain: 48, push: 0, cry: "howl" },
+    ],
+  },
+  boss: {
+    name: "고블린 우두머리", foe: true, hp: 21, ac: 17, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.35, arc: 0.85, ranged: false, pace: 0.9, xp: 200, sight: { range: 8, half: deg(75), near: 0.8 }, rest: [16, 28],
+    blows: [
+      // 휘두르고 이어서 내려찍는다. 둘째가 묵직하다
+      { len: 30, hit: 18, chain: 24, push: 0.35, use: [0, 1.15], then: [1, 1], trail: "left" },
+      { len: 40, hit: 16, chain: 40, push: 0.7, trail: "chop" },
+      // 높이 뛰어올라 내려선 자리 둘레를 통째로 내려찍는다
+      { len: 70, hit: 38, chain: 70, push: 1, use: [2, 4.6], cool: 240, leap: { dist: 4, air: 15, keep: 0.6 }, ring: 1.2, trail: "slam" },
+      // 칼을 치켜들고 졸개들을 몰아붙인다. 그동안은 빈틈이다
+      { len: 50, hit: 22, chain: 50, push: 0, use: [1.8, 9], cool: 420, cry: "order" },
+    ],
+  },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
@@ -77,10 +144,12 @@ export const SURPRISE_TICKS = 75;
 export const SLOW_START_TICKS = 32;
 /** 고블린의 날쌘 탈출: 칼이 날아오면 뒤로 폴짝 물러난다. 한 라운드에 한 번, 이 확률로. */
 export const HOP_CHANCE = 0.4;
-/** 늑대의 무리 전술: 상대 곁에 다른 늑대나 제 편이 이 안에 있으면 유리함을 받는다. */
-export const PACK_RANGE = 1.8;
+/** 늑대의 무리 전술: 상대 곁에 다른 늑대가 이 안에 있으면 유리함을 받는다. */
+export const PACK_RANGE = 2.7;
 /** 늑대에게 제대로 물리면 근력 내성을 굴린다. 못 넘으면 넘어져 이만큼(틱) 일어나지 못한다. 구르면 일찍 일어난다. */
-export const TRIP = { dc: 11, save: 5, ticks: 34, rollAfter: 8 };
+export const TRIP = { dc: 11, save: 5, ticks: 28, rollAfter: 6 };
+/** 우두머리의 호령을 들은 졸개가 서두르는 시간(틱), 빨라지는 걸음, 들리는 거리. */
+export const ORDER_RUSH = { ticks: 130, pace: 1.35, range: 10 };
 /** 우두머리의 방패막이: 이 안에 고블린이 있으면 끌어다 대신 맞힌다. 한 라운드에 한 번. */
 export const SHIELD_RANGE = 1.4;
 /** 우두머리가 쓰러지면 남은 졸개들이 얼어붙는 시간. */

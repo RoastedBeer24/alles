@@ -91,6 +91,9 @@ export class Synth {
       case "wolf-die": return this.tone(to, at, "triangle", 1050 * r, 260 * r, 0.45, 0.02, 0.55), this.hiss(to, at + 0.1, "bandpass", 700, 300, 1.4, 0.2, 0.05, 0.4);
       case "boss-yelp": return this.tone(to, at, "sawtooth", 260 * r, 105 * r, 0.42, 0.015, 0.24), this.tone(to, at, "square", 131 * r, 70 * r, 0.16, 0.015, 0.22);
       case "boss-die": return this.tone(to, at, "sawtooth", 300 * r, 48, 0.5, 0.03, 0.9), this.tone(to, at, "square", 152 * r, 40, 0.18, 0.03, 0.8);
+      case "claw": return this.hiss(to, at, "bandpass", 2600 * r, 900, 1.6, 0.5, 0.02, 0.07), this.hiss(to, at + 0.03, "bandpass", 3200 * r, 1100, 1.6, 0.35, 0.02, 0.07);
+      case "slam": return this.tone(to, at, "sine", 110, 30, 1, 0.003, 0.42), this.hiss(to, at, "lowpass", 1500, 120, 0.7, 0.9, 0.002, 0.3), this.clang(to, at, 420 * r, 0.2, 0.3);
+      case "order": return this.tone(to, at, "sawtooth", 170, 250, 0.34, 0.05, 0.22), this.tone(to, at + 0.26, "sawtooth", 260, 130, 0.42, 0.03, 0.45), this.tone(to, at + 0.26, "square", 131, 66, 0.14, 0.03, 0.4);
       case "howl": return this.tone(to, at, "triangle", 300, 610, 0.2, 0.25, 0.15), this.tone(to, at + 0.3, "triangle", 610, 420, 0.24, 0.12, 0.8);
       case "loot": return this.hiss(to, at, "lowpass", 1400, 500, 0.8, 0.35, 0.02, 0.12), [0.08, 0.13, 0.2].forEach((t, i) => this.clang(to, at + t, (2300 + i * 420) * r, 0.2, 0.14));
       case "equip": return this.clang(to, at, 760 * r, 0.32, 0.22), this.hiss(to, at, "bandpass", 1200, 2600, 1.2, 0.35, 0.05, 0.12);
@@ -137,7 +140,7 @@ export class Sound {
   /** 듣는 사람에게서 멀수록 작게, 옆에서 나면 그쪽 귀로. */
   private at(name: string, ev: { x: number; z: number } | null, ear: Ear): void {
     const s = this.synth;
-    if (!s || this.muted || s.ctx.state !== "running") return;
+    if (!s || !name || this.muted || s.ctx.state !== "running") return;
     if (!ev) return s.play(name);
     const d = Math.hypot(ev.x - ear.x, ev.z - ear.z);
     if (d > 16) return;
@@ -153,7 +156,7 @@ export class Sound {
     const foe = (id: number) => kindOf(id) !== "player";
     if (ev.kind === "swing") {
       const k = kindOf(ev.by);
-      this.at(k === "wolf" ? "snap" : k === "boss" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "boss" && ev.blow === 2 ? "slam" : k === "archer" && ev.blow !== 1 ? "" : k === "boss" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
     }
     else if (ev.kind === "hit") {
       this.at(ev.to === me && ev.quality !== "graze" ? "hurt" : ev.quality === "hit" ? (ev.blow === 2 ? "hit-heavy" : "hit") : ev.quality, ev, ear);
@@ -162,7 +165,7 @@ export class Sound {
     } else if (ev.kind === "loose" || ev.kind === "thunk" || ev.kind === "dodge" || ev.kind === "roll" || ev.kind === "heal") this.at(ev.kind, ev, ear);
     else if (ev.kind === "trip") this.at("drop", ev, ear);
     else if (ev.kind === "shield") this.at("graze", ev, ear);
-    else if (ev.kind === "howl") this.at("howl", ev, ear);
+    else if (ev.kind === "howl" || ev.kind === "order") this.at(ev.kind, ev, ear);
     else if (ev.kind === "fallDamage") this.at("hurt", ev, ear);
     else if (ev.kind === "land") this.at(ev.hard ? "drop" : "land", ev, ear);
     else if (!("by" in ev) || ev.by !== me) return;

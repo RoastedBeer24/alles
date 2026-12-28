@@ -42,14 +42,28 @@ export class Nav {
     return j * this.w + i;
   }
 
+  /** 발 높이까지 맞는 가장 가까운 점. 절벽 가장자리에서는 바로 옆 점이 벼랑 위아래로 갈린다. */
+  private foot(x: number, z: number, y: number): number {
+    const c = this.cell(x, z);
+    if (this.ok[c] && Math.abs(this.y[c] - y) <= CLIMB) return c;
+    let best = c, score = 1e9;
+    for (const [di, dj] of NEAR) {
+      const i = (c % this.w) + di, j = Math.floor(c / this.w) + dj;
+      if (i < 0 || j < 0 || i >= this.w || j >= this.h) continue;
+      const n = j * this.w + i, d = Math.hypot(i * STEP - x, j * STEP - z);
+      if (this.ok[n] && Math.abs(this.y[n] - y) <= CLIMB && d < score) (score = d), (best = n);
+    }
+    return best;
+  }
+
   private edge(a: number, b: number): boolean {
     return this.ok[b] === 1 && Math.abs(this.y[a] - this.y[b]) <= CLIMB;
   }
 
   /** 곧장 걸어갈 수 있는가. */
-  straight(x0: number, z0: number, x1: number, z1: number): boolean {
+  straight(x0: number, z0: number, x1: number, z1: number, from = this.cell(x0, z0)): boolean {
     const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (STEP / 2)), end = this.cell(x1, z1);
-    let at = this.cell(x0, z0);
+    let at = from;
     for (let i = 1; i <= n; i++) {
       const c = this.cell(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n);
       if (c === at) continue;
@@ -60,8 +74,8 @@ export class Nav {
     return true;
   }
 
-  private field(key: number, x: number, z: number): Int32Array {
-    const cell = this.cell(x, z), old = this.fields.get(key);
+  private field(key: number, cell: number): Int32Array {
+    const old = this.fields.get(key);
     if (old && old.cell === cell) return old.dist;
     const dist = old?.dist ?? new Int32Array(this.w * this.h);
     dist.fill(FAR);
@@ -86,15 +100,16 @@ export class Nav {
     return dist;
   }
 
-  /** (x0, z0)에서 (x1, z1)로 가려면 지금 어느 쪽으로 걸어야 하는가. 갈 길이 없으면 null. key는 목표마다 다른 번호. */
-  toward(key: number, x0: number, z0: number, x1: number, z1: number): [number, number] | null {
+  /** (x0, z0)에서 (x1, z1)로 가려면 지금 어느 쪽으로 걸어야 하는가. 갈 길이 없으면 null. y0과 y1은 발 높이, key는 목표마다 다른 번호. */
+  toward(key: number, x0: number, z0: number, y0: number, x1: number, z1: number, y1: number): [number, number] | null {
     const unit = (dx: number, dz: number): [number, number] => {
       const l = Math.hypot(dx, dz) || 1;
       return [dx / l, dz / l];
     };
-    if (this.straight(x0, z0, x1, z1)) return unit(x1 - x0, z1 - z0);
-    const dist = this.field(key, x1, z1);
-    let at = this.cell(x0, z0);
+    const from = this.foot(x0, z0, y0), to = this.foot(x1, z1, y1);
+    if (from === to || (Math.abs(this.y[this.cell(x1, z1)] - y1) <= CLIMB && this.straight(x0, z0, x1, z1, from))) return unit(x1 - x0, z1 - z0);
+    const dist = this.field(key, to);
+    let at = from;
     // 몇 점 앞을 보고 걸어야 걸음이 꺾이지 않는다
     let best = -1;
     for (let hop = 0; hop < 4; hop++) {
@@ -108,7 +123,7 @@ export class Nav {
       }
       if (next < 0) break;
       const nx = (next % this.w) * STEP, nz = Math.floor(next / this.w) * STEP;
-      if (hop > 0 && !this.straight(x0, z0, nx, nz)) break;
+      if (hop > 0 && !this.straight(x0, z0, nx, nz, from)) break;
       best = next;
       at = next;
     }

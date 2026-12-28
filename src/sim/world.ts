@@ -6,7 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { heightAt, inBounds, solidTop, waterDepth, type GameMap, type Solid } from "./map";
-import { ROUND_TICKS, STAMINA, TRIP, TURN } from "./rules";
+import { ORDER_RUSH, ROUND_TICKS, STAMINA, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
@@ -135,7 +135,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, ...freshBody(kind),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, ...freshBody(kind),
     };
   }
 
@@ -208,6 +208,17 @@ export class World {
       e.facing = faceOf(dx, dz);
       this.events.push({ kind: "roll", tick: this.tick, by: id, x: e.x, y: e.y, z: e.z });
     }
+  }
+
+  /** 뛰어든다: air틱 동안 (dx, dz)만큼 나아가고, high면 그동안 몸이 뜬다. */
+  fling(e: Ent, dx: number, dz: number, air: number, high: boolean): void {
+    e.fly = air;
+    e.flyX = dx / air;
+    e.flyZ = dz / air;
+    if (!high) return;
+    e.vy = (GRAVITY * DT * (air + 1)) / 2;
+    e.grounded = false;
+    e.peak = e.y;
   }
 
   /** 뒤로 낮고 짧게 뛴다. */
@@ -368,7 +379,7 @@ export class World {
           // 전투 상태의 달리기는 스태미나를 쓴다. 바닥나면 숨을 고를 때까지 걷는다.
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
           if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
-          let sp = ((e.grounded ? e.input.run && !tired : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace;
+          let sp = ((e.grounded ? e.input.run && !tired : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
           if (e.swing) sp *= SWING_SLOW;
           if (e.grounded && waterDepth(this.map, e.x, e.z) > WADE_DEPTH) sp *= WADE_SLOW;
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
@@ -377,6 +388,12 @@ export class World {
           e.facing = faceOf(mx, mz);
           if (!e.swing && !e.eyes) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
+      }
+      // 뛰어드는 중: 정해 둔 만큼 곧게 나아간다
+      if (e.fly > 0) {
+        e.fly--;
+        dx = e.flyX;
+        dz = e.flyZ;
       }
       // 얻어맞거나 내디디며 밀리는 힘
       if (e.kx !== 0 || e.kz !== 0) {
@@ -456,7 +473,7 @@ export class World {
       // 쓰러지는 동작을 빠르게 틀고, 끝 무렵에는 거꾸로 틀어 일어난다
       e.act = "prone";
       e.actT = Math.min(1, (TRIP.ticks - e.prone) / 7, e.prone / 12);
-    } else if (!e.grounded) {
+    } else if (!e.grounded && !e.swing) {
       e.act = "jump";
       e.actT = e.vy > 0 ? 0 : 1;
     } else if (e.swing) {
@@ -477,7 +494,7 @@ export class World {
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
+        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
       });
     const events = this.events;
     this.events = [];
