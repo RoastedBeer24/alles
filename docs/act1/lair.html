@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>크래그모 소굴 배치도 시안</title>
+<style>
+  body { margin: 0; background: #0e0b14; color: #efe5cd; font: 27px/1.45 "Pretendard Variable", Pretendard, system-ui, sans-serif; word-break: keep-all; }
+  section { width: 1600px; padding: 36px 0 44px; }
+  header { padding: 0 44px 22px; }
+  h1 { margin: 0; font-size: 48px; color: #ffd98a; }
+  header p { margin: 6px 0 0; font-size: 28px; }
+  .map { position: relative; width: 1600px; height: 1093px; overflow: hidden; }
+  canvas { width: 1600px; height: 1093px; image-rendering: pixelated; display: block; }
+  svg { position: absolute; inset: 0; }
+  .tag { position: absolute; white-space: nowrap; font-weight: 700; font-size: 28px; line-height: 1.12; text-shadow: 0 0 5px #000, 0 0 5px #000, 0 2px 3px #000, 0 0 10px #000; }
+  .tag small { display: block; font-size: 23px; font-weight: 600; color: #fff; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 30px; padding: 16px 44px; font-size: 24px; background: #17121f; }
+  .key i { display: inline-block; width: 15px; height: 15px; margin-right: 9px; border-radius: 50%; }
+  .key .dash { width: 44px; height: 0; border-radius: 0; border-top: 5px dashed #fff; vertical-align: 6px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 26px 44px 0; }
+  h2 { margin: 0 0 6px; font-size: 29px; color: #ffd98a; }
+  ul { margin: 0; padding-left: 28px; }
+</style>
+<body>
+<script src="lair.js"></script>
+<script>
+const W = 120, H = 82, S = 1600 / W, K = S / 2, LW = 800, LH = Math.round(H * K);
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), l = (a, b, t) => a + (b - a) * t; return l(l(hash(i, j), hash(i + 1, j), u), l(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const FLOOR = ["#4a4048", "#5a4d50", "#6b5a56", "#7c685c", "#8f7a66"].map(rgb), WATER = ["#123048", "#1a4a68", "#26688a", "#3c8aa6", "#7cc0cc"].map(rgb), ROCK = ["#2c2a3a", "#403c4e", "#575262", "#6f6a76", "#8d8890"].map(rgb), VOID = ["#0f0c16", "#14101d"].map(rgb), MUD = ["#33404a", "#3e4c52", "#4c5a5a"].map(rgb);
+const curve = (p) => { const out = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] ?? p[i], b = p[i], c = p[i + 1], d = p[i + 2] ?? c; for (let k = 0; k < 16; k++) { const t = k / 16, q = (n) => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3); out.push([q(0), q(1)]); } } out.push(p.at(-1)); return out; };
+const len = (p) => curve(p).reduce((s, q, i, l) => i ? s + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0, 0);
+function mask(draw) {
+  const c = document.createElement("canvas"); c.width = LW; c.height = LH;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.scale(K, K); g.lineCap = g.lineJoin = "round"; g.strokeStyle = g.fillStyle = "#fff"; draw(g);
+  const d = g.getImageData(0, 0, LW, LH).data;
+  return (x, y) => x >= 0 && y >= 0 && x < LW && y < LH && d[(y * LW + x) * 4 + 3] > 127;
+}
+const stroke = (g, p, w) => { g.lineWidth = w; g.beginPath(); curve(p).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+const blob = (g, [x, y, a, b]) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
+
+function paint(cv, P) {
+  cv.width = LW; cv.height = LH;
+  const g = cv.getContext("2d"), im = g.createImageData(LW, LH);
+  // 굴의 가장자리는 들쭉날쭉하다
+  const warp = (f, k) => (x, y) => f(Math.round(x + (noise(x / 14, y / 14) - .5) * k + (noise(x / 5, y / 5 + 40) - .5) * k * .4), Math.round(y + (noise(x / 14 + 50, y / 14) - .5) * k + (noise(x / 5 + 20, y / 5) - .5) * k * .4));
+  const open = warp(mask((m) => { for (const r of [...P.room, ...(P.join ?? [])]) blob(m, r); for (const [w, p] of P.hall) stroke(m, p, w); }), 17), low = warp(mask((m) => { for (const [w, p] of P.dry) stroke(m, p, w); }), 10), dug = warp(mask((m) => { for (const [w, p] of P.hidden) stroke(m, p, w); }), 5);
+  const wet = [0, 1.1].map((e) => warp(mask((m) => { for (const [w, p] of P.stream) stroke(m, p, w + e); for (const [x, y, a, b] of P.pool) blob(m, [x, y, a + e * .6, b + e * .6]); }), 9));
+  const kind = new Uint8Array(LW * LH), at = (x, y) => (y < 0 || y >= LH ? 0 : kind[y * LW + x]);
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) { const o = open(x, y), l = low(x, y); kind[y * LW + x] = o ? (wet[0](x, y) ? 3 : 1) : l ? 2 : dug(x, y) ? 4 : 0; }
+  const px = new Float32Array(LW * LH * 3), set = (x, y, c, k = 1) => { const i = (y * LW + x) * 3; for (let n = 0; n < 3; n++) px[i + n] = c[n] * k; };
+  const WALL = 5 * K;
+  for (let x = 0; x < LW; x++) {
+    let down = 1e9, what = 0; // 남쪽으로 바닥까지의 거리: 북쪽 벽만 보인다
+    for (let y = LH - 1; y >= 0; y--) {
+      const t = at(x, y), f = hash(x, y), n = noise(x / 34, y / 34) * .6 + noise(x / 11, y / 11) * .4;
+      if (t) {
+        down = 0; what = t;
+        let c = FLOOR[Math.max(0, Math.min(4, Math.floor(.6 + n * 3.4 + (f - .5) * .8)))];
+        if (t === 2) c = MUD[Math.floor(n * 2.2 + f * .7)];
+        if (t === 4) c = FLOOR[Math.floor(n * 2 + f)];
+        if (t === 1 && wet[1](x, y)) c = ROCK[2 + (f > .5)];
+        if (t === 3) { c = WATER[Math.max(0, Math.min(3, Math.floor(.6 + noise(x / 20, y / 5) * 2.6)))]; if (at(x, y - 3) !== 3 && y > 3) c = WATER[4]; }
+        const edge = !at(x, Math.min(LH - 1, y + 2)) || !at(Math.max(0, x - 2), y) || !at(Math.min(LW - 1, x + 2), y);
+        set(x, y, c, edge && t !== 3 ? .62 : at(x, y - 7) || y < 7 ? 1 : .8);
+      } else {
+        down++; const tall = (what === 4 ? .45 : what === 2 ? .6 : 1) * WALL * (.86 + noise(x / 13, 7) * .3);
+        if (down < tall) { const v = noise(x / 6, y / 11) * .65 + noise(x / 2.6, y / 4) * .35; set(x, y, ROCK[Math.max(0, Math.min(4, Math.floor(.6 + (down / tall) * 2.4 + v * 1.9)))]); }
+        else if (down < tall + 2) set(x, y, ROCK[4], .9);
+        else set(x, y, VOID[f > .8 ? 1 : 0]);
+      }
+    }
+  }
+  // 굴 안의 턱
+  for (const q of P.ledge) {
+    const l = curve(q.pts), x0 = l[0][0], x1 = l.at(-1)[0];
+    for (let x = Math.ceil(x0 * K); x < x1 * K; x++) {
+      const cx = x / K, i = Math.max(1, l.findIndex((p) => p[0] >= cx)), a = l[i - 1], b = l[i], top = Math.round((a[1] + ((b[1] - a[1]) * (cx - a[0])) / Math.max(.01, b[0] - a[0])) * K + (noise(x / 8, 3) - .5) * 7), h = Math.round(q.h * K * .8 * Math.sqrt(Math.min(1, (cx - x0) / 5, (x1 - cx) / 5)));
+      for (let k = -2; k < h + 6; k++) { const y = top + k; if (y < 0 || y >= LH || !at(x, y)) continue; if (k < 1) set(x, y, FLOOR[4], 1.15); else if (k < h) set(x, y, at(x, y) === 3 ? WATER[3 + (hash(x, y >> 2) > .4)] : ROCK[Math.max(0, Math.min(4, Math.floor(3.6 - (k / h) * 2.4 + noise(x / 5, y / 9) * 1.6)))]); else { const j = (y * LW + x) * 3; for (let n = 0; n < 3; n++) px[j + n] *= .55 + (k - h) * .07; } }
+    }
+  }
+  const box = (x, y, w, h, c) => { const r = c[0] === "#" ? rgb(c) : c; for (let j = Math.round(y); j < Math.round(y + h); j++) for (let i = Math.round(x); i < Math.round(x + w); i++) if (i >= 0 && j >= 0 && i < LW && j < LH) set(i, j, r); };
+  const shade = (x, y, w) => { for (let j = -w * .4; j <= w * .4; j++) for (let i = -w; i <= w; i++) if ((i / w) ** 2 + (j / (w * .4)) ** 2 <= 1) { const X = Math.round(x + i + 2), Y = Math.round(y + j + 1); if (X >= 0 && Y >= 0 && X < LW && Y < LH) { const n = (Y * LW + X) * 3; for (let q = 0; q < 3; q++) px[n + q] *= .55; } } };
+  for (const [fx, fy] of P.fall ?? []) for (let i = -9; i < 9; i++) for (let j = -14; j < 18; j++) if (hash(i + 40, (j + 60) >> 2) > .25) box(fx * K + i, fy * K + j, 1, 1, i % 3 ? "#7cc0cc" : "#c8e8ea");
+  for (const [bx, by, flat, long = 9] of P.bridge) { const X = bx * K, Y = by * K, n = long * K / 2; if (flat) { box(X - 24, Y - 13, 48, 27, "#1c1210"); for (let i = 0; i < 12; i++) box(X - 23 + i * 4, Y - 11, 3, 23, i % 2 ? "#a27242" : "#865833"); box(X - 24, Y - 14, 48, 2, "#d9b878"); box(X - 24, Y + 12, 48, 2, "#6a4228"); } else { box(X - 11, Y - n, 23, n * 2, "#1c1210"); for (let i = 0; i * 4 < n * 2 - 2; i++) box(X - 9, Y - n + 1 + i * 4, 19, 3, i % 2 ? "#a27242" : "#865833"); box(X - 12, Y - n, 2, n * 2, "#d9b878"); box(X + 11, Y - n, 2, n * 2, "#d9b878"); } }
+  for (const [lx, ly] of P.ladder ?? []) { const X = lx * K, Y = ly * K; box(X - 5, Y - 4, 2, 34, "#d9b878"); box(X + 4, Y - 4, 2, 34, "#8d623c"); for (let i = 0; i < 7; i++) box(X - 4, Y + i * 5 - 1, 9, 2, "#be905a"); }
+  for (const [what, x, y] of [...P.put].sort((a, b) => a[2] - b[2])) STAMP[what](box, Math.round(x * K), Math.round(y * K), shade);
+  // 빛: 불가는 따뜻하고, 바깥으로 난 구멍은 푸르다
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    let r = .62, gg = .62, b = .74;
+    for (const [lx, ly, rad, t] of P.glow) { const d = Math.hypot(x / K - lx, (y / K - ly) * 1.2) / rad; if (d < 1.35) { const v = Math.floor((1.35 - d) * 7 + hash(x, y) * .9) / 7, k = v * (t === 2 ? .35 : .62); r += k * [1.15, .55, .4][t]; gg += k * [.72, .78, .75][t]; b += k * [.3, 1, 1][t]; } }
+    const i = (y * LW + x) * 3, o = (y * LW + x) * 4; im.data[o] = px[i] * r; im.data[o + 1] = px[i + 1] * gg; im.data[o + 2] = px[i + 2] * b; im.data[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+const STAMP = {
+  fire(b, x, y, s) { s(x, y, 13); for (const [i, c] of [[-10, "#6a4228"], [5, "#4f2e1f"]]) b(x + i, y - 2, 7, 5, c); b(x - 6, y - 12, 12, 13, "#ff7a2c"); b(x - 4, y - 18, 7, 10, "#ff9a3c"); b(x - 3, y - 10, 6, 10, "#ffe066"); b(x + 1, y - 22, 2, 5, "#ffb45e"); },
+  torch(b, x, y, s) { s(x, y, 5); b(x - 1, y - 14, 3, 15, "#6a4228"); b(x - 3, y - 21, 7, 8, "#ff9a3c"); b(x - 1, y - 19, 3, 5, "#ffe066"); },
+  goblin(b, x, y, s) { s(x, y, 8); b(x - 11, y - 17, 23, 7, "#10140c"); b(x - 7, y - 21, 15, 22, "#10140c"); b(x - 10, y - 16, 21, 4, "#86a03c"); b(x - 6, y - 19, 13, 9, "#a4bc4c"); b(x - 6, y - 20, 13, 4, "#a83c34"); b(x - 3, y - 14, 2, 2, "#ffcf4a"); b(x + 3, y - 14, 2, 2, "#ffcf4a"); b(x - 5, y - 10, 11, 8, "#7a4c30"); b(x - 5, y - 3, 4, 3, "#86a03c"); b(x + 2, y - 3, 4, 3, "#86a03c"); },
+  boss(b, x, y, s) { s(x, y, 14); b(x - 13, y - 34, 27, 35, "#10140c"); b(x - 17, y - 27, 35, 8, "#10140c"); b(x - 16, y - 26, 33, 5, "#8a6a34"); b(x - 9, y - 31, 19, 13, "#c0803c"); b(x - 10, y - 33, 21, 5, "#4e596c"); b(x - 5, y - 24, 3, 3, "#ffe066"); b(x + 4, y - 24, 3, 3, "#ffe066"); b(x - 11, y - 18, 23, 13, "#6c3430"); b(x - 11, y - 18, 23, 4, "#c2b49e"); b(x - 8, y - 5, 6, 5, "#4f2e1f"); b(x + 3, y - 5, 6, 5, "#4f2e1f"); b(x + 15, y - 34, 4, 30, "#aba8a4"); },
+  wolf(b, x, y, s) { s(x, y, 11); b(x - 12, y - 13, 25, 14, "#14131a"); b(x - 11, y - 12, 19, 8, "#6c6971"); b(x - 11, y - 12, 19, 3, "#8a878b"); b(x + 5, y - 17, 9, 10, "#6c6971"); b(x + 5, y - 20, 3, 4, "#514e5a"); b(x + 11, y - 20, 3, 4, "#514e5a"); b(x + 11, y - 13, 2, 2, "#ffcf4a"); for (const o of [-10, -4, 2, 6]) b(x + o, y - 4, 3, 4, "#514e5a"); },
+  cage(b, x, y, s) { s(x, y, 15); b(x - 14, y - 24, 29, 25, "#140d12"); b(x - 12, y - 19, 25, 17, "#241a1c"); for (let i = 0; i < 6; i++) b(x - 13 + i * 5, y - 20, 2, 20, "#a27242"); b(x - 15, y - 25, 31, 5, "#865833"); b(x - 14, y - 2, 29, 3, "#6a4228"); },
+  crate(b, x, y, s) { s(x, y, 10); b(x - 10, y - 15, 20, 16, "#140d12"); b(x - 9, y - 14, 18, 6, "#be905a"); b(x - 9, y - 8, 18, 8, "#865833"); b(x - 1, y - 8, 3, 8, "#6a4228"); },
+  barrel(b, x, y, s) { s(x, y, 7); b(x - 7, y - 15, 14, 16, "#140d12"); b(x - 6, y - 14, 12, 14, "#865833"); b(x - 6, y - 14, 12, 3, "#be905a"); b(x - 6, y - 8, 12, 2, "#514e5a"); },
+  drum(b, x, y, s) { s(x, y, 10); b(x - 10, y - 16, 20, 17, "#140d12"); b(x - 9, y - 15, 18, 6, "#e2d6b8"); b(x - 9, y - 9, 18, 9, "#a03028"); b(x - 9, y - 6, 18, 2, "#d9b878"); },
+  tent(b, x, y, s) { s(x, y, 18); for (let i = 0; i < 24; i++) b(x - i * .8, y - 24 + i, 1 + i * 1.6, 1, i % 6 ? "#8a5a34" : "#6a4228"); b(x - 4, y - 11, 9, 11, "#140d12"); },
+  dam(b, x, y, s) { b(x - 16, y - 14, 33, 15, "#140d12"); for (let i = 0; i < 6; i++) b(x - 15 + i * 5.3, y - 13, 4, 13, i % 2 ? "#865833" : "#a27242"); b(x - 17, y - 10, 35, 3, "#d9b878"); },
+  throne(b, x, y, s) { s(x, y, 15); b(x - 12, y - 28, 25, 29, "#140d12"); b(x - 11, y - 27, 23, 18, "#6a4228"); b(x - 8, y - 24, 17, 14, "#a03028"); b(x - 11, y - 10, 23, 9, "#865833"); for (const o of [-13, 10]) b(x + o, y - 33, 5, 7, "#e2d6b8"); },
+  dig(b, x, y, s) { s(x, y, 12); b(x - 16, y - 10, 14, 10, "#8a878b"); b(x - 16, y - 10, 14, 3, "#c2bfc2"); b(x - 13, y - 6, 2, 3, "#8cc8cc"); b(x - 8, y - 6, 2, 3, "#8cc8cc"); b(x + 3, y - 5, 12, 5, "#514e5a"); b(x + 5, y - 16, 2, 13, "#865833"); b(x, y - 17, 12, 3, "#aba8a4"); },
+  light(b, x, y) { for (let i = 0; i < 4; i++) b(x - 10 + i * 2, y - 26 + i * 8, 20 - i * 1, 3, "#c8d8d8"); b(x - 11, y, 23, 3, "#c8d8d8"); },
+};
+for (const [id, P] of Object.entries(PLANS)) {
+  const s = document.createElement("section"); s.id = id;
+  const t = (p) => `${Math.max(5, Math.round(len(p) / 5.6 / 5) * 5)}초`;
+  s.innerHTML = `<header><h1>${P.name}</h1><p>${P.one}</p></header><div class="map"><canvas></canvas><svg viewBox="0 0 1600 1093"></svg></div>
+    <div class="key">${Object.values(KINDS).map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>
+    <div class="key" style="padding-top:0"><span><i class="dash"></i>정문에서 우두머리까지 (달려서 ${t(P.route)})</span><span><i class="dash" style="border-color:#7ad0ff"></i>물길 굴로 숨어들기</span><span><i class="dash" style="border-color:#d9a6ff"></i>굴뚝으로 내려오기</span></div>
+    <div class="cols"><div><h2>좋은 점</h2><ul>${P.good.map((x) => `<li>${x}</li>`).join("")}</ul></div><div><h2>아쉬운 점</h2><ul>${P.bad.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>`;
+  document.body.append(s);
+  paint(s.querySelector("canvas"), P);
+  const line = (p, c) => { const q = curve(p).map(([x, y]) => `${x * S},${y * S}`).join(" "); return `<polyline points="${q}" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="11" stroke-dasharray="20 15"/><polyline points="${q}" fill="none" stroke="${c}" stroke-width="6" stroke-dasharray="20 15"/>`; };
+  s.querySelector("svg").innerHTML = line(P.route3, "#d9a6ff") + line(P.route2, "#7ad0ff") + line(P.route, "#fff") + `<g transform="translate(${1600 - 44 - 20 * S} 1045)"><rect x="-14" y="-36" width="${20 * S + 28}" height="50" fill="#0e0b14" fill-opacity=".8"/><path d="M0 0h${20 * S}M0 -8v16M${20 * S} -8v16" stroke="#fff" stroke-width="4"/><text x="${10 * S}" y="-12" fill="#fff" font-size="22" text-anchor="middle">20칸</text></g>`;
+  for (const [kind, x, y, name, sub, dir] of P.tag) {
+    const d = document.createElement("div"); d.className = "tag"; d.style.color = KINDS[kind][0]; d.innerHTML = name + (sub ? `<small>${sub}</small>` : ""); s.querySelector(".map").append(d);
+    const w = d.offsetWidth, h = d.offsetHeight, X = x * S, Y = y * S;
+    d.style.left = `${Math.max(8, Math.min(1592 - w, dir[0] === "r" ? X + 30 : dir === "l" ? X - w - 30 : X - w / 2))}px`; d.style.top = `${Math.max(6, Math.min(1087 - h, dir === "t" ? Y - h : dir === "b" ? Y : Y - h / 2))}px`;
+  }
+}
+</script>
+</body>
+</html>
