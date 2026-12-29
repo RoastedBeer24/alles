@@ -2,6 +2,7 @@
 //
 // 한 줄은 [id, 칸 번호, 값, 칸 번호, 값, ...]이다. 소수는 화면에서 티가 나지 않을 만큼만 남긴다.
 
+import type { BookState } from "../sim/tale";
 import type { DropState, EntityState, LogRow, PartyState, PatchState, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 
 /** 칸마다 소수점 아래 몇 자리까지 보내는가. 여기 적힌 순서가 곧 칸 번호다. */
@@ -31,6 +32,8 @@ export interface Flat {
   tick: number;
   rows: Map<number, string[]>[];
   party: string;
+  book: string;
+  chart: string;
 }
 export function flatten(s: Snapshot): Flat {
   return {
@@ -41,6 +44,8 @@ export function flatten(s: Snapshot): Flat {
       return idle ? "0" : lean((r as unknown as Record<string, unknown>)[key], d);
     })]))),
     party: lean(s.party, 0),
+    book: JSON.stringify(s.book),
+    chart: s.chart,
   };
 }
 
@@ -57,7 +62,7 @@ export function diff(now: Flat, base: Flat | null): string {
     const gone = old ? [...old.keys()].filter((id) => !rows.has(id)) : [];
     return `[[${out}],[${gone}]]`;
   });
-  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}}`;
+  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}}`;
 }
 
 /** 받은 것을 되돌린 꼴. 바뀌지 않은 값은 앞의 것과 같은 객체다. */
@@ -65,11 +70,15 @@ export interface Rows {
   tick: number;
   lists: Map<number, Record<string, unknown>>[];
   party: PartyState;
+  book: BookState;
+  chart: string;
 }
 interface Told {
   t: number;
   l: [(unknown[])[], number[]][];
   p?: PartyState;
+  q?: BookState;
+  c?: string;
 }
 /** base 위에 받은 것을 얹는다. base는 건드리지 않는다. */
 export function apply(told: Told, base: Rows | null): Rows {
@@ -86,10 +95,12 @@ export function apply(told: Told, base: Rows | null): Rows {
       return out;
     }),
     party: told.p ?? base!.party,
+    book: told.q ?? base!.book,
+    chart: told.c ?? base!.chart,
   };
 }
 export function unflatten(r: Rows, events: SimEvent[]): Snapshot {
-  const out: Record<string, unknown> = { tick: r.tick, party: r.party, events };
+  const out: Record<string, unknown> = { tick: r.tick, party: r.party, book: r.book, chart: r.chart, events };
   LISTS.forEach(([name], i) => (out[name] = [...r.lists[i].values()]));
   return out as unknown as Snapshot;
 }

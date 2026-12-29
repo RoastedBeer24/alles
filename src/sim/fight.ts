@@ -680,6 +680,7 @@ export class Fight {
     this.world.spawnFolk();
     this.world.party.luck = true;
     for (const f of [...this.world.party.flags]) if (f === "won_boss" || f.endsWith("_foe")) this.world.party.flags.delete(f);
+    this.world.tale.reset();
     this.world.party.give("free", 0);
     this.world.events.push({ kind: "reset", tick: this.world.tick, by: p.id });
   }

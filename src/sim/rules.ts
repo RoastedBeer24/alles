@@ -204,6 +204,8 @@ export const PARRY = { window: 9, daze: 42, miss: 45, pose: 12 };
 /** 짧은 휴식: 앉아 있는 시간(틱), 횟수, 레벨마다 굴리는 히트 다이스와 건강 보정, 적이 이보다 가까우면 쉴 수 없다. */
 export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
+/** 지도에 가 본 곳이 적히는 거리. far는 밖, dim은 굴속. cell과 fine은 그 격자의 크기, skin은 벽이 보이는 두께, every는 다시 보는 틱. */
+export const CHART = { far: 19, dim: 10, cell: 4, fine: 2, skin: 1.6, every: 10 };
 export const TELL = { hear: 14, band: 8, hail: 12 };
 /** 야영지: 하룻밤에 먹는 보급품, 처음 지닌 보급품, 적이 이만큼 가까우면 떠나지 못한다. 뒤는 밤이 지나가는 틱. */
 export const CAMP = { food: 4, start: 4, near: 14, crew: 4, fall: 45, quiet: 75, dawn: 60 };

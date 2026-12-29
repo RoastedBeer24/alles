@@ -653,21 +653,21 @@ kbd {
   background: var(--gold);
   border-color: var(--gold);
 }
-.bag .grip {
+.grip {
   position: absolute;
   touch-action: none;
 }
-.bag .grip.n, .bag .grip.s { left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
-.bag .grip.w, .bag .grip.e { top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
-.bag .grip.n { top: -4px; }
-.bag .grip.s { bottom: -4px; }
-.bag .grip.w { left: -4px; }
-.bag .grip.e { right: -4px; }
-.bag .grip.nw, .bag .grip.ne, .bag .grip.sw, .bag .grip.se { width: 16px; height: 16px; }
-.bag .grip.nw { top: -4px; left: -4px; cursor: nwse-resize; }
-.bag .grip.ne { top: -4px; right: -4px; cursor: nesw-resize; }
-.bag .grip.sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
-.bag .grip.se {
+.grip.n, .grip.s { left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+.grip.w, .grip.e { top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+.grip.n { top: -4px; }
+.grip.s { bottom: -4px; }
+.grip.w { left: -4px; }
+.grip.e { right: -4px; }
+.grip.nw, .grip.ne, .grip.sw, .grip.se { width: 16px; height: 16px; }
+.grip.nw { top: -4px; left: -4px; cursor: nwse-resize; }
+.grip.ne { top: -4px; right: -4px; cursor: nesw-resize; }
+.grip.sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
+.grip.se {
   right: 0;
   bottom: 0;
   cursor: nwse-resize;
@@ -1454,6 +1454,7 @@ kbd {
 .wheel .tip.off {
   color: #ffb09a;
 }
+.booked .help,
 .bagged .help,
 .wheeling .hint-tag {
   opacity: 0;

@@ -92,6 +92,32 @@ export function settle(map: GameMap, low: boolean): void {
     { id: "towerview", x: 313.4, z: 29, r: 3.4 },
     { id: "stake", x: 302.6, z: 35.8, r: 1.8 },
   ];
+  map.places = [
+    { id: "convoy", name: "습격 현장", x: 50.5, z: 174, icon: "wreck" },
+    { id: "graves", name: "길가의 무덤", x: 24.4, z: 197, icon: "grave" },
+    { id: "fork", name: "갈림길", x: 88.8, z: 165.6, icon: "sign" },
+    { id: "cart", name: "끌려간 마차", x: 79, z: 143, icon: "wreck" },
+    { id: "boat", name: "뒤집힌 배", x: 118, z: 125, icon: "water" },
+    { id: "rocks", name: "바위 그늘", x: 92, z: 79, icon: "stone" },
+    { id: "wolfden", name: "늑대 골", x: 35, z: 96, icon: "den" },
+    { id: "post", name: "고블린 초소", x: 139, z: 52, icon: "fight" },
+    { id: "lair", name: "크래그모 소굴", x: 229.4, z: 50.6, icon: "cave" },
+    { id: "lairlow", name: "물에 잠긴 굴", x: 200.8, z: 50.2, icon: "cave" },
+    { id: "lairvent", name: "연기 나는 틈", x: 236, z: 20.4, icon: "cave" },
+    { id: "shrine", name: "티모라의 사당", x: 134, z: 184, icon: "shrine" },
+    { id: "clearing", name: "숲속 빈터", x: 121.4, z: 160, icon: "tent" },
+    { id: "pier", name: "나루", x: 193, z: 144, icon: "water" },
+    { id: "isle", name: "섬의 무덤", x: 183, z: 107, icon: "grave" },
+    { id: "sluice", name: "수문", x: 229, z: 136, icon: "wheel" },
+    { id: "mill", name: "톰벤의 방앗간", x: 261, z: 190, icon: "wheel" },
+    { id: "cairn", name: "돌무더기 길표", x: 268, z: 108, icon: "sign" },
+    { id: "inn", name: "세 갈래 여관", x: 302, z: 143, icon: "house" },
+    { id: "check", name: "젠타림 검문소", x: 333, z: 121, icon: "fight" },
+    { id: "eastroad", name: "판달린 가는 길", x: 352, z: 121, icon: "sign" },
+    { id: "cabin", name: "빈 오두막", x: 322, z: 180, icon: "house" },
+    { id: "stones", name: "속삭이는 선돌", x: 322, z: 63, icon: "stone" },
+    { id: "tower", name: "무너진 파수탑", x: 313, z: 28, icon: "tower" },
+  ];
   // 절벽 위와 아래를 잇는 밧줄. 이미 있는 문의 번호는 바꾸지 않는다 (shift가 0번이다)
   map.gates = [
     ...(map.gates ?? []),

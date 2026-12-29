@@ -1,0 +1,282 @@
+// 임무 기록에 적히는 글. 있었던 일(깃발)이 조건을 채우면 한 줄씩 적히고, 한 번 적힌 줄은 지워지지 않는다.
+// 누가 죽거나 떠나도 막히지 않게, 끝나는 길마다 끝맺는 줄을 둔다. 진행은 src/sim/tale.ts가 맡는다.
+//
+// 아직 모르는 것은 적지 않는다. 글과 표시는 "일행이 아는 것"만 말한다.
+
+/** 이름이 모두 있었던 일인가. "~자리"는 그 자리의 내레이션을 들은 것이다. */
+export type Has = (...names: string[]) => boolean;
+
+export interface Entry {
+  id: string;
+  if: (h: Has) => boolean;
+  text: string;
+  /** 이 줄로 임무가 끝난다. */
+  end?: "done" | "fail";
+}
+export interface Goal {
+  id: string;
+  if: (h: Has) => boolean;
+  text: string;
+  /** 지도에 표시할 곳: "맵:자리" (GameMap.places의 id). */
+  at?: string[];
+}
+export interface Quest {
+  title: string;
+  /** 큰 줄기의 이야기. 목록의 맨 위에 둔다. */
+  main?: boolean;
+  /** 첫 줄이 적히면 임무가 시작된다. */
+  entries: Entry[];
+  goals: Goal[];
+}
+
+/** 자리를 떠났거나 죽었다. */
+const lost = (h: Has, who: string) => h(`${who}_dead`) || h(`${who}_gone`);
+/** 우리에서 풀려나 떠났거나, 다시는 구할 수 없다. */
+const settled = (h: Has, who: string) => h(`${who}_free`) || lost(h, who);
+
+export const QUESTS: Record<string, Quest> = {
+  cargo: {
+    title: "사라진 짐",
+    main: true,
+    entries: [
+      { id: "wake", if: (h) => h("wilds"), text: "트라이보어 길에서 상단이 습격당했다. 마차 셋에 사람 열넷. 깨어나 보니 부서진 마차 하나뿐이었다." },
+      { id: "boots", if: (h) => h("boots"), text: "고블린의 발자국 사이에 사람의 장화 자국이 하나 섞여 있었다. 서두른 기색이 없었다." },
+      { id: "coffer", if: (h) => h("saw_coffer"), text: "숲에 버려진 '채굴 장비' 상자를 찾았다. 안에는 광석이 아니라 사람이 지낸 흔적이 있었다." },
+      { id: "person", if: (h) => h("surina_truth"), text: "상단이 나르던 짐은 살아 있는 사람이었다." },
+      { id: "cave", if: (h) => h("cave"), text: "고블린들은 상자 속 사람을 북쪽의 크래그모 굴로 끌고 갔다." },
+      { id: "hired", if: (h) => h("hired_blades"), text: "우연한 습격이 아니다. 누군가 네버윈터에서 갓 찍은 금화를 주고 고블린을 샀다." },
+      { id: "noble", if: (h) => h("noble_hint"), text: "시킨 쪽은 붉은 봉랍에 반지를 찍는다. 네버윈터의 귀족이 쓰는 방식이다. 이름은 어디에도 없다." },
+      { id: "name", if: (h) => h("saw_name"), text: "상자 속 사람이 남긴 천에 푸른 실로 이름이 수놓여 있었다. 누군가 뜯어낸 자국도 함께." },
+      { id: "moved", if: (h) => h("moved_on"), text: "짐은 벌써 굴을 떠났다. 하룻밤만 맡아 두었다가 다른 곳으로 옮긴 것이다." },
+      { id: "castle", if: (h) => h("castle"), text: "짐이 향한 곳은 크래그모 성이다. 이 근방에 성이라면 거기 하나뿐이다." },
+    ],
+    goals: [
+      { id: "track", if: (h) => !h("cave") && !h("castle") && !h("~lairfront") && !h("saw_coffer"), text: "북쪽 숲으로 끌려간 짐의 자국을 쫓는다.", at: ["wilds:cart"] },
+      { id: "trail", if: (h) => !h("cave") && !h("castle") && !h("~lairfront") && h("saw_coffer"), text: "상자는 비었다. 북쪽 숲길을 따라가며 짐이 간 곳을 알아낸다.", at: ["wilds:post"] },
+      { id: "lair", if: (h) => (h("cave") || h("~lairfront")) && !h("castle"), text: "크래그모 소굴에서 짐이 어떻게 되었는지 알아낸다.", at: ["wilds:lair", "lair:hall"] },
+      { id: "castle", if: (h) => h("castle"), text: "크래그모 성으로 가는 길을 찾는다. (다음 이야기에서 이어진다)" },
+    ],
+  },
+  ways: {
+    title: "소굴로 들어가는 길",
+    entries: [
+      { id: "front", if: (h) => h("~lairfront") || h("three_ways"), text: "크래그모 소굴의 정문은 호수 북쪽 끝의 절벽에 있다. 모두가 거기를 지켜본다." },
+      { id: "low", if: (h) => h("~lairlow") || h("three_ways"), text: "정문 서쪽 물가에 낮은 굴이 하나 더 있다. 평소에는 물에 잠겨 있다." },
+      { id: "wheel", if: (h) => h("three_ways"), text: "동쪽 강목의 수문을 열면 물이 빠진다." },
+      { id: "vent", if: (h) => h("~lairvent") || h("three_ways"), text: "절벽 위에는 연기가 새는 바위 틈이 있다. 내려가면 그리로 되올라오지는 못한다." },
+      { id: "open", if: (h) => h("sluice_open") && (h("~lairlow") || h("three_ways")), text: "수문을 열어 호수의 물을 뺐다. 이제 낮은 굴로 걸어 들어갈 수 있다." },
+      { id: "in", if: (h) => h("lair"), text: "크래그모 소굴 안으로 들어섰다.", end: "done" },
+    ],
+    goals: [
+      { id: "front", if: () => true, text: "정문으로 들어간다.", at: ["wilds:lair"] },
+      { id: "sluice", if: (h) => h("three_ways") && !h("sluice_open"), text: "수문을 열어 물에 잠긴 굴을 드러낸다.", at: ["wilds:sluice"] },
+      { id: "low", if: (h) => h("sluice_open") && (h("~lairlow") || h("three_ways")), text: "물이 빠진 낮은 굴로 들어간다.", at: ["wilds:lairlow"] },
+      { id: "vent", if: (h) => h("~lairvent") || h("three_ways"), text: "절벽 위의 바위 틈으로 뛰어내린다.", at: ["wilds:lairvent"] },
+    ],
+  },
+  captives: {
+    title: "우리에 갇힌 사람들",
+    entries: [
+      { id: "cells", if: (h) => h("~cells") || h("maren_met") || h("tam_met"), text: "크래그모 소굴의 우리에 사람이 갇혀 있다. 고블린이 아니라 상단의 사람이다." },
+      { id: "key", if: (h) => h("cell_key"), text: "우리의 열쇠를 손에 넣었다." },
+      { id: "maren", if: (h) => h("maren_met"), text: "마부 마렌이 살아 있었다. 셋이 갇혀 있었는데, 하나는 밤에 데려갔다고 한다." },
+      { id: "tam", if: (h) => h("tam_met"), text: "짐꾼 탐이 살아 있었다. 귀가 밝아서 고블린들의 말을 많이 들었다." },
+      { id: "marenlost", if: (h) => h("maren_dead"), text: "마렌은 굴을 나가지 못했다." },
+      { id: "tamlost", if: (h) => h("tam_dead"), text: "탐은 굴을 나가지 못했다." },
+      { id: "walk", if: (h) => h("maren_free", "tam_free"), text: "마렌이 탐을 데리고 소굴을 걸어 나갔다. 톰벤의 방앗간으로 간다고 했다.", end: "done" },
+      { id: "none", if: (h) => h("maren_dead", "tam_dead"), text: "두 사람 다 구하지 못했다.", end: "fail" },
+      { id: "part", if: (h) => settled(h, "maren") && settled(h, "tam") && !h("maren_free", "tam_free") && !h("maren_dead", "tam_dead"), text: "우리는 이제 비었다.", end: "done" },
+    ],
+    goals: [
+      { id: "open", if: (h) => !(h("maren_out") || lost(h, "maren")) || !(h("tam_out") || lost(h, "tam")), text: "우리를 연다.", at: ["lair:cells"] },
+      { id: "lead", if: (h) => h("maren_out") || h("tam_out"), text: "갇혔던 사람이 나갈 길을 터 주고, 말을 건다.", at: ["lair:cells"] },
+    ],
+  },
+  chiefs: {
+    title: "두목과 부두목",
+    entries: [
+      { id: "gurz", if: (h) => h("gurz_met"), text: "소굴의 두목은 구르즈다. 뼈와 마차 바퀴로 만든 의자에 앉아 상단을 다 죽였다고 자랑한다." },
+      { id: "rift", if: (h) => h("mok_hint"), text: "소굴의 고블린은 둘로 갈렸다. 부두목 모크는 두목이 몫을 틀리게 나눈다는 것을 안다." },
+      { id: "mok", if: (h) => h("mok_met"), text: "부두목 모크는 셈판 앞에 앉아 있다. 부두목은 두목보다 하나 적고, 그 하나가 문제라고 한다." },
+      { id: "proof", if: (h) => h("mok_proof"), text: "셈판 뒤에서 모크가 빼돌린 몫의 장부를 찾았다. 두목이 보면 붉은 점만은 알아볼 것이다." },
+      { id: "deal", if: (h) => h("mok_deal") && !h("gurz_dead") && !h("gurz_gone"), text: "모크와 손을 잡았다. 활잡이는 졸고, 호위는 자리를 비운다. 구르즈는 혼자다." },
+      { id: "caught", if: (h) => h("mok_caught") && !h("mok_paid"), text: "모크는 일이 끝나면 우리를 셈에서 뺄 생각이었다. 들키자 도로 넣었다." },
+      { id: "feud", if: (h) => h("gurz_gone", "mok_gone") && !h("gurz_dead") && !h("mok_dead"), text: "장부를 본 구르즈가 모크를 찾아갔고, 둘 다 돌아오지 않았다. 셈이 끝난 모양이다.", end: "done" },
+      { id: "slain", if: (h) => h("gurz_dead"), text: "구르즈가 쓰러졌다." },
+      { id: "mokdead", if: (h) => h("mok_dead"), text: "모크가 쓰러졌다." },
+      { id: "paid", if: (h) => h("mok_paid"), text: "모크가 약속한 몫을 내놓았다. 이 굴은 이제 상단을 치지 않는다고 한다. 수지가 안 맞아서.", end: "done" },
+      { id: "over", if: (h) => lost(h, "gurz") && lost(h, "mok") && !(h("gurz_gone", "mok_gone") && !h("gurz_dead") && !h("mok_dead")), text: "소굴에는 이제 두목도 부두목도 없다.", end: "done" },
+      { id: "head", if: (h) => h("gurz_dead") && !h("mok_met") && !h("mok_hint"), text: "소굴은 두목을 잃었다.", end: "done" },
+    ],
+    goals: [
+      { id: "hear", if: (h) => !h("mok_met") && h("mok_hint") && !lost(h, "mok"), text: "부두목 모크를 만나 본다.", at: ["lair:mok"] },
+      { id: "choose", if: (h) => h("mok_met") && !h("mok_deal") && !lost(h, "mok") && !lost(h, "gurz"), text: "모크의 셈을 들어 보고, 누구 편에 설지 정한다.", at: ["lair:mok"] },
+      { id: "strike", if: (h) => h("mok_deal") && !lost(h, "gurz"), text: "구르즈를 쓰러뜨린다.", at: ["lair:hall"] },
+      { id: "share", if: (h) => h("mok_met") && lost(h, "gurz") && !lost(h, "mok") && !h("mok_paid"), text: "모크에게 돌아가 일이 끝났다고 말한다.", at: ["lair:mok"] },
+      { id: "face", if: (h) => h("gurz_met") && !h("mok_deal") && !lost(h, "gurz"), text: "구르즈를 상대할 방법을 정한다.", at: ["lair:hall"] },
+    ],
+  },
+  guide: {
+    title: "돌려놓은 길표",
+    entries: [
+      { id: "cairn", if: (h) => h("saw_cairn"), text: "큰길의 돌무더기 길표가 엉뚱하게 북쪽을 가리킨다. 이끼는 동쪽을 향해 있다. 누군가 옮겨 쌓았다." },
+      { id: "note", if: (h) => h("saw_note"), text: "빈 오두막의 침상 밑에 쪽지가 있었다. '옛길로 돌릴 것. 이유는 묻지 말 것.' 뒷면에는 다른 글씨로 '다리는 멀쩡했다.'" },
+      { id: "hint", if: (h) => h("guide_hint"), text: "상단은 길을 잃은 것이 아니다. 길을 아는 누군가가 일부러 옛길로 이끌었다." },
+      { id: "met", if: (h) => h("naivara_met") && (h("saw_cairn") || h("saw_note") || h("guide_hint") || h("naivara_truth")), text: "상단의 길잡이 나이바라가 살아 있었다. 북쪽 숲길이 내려다보이는 바위 그늘에 있다." },
+      { id: "truth", if: (h) => h("naivara_truth"), text: "나이바라가 털어놓았다. 봉랍이 찍힌 쪽지와 삯을 받고, 거짓인 줄 알면서 길을 돌렸다. 돌아올 수 있었는데 돌아오지 않았다." },
+      { id: "truce", if: (h) => h("naivara_truce"), text: "수리나는 칼을 거두었다. 상자 속 사람을 찾을 때까지만이라고 했다." },
+      { id: "join", if: (h) => h("naivara_truth", "naivara_in"), text: "나이바라가 함께 걷기로 했다. 이번에는 끝까지.", end: "done" },
+      { id: "exile", if: (h) => h("naivara_truth", "naivara_gone") && !h("naivara_dead"), text: "나이바라는 화살 하나를 두고 떠났다.", end: "done" },
+      { id: "dead", if: (h) => h("naivara_dead") && (h("saw_cairn") || h("saw_note") || h("guide_hint") || h("naivara_truth")), text: "나이바라가 죽었다. 그날의 일을 더 물을 사람은 없다.", end: "done" },
+      { id: "fled", if: (h) => h("naivara_gone") && !h("naivara_truth") && !h("naivara_dead") && (h("saw_cairn") || h("saw_note") || h("guide_hint")), text: "나이바라는 아무 말 없이 사라졌다.", end: "fail" },
+    ],
+    goals: [
+      { id: "who", if: (h) => !h("naivara_met"), text: "누가, 왜 길을 돌렸는지 알아낸다." },
+      { id: "ask", if: (h) => h("naivara_met") && !h("naivara_truth") && !h("naivara_in") && !h("naivara_camp"), text: "나이바라에게 그날의 일을 묻는다.", at: ["wilds:rocks"] },
+      { id: "talk", if: (h) => !h("naivara_truth") && (h("naivara_in") || h("naivara_camp")), text: "나이바라에게 그날의 일을 묻는다." },
+      { id: "decide", if: (h) => h("naivara_truth") && !h("naivara_in"), text: "나이바라를 어떻게 할지 정한다.", at: ["wilds:rocks"] },
+    ],
+  },
+  living: {
+    title: "살아남은 사람들",
+    entries: [
+      { id: "surina", if: (h) => h("surina_met"), text: "호위대장 수리나가 부서진 마차 곁에서 살아 있었다. 상자를 찾아야 한다고 했다." },
+      { id: "graves", if: (h) => h("saw_graves"), text: "길가에 갓 덮은 무덤이 다섯 있다. 머리맡마다 동전이 놓여 있었다. 누군가 살아서 묻어 준 것이다." },
+      { id: "vistra", if: (h) => h("vistra_met"), text: "티모라의 사제 비스트라가 살아 있었다. 죽은 사람들을 묻은 것도 그녀였다." },
+      { id: "cora", if: (h) => h("cora_met"), text: "갈대밭의 뒤집힌 배 밑에 하플링 코라가 숨어 있었다. 표를 사지 않은 손님이었다." },
+      { id: "naivara", if: (h) => h("naivara_met"), text: "길잡이 나이바라가 북쪽 숲길 곁의 바위 그늘에 살아 있었다." },
+      { id: "coat", if: (h) => h("saw_coat"), text: "방앗간 밭의 허수아비가 상단 호위병 도란의 외투를 입고 있다." },
+      { id: "doran", if: (h) => h("doran_met"), text: "호위병 도란이 방앗간의 헛간에 숨어 있었다. 톰벤과 에일다가 길에서 끌어다 살렸다." },
+      { id: "caged", if: (h) => h("maren_met", "tam_met"), text: "마부 마렌과 짐꾼 탐은 크래그모 소굴의 우리에 갇혀 있었다." },
+      { id: "all", if: (h) => h("surina_met", "vistra_met", "cora_met", "naivara_met", "doran_met", "maren_met", "tam_met"), text: "그날 길에서 살아남은 사람은 이제 모두 찾았다.", end: "done" },
+    ],
+    goals: [
+      { id: "coat", if: (h) => h("saw_coat") && !h("doran_met") && !lost(h, "tomben") && !lost(h, "doran"), text: "외투의 임자가 어떻게 되었는지 방앗간에 묻는다.", at: ["wilds:mill"] },
+      { id: "find", if: () => true, text: "상단에서 살아남은 사람이 더 있는지 찾아본다." },
+    ],
+  },
+  post: {
+    title: "고블린의 길세",
+    entries: [
+      { id: "grik", if: (h) => h("grik_met") || h("~grikhail"), text: "북쪽 숲길을 고블린의 초소가 막고 있다. 그릭이라는 녀석이 지나가는 사람에게 길세를 받는다." },
+      { id: "word", if: (h) => h("post_word"), text: "다친 고블린 니브가 초소의 암호를 알려 주었다. '이빨은 하나, 배는 여럿.'" },
+      { id: "wolves", if: (h) => h("wolves_sent"), text: "풀려난 늑대 무리가 덫을 놓은 자들을 찾아 초소를 덮쳤다." },
+      { id: "pact", if: (h) => h("pact_post"), text: "초소의 고블린들이 길을 비켜 주기로 했다.", end: "done" },
+      { id: "beat", if: (h) => h("beat_post"), text: "초소의 고블린을 모두 물리쳤다. 숲길이 열렸다.", end: "done" },
+    ],
+    goals: [{ id: "pass", if: () => true, text: "초소를 지나갈 방법을 찾는다. 돈, 말, 힘, 아니면 다른 길.", at: ["wilds:post"] }],
+  },
+  wolf: {
+    title: "덫에 걸린 우두머리",
+    entries: [
+      { id: "den", if: (h) => h("~wolfden") || h("wolf_hint"), text: "초소 서쪽 골짜기에 늑대가 산다. 고블린들이 거기에 쇠덫을 놓았다." },
+      { id: "chief", if: (h) => h("~wolfden"), text: "무리의 우두머리가 덫에 걸려 있다. 늑대들은 덤비지 않고 기다린다." },
+      { id: "free", if: (h) => h("greyjaw_free"), text: "덫을 풀어 주자 늑대는 한 번 돌아보고 떠났다. 기억하는 얼굴이었다.", end: "done" },
+      { id: "dead", if: (h) => h("greyjaw_dead"), text: "늑대의 우두머리가 죽었다.", end: "fail" },
+    ],
+    goals: [{ id: "trap", if: () => true, text: "덫에 걸린 늑대를 어떻게 할지 정한다.", at: ["wilds:wolfden"] }],
+  },
+  mill: {
+    title: "일주일에 여섯 자루",
+    entries: [
+      { id: "tomben", if: (h) => h("tomben_met"), text: "방앗간의 톰벤은 고블린에게 겁을 먹고 있다. 주마다 곡식을 내야 불을 지르지 않는다고 한다." },
+      { id: "robbed", if: (h) => h("mill_robbed"), text: "입을 다무는 값으로 톰벤이 겨울 날 돈을 받아 냈다." },
+      { id: "ally", if: (h) => h("mill_ally") && !h("beat_post"), text: "톰벤이 수문을 열어도 좋다고 했다. 뒷일은 우리가 막아 주기로 하고." },
+      { id: "dry", if: (h) => h("sluice_open", "tomben_met"), text: "수문을 열자 물레방아가 멎었다. 빻을 곡식이 없으면 고블린들이 직접 받으러 올 것이다." },
+      { id: "raid", if: (h) => h("beat_raid"), text: "방앗간으로 몰려온 고블린을 물리쳤다. 물레방아는 고치면 된다.", end: "done" },
+      { id: "calm", if: (h) => h("sluice_open", "mill_ally", "tomben_met") && !h("beat_post"), text: "톰벤은 미리 해 둔 채비로 이번 고비를 넘길 수 있게 되었다.", end: "done" },
+      { id: "post", if: (h) => h("beat_post", "tomben_met"), text: "길목의 초소가 사라졌다. 이제 여섯 자루를 받으러 올 고블린이 없다.", end: "done" },
+      { id: "lost", if: (h) => h("tomben_dead"), text: "톰벤이 죽었다. 방앗간은 주인을 잃었다.", end: "fail" },
+      { id: "fled", if: (h) => h("tomben_gone", "tomben_met"), text: "톰벤은 방앗간을 버리고 달아났다.", end: "fail" },
+    ],
+    goals: [
+      { id: "guard", if: (h) => h("sluice_open") && !h("mill_ally"), text: "방앗간으로 몰려온 고블린을 막는다.", at: ["wilds:mill"] },
+      { id: "end", if: (h) => !h("sluice_open"), text: "곡식을 받아 가는 고블린들을 막는다.", at: ["wilds:post"] },
+    ],
+  },
+  zhent: {
+    title: "검은 뱀의 검문",
+    entries: [
+      { id: "rask", if: (h) => h("rask_met") || h("~raskhail"), text: "판달린으로 가는 길목을 검은 옷의 젠타림이 막고 있다. 라스크라는 자가 오가는 이름을 장부에 적는다." },
+      { id: "dorrin", if: (h) => h("dorrin_hint"), text: "여관에서 마시는 드워프 더린은 검문소의 사람이다. 넷째 잔부터는 입이 가벼워진다." },
+      { id: "word", if: (h) => h("zhent_word"), text: "더린이 암호를 불렀다. '검은 뱀은 잠들지 않는다.' 라스크는 상단의 생존자에게 값을 걸어 두었다." },
+      { id: "ledger", if: (h) => h("saw_ledger"), text: "라스크의 장부를 읽었다. 짐이 간 곳과 의뢰인이 치른 값, 그리고 '하플링 C'의 빚이 적혀 있었다." },
+      { id: "sold", if: (h) => h("rask_deal") && !h("cora_sold"), text: "짐에 대해 아는 것을 라스크에게 팔았다." },
+      { id: "pass", if: (h) => h("zhent_pass"), text: "검문소를 지나가도 좋다는 말을 받아 냈다.", end: "done" },
+      { id: "dead", if: (h) => h("rask_dead"), text: "라스크가 쓰러졌다. 검문소의 장부를 지키는 사람은 없다.", end: "done" },
+    ],
+    goals: [
+      { id: "drink", if: (h) => h("dorrin_hint") && !h("zhent_word") && !lost(h, "dorrin"), text: "여관의 더린에게 넷째 잔을 산다.", at: ["wilds:inn"] },
+      { id: "pass", if: (h) => h("rask_met") || h("~raskhail") || h("zhent_word"), text: "검문소를 지나갈 방법을 찾는다.", at: ["wilds:check"] },
+    ],
+  },
+  debt: {
+    title: "서른 닢, 이백 닢",
+    entries: [
+      { id: "zhent", if: (h) => h("cora_zhent"), text: "코라는 젠타림에 빚이 있다. 상자 안을 보고 오면 지워 준다는 말에 상단에 숨어 탔다." },
+      { id: "sum", if: (h) => h("cora_debt"), text: "빚은 이백 닢이다. 처음에는 서른 닢이었다고 한다." },
+      { id: "wanted", if: (h) => h("saw_ledger") && !h("cora_sold"), text: "라스크의 장부에 '하플링 C'가 적혀 있다. 상자를 보았다면 산 채로 데려오라고." },
+      { id: "paper", if: (h) => h("saw_debt"), text: "소굴에 쌓인 짐 속에서 젠타림의 차용증 묶음을 찾았다. 맨 위에 코라의 이름이 있다. 서른을 이백으로 고쳐 썼다." },
+      { id: "clear", if: (h) => h("cora_paper"), text: "코라의 차용증은 이제 젠타림의 손에 없다.", end: "done" },
+      { id: "sold", if: (h) => h("cora_sold"), text: "코라를 라스크에게 넘기고 금화를 받았다. 그녀는 소리를 지르지 않았다.", end: "fail" },
+      { id: "dead", if: (h) => h("cora_dead") && (h("cora_zhent") || h("cora_debt")), text: "코라가 죽었다. 빚은 아무도 갚지 않게 되었다.", end: "fail" },
+    ],
+    goals: [
+      { id: "paper", if: (h) => h("saw_debt"), text: "차용증을 어떻게 할지 정한다.", at: ["lair:hoard"] },
+      { id: "way", if: (h) => !h("saw_debt"), text: "코라가 젠타림에서 벗어날 방법을 찾는다." },
+    ],
+  },
+  isle: {
+    title: "왕을 기다리는 그늘",
+    entries: [
+      { id: "hint", if: (h) => h("isle_hint") || h("~isle"), text: "호수 가운데의 섬에 오래된 무덤이 있다. 비 오는 밤이면 투구 쓴 그림자가 물가를 걷는다고 한다." },
+      { id: "word", if: (h) => h("tomb_word"), text: "속삭이는 선돌에서 말 하나를 들었다. '왕이 돌아오실 때까지, 서 있으라.' 오래전에 끝났어야 할 명령이다." },
+      { id: "road", if: (h) => h("~causeway"), text: "물이 빠지자 나루에서 섬까지 돌길이 드러났다." },
+      { id: "blood", if: (h) => h("tomb_blood"), text: "그늘이 말했다. 며칠 전 물 건너로 왕의 피가 지나갔고, 울고 있었다고." },
+      { id: "rest", if: (h) => h("tomb_rest"), text: "이백 년 동안 서 있던 근위병이 근무를 마쳤다.", end: "done" },
+      { id: "robbed", if: (h) => h("tomb_robbed"), text: "근위병이 보는 앞에서 관 위의 검을 가져왔다. 그것이 무언가를 적는 소리가 들렸다.", end: "done" },
+    ],
+    goals: [
+      { id: "stones", if: (h) => !h("tomb_word") && h("isle_hint"), text: "북동쪽의 선돌에서 그림자가 무엇을 기다리는지 듣는다.", at: ["wilds:stones"] },
+      { id: "cross", if: (h) => !h("~isle"), text: "섬으로 건너갈 방법을 찾는다.", at: ["wilds:isle"] },
+      { id: "tell", if: (h) => h("~isle"), text: "섬의 무덤을 지키는 그늘과 마주한다.", at: ["wilds:isle"] },
+    ],
+  },
+  tower: {
+    title: "절벽 위의 불빛",
+    entries: [
+      { id: "morgan", if: (h) => h("morgan_met"), text: "무너진 파수탑에 모르간과 두 젊은이가 산다. 한 달 전까지 용병이었고, 지금은 서툰 산적이다. 셋 다 굶고 있다." },
+      { id: "saw", if: (h) => h("morgan_met", "moved_on"), text: "모르간의 자리에서는 북쪽 절벽 밑의 길이 내려다보인다." },
+      { id: "fed", if: (h) => h("morgan_friend"), text: "먹을 것을 나누자 모르간이 밧줄을 내주었다. 절벽 끝에 매면 아래 숲까지 내려갈 수 있다.", end: "done" },
+      { id: "dead", if: (h) => h("morgan_met", "morgan_dead"), text: "모르간이 쓰러졌다. 파수탑의 불은 꺼졌다.", end: "fail" },
+      { id: "gone", if: (h) => h("morgan_met", "morgan_gone") && !h("morgan_dead"), text: "모르간은 파수탑을 떠났다.", end: "fail" },
+    ],
+    goals: [{ id: "food", if: () => true, text: "파수탑의 사람들에게 먹을 것을 나눠 준다. 보급품이 셋 있어야 한다.", at: ["wilds:tower"] }],
+  },
+  wall: {
+    title: "왕관이 새겨진 돌벽",
+    entries: [
+      { id: "wall", if: (h) => h("saw_dwarfwall"), text: "고블린이 판 굴 끝에서 드워프가 쌓은 돌벽을 만났다. 망치와 물결 무늬가 끝없이 되풀이된다. 누군가 고블린에게 이 벽까지 파게 했다." },
+      { id: "blood", if: (h) => h("wall_blood"), text: "무늬 사이의 왕관은 네버윈터 옛 왕가의 것이다. 그 아래의 홈에는 오래전에 말라붙은 피가 있다." },
+    ],
+    goals: [{ id: "learn", if: () => true, text: "돌벽 너머에 무엇이 있는지 아는 사람을 찾는다. (다음 이야기에서 이어진다)" }],
+  },
+};
+export type QuestId = string;
+
+const LINES = new Map<string, Entry & { quest: string }>(Object.entries(QUESTS).flatMap(([q, { entries }]) => entries.map((e) => [`${q}.${e.id}`, { quest: q, ...e }] as const)));
+/** 기록의 한 줄. 이름은 "임무.줄"이다. */
+export const lineOf = (key: string) => LINES.get(key);
+export const goalOf = (key: string): Goal | undefined => {
+  const [q, g] = key.split(".");
+  return Object.hasOwn(QUESTS, q) ? QUESTS[q].goals.find((o) => o.id === g) : undefined;
+};
+/** 임무가 지금 어떤 꼴인가. tale은 적힌 줄의 이름들. 시작하지 않았으면 null. */
+export function stateOf(quest: string, tale: string[]): "open" | "done" | "fail" | null {
+  let s: "open" | "done" | "fail" | null = null;
+  for (const k of tale) {
+    const l = LINES.get(k);
+    if (l?.quest === quest) s = l.end ?? s ?? "open";
+  }
+  return s;
+}

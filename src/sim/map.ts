@@ -97,6 +97,16 @@ export interface Gate {
   stay?: boolean;
 }
 
+/** 지도에 적히는 곳. id는 임무(src/story/quests.ts)가 가리키는 이름이다. */
+export interface Spot {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  icon: SpotIcon;
+}
+export type SpotIcon = "house" | "tent" | "cave" | "grave" | "shrine" | "stone" | "tower" | "water" | "wreck" | "fight" | "den" | "sign" | "wheel" | "cell" | "gold";
+
 /** 한자리에 켜져 있는 불빛. y는 바닥에서 띄운 높이, r은 닿는 거리. still이면 흔들리지 않는다. */
 export interface Lamp {
   x: number;
@@ -172,6 +182,8 @@ export interface GameMap {
   gates?: Gate[];
   /** 내레이션이 나오는 자리. 글은 src/story/tells.ts에 id로 적는다. */
   tells?: { id: string; x: number; z: number; r: number }[];
+  /** 지도에 이름이 적히는 곳. 가 본 뒤에 보인다. 임무의 표시도 이 자리를 가리킨다. */
+  places?: Spot[];
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */

@@ -14,7 +14,9 @@ import { DEFAULT_HERO, type Hero } from "./hero";
 import type { Save, SavedSite } from "./save";
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
+import { Chart } from "./chart";
 import { Party } from "./party";
+import { Tale } from "./tale";
 import { Talks } from "./talk";
 import { Tells } from "./tell";
 import { Works } from "./works";
@@ -129,6 +131,8 @@ export class World {
   readonly talks: Talks;
   readonly camp: Camp;
   readonly tells: Tells;
+  readonly tale: Tale;
+  readonly chart: Chart;
   readonly things: Things;
   readonly ground: Ground;
   readonly works: Works;
@@ -155,6 +159,8 @@ export class World {
     this.talks = new Talks(this);
     this.camp = new Camp(this);
     this.tells = new Tells(this);
+    this.tale = new Tale(this);
+    this.chart = new Chart(this);
     this.fight = new Fight(this, seed);
     this.spawnFolk();
   }
@@ -700,6 +706,8 @@ export class World {
     this.talks.step();
     this.camp.step();
     this.tells.step();
+    this.tale.step();
+    this.chart.step();
     this.fight.settle();
   }
 
@@ -781,6 +789,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state() }, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state() }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
   }
 }

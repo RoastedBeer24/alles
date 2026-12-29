@@ -28,6 +28,7 @@
 - 크래그모 소굴: 120×92칸의 두 층 동굴, 어둠과 불빛, 소품 열두 가지, 적의 무리 아홉, 말하는 고블린 셋과 갇힌 두 사람, 장면 열여섯, 내레이션 서른 줄 (`src/maps/lair*.ts`, `src/story/lair.ts`)
 - 소굴의 장치: 경보의 북, 터지는 둑, 취해 잠드는 잔치, 부술 수 있는 우리 (`src/sim/works.ts`, 시험은 `tests/lair.test.ts`)
   남은 것: 사람이 처음부터 끝까지 해 보지 않았다. 북으로 여러 무리가 겹친 싸움의 난이도도 재지 않았다
+- 임무 기록(J), 지도(M), 오른쪽 위의 작은 지도, 알림. 임무 열네 가지 (`src/story/quests.ts`, `src/sim/tale.ts`, `src/sim/chart.ts`, 그림은 `src/art/atlas.ts`). 시험은 `tests/book.test.ts`와 `node tools/book-test.mjs`
 - 맵마다 남은 것(적, 인물의 체력, 물건, 떨어진 것)이 따로 저장된다. 맵이 하나뿐이던 때의 저장도 읽는다
 
 ## 화면 시험에서 된 것

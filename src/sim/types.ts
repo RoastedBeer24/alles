@@ -4,6 +4,7 @@ import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
 import type { Order } from "./party";
+import type { BookState } from "./tale";
 import type { Quality } from "./rules";
 import type { SkillName } from "./hero";
 import type { Mood, Npc } from "../story/types";
@@ -340,6 +341,8 @@ export type SimEvent =
   | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" }
   /** 해설자의 한 줄. by에게만 보인다. tag는 나만의 앎이나 판정의 이름이고, found면 조용한 판정에 성공한 것이다. */
   | { kind: "tell"; tick: number; by: number; text: string; tag: string; found: boolean }
+  /** 임무 기록에 새 줄이 적혔다. 모두에게 알린다. */
+  | { kind: "quest"; tick: number; quest: string; state: "new" | "add" | "done" | "fail" }
   /** 긴 휴식을 마쳤다. 보급품이 모자랐으면 full이 false다. */
   | { kind: "slept"; tick: number; full: boolean; food: number }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
@@ -401,6 +404,10 @@ export interface Snapshot {
   patches: PatchState[];
   drops: DropState[];
   party: PartyState;
+  /** 임무 기록. */
+  book: BookState;
+  /** 이 맵에서 가 본 곳 (chart.ts). */
+  chart: string;
   /** 지난 대화. */
   log: LogRow[];
   /** 이 틱에 일어난 일. */

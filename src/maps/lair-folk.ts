@@ -70,6 +70,20 @@ export function people(map: GameMap): void {
     { id: "digpath", x: 30, z: 15.4, r: 2.4 },
     { id: "dwarfwall", x: 41.6, z: 7.6, r: 2.4 },
   ];
+  map.places = [
+    { id: "gate", name: "정문", x: 76.4, z: 88, icon: "cave" },
+    { id: "lowgate", name: "물길 굴", x: 18, z: 88, icon: "cave" },
+    { id: "drum", name: "경보의 북", x: 84, z: 77, icon: "fight" },
+    { id: "kennel", name: "늑대 우리", x: 100.6, z: 74.6, icon: "den" },
+    { id: "pond", name: "큰 못", x: 66, z: 71, icon: "water" },
+    { id: "cells", name: "포로 우리", x: 16, z: 61, icon: "cell" },
+    { id: "feast", name: "잔치 굴", x: 107, z: 44, icon: "fight" },
+    { id: "dam", name: "둑", x: 55.4, z: 33.4, icon: "wheel" },
+    { id: "mok", name: "셈방", x: 22, z: 26, icon: "gold" },
+    { id: "hall", name: "구르즈의 방", x: 76, z: 14, icon: "fight" },
+    { id: "hoard", name: "창고", x: 108.6, z: 19, icon: "gold" },
+    { id: "dwarfwall", name: "드워프의 돌벽", x: 41.6, z: 7.6, icon: "stone" },
+  ];
   map.exit = { x: 76.4, z: 88.6 };
   // 번호는 바꾸지 않는다. 새 길은 뒤에 붙인다
   map.gates = [

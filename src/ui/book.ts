@@ -1,0 +1,283 @@
+// 지도와 임무 기록을 한 창에 담는다. 지도(M)는 끌고 휠로 키우며, 임무(J)는 왼쪽에서 고르고 오른쪽에서 읽는다.
+// 글은 src/story/quests.ts에 있고, 무엇이 적혔는지는 스냅샷의 book이 알려 준다.
+
+import { mapName } from "../maps";
+import type { GameMap } from "../sim/map";
+import type { BookState } from "../sim/tale";
+import type { EntityState } from "../sim/types";
+import { goalOf, lineOf, QUESTS, stateOf } from "../story/quests";
+import { btn, el } from "./dom";
+import { settings, TOUCH } from "./settings";
+import { dot, type GoalMark, goalMarks, type Sheet, sheetFor, inSight, stampMark, type Seen, track } from "./sheet";
+import { Frame } from "./window";
+import "./book.css";
+
+export type BookTab = "지도" | "임무";
+const MOST = 8;
+const END = { done: "마쳤다", fail: "끝났다" };
+
+export class Book {
+  readonly root = el("div", "panel book");
+  private head = el("div", "head");
+  private body = el("div", "body");
+  private chart = el("div", "chart");
+  private canvas = el("canvas");
+  private tip = el("div", "tip");
+  private quests = el("div", "quests");
+  open = false;
+  tab: BookTab = "지도";
+  private key = "";
+  private pick = "";
+  /** 지난번에 읽은 줄의 수. 늘어난 임무에는 점을 찍는다. */
+  private read = new Map<string, number>();
+  /** 지도에서 보는 자리(맵 좌표)와, 그림 한 픽셀의 크기(CSS 픽셀). 0이면 아직 정하지 않았다. */
+  private look = { x: 0, z: 0, zoom: 0 };
+  private map: GameMap | null = null;
+  private marks: GoalMark[] = [];
+  private mouse: { x: number; y: number } | null = null;
+  private focus = "";
+
+  constructor() {
+    this.root.setAttribute("role", "dialog");
+    this.root.setAttribute("aria-label", "지도와 임무");
+    const tools = el("div", "zoomer"), zoom = (by: number) => this.zoom(by, this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
+    tools.append(btn("", "+", () => zoom(1.5)), btn("", "−", () => zoom(1 / 1.5)), btn("mine", "내 자리", () => (this.look.zoom = 0)));
+    this.chart.append(this.canvas, tools, this.tip);
+    this.root.append(this.head, this.body);
+    if (!TOUCH) new Frame(this.root, this.head, "alles.book.1", { w: 1000, h: 640 }, { w: 560, h: 380 });
+    this.canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const r = this.canvas.getBoundingClientRect();
+      this.zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    this.canvas.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      this.canvas.setPointerCapture(e.pointerId);
+      const from = { ...this.look }, s = this.sheet;
+      let far = false;
+      const move = (m: PointerEvent) => {
+        const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY;
+        far ||= Math.hypot(dx, dy) > 4;
+        if (!far || !s) return;
+        this.canvas.classList.add("drag");
+        (this.look.x = from.x - dx / (from.zoom * s.scale)), (this.look.z = from.z - dy / (from.zoom * s.scale));
+      };
+      const up = () => {
+        this.canvas.removeEventListener("pointermove", move);
+        this.canvas.classList.remove("drag");
+        for (const k of ["pointerup", "pointercancel"]) this.canvas.removeEventListener(k, up);
+        const on = far ? null : this.over(e.offsetX, e.offsetY);
+        if (on) this.show("임무", on.quest);
+      };
+      this.canvas.addEventListener("pointermove", move);
+      for (const k of ["pointerup", "pointercancel"]) this.canvas.addEventListener(k, up);
+    });
+    this.canvas.addEventListener("pointermove", (e) => (this.mouse = { x: e.offsetX, y: e.offsetY }));
+    this.canvas.addEventListener("pointerleave", () => (this.mouse = null));
+  }
+
+  /** 키 배정이 바뀌면 글자를 다시 쓴다. */
+  sync(): void {
+    this.key = "";
+  }
+
+  /** 그 쪽을 편다. 이미 펴져 있으면 닫는다. */
+  toggle(tab: BookTab, on = !(this.open && this.tab === tab)): void {
+    this.open = on;
+    this.tab = tab;
+    this.key = "";
+    this.mouse = null;
+    this.focus = "";
+    this.look.zoom = 0;
+    this.root.classList.toggle("on", on);
+    document.body.classList.toggle("booked", on);
+  }
+  close(): void {
+    if (this.open) this.toggle(this.tab, false);
+  }
+  show(tab: BookTab, quest = ""): void {
+    this.toggle(tab, true);
+    if (quest) this.pick = quest;
+  }
+  /** 새 판을 열었다. 이미 적힌 것은 읽은 것으로 친다. */
+  forget(): void {
+    this.read.clear();
+    this.fresh = true;
+    this.pick = "";
+  }
+  private fresh = true;
+
+  private get sheet(): Sheet | null {
+    return this.map && sheetFor(this.map);
+  }
+
+  update(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>): void {
+    if (this.map !== map) (this.map = map), (this.look.zoom = 0);
+    if (this.fresh && book.tale.length) {
+      this.fresh = false;
+      for (const id of Object.keys(QUESTS)) this.read.set(id, this.linesOf(id, book).length);
+    }
+    if (!this.open) return;
+    const key = JSON.stringify([this.tab, this.pick, track.id, map.id, this.tab === "임무" && [book.tale, book.goals]]);
+    if (key !== this.key) {
+      const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
+      this.key = key;
+      const tabs = el("div", "tabs");
+      for (const [t, act] of [["지도", "map"], ["임무", "quests"]] as const) {
+        const b = btn(t === this.tab ? "on" : "", TOUCH ? t : `${t} ${settings.key(act)}`, () => this.show(t));
+        b.dataset.f = `tab-${t}`;
+        tabs.append(b);
+      }
+      this.head.replaceChildren(tabs, el("b", "where", this.tab === "지도" ? map.name : ""), btn("close", TOUCH ? "닫기" : "닫기 Esc", () => this.close()));
+      if (this.tab === "지도") this.body.replaceChildren(this.chart);
+      else this.write(book), this.body.replaceChildren(this.quests);
+      if (at) this.root.querySelector<HTMLElement>(`[data-f="${at}"]`)?.focus({ preventScroll: true });
+    }
+    if (this.tab === "지도") this.draw(map, book, me, all);
+  }
+
+  // ---- 지도
+
+  private zoom(by: number, x: number, y: number): void {
+    const s = this.sheet, w = this.canvas.clientWidth, h = this.canvas.clientHeight, was = this.look.zoom;
+    if (!s || !was) return;
+    const now = Math.max(this.least(), Math.min(MOST, was * by));
+    // 가리킨 자리가 제자리에 있게 한다
+    this.look.x += ((x - w / 2) / s.scale) * (1 / was - 1 / now);
+    this.look.z += ((y - h / 2) / s.scale) * (1 / was - 1 / now);
+    this.look.zoom = now;
+  }
+  /** 온 지도가 들어오는 크기. */
+  private least(): number {
+    const s = this.sheet!;
+    return Math.min(MOST, this.canvas.clientWidth / s.canvas.width, this.canvas.clientHeight / s.canvas.height);
+  }
+  private toView(x: number, z: number): [number, number] {
+    const k = this.look.zoom * this.sheet!.scale;
+    return [this.canvas.clientWidth / 2 + (x - this.look.x) * k, this.canvas.clientHeight / 2 + (z - this.look.z) * k];
+  }
+  private over(x: number, y: number): GoalMark | null {
+    return this.marks.find((q) => { const [a, b] = this.toView(q.x, q.z); return Math.hypot(a - x, b - y) < 14; }) ?? null;
+  }
+
+  private draw(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>): void {
+    const c = this.canvas, dpr = Math.min(2, window.devicePixelRatio || 1), w = this.chart.clientWidth, h = this.chart.clientHeight, s = this.sheet!, g = c.getContext("2d")!;
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) (c.width = Math.round(w * dpr)), (c.height = Math.round(h * dpr));
+    this.marks = goalMarks(map, book.goals, me);
+    const list = [...all], self = list.find((a) => a.e.id === me.id) ?? me, l = this.look, least = this.least();
+    if (!l.zoom) {
+      // 임무에서 찾아왔으면 그 자리를, 아니면 내가 선 자리를 가운데에 둔다
+      const to = this.marks.find((q) => q.key === this.focus) ?? self;
+      Object.assign(l, { x: to.x, z: to.z, zoom: Math.min(MOST, Math.max(least, map.w > 200 ? 2 : 2.5)) });
+    }
+    l.zoom = Math.max(least, l.zoom);
+    // 지도가 창보다 작은 쪽은 가운데에, 큰 쪽은 끝을 넘지 않게
+    const keep = (v: number, all: number, view: number) => (view >= all ? all / 2 : Math.max(view / 2, Math.min(all - view / 2, v)));
+    l.x = keep(l.x, map.w, w / (l.zoom * s.scale));
+    l.z = keep(l.z, map.h, h / (l.zoom * s.scale));
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#16121d";
+    g.fillRect(0, 0, w, h);
+    g.imageSmoothingEnabled = false;
+    const [ox, oy] = this.toView(0, 0);
+    if (s.ready) g.drawImage(s.canvas, Math.round(ox), Math.round(oy), s.canvas.width * l.zoom, s.canvas.height * l.zoom);
+    else return;
+    const k = l.zoom >= 3 ? 2 : l.zoom >= 1.6 ? 1.5 : 1, id = track.now(book.goals), taken: [number, number, number, number][] = [];
+    const spots = (map.places ?? []).filter((p) => s.been(p.x, p.z));
+    for (const p of spots) stampMark(g, p.icon, ...this.toView(p.x, p.z), k);
+    for (const { e, x, z } of inSight(list, me)) dot(g, e, ...this.toView(x, z), false, 1);
+    for (const q of [...this.marks].sort((a, b) => Number(a.quest === id) - Number(b.quest === id))) {
+      const [x, y] = this.toView(q.x, q.z);
+      if (q.quest === id) (g.strokeStyle = "rgba(255,224,138,0.75)"), (g.lineWidth = 1.5), g.beginPath(), g.arc(x, y - 1, 13 + 2 * Math.sin(performance.now() / 260), 0, Math.PI * 2), g.stroke();
+      stampMark(g, "goal", x, y, q.quest === id ? 2 : 1.5, q.quest !== id);
+    }
+    dot(g, me, ...this.toView(self.x, self.z), true, 1.3);
+    // 이름은 겹치면 뒤엣것을 쉰다
+    g.font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
+    g.textAlign = "center";
+    g.lineJoin = "round";
+    for (const p of spots) {
+      const [x, y] = this.toView(p.x, p.z), tw = g.measureText(p.name).width / 2 + 4, ty = y + 6 * k + 11, box: [number, number, number, number] = [x - tw, ty - 12, x + tw, ty + 4];
+      if (taken.some((t) => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
+      taken.push(box);
+      g.lineWidth = 4;
+      g.strokeStyle = "rgba(14,11,20,0.9)";
+      g.strokeText(p.name, x, ty);
+      g.fillStyle = "#f3e9cd";
+      g.fillText(p.name, x, ty);
+    }
+    const m = this.mouse, on = m && this.over(m.x, m.y);
+    this.canvas.classList.toggle("point", !!on);
+    this.tip.classList.toggle("on", !!on);
+    if (on && m) {
+      this.tip.replaceChildren(el("b", "", QUESTS[on.quest].title), el("span", "", on.text), ...(on.away ? [el("small", "", "이 길목으로 나간다")] : []));
+      Object.assign(this.tip.style, { left: `${Math.min(w - 250, m.x + 16)}px`, top: `${Math.min(h - 80, m.y + 14)}px` });
+    }
+  }
+
+  // ---- 임무
+
+  private linesOf(quest: string, book: BookState) {
+    return book.tale.flatMap((k) => { const l = lineOf(k); return l?.quest === quest ? [l] : []; });
+  }
+
+  private write(book: BookState): void {
+    const list = el("nav", "names"), page = el("section", "page"), ids = Object.keys(QUESTS).filter((q) => stateOf(q, book.tale)), open = ids.filter((q) => stateOf(q, book.tale) === "open"), shut = ids.filter((q) => !open.includes(q));
+    // 최근에 소식이 있던 임무가 위로 온다. 큰 줄기는 늘 맨 위다
+    const late = (q: string) => (QUESTS[q].main ? 1e9 : book.tale.reduce((at, k, i) => (k.startsWith(`${q}.`) ? i : at), -1));
+    open.sort((a, b) => late(b) - late(a));
+    shut.sort((a, b) => late(b) - late(a));
+    if (!ids.includes(this.pick)) this.pick = track.now(book.goals) || (open[0] ?? shut[0] ?? "");
+    const now = track.now(book.goals), was = this.quests.querySelector<HTMLElement>(".names")?.scrollTop ?? 0;
+    for (const [title, qs] of [["진행 중", open], ["끝난 일", shut]] as const) {
+      if (!qs.length) continue;
+      list.append(el("h4", "", title));
+      for (const q of qs) {
+        const st = stateOf(q, book.tale), b = btn(`${q === this.pick ? "on" : ""}${st === "open" ? "" : " shut"}`, "", () => (this.pick = q));
+        b.dataset.f = `quest-${q}`;
+        b.append(el("span", "", QUESTS[q].title));
+        if (q === now) b.append(el("i", "follow", "◆"));
+        if (this.linesOf(q, book).length > (this.read.get(q) ?? 0) && q !== this.pick) b.append(el("i", "new", "새 글"));
+        list.append(b);
+      }
+    }
+    const q = this.pick;
+    if (!q) page.append(el("p", "none", "아직 적힌 것이 없다."));
+    else {
+      const lines = this.linesOf(q, book), st = stateOf(q, book.tale)!, goals = book.goals.filter((g) => g.startsWith(`${q}.`)), top = el("div", "top");
+      this.read.set(q, lines.length);
+      top.append(el("h3", "", QUESTS[q].title));
+      if (st !== "open") top.append(el("span", `end ${st}`, END[st]));
+      else {
+        const b = btn(q === now ? "on" : "", q === now ? "◆ 따라가는 중" : "이 임무 따라가기", () => track.set(q));
+        b.dataset.f = "track";
+        b.title = "작은 지도 아래에 할 일을 띄워 둔다";
+        top.append(b);
+      }
+      page.append(top);
+      if (goals.length) {
+        const ul = el("ul", "goals");
+        for (const g of goals) {
+          const o = goalOf(g)!, li = el("li", ""), marked = this.map && goalMarks(this.map, [g], { x: 0, z: 0 })[0], t = el("div", "");
+          t.append(el("span", "", o.text));
+          const far = o.at?.[0].split(":")[0], here = this.map?.site ?? this.map?.id;
+          if (far && far !== here && !o.at!.some((a) => a.startsWith(`${here}:`))) t.append(el("small", "", mapName(far)));
+          li.append(t);
+          if (marked) {
+            const b = btn("", "지도에서 보기", () => (this.show("지도"), (this.focus = g)));
+            b.dataset.f = `goal-${g}`;
+            li.append(b);
+          }
+          ul.append(li);
+        }
+        page.append(el("h4", "", "할 일"), ul);
+      }
+      const ol = el("ol", "lines");
+      for (const l of lines) ol.append(el("li", l.end ?? "", l.text));
+      page.append(el("h4", "", "있었던 일"), ol);
+    }
+    this.quests.replaceChildren(list, page);
+    list.scrollTop = was;
+  }
+}

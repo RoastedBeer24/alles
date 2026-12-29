@@ -16,9 +16,11 @@ import { wildNear } from "./sim/boulders";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
 import { Aim } from "./ui/aim";
 import { Bag } from "./ui/bag";
+import { Book } from "./ui/book";
 import { Hud } from "./ui/hud";
 import { Keys } from "./ui/input";
 import { Menu } from "./ui/menu";
+import { Minimap } from "./ui/minimap";
 import { Overlay } from "./ui/overlay";
 import { PartyPanel } from "./ui/party";
 import { LogPanel } from "./ui/log";
@@ -49,7 +51,8 @@ function start(): void {
   const view = new GameView(canvas, session.map), veil = new Veil(), tells = new TellBox();
   const hud = new Hud(document.getElementById("hud")!);
   const bag = new Bag((a) => session.sendAction(a));
-  document.getElementById("hud")!.append(tells.root, bag.root);
+  const book = new Book(), mini = new Minimap((tab, quest) => (bag.toggle(false), book.show(tab, quest)), () => sound.tap("notice"));
+  document.getElementById("hud")!.append(mini.root, tells.root, bag.root, book.root);
   const keys = new Keys(canvas), menu = new Menu();
   const send = (a: Action) => {
     if (a.kind === "say") sound.tap("say");
@@ -84,7 +87,7 @@ function start(): void {
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
   let ticks = 0, lying = 0;
-  let history: Snapshot["log"] = [];
+  let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [] }, chart = "";
   let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
@@ -99,6 +102,8 @@ function start(): void {
     foes = s.entities;
     squad = s.party;
     history = s.log;
+    tale = s.book;
+    chart = s.chart;
     view.sky = s.party.night?.dawn ? "dawn" : (session.map.sky ?? "dusk");
     veil.night(s.party.night);
     // 함께 온 사람이 모두 누워야 밤이 된다
@@ -110,6 +115,7 @@ function start(): void {
     for (const ev of s.events) if (ev.kind === "travel") depart(ev.gate);
     for (const ev of events) {
       if (ev.kind === "tell" && ev.by === session.playerId) tells.push(ev);
+      mini.event(ev);
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
@@ -156,6 +162,8 @@ function start(): void {
     command.close();
     aim.cancel();
     bag.toggle(false);
+    book.close();
+    mini.clear();
     past.toggle(false);
     keys.clear();
     touch?.clear();
@@ -182,7 +190,7 @@ function start(): void {
     gate();
     keys.clear();
     hold();
-    if (open) bag.toggle(false), past.toggle(false), wheel.close(), command.close(), aim.cancel();
+    if (open) bag.toggle(false), book.close(), past.toggle(false), wheel.close(), command.close(), aim.cancel();
   };
   menu.solids = { get: () => view.showSolids, set: (on) => (view.showSolids = on) };
   hud.onMenu = () => menu.toggle();
@@ -198,6 +206,7 @@ function start(): void {
     if (view.scale !== o.scale) (view.scale = o.scale), view.resize();
     hud.sync();
     bag.sync();
+    book.sync();
     party.sync();
     session.sendAction({ kind: "friendly", on: o.friendly });
   });
@@ -276,6 +285,8 @@ function start(): void {
   const begin = () => {
     if (touch) fullscreen();
     title.hide();
+    mini.forget();
+    book.forget();
     document.body.classList.remove("titled");
     view.stage = null;
     menu.playing = true;
@@ -335,7 +346,8 @@ function start(): void {
     if (aim.open && act === "attack") return (keys.clicked = false), aim.release();
     if (aim.open && act === "parry") return aim.cancel();
     hud.tried = act;
-    if (act === "bag") bag.toggle();
+    if (act === "bag") book.close(), bag.toggle();
+    else if (act === "map" || act === "quests") bag.toggle(false), book.toggle(act === "map" ? "지도" : "임무");
     else if (act === "log") past.toggle();
     else if (act === "restart") again();
     else if (act === "interact") wheel.press(mouse.x, mouse.y);
@@ -346,7 +358,7 @@ function start(): void {
   };
   keys.onOther = (code) => {
     sound.wake();
-    if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : bag.open ? bag.toggle(false) : menu.toggle(true);
+    if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : bag.open ? bag.toggle(false) : book.open ? book.close() : menu.toggle(true);
   };
   window.addEventListener("wheel", (e) => {
     if (me?.talk && !title.open && !menu.open && !past.open) talk.spin(e);
@@ -375,7 +387,7 @@ function start(): void {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
       aim.update(me, { all: foes, things: [...view.things, ...wildNear(session.map, view.things, me.x, me.z, THROW.reach + 0.1)], map: session.map }, spot, forced ?? cmd, mouse);
     }
-    if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
+    if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !book.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));
     view.talkTop = talk.top;
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
@@ -387,6 +399,7 @@ function start(): void {
     if (title.open) return;
     overlay.update(dt, session.playerId);
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
+    if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, me, view.shown());
     if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
@@ -462,6 +475,8 @@ function start(): void {
       talk,
       past,
       bag,
+      book,
+      mini,
       items: Object.keys(ITEMS),
       set(o: { post?: boolean; scale?: number; solids?: boolean }) {
         if (o.post !== undefined) view.postOn = o.post;

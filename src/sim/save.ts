@@ -8,6 +8,8 @@ import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { tidyLooks } from "./appearance";
 import { usesOf } from "./cast";
+import { isChart } from "./chart";
+import { lineOf } from "../story/quests";
 import { CLASSES, type SkillId, SKILLS } from "./classes";
 import { ABILS, BACKS, type Hero, RACES, ROLES } from "./hero";
 import { canUse, type Gear, gearFor, type ItemId, ITEMS, levelFor, type Loot, type SlotName } from "./items";
@@ -73,6 +75,8 @@ export interface SavedSite {
   /** of는 맵에 놓인 물건의 수. 맵이 바뀌어 수가 다르면 물건은 처음대로 둔다. wild는 옮겨진 돌: [있던 x, z, 옮겨진 x, z, 각도]. */
   things: { of: number; list: SavedThing[]; wild?: SavedThing[] };
   drops: SavedDrop[];
+  /** 가 본 곳 (chart.ts). */
+  chart?: string;
 }
 export interface Save {
   v: 2;
@@ -87,7 +91,7 @@ export interface Save {
   /** 조종하던 사람이 crew의 몇 번째인가. */
   lead: number;
   crew: SavedHero[];
-  party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; food: number; nights: number; bag: ItemId[]; flags: string[]; done: string[] };
+  party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; food: number; nights: number; bag: ItemId[]; flags: string[]; done: string[]; tale?: string[] };
   /** 야영지에 있으면 돌아갈 자리. */
   back?: { at: MapId; x: number; z: number; yaw: number };
   /** 지난 대화. */
@@ -116,6 +120,7 @@ const siteOf = (w: World): SavedSite => ({
   folk: Object.fromEntries([...w.ents.values()].filter((e) => e.npc).map((e) => [e.npc!, e.hp])),
   things: w.things.pack(),
   drops: w.things.drops.map(({ x, z, loot }) => ({ x, z, loot: { ...loot, items: [...loot.items] } })),
+  chart: w.chart.text,
 });
 
 /** 일행이 gate로 나가 다른 맵에 들어선 판. 떠난 맵은 그대로 남는다. */
@@ -144,7 +149,7 @@ export function saveOf(w: World, id: number, own = ""): Save {
     v: 2, at: w.map.id as MapId, sites: { ...w.elsewhere, [w.map.site ?? w.map.id]: siteOf(w) }, tick: w.tick, dice: w.fight.dice.state, lead: Math.max(0, crew.findIndex((e) => e.id === id)),
     crew: crew.map(packHero),
     // 손에 든 화염병은 도로 넣은 것으로 친다
-    party: { order: p.order === "focus" ? "free" : p.order, thrift: p.thrift, luck: p.luck, gold, potions, food: p.purse.food, nights: p.nights, flasks: p.purse.flasks + all.filter((e) => w.things.held(e)?.kind === "flask").length, bag: [...bag], flags: [...p.flags], done: [...p.done] },
+    party: { order: p.order === "focus" ? "free" : p.order, thrift: p.thrift, luck: p.luck, gold, potions, food: p.purse.food, nights: p.nights, flasks: p.purse.flasks + all.filter((e) => w.things.held(e)?.kind === "flask").length, bag: [...bag], flags: [...p.flags], done: [...p.done], tale: [...w.tale.state.tale] },
     ...(p.log.length ? { log: packLog(p.log) } : {}),
     ...(away.length ? { away } : {}),
     ...(own ? { own } : {}),
@@ -198,6 +203,8 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   p.give(order, 0);
   // 일행이 된 사람은 서 있던 자리에서 빠진다
   w.spawnFolk();
+  w.tale.load(s.party.tale);
+  w.chart.load(here?.chart, !!here);
   for (const e of w.ents.values()) if (e.npc && here?.folk[e.npc]) e.hp = Math.min(e.maxHp, here.folk[e.npc]!);
   w.tick = s.tick;
   w.fight.dice.state = s.dice;
@@ -272,6 +279,7 @@ function tidySite(v: unknown): SavedSite {
     ...(o.rev ? { rev: whole(o.rev, 0, 99) } : {}),
     foes, folk: heads,
     things: { of: whole(things.of, 0, 1e4), list: rows(things.list), ...(rows(things.wild).length ? { wild: rows(things.wild) } : {}) },
+    ...(isChart(o.chart) ? { chart: o.chart } : {}),
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
   };
 }
@@ -301,7 +309,7 @@ export function tidySave(v: unknown): Save | null {
   const order = ORDERS.find((q) => q === party.order) ?? "free";
   return {
     v: 2, at, sites, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
-    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: whole(party.food, 0, 999, CAMP.start), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: words(party.flags), done: words(party.done) },
+    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: whole(party.food, 0, 999, CAMP.start), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: words(party.flags), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}) },
     ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),

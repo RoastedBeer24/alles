@@ -3,7 +3,7 @@
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
   | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "grab" | "flask" | "potion" | "draw"
-  | "order" | "swap" | "swapBack" | "interact" | "bag" | "log" | "rest" | "camp" | "restart";
+  | "order" | "swap" | "swapBack" | "interact" | "bag" | "map" | "quests" | "log" | "rest" | "camp" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
 export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "전투" | "모험" }> = {
@@ -33,6 +33,8 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   swap: { name: "조종 바꾸기: 다음 사람", key: "PageDown", group: "모험" },
   interact: { name: "상호작용 (길게: 행동 휠)", key: "KeyF", group: "모험" },
   bag: { name: "가방", key: "Tab", group: "모험" },
+  map: { name: "지도", key: "KeyM", group: "모험" },
+  quests: { name: "임무 기록", key: "KeyJ", group: "모험" },
   log: { name: "지난 대화", key: "KeyL", group: "모험" },
   rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
   camp: { name: "야영지로 · 돌아가기", key: "KeyB", group: "모험" },
@@ -59,6 +61,8 @@ export interface Options {
   dice: boolean;
   fps: boolean;
   help: boolean;
+  /** 오른쪽 위의 작은 지도. */
+  minimap: boolean;
   /** 달리기 키를 짧게 누르면 구른다. */
   tapRoll: boolean;
   /** 광역 주문과 폭발이 일행도 다치게 한다. */
@@ -67,7 +71,7 @@ export interface Options {
 /** 손가락으로 하는 기기인가. 시험용 터치 조작(touch.ts)을 켤지 정한다. PC에서도 주소에 ?touch를 붙이면 켜진다. */
 export const TOUCH = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || new URLSearchParams(location.search).has("touch"));
 /** 폰은 그래픽이 약하므로 가볍게 시작한다. 설정에서 올릴 수 있다. */
-const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: true, help: true, tapRoll: true, friendly: true };
+const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: true, help: true, minimap: true, tapRoll: true, friendly: true };
 /** 터치에서 키 대신 부르는 단추의 이름. */
 const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", grab: "행동", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", swapBack: "초상화", bag: "가방", restart: "아래", log: "지난 대화" };
 const STORE = "alles.settings.1";

@@ -156,6 +156,7 @@ export class Menu {
         this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
         this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
         this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
+        this.check("작은 지도 보이기", "minimap", "화면 오른쪽 위. 누르면 큰 지도가 열린다"),
         ...(TOUCH ? [] : [this.check("조작 안내 보이기", "help")]),
         this.check("속도 표시 보이기", "fps"),
         this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),

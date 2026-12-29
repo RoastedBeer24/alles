@@ -45,6 +45,10 @@ for(const to of ["ambush","wilds","ambush"]){
   for(let i=0;i<60;i++){ await run(10); if((await Promise.all([a,b].map(p=>p.evaluate(to=>window.__game.map.id===to&&!document.getElementById("veil").className,to)))).every(Boolean)) break; }
   await run(20); console.log("옮김",to,await info(a),await info(b)); await shot(a,`6-${to}-a.png`); await shot(b,`6-${to}-b.png`);
 }
+// 임무 기록과 지도는 손님에게도 같은 것이 보인다
+await a.evaluate(()=>window.__game.world.party.flags.add("tomben_met")); await run(30);
+const book=p=>p.evaluate(()=>{ const g=window.__game; g.book.toggle("임무",true); g.step(2); const t=[...document.querySelectorAll(".quests .names button")].map(e=>e.firstChild.textContent).join(); g.book.toggle("지도",true); g.step(2); const m=g.book.sheet.text; g.book.close(); return [t,m]; });
+{ const [p,q]=await Promise.all([book(a),book(b)]); console.log("임무와 지도",q[0]===p[0]&&q[0].includes("일주일에")&&q[1]===p[1]?"같다":"다르다: "+p[0]+" / "+q[0],await b.locator(".cards").innerText()); if(q[0]!==p[0]||!q[1]||q[1]!==p[1]) errs.push("임무나 지도가 다르다"); }
 await b.evaluate(()=>window.__game.menu.toggle(true)); await tap(b,"함께"); await shot(b,"7-guest-menu.png"); await b.evaluate(()=>window.__game.menu.toggle(false));
 // 함께 싸우기
 await a.evaluate(()=>{const g=window.__game,w=g.world,me=w.ents.get(g.session.playerId),o=w.party.all().find(e=>e.seat); const f=[...w.ents.values()].filter(e=>e.mind).sort((p,q)=>Math.hypot(p.x-20,p.z-26)-Math.hypot(q.x-20,q.z-26))[0]; w.teleport(me.id,f.x-2,f.z+1.5); w.teleport(o.id,f.x+1.8,f.z+2); w.fight.engage(f.mind.group,me,false); g.foe=f.id;});
