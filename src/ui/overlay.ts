@@ -218,8 +218,8 @@ export class Overlay {
       put(this.hint, over.x, over.y + 1.42, over.z);
     }
     const tagged = new Set<number>();
-    for (const { e, x, y, z } of all) {
-      const pal = !e.foe && !e.npc && e.id !== me, name = e.npc ? (far({ x, z }) < 9 && e.who ? PEOPLE[e.who].name : "") : e.foe && e.who && e.hp > 0 ? PEOPLE[e.who].name : pal && !e.lifted ? (e.hp <= 0 ? `${e.hero?.name} 쓰러짐` : (e.hero?.name ?? "")) : "";
+    for (const { e, x, y, z, seen: shown } of all) {
+      const pal = !e.foe && !e.npc && e.id !== me, name = e.npc ? (shown && far({ x, z }) < 9 && e.who ? PEOPLE[e.who].name : "") : e.foe && e.who && e.hp > 0 ? PEOPLE[e.who].name : pal && !e.lifted ? (e.hp <= 0 ? `${e.hero?.name} 쓰러짐` : (e.hero?.name ?? "")) : "";
       if (!name || (can?.does === "talk" && can.to === e.id)) continue;
       tagged.add(e.id);
       let t = this.tags.get(e.id);
