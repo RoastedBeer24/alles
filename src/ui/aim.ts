@@ -12,7 +12,7 @@ import { type Act, settings, TOUCH } from "./settings";
 /** 이보다 길게 누르면 범위가 보인다 (밀리초). */
 const HOLD = 160;
 
-const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", rock: "바위", log: "통나무" };
+const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", shoring: "버팀목", rock: "바위", log: "통나무" };
 const thingName = (t: { kind: ThingKind; variant: number }) => (t.kind === "rock" && t.variant > 2 ? ["돌덩이", "돌"][t.variant - 3] : THING[t.kind]);
 const nameOf = (e: EntityState) => (e.who ? PEOPLE[e.who].name : (e.hero?.name ?? STATS[e.kind].name));
 /** 겨누는 동안 읽는 세상. */

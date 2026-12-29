@@ -14,7 +14,7 @@ import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
 const ROUND = 0.2;
-const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22 };
+const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16 };
 /** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
 const FLOATS: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown", "oil", "log"]);
 /** 던진 것이 손을 떠나는 높이. */
@@ -382,7 +382,7 @@ export class Things {
   /** 우리의 문이 열린다. */
   private unbar(t: Thing): void {
     this.lift(t);
-    (t.open = true), (t.variant = 1), (t.hp = 1e9), (t.shape = t.ajar!);
+    (t.open = true), (t.variant |= 1), (t.hp = 1e9), (t.shape = t.ajar!);
     this.settle(t);
   }
 

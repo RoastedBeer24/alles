@@ -4,6 +4,7 @@
 // 고치면 `npm run shot -- solid`로 겹쳐 그려서 확인한다.
 
 import { castle } from "../art/model/castle";
+import { cellar } from "../art/model/cellar";
 import { nature } from "../art/model/nature";
 import { places } from "../art/model/places";
 import { props } from "../art/model/props";
@@ -16,7 +17,7 @@ import { makeShape, uprightBox, type Box, type Shape } from "../sim/shape";
 const PX = 1 / 32;
 
 /** 밀고 들고 부술 수 있는 것. */
-export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water", "drum", "dam", "cell", "door"];
+export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water", "drum", "dam", "cell", "door", "shoring"];
 
 interface Kind {
   /** 변형마다의 모델. */
@@ -66,12 +67,17 @@ export const MODELS: Record<string, Kind> = {
   stall: { models: ["stall-0", "stall-1"], tall: true },
   ...Object.fromEntries(["rack", "forge", "fortune", "notice", "bell", "culvert"].map((n) => [n, { models: [n], tall: true }])),
   ...Object.fromEntries(["desk", "stool", "anvil", "pew", "dice", "stilt", "hatch", "chest"].map((n) => [n, { models: [n] }])),
+  // 트레센다 저택 지하 (src/art/model/cellar.ts)
+  ...Object.fromEntries(["winerack", "coffin", "weir", "balustrade", "column", "olddoor", "spoil"].map((n) => [n, { models: [`${n}-0`, `${n}-1`], tall: !["coffin", "balustrade", "spoil"].includes(n) }])),
+  ...Object.fromEntries(["bottles", "ossuary", "plaque", "valve", "shoring", "cavein", "logjam", "picks", "transit", "chartboard", "cloakrack"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["barrow", "drafting", "stallrail", "manger"].map((n) => [n, { models: [n] }])),
   cwall: { models: [0, 1, 2, 3, 4, 5].map((k) => `cwall-${k}`), tall: true },
   rwall: { models: [0, 1, 2, 3].map((k) => `rwall-${k}`), tall: true },
   toppled: { models: ["toppled-0", "toppled-1"] },
   heap: { models: ["heap-0", "heap-1"] },
   pillar: { models: ["pillar-0", "pillar-1", "pillar-2"], tall: true },
-  door: { models: ["door-shut", "door-open"], tall: true },
+  // 닫힌 것과 열린 것이 짝을 이룬다: 널문, 감방의 쇠창살문
+  door: { models: ["door-shut", "door-open", "grille-shut", "grille-open"], tall: true },
   // 잠긴 우리. 열리면 둘째 모습이 된다
   cell: { models: ["cage-shut", "cage"], tall: true },
   stalagmite: { models: ["stalagmite-0", "stalagmite-1", "stalagmite-2"], turn: 1.5, tall: true },
@@ -121,7 +127,7 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
   return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
-const DEFS = new Map([...props, ...places, ...castle, ...town, ...nature].map((d) => [d.name, d]));
+const DEFS = new Map([...props, ...places, ...castle, ...cellar, ...town, ...nature].map((d) => [d.name, d]));
 const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.air ? [] : k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
 /** 자루는 납작한 그림이라 모델이 없다. */
 const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });

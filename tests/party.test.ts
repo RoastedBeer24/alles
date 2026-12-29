@@ -89,7 +89,8 @@ describe("대본", () => {
         for (const o of b.opts ?? []) for (const t of [o.to, o.check?.ok, o.check?.no]) if (t) queue.push(t);
       }
       expect(Object.keys(s.beats).filter((k) => !seen.has(k))).toEqual([]);
-      expect(s.start.at(-1)!.if).toBeUndefined();
+      // 사람은 언제 말을 걸어도 할 말이 있다. 물건은 다 살피면 더 살필 것이 없을 수 있다
+      if (Object.hasOwn(PEOPLE, id)) expect(s.start.at(-1)!.if).toBeUndefined();
     });
     it(`${id}: 조건 없이 나갈 수 있는 선택지가 언제나 남는다`, () => {
       for (const [k, b] of Object.entries(s.beats) as [string, Beat][]) {
@@ -106,6 +107,7 @@ describe("대본", () => {
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.drum, mapOf(id).works?.nap]) if (q) made.add(q.flag);
     for (const id of MAP_IDS) for (const f of mapOf(id).works?.feud?.over ?? []) made.add(f);
     for (const id of MAP_IDS) if (mapOf(id).works?.rout) made.add(mapOf(id).works!.rout!.flag);
+    for (const id of MAP_IDS) for (const q of [mapOf(id).works?.sag?.flag, mapOf(id).works?.stampede?.flag, mapOf(id).works?.flood?.wet, ...(mapOf(id).works?.rout?.also ?? [])]) if (q) made.add(q);
     for (const p of Object.values(PEOPLE)) if (p.band) made.add(`beat_${p.band}`);
     for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe"]) made.add(`${who}_${k}`);
     const used = [...(text + JSON.stringify(TELLS)).matchAll(/"if":(\{.*?\})/g)].flatMap((m) => [...m[1].matchAll(/"(?:flag|not)":(\[.*?\]|"\w+")/g)].flatMap((q) => [JSON.parse(q[1])].flat() as string[]));

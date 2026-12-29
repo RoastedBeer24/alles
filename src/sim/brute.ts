@@ -5,7 +5,7 @@
 import { SHOUTS } from "../story/cast";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
-import { CALL, FEAR, isBeast, isBig, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
+import { CALL, FEAR, isBeast, isBig, isMute, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
 import { turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -26,7 +26,7 @@ export class Brutes {
 
   private shout(e: Ent, why: keyof typeof SHOUTS): void {
     const lines = SHOUTS[why];
-    if (!isBeast(e.kind) && !e.hero) this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
+    if (!isMute(e.kind) && !e.hero) this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
   }
 
   /** 고함을 질러 가까운 다른 무리를 부른다. */

@@ -51,6 +51,23 @@ const THROAT: Record<Npc, { pitch: number; wave: OscillatorType; size: number; l
   otto: { pitch: 236, wave: "square", size: 1.28, len: 0.06 },
   adan: { pitch: 122, wave: "triangle", size: 0.88, len: 0.082 },
   roywyn: { pitch: 322, wave: "triangle", size: 1.36, len: 0.05 },
+  tallis: { pitch: 232, wave: "triangle", size: 1.06, len: 0.092 },
+  hester: { pitch: 158, wave: "triangle", size: 1, len: 0.078 },
+  gav: { pitch: 86, wave: "sawtooth", size: 0.76, len: 0.096 },
+  counter: { pitch: 128, wave: "sawtooth", size: 1.3, len: 0.11 },
+  corin: { pitch: 146, wave: "square", size: 1.02, len: 0.06 },
+  benna: { pitch: 162, wave: "sawtooth", size: 0.88, len: 0.08 },
+  ulf: { pitch: 80, wave: "triangle", size: 0.74, len: 0.096 },
+  dunya: { pitch: 206, wave: "triangle", size: 1, len: 0.07 },
+  osk: { pitch: 262, wave: "square", size: 1.34, len: 0.058 },
+  hodge: { pitch: 96, wave: "square", size: 0.82, len: 0.076 },
+  lisk: { pitch: 252, wave: "sawtooth", size: 1.24, len: 0.056 },
+  jory: { pitch: 148, wave: "triangle", size: 1.04, len: 0.07 },
+  petra: { pitch: 190, wave: "sawtooth", size: 0.96, len: 0.074 },
+  obb: { pitch: 94, wave: "triangle", size: 0.8, len: 0.1 },
+  pepper: { pitch: 60, wave: "sawtooth", size: 0.5, len: 0.12 },
+  bramble: { pitch: 66, wave: "sawtooth", size: 0.54, len: 0.12 },
+  honey: { pitch: 72, wave: "sawtooth", size: 0.58, len: 0.11 },
   westra: { pitch: 164, wave: "triangle", size: 0.92, len: 0.092 },
   hilde: { pitch: 172, wave: "sawtooth", size: 0.94, len: 0.076 },
   barsen: { pitch: 112, wave: "triangle", size: 0.84, len: 0.08 },
@@ -345,12 +362,12 @@ export class Sound {
     if (this.craft(ev, me, ear)) return;
     if (ev.kind === "swing") {
       const k = kindOf(ev.by);
-      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "owlbear" ? (ev.blow === 2 ? "slam" : "claw") : (k === "boss" || k === "king") && ev.blow === 2 ? "slam" : (k === "archer" && ev.blow !== 1) || (k === "shaman" && ev.blow === 0) ? "" : k === "boss" || k === "king" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "owlbear" ? (ev.blow === 2 ? "slam" : "claw") : k === "nothic" ? (ev.blow === 2 ? "" : "claw") : k === "horse" ? "slam" : (k === "boss" || k === "king") && ev.blow === 2 ? "slam" : (k === "archer" && ev.blow !== 1) || (k === "shaman" && ev.blow === 0) ? "" : k === "boss" || k === "king" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
     }
     else if (ev.kind === "hit") {
       this.at(ev.to === me && ev.quality !== "graze" ? "hurt" : ev.quality === "hit" ? (ev.blow === 2 ? "hit-heavy" : "hit") : ev.quality, ev, ear);
       const k = kindOf(ev.to);
-      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" ? "wolf-" : k === "boss" || k === "king" || k === "owlbear" ? "boss-" : "") + (ev.kill ? "die" : "yelp"), ev, ear);
+      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" ? "wolf-" : k === "boss" || k === "king" || k === "owlbear" || k === "nothic" || k === "horse" ? "boss-" : "") + (ev.kill ? "die" : "yelp"), ev, ear);
     } else if (ev.kind === "loose" || ev.kind === "thunk" || ev.kind === "dodge" || ev.kind === "roll" || ev.kind === "heal") this.at(ev.kind, ev, ear);
     else if (ev.kind === "trip") this.at("drop", ev, ear);
     else if (ev.kind === "shield") this.at("graze", ev, ear);

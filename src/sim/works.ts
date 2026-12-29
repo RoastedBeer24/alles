@@ -21,6 +21,10 @@ const HEARTEN = 6, RISE = ["…이겼어? 정말로?", "아야. 천국치고는 
 /** 매단 돌과 투석기의 돌: 피해와 민첩 내성, 초병이 밧줄을 끊기까지, 날아가는 데 걸리는 틱. */
 export const STONES = { dice: [3, 8] as [number, number], dc: 13, cut: 45, fly: 50 };
 
+/** 버팀목이 부러지고 천장이 내려앉기까지. */
+export const SAG = 54;
+/** 내달리는 말: 피해, 밀리는 거리, 부딪는 거리, 아무리 늦어도 사라지는 틱. */
+export const TRAMPLE = { dice: [2, 6] as [number, number], push: 1.6, r: 1.05, ticks: 1200 };
 /** 통행세를 내지 않고 지나가는 사람을 한 번 부른 뒤, 덤비기까지 참는 틱. */
 const TOLL = 75;
 
@@ -84,7 +88,9 @@ export class Works {
 
   reset(): void {
     this.fresh = true;
-    this.rope = 0;
+    this.rope = this.sagging = 0;
+    this.spilled = false;
+    this.herd.clear();
     this.flying = [];
     this.shotAt.clear();
     if (this.data?.feud) for (const f of [this.data.feud.flag, ...this.data.feud.over]) this.world.party.flags.delete(f);
@@ -99,12 +105,16 @@ export class Works {
     if (this.fresh || w.tick % 5 === 0) this.swap();
     if (!d) return void (this.fresh = false);
     if (this.fresh || w.tick % 5 === 0) for (const t of [...w.things.all.values()]) if (t.flag && flags.has(t.flag) && !t.open) w.things.give(t, this.fresh);
+    if (d.flood?.flag) this.spill(d.flood.flag);
+    if (d.sag) this.creak(d.sag);
+    if (d.stampede) this.loose(d.stampede);
     if (d.rocks) this.net();
     if (d.shots) this.volley();
     this.fresh = false;
     if (this.flood > 0) this.sweep();
     if (w.tick % 10 === 0) {
       if (d.wild && flags.has(`${d.wild}_out`)) for (const g of w.fight.groups) if (g.band === d.wild) g.tame = false;
+      if (d.hush && flags.has(d.hush.flag) && !flags.has(`${d.wild}_out`)) for (const g of w.fight.groups) if (g.band === d.hush.band && g.state === "calm") g.tame = true;
       if (this.fraying) this.feud();
       if (d.wild && flags.has(`${d.wild}_out`)) this.savage(d.wild);
     }
@@ -253,7 +263,7 @@ export class Works {
   /** 우두머리를 잃거나 마을이 되찾아지면, 남은 패거리는 짐을 싼다. */
   private quit(r: NonNullable<MapWorks["rout"]>): void {
     const w = this.world, flags = w.party.flags;
-    if (!flags.has(r.flag) && r.beat.some((f) => flags.has(f)) && !this.fraying) flags.add(r.flag);
+    if (!flags.has(r.flag) && r.beat.some((f) => flags.has(f)) && !this.fraying) for (const f of [r.flag, ...(r.also ?? [])]) flags.add(f);
     if (!flags.has(r.flag)) return;
     for (const e of [...w.ents.values()]) if (e.npc && !e.away && PEOPLE[e.npc].side === r.side && !w.party.all().some((p) => p.talk?.to === e.id)) (e.away = 1), (e.resting = 0), flags.add(`${e.npc}_gone`), this.fresh || (w.tick + e.id) % 2 || this.bark(e, "튀어! 짐은 두고 튀어!");
   }
@@ -326,11 +336,25 @@ export class Works {
     this.world.events.push({ kind: "flood", tick: this.world.tick, by, x, y: this.world.floor(x, z), z });
   }
 
+  private spilled = false;
+  /** 수문이 열렸다. 다시 닫을 수는 없다. */
+  private spill(flag: string): void {
+    const on = this.world.party.flags.has(flag);
+    if (on && !this.spilled) this.burst(this.by);
+    this.spilled = on;
+  }
+
+  /** 말 상대이던 사람이 장치에 휘말렸다. 제 편을 건드린 사람에게 덤빈다. */
+  private embroil(e: Ent): void {
+    const w = this.world, by = w.ents.get(this.by) ?? w.party.all()[0];
+    if (by && e.npc) w.fight.turn(e, by);
+  }
+
   private sweep(): void {
     const w = this.world, f = this.data!.flood!, t = FLOOD.ticks - this.flood--, [fx, fz] = f.line[f.line.length - 1];
-    if (t > FLOOD.fall + 90) return;
+    if (t > FLOOD.fall + 120) return;
     for (const e of [...w.ents.values()]) {
-      if (e.hp <= 0 || e.npc || e.lifted || this.hit.has(e.id)) continue;
+      if (e.hp <= 0 || (e.npc && !f.flag) || e.lifted || this.hit.has(e.id)) continue;
       let dx = 0, dz = 0;
       if (e.y > w.floor(fx, fz + 2) + 1.6) {
         // 위층: 냇물의 길목에 선 사람은 턱 아래로 쓸려 간다
@@ -343,10 +367,71 @@ export class Works {
         (dx = (e.x - fx) / (far || 1)), (dz = (e.z - fz) / (far || 1));
       }
       this.hit.add(e.id);
+      if (e.npc && PEOPLE[e.npc].band !== f.band) {
+        e.hp = Math.max(1, e.hp - w.fight.dice.roll(...FLOOD.dice));
+        w.events.push({ kind: "splash", tick: w.tick, by: e.id, x: e.x, y: e.y, z: e.z });
+        if (f.wet) w.party.flags.add(f.wet);
+        continue;
+      }
+      this.embroil(e);
       const by = w.ents.get(this.by) ?? null, l = Math.hypot(dx, dz) || 1;
       w.events.push({ kind: "splash", tick: w.tick, by: e.id, x: e.x, y: e.y, z: e.z });
       w.fight.harm(by && w.fight.hostile(by, e) ? by : null, e, w.fight.dice.roll(...FLOOD.dice), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: dx / l, dz: dz / l, push: FLOOD.push });
     }
+  }
+
+  // ---- 버팀목
+
+  private sagging = 0;
+  /** 버팀목이 모두 부러졌다: 삐걱거리다가 천장이 내려앉는다. 그 사이에 비켜날 수 있다. */
+  private creak(s: NonNullable<MapWorks["sag"]>): void {
+    const w = this.world, flags = w.party.flags;
+    if (flags.has(s.flag)) return void (this.sagging = 0);
+    if (!s.need.every((f) => flags.has(f))) return;
+    if (this.fresh) return void flags.add(s.flag);
+    const p = w.fight.players().find((q) => q.hp > 0);
+    // 밧줄을 당긴 사람이 아직 말을 듣고 있으면 기다린다
+    if (!this.sagging && w.fight.players().some((q) => q.talk && gap(q, { x: s.at[0][0], z: s.at[0][1] }) < 14)) return;
+    if (++this.sagging === 1 && p) this.bark(p, "무너진다! 물러서!");
+    if (this.sagging % 12 === 6) w.events.push({ kind: "drum", tick: w.tick, by: 0, x: s.at[0][0], y: w.floor(...s.at[0]), z: s.at[0][1] });
+    if (this.sagging < SAG) return;
+    for (const [x, z] of s.at) this.boulder(x, z, s.r, w.ents.get(this.by) ?? null);
+    flags.add(s.flag);
+  }
+
+  // ---- 말
+
+  private herd = new Map<number, { leg: number; ticks: number; hit: Set<number> }>();
+  private loose(s: NonNullable<MapWorks["stampede"]>): void {
+    const w = this.world;
+    if (!w.party.flags.has(s.flag)) return;
+    for (const e of [...w.ents.values()]) {
+      if (e.npc && e.kind === "horse" && this.fresh) w.ents.delete(e.id);
+      else if (e.npc && e.kind === "horse" && !this.herd.has(e.id)) this.herd.set(e.id, { leg: 0, ticks: 0, hit: new Set() }), (e.away = 1), (e.pace = 1);
+    }
+  }
+  /** 내달리는 말의 한 걸음. 내달리는 말이 아니면 false. */
+  gallop(e: Ent): boolean {
+    const w = this.world, s = this.data?.stampede, run = this.herd.get(e.id);
+    if (!s || !run || !e.npc) return false;
+    // 앞의 말이 길목을 비울 때까지 조금씩 늦게 나선다
+    const turn = [...this.herd.keys()].indexOf(e.id);
+    if (++run.ticks < 24 + turn * 12) return (e.input = { mx: 0, mz: 0, run: false }), true;
+    const [x, z] = s.path[run.leg], far = Math.hypot(x - e.x, z - e.z);
+    if (far < 1.4 && ++run.leg >= s.path.length) return w.ents.delete(e.id), true;
+    const d = w.fight.nav.toward(-1000 - e.id, e.x, e.z, e.y, x, z, w.floor(x, z)) || ([(x - e.x) / (far || 1), (z - e.z) / (far || 1)] as const);
+    e.input = { mx: d[0], mz: d[1], run: true };
+    if (run.ticks > TRAMPLE.ticks) w.ents.delete(e.id);
+    for (const q of [...w.ents.values()]) {
+      if (q === e || q.hp <= 0 || q.lifted || q.kind === "horse" || run.hit.has(q.id) || gap(q, e) > TRAMPLE.r || Math.abs(q.y - e.y) > 1) continue;
+      run.hit.add(q.id);
+      if (q.npc && (PEOPLE[q.npc].side !== s.side || !PEOPLE[q.npc].brave)) continue;
+      this.embroil(q);
+      const dx = q.x - e.x, dz = q.z - e.z, l = Math.hypot(dx, dz) || 1;
+      w.fight.harm(null, q, w.fight.dice.roll(...TRAMPLE.dice), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: dx / l, dz: dz / l, push: TRAMPLE.push });
+      if (q.hp > 0) w.fight.cast.topple(q);
+    }
+    return true;
   }
 
   // ---- 잔치

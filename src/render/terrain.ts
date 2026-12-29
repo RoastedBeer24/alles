@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 import { paintCliff, paintFringe, paintSkirt } from "../art/ground";
+import { paintMasonry } from "../art/masonry";
 import { STEP, type Box } from "../sim/field";
 import type { GameMap } from "../sim/map";
 import { APRON, CHUNK, pieceOf, soilOf, wallsOf, type Mesh, type Piece, type Walls } from "./land";
@@ -35,6 +36,10 @@ const wallMaterials = (bare: boolean): THREE.Material[] => {
   ]));
   return list;
 };
+
+/** 쌓은 벽의 그림 (Cave.built의 1, 2, 3). 그런 벽이 있는 맵에 처음 들어설 때 그린다. */
+const built: (THREE.Material | undefined)[] = [];
+const masonry = (kind: number): THREE.Material => (built[kind] ??= new THREE.MeshLambertMaterial({ map: pixTexture(paintMasonry(kind as 1 | 2 | 3), { repeat: true }), shadowSide: THREE.DoubleSide }));
 
 interface Chunk {
   key: string;
@@ -176,7 +181,7 @@ export class Terrain {
     add(geometry(p.top), mat, true);
     const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials(!!this.map.cave);
     if (w) {
-      if (w.cliff.pos.length) add(geometry(w.cliff.mesh()), cliff, true);
+      w.cliff.forEach((t, k) => t.pos.length && add(geometry(t.mesh()), k ? masonry(k) : cliff, true));
       if (w.fringe.pos.length) add(geometry(w.fringe.mesh()), fringe, false);
       if (w.skirt.pos.length) add(geometry(w.skirt.mesh()), skirt, false);
     }

@@ -6,6 +6,7 @@ import { at, fbm, noise2, rand } from "pixelfx";
 import type { Box, Field } from "../sim/field";
 import { STEP } from "../sim/field";
 import { heightAt, type GameMap } from "../sim/map";
+import { pavedAt, STONE } from "./masonry";
 import { DEEP, nearCliffs, TILE, type Soil } from "./ground";
 import { C } from "./palette";
 import { makePix, type Pix } from "./pix";
@@ -60,6 +61,9 @@ export function paintCave(map: Soil, box: Box): Pix {
     }
     return d;
   };
+  // 쌓은 바닥의 종류는 사이를 잇지 않고 가까운 격자의 값을 그대로 쓴다
+  const built = map.cave!.built, kinds = built ? grid((x, z) => built.at(x, z)) : null, laid = { ramp: C.rock, t: 0 };
+  const flights = (map.cave!.steps ?? []).filter((s) => s.x1 > box.x0 && s.x0 < box.x1 && s.z1 > box.z0 && s.z0 < box.z1);
   const damp = grid((x, z) => (line.length ? brook(x, z) : 99));
   for (let ly = 0; ly < H; ly++)
     for (let lx = 0; lx < W; lx++) {
@@ -69,7 +73,7 @@ export function paintCave(map: Soil, box: Box): Pix {
         return a + (b - a) * fv;
       };
       for (let n = 0; n < fields.length; n++) val[n] = mix(fields[n]);
-      const x = px / TILE, z = py / TILE, inside = val[2], speck = rand(px, py, 1), wd = WL - val[0];
+      const x = px / TILE, z = py / TILE, inside = val[2], speck = rand(px, py, 1), wd = WL - val[0], kind = kinds ? Math.round(kinds[k + (fu > 0.5 ? 1 : 0) + (fv > 0.5 ? cols : 0)]) : 0;
       let c: number, alpha = 255;
       if (inside > 1.5) {
         (D[o] = DARK[0]), (D[o + 1] = DARK[1]), (D[o + 2] = DARK[2]), (D[o + 3] = 255);
@@ -77,6 +81,16 @@ export function paintCave(map: Soil, box: Box): Pix {
       }
       const blot = fbm(x * 0.33, z * 0.33, 7), s = slab(x + noise2(x * 0.9, z * 0.9, 3) * 0.24, z + noise2(x * 0.9, z * 0.9, 4) * 0.24, 1.5), gap = s.gap, tint = rand(s.id, 7, 203);
       let t = 0.36 + blot * 0.2 + (tint - 0.5) * 0.12, ramp = C.rock;
+      if (inside > 0 && kind) {
+        // 쌓은 벽의 윗면: 갓돌이 한 줄 놓이고, 그 너머는 채워 넣은 흙이라 곧 어둡다
+        const cap = inside < 0.34;
+        t = cap ? 0.6 + (speck - 0.5) * 0.12 - (((px + (py >> 3) * 9) % 18 === 0) || inside > 0.29 ? 0.3 : 0) : 0.34 + (speck - 0.5) * 0.14;
+        c = at(cap ? STONE[kind] : C.dirt, cl(t));
+        const dim = cap ? 0.62 : 0.34 * (1 - ss(0.34, 1.3 + blot * 0.3, inside));
+        for (let n = 0; n < 3; n++) D[o + n] = Math.round(DARK[n] + (((c >>> (n * 8)) & 255) - DARK[n]) * dim);
+        D[o + 3] = 255;
+        continue;
+      }
       if (inside > 0) {
         // 바위의 윗면: 벽 끝의 모서리만 빛을 받고 안쪽은 어둠이다
         t = inside < 0.09 ? 0.62 : 0.4 - inside * 0.2 + (speck - 0.5) * 0.1;
@@ -92,6 +106,14 @@ export function paintCave(map: Soil, box: Box): Pix {
         t = 0.8 - cl(wd / (DEEP * 1.6)) * 0.66 + blot * 0.12;
         if (speck > 0.92) (ramp = C.rock), (t = 0.5 - cl(wd) * 0.4);
         alpha = 250 - Math.round(cl(wd / DEEP) * 200);
+      } else if (kind && !(p > 0.12 + speck * 0.24) && pavedAt(kind, px, py, x, z, laid)) {
+        (ramp = laid.ramp), (t = laid.t);
+        // 돌계단: 디딤판은 밝고, 단의 코는 닳아 빛나고, 앞면은 어둡다
+        const s = flights.find((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+        if (s) {
+          const f = ((z - s.z0) * 32) % 16;
+          t = f < 10 ? 0.42 + f * 0.012 + (rand(px >> 2, Math.floor((z - s.z0) * 2), 9) - 0.5) * 0.08 : f < 12 ? 0.74 : 0.17 + (speck - 0.5) * 0.06;
+        }
       } else if (p > 0.12 + speck * 0.24) {
         // 다져진 흙. 판의 윤곽이 희미하게 비친다
         ramp = C.dirt;

@@ -150,7 +150,8 @@ export function pieceOf(soil: Soil, box: Box): Piece {
 
 /** 벽과, 벼랑 끝의 풀, 밑동의 돌무더기. */
 export interface Walls {
-  cliff: Tris;
+  /** 벽의 재료마다 따로 (Cave.built). 0은 바위다. */
+  cliff: Tris[];
   fringe: Tris;
   skirt: Tris;
 }
@@ -161,7 +162,7 @@ export function wallsOf(map: GameMap): Map<string, Walls> {
   const bin = (x: number, z: number): Walls => {
     const key = `${Math.floor(Math.max(0, Math.min(map.w - 0.01, x)) / CHUNK)},${Math.floor(Math.max(0, Math.min(map.h - 0.01, z)) / CHUNK)}`;
     let w = out.get(key);
-    if (!w) out.set(key, (w = { cliff: new Tris(), fringe: new Tris(), skirt: new Tris() }));
+    if (!w) out.set(key, (w = { cliff: [new Tris(), new Tris(), new Tris(), new Tris()], fringe: new Tris(), skirt: new Tris() }));
     return w;
   };
   // 절벽선이 지나는 칸만 자른다
@@ -206,14 +207,15 @@ export function wallsOf(map: GameMap): Map<string, Walls> {
         // 풀은 벼랑 끝에서 조금 안쪽에 선다. 바위가 드러난 곳에는 세우지 않는다.
         const gx = p.x + nx * 0.03, gz = p.z + nz * 0.03, gu = (along[i] * 32) / FRINGE.w;
         // 벽면의 굴곡: 허리께가 군데군데 불룩 나오거나 들어가서, 벽이 판자처럼 반듯하지 않다
-        const bulge = 0.5 * BATTER * tall + Math.min(tall * 0.3, 0.13) * Math.sin(along[i] * 2.1 + k * 1.7) * Math.sin(along[i] * 0.83 + k), yMid = yTop - tall * 0.5;
+        const made = map.cave?.built ? Math.round(map.cave.built.at(Math.round((fx - nx * 0.4) * 2) / 2, Math.round((fz - nz * 0.4) * 2) / 2)) : 0;
+        const bulge = 0.5 * BATTER * tall + (made ? 0 : 1) * Math.min(tall * 0.3, 0.13) * Math.sin(along[i] * 2.1 + k * 1.7) * Math.sin(along[i] * 0.83 + k), yMid = yTop - tall * 0.5;
         // 밑동의 돌무더기와 풀은 벽 앞의 땅 위에 선다
         const sx = fx - nx * 0.07, sz = fz - nz * 0.07, sy = heightAt(map, sx, sz, side) - 0.03, su = (along[i] * 32) / SKIRT.w;
         return {
           m: [p.x - nx * bulge, yMid, p.z - nz * bulge, u, (yTop - yMid) * WALL_V, ...N],
           s0: [sx, sy, sz, su, 1, 0, 0.8, 0.6],
           s1: [sx, sy + SH, sz, su, 0, 0, 0.8, 0.6],
-          tall,
+          tall, made,
           grassy: !map.cave && map.paint.rock.at(p.x + nx * 0.3, p.z + nz * 0.3) < 0.5,
           t: [p.x, yTop, p.z, u, 0, ...N],
           f: [fx, yFoot, fz, u, (yTop - yFoot) * WALL_V, ...N],
@@ -225,11 +227,12 @@ export function wallsOf(map: GameMap): Map<string, Walls> {
         const a = ring[i], b = ring[i + 1];
         if (Math.max(a.tall, b.tall) < 0.015) continue;
         const to = bin((a.t[0] + b.t[0]) / 2, (a.t[2] + b.t[2]) / 2);
-        to.cliff.tri(a.f, b.f, b.m);
-        to.cliff.tri(a.f, b.m, a.m);
-        to.cliff.tri(a.m, b.m, b.t);
-        to.cliff.tri(a.m, b.t, a.t);
-        if (Math.min(a.tall, b.tall) > 0.3) {
+        const wall = to.cliff[a.made];
+        wall.tri(a.f, b.f, b.m);
+        wall.tri(a.f, b.m, a.m);
+        wall.tri(a.m, b.m, b.t);
+        wall.tri(a.m, b.t, a.t);
+        if (Math.min(a.tall, b.tall) > 0.3 && !a.made) {
           to.skirt.tri(a.s0, b.s0, b.s1);
           to.skirt.tri(a.s0, b.s1, a.s1);
         }

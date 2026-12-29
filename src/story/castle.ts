@@ -43,6 +43,7 @@ export const vog: Scene = {
       lines: [vo("용건을 말한다. 없으면 돌을 맞는다.")],
       opts: [
         { text: "네버윈터에서 왔다. 먼저 온 심부름꾼의 일행이다.", check: { skill: "기만", dc: 13, adv: { flag: "noble_hint" }, ok: "envoy", no: "count", react: { callista: [["턱을 드는 각도까지 완벽했어. 귀족은 문지기를 안 보거든.", "smile"], ["사투리가 샜어, 자기.", "blink"]], surina: [["…거짓말을 이렇게 바르게 서서 하실 줄은.", "surprise"], ["위를 조심하십시오. 돌입니다.", "fight"]], cora: [["통했다. 나 표정 관리 됐어?", "wink"], ["저 투구, 우리 말 다 안 들렸을 수도 있어.", "blink"]] } } },
+        { text: "붉은 돌이 박힌 반지를 내밀어 보인다.", if: { flag: "hester_ring" }, to: "ring" },
         { text: "사과 깎는 분이 보냈다.", if: { flag: "apple_word" }, to: "apple" },
         { text: "소굴에서 왔다. 새 두목 모크가 셈을 보낸다.", if: { flag: "mok_paid", not: "mok_dead" }, to: "mok" },
         { text: "새 금화 열 닢. 우린 여기 온 적 없다.", if: { gold: 10 }, do: [{ gold: -10 }], to: "bribe" },
@@ -52,6 +53,7 @@ export const vog: Scene = {
       ],
     },
     envoy: { lines: [vo("향냄새가 안 난다. …그래도 심부름꾼은 늘 늦게 하나씩 더 온다. 짜증 나는 얼굴로 온다. 그 얼굴이다.", "blink"), vo("들어가라. 왕이 먼저다. 다리 건너는 그다음이다.")], do: [...GUEST, { flag: "castle_guest" }, { xp: 75 }] },
+    ring: { lines: [n("고블린이 반지를 본다. 반지보다 먼저, 반지를 든 손을 본다. 손가락이 다 있는지 세는 눈이다."), vo("그거다. 봉랍에 찍는 그거다.", "surprise"), vo("보그는 아무것도 안 물었다. 들어가라. 왕께는 보그가 잘 봤다고 말해라.", "sad")], do: [...GUEST, { flag: "castle_guest" }, { xp: 75 }] },
     apple: { lines: [n("투구가 똑바로 선다. 이번에는 머리와 동시에."), vo("사과. 사과 깎는 사람. 말에서 안 내리는 사람.", "surprise"), vo("보그는 아무것도 안 물었다. 들어가라. 빨리 들어가라.", "sad")], do: [...GUEST, { flag: "castle_guest" }, { xp: 50 }] },
     mok: { lines: [vo("모크가 두목? 셈하는 모크가?", "surprise"), n("그는 손가락으로 무언가를 세어 보다가 그만둔다."), vo("그러면 이제 몫이 맞겠다. 들어가라. 왕께 말해라. 보그 몫도 모자랐다고 말해라.", "smile")], do: [...GUEST, { flag: "castle_guest" }, { flag: "mok_word" }, { xp: 75 }] },
     bribe: { lines: [n("그가 금화를 깨물고, 햇빛에 비춰 보고, 투구 속에 넣는다. 투구에서 짤랑 소리가 난다."), vo("보그는 졸았다. 아무도 못 봤다.", "wink")], do: [...GUEST, { flag: "castle_guest" }] },
@@ -835,7 +837,7 @@ export const rowan: Scene = {
     ...partings("rowan", "로완이", {
       ask: [ro("남으라고? …정한 거야, 부탁이야? 부탁이면 괜찮아.", "blink")],
       stay: [ro("응. 다시 말해 봐. '같이 가요.' 그 말 좋더라.", "smile")],
-      waits: [ro("사흘 기다렸어. 아니, 나흘. 줄 그어 놨어.", "smile")],
+      waits: [ro("나 화 안 났어. 진짜로. …조금 났었어. 이제 됐어.", "shy", { flag: "rowan_sore" }), ro("사흘 기다렸어. 아니, 나흘. 줄 그어 놨어.", "smile")],
       back: [ro("좋아. 신발은 벌써 신었어.", "laugh")],
     }),
   },

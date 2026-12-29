@@ -20,7 +20,7 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isBig, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -1387,7 +1387,7 @@ export class Fight {
     if (t.mind) {
       // 제대로 맞으면 하던 공격이 끊긴다. 스치면 버틴다.
       // 이미 뛰어오른 우두머리는 멈추지 않는다
-      const flying = isBig(t.kind) && t.fly > 0;
+      const flying = (isBig(t.kind) && t.fly > 0) || (!!STATS[t.kind].steady && quality !== "crit");
       if (quality !== "graze" && !flying) (t.swing = null), (t.aim = null), (t.fly = 0), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
     } else {
       t.mercy = MERCY_TICKS;
@@ -1439,7 +1439,7 @@ export class Fight {
     const kill = t.hp <= 0;
     if (t.bot && !kill && t.hp <= t.maxHp / 2 && t.hp + dmg > t.maxHp / 2) this.world.party.bark("hurt", false, t);
     if (!kill && Math.abs(o.push) > 0) this.cast.send(t, o.dx * Math.sign(o.push), o.dz * Math.sign(o.push), Math.abs(o.push), Math.abs(o.push) > 0.6, by?.id ?? 0);
-    if (dmg > 0 && t.mind && !kill && t.fly <= 0) (t.swing = null), (t.aim = null), (t.hurt = Math.max(t.hurt, HURT_TICKS - 2));
+    if (dmg > 0 && t.mind && !kill && t.fly <= 0 && !STATS[t.kind].steady) (t.swing = null), (t.aim = null), (t.hurt = Math.max(t.hurt, HURT_TICKS - 2));
     if (!t.mind && dmg > 0) this.rouse(t);
     if (dmg > 0) t.stop = Math.max(t.stop, type === "물리" ? 3 : 1);
     if (kill && t.grounded) (t.vy = 3), (t.grounded = false), (t.peak = t.y), (t.kx += o.dx * 0.2), (t.kz += o.dz * 0.2);
@@ -1804,7 +1804,7 @@ export class Fight {
   /** 싸움터의 소리나 북소리가 r칸까지 퍼진다. 들은 무리는 그 자리를 보러 온다. */
   alarm(at: Spot, r: number, from: Group | null = null): void {
     for (const g of this.groups) {
-      if (g === from || g.state !== "calm" || this.truce(g) || !g.foes.some((e) => e.hp > 0 && !e.hero && !isBeast(e.kind) && gap(e, at) < r)) continue;
+      if (g === from || g.state !== "calm" || this.truce(g) || !g.foes.some((e) => e.hp > 0 && !e.hero && !isMute(e.kind) && gap(e, at) < r)) continue;
       this.summon(g, at);
     }
   }
@@ -1890,7 +1890,7 @@ export class Fight {
     // 보거나 들은 것만 안다. 한 사람이 알아채면 무리가 함께 안다
     if (w.tick % 4 === 0) for (const p of inIt) if (alive.some((e) => !e.stunned && this.senses.aware(e, p))) g.known.set(p.id, { x: p.x, y: p.y, z: p.z, tick: w.tick });
     if (g.call > 0 && w.tick >= g.call) {
-      const e = alive.find((q) => !q.hero && !isBeast(q.kind) && q.hurt <= 0 && !q.stunned && q.prone <= 0 && !q.lifted);
+      const e = alive.find((q) => !q.hero && !isMute(q.kind) && q.hurt <= 0 && !q.stunned && q.prone <= 0 && !q.lifted);
       g.call = 0;
       if (e) this.brutes.call(e, g);
     }

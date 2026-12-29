@@ -75,13 +75,17 @@ export interface Stat {
   rest?: [number, number];
   /** 쏘는 것의 모양과 종류. 적지 않으면 화살이다. */
   bolt?: { look: ShotLook; type: DmgType };
+  /** 치명타가 아니면 맞아도 하던 공격을 멈추지 않는다. */
+  steady?: boolean;
   blows: Blow[];
 }
 
 /** 말도 못 하고 겁도 셈도 없는 짐승. */
-export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear";
+/** 말을 못 하는 것들: 고함을 질러 부르거나 겁에 질려 외치지 않는다. */
+export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || k === "nothic";
+export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear" || k === "horse";
 /** 이름을 걸고 버티는 큰 적: 밀거나 묶기 어렵고, 졸개가 그 앞에서는 달아나지 못한다. */
-export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear";
+export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear" || k === "nothic";
 
 export const STATS: Record<Kind, Stat> = {
   // 플레이어의 숫자는 클래스와 장비가 정한다 (items.ts의 sheetOf). 여기 값은 아무것도 고르지 않은 파이터의 것이다.
@@ -166,6 +170,30 @@ export const STATS: Record<Kind, Stat> = {
       { len: 60, hit: 20, chain: 60, push: 0, cry: "howl" },
     ],
   },
+  // 해골. 겁이 없고 느리다. 맞아도 물러서지 않고, 녹슨 칼을 크게 휘두른다
+  skeleton: {
+    name: "해골", foe: true, mods: { dex: 2, con: 2, int: -2, wis: -1, cha: -3 }, hp: 20, ac: 13, dex: 2, hit: 5, dice: [1, 6], mod: 3, reach: 1.3, arc: 0.8, ranged: false, pace: 0.8, xp: 50, sight: { range: 7, half: deg(80), near: 1.2 }, rest: [14, 34],
+    blows: [
+      { len: 34, hit: 19, chain: 24, push: 0.35, use: [0, 1.1], then: [1, 0.45], trail: "chop" },
+      { len: 32, hit: 12, chain: 32, push: 0.35, trail: "left" },
+      { len: 56, hit: 27, chain: 56, push: 0.5, use: [1.5, 2.6], cool: 200, leap: { dist: 1.8, air: 6, keep: 0.6 }, reach: 1, arc: 0.6, trail: "thrust" },
+    ],
+  },
+  // 세는 것(노틱). 긴 팔로 잇달아 할퀴고, 하나뿐인 눈으로 노려보면 살이 썩는다
+  nothic: {
+    name: "외눈의 것", foe: true, mods: { str: 2, dex: 3, con: 3, int: 1, wis: 0, cha: -1 }, steady: true, hp: 96, ac: 15, dex: 3, hit: 6, dice: [1, 8], mod: 4, reach: 1.5, arc: 0.95, ranged: false, pace: 1.05, xp: 450, sight: { range: 11, half: deg(85), near: 2, ears: 1.2 }, rest: [16, 30], bolt: { look: "chaos", type: "사령" },
+    blows: [
+      { len: 32, hit: 17, chain: 23, push: 0.35, use: [0, 1.3], then: [1, 0.8], trail: "claw" },
+      { len: 34, hit: 12, chain: 34, push: 0.5, trail: "claw" },
+      // 눈을 부릅뜨고 노려본다. 겨누는 동안 눈이 빛나므로 비켜설 수 있다
+      { len: 60, hit: 38, chain: 60, push: 0.2, use: [1.4, 7.5], cool: 130, dice: [4, 6], mod: 0, shot: true },
+    ],
+  },
+  // 말. 싸우지 않는다. 겁을 먹으면 달아나고, 몰리면 뒷발로 찬다
+  horse: {
+    name: "말", foe: false, mods: { str: 4, dex: 0, con: 1, int: -4, wis: 1, cha: -2 }, hp: 19, ac: 10, dex: 0, hit: 5, dice: [2, 4], mod: 3, reach: 1.4, arc: 0.9, ranged: false, pace: 1.5, xp: 0, sight: { range: 10, half: deg(120), near: 1.6, ears: 1.4 }, rest: [40, 60],
+    blows: [{ len: 40, hit: 20, chain: 40, push: 1.6, use: [0, 1.2], trip: true, trail: "slam" }],
+  },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
@@ -216,7 +244,7 @@ export const POTIONS = 2;
  */
 export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
 /** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
-export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13 };
+export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11 };
 /** 사람(주민, 동료 후보, 적으로 돌아선 인물)의 눈과 귀. 조종하는 캐릭터의 넓은 시야는 화면을 보는 사람을 위한 것이다. */
 const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
 export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
@@ -268,21 +296,21 @@ export const ALLY = { near: 1.6, lost: 14, guard: 5, shield: 10, loop: 40, aid: 
 export const HOIST = { reach: 1.25, point: 0.75, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
 /** 사람에게 손대기: 몇 번째에 참지 못하는가, 잊는 데 걸리는 틱, 일행이 다시 투덜댈 때까지, 제자리로 돌아가기 전에 서 있는 틱과 걷는 데 쓰는 틱, 걸음. */
 export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7 };
-export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900 };
+export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */
 export const RIVAL = { rate: 0.6 };
 
 /** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
-export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000 };
+export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000 };
 /** 맵에 놓인 돌과 통나무의 무게. 모델의 변형마다 다르다 (큰 바위 둘, 가운데 바위, 돌덩이, 돌). */
 export const BULK: Record<string, number[]> = { rock: [290, 380, 200, 110, 40], log: [240] };
 export const massOf = (t: { kind: ThingKind; variant: number }): number => BULK[t.kind]?.[t.variant % BULK[t.kind].length] ?? MASS[t.kind];
 /** 때리거나 던져도 부서지지 않는다. */
 export const tough = (kind: ThingKind): boolean => kind in BULK;
 /** 땅에 박혀 있어 밀거나 들 수 없는 것. 부서지거나 열릴 뿐이다. */
-export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell" || kind === "door";
+export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell" || kind === "door" || kind === "shoring";
 /** 던져서 맞힌 피해. 돌은 무거울수록 아프다. */
 export const tossDice = (t: { kind: ThingKind; variant: number }): [number, number] => (tough(t.kind) ? (massOf(t) < 90 ? [2, 4] : massOf(t) < 180 ? [2, 6] : massOf(t) < 270 ? [3, 6] : [4, 6]) : THROW.dice);
 /**
@@ -291,7 +319,7 @@ export const tossDice = (t: { kind: ThingKind; variant: number }): [number, numb
  */
 export const PHYS = {
   gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
-  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1 } as Record<ThingKind, number>,
+  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12 } as Record<ThingKind, number>,
 };
 /** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
 export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds))) * Math.min(1, 370 / pounds);

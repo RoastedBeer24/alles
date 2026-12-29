@@ -12,7 +12,7 @@ export interface Person {
   /** 사람 몸을 한 인물의 능력. 고블린은 비워 둔다. */
   hero: Hero | null;
   /** 사람 몸이 아니면 무엇인가. 적지 않으면 고블린이다. */
-  kind?: "wolf" | "boss" | "king" | "shaman";
+  kind?: "wolf" | "boss" | "king" | "shaman" | "nothic" | "horse";
   /** 같은 편이 당하면 함께 나선다. */
   side?: string;
   /** 같은 종류보다 튼튼하면 그 체력. */
@@ -134,6 +134,28 @@ export const PEOPLE: Record<Npc, Person> = {
   oda: { name: "오다", title: "저택의 문지기", side: "cloak", band: "manor", brave: true, cries: { turn: ["저택은 닫혔어. 너희도 닫아 줄게."] }, hero: local("오다", "halforc", "f", "fighter", "bandit", { hair: "mane", hairColor: 2, eyes: "keen", eyeColor: 2, build: "strong", main: 7, accent: 13 }, abil(16, 12, 15, 10, 12, 10)) },
   sten: { name: "스텐", title: "저택의 활잡이", side: "cloak", band: "manor", brave: true, hero: local("스텐", "human", "m", "ranger", "bandit", { hair: "crop", hairColor: 3, eyes: "droop", eyeColor: 5, beard: "goatee", main: 7, accent: 5 }, abil(11, 16, 12, 10, 14, 8)) },
   rik: { name: "릭", title: "수금하러 다니는 붉은 망토", side: "cloak", band: "square", brave: true, cries: { turn: ["나, 나 혼자 아니거든?"] }, hero: local("릭", "human", "m", "rogue", "bandit", { hair: "mane", bangs: "wild", hairColor: 6, eyes: "round", eyeColor: 0, mark: "freckles", main: 7, accent: 7 }, abil(11, 15, 12, 9, 9, 12)) },
+  // ---- 트레센다 저택 지하
+  tallis: {
+    name: "탈리스", title: "틈에 사는 드로우", brave: true,
+    cries: { turn: ["…등불을 끄지 않는 사람이었네요.", "그분이 보고 계세요. 미안해요."], join: ["그만하세요. 소리가 너무 밝아요."] },
+    hero: { name: "탈리스", race: "drow", cls: "warlock", sex: "f", back: "hermit", role: "passenger", abil: abil(8, 14, 14, 12, 12, 17), looks: firstLooks("drow", "f") },
+  },
+  hester: { name: "헤스터", title: "네버윈터의 측량사", side: "cloak", band: "study", hp: 40, brave: true, cries: { turn: ["오차는 지워야 해요. 유감이지만, 당신들은 오차예요."], join: ["누가 일정을 어지럽히죠?"] }, hero: local("헤스터", "human", "f", "wizard", "envoy", { hair: "bun", bangs: "parted", hairColor: 8, eyes: "keen", eyeColor: 5, charm: "glasses", mark: "mole", main: 12, accent: 6 }, abil(9, 13, 14, 17, 13, 11)) },
+  gav: { name: "개브", title: "측량사의 말 없는 호위", side: "cloak", band: "study", hp: 32, brave: true, hero: local("개브", "halforc", "m", "fighter", "bandit", { hair: "bald", beard: "goatee", eyes: "keen", mark: "slash", build: "heavy", height: 4, main: 7, accent: 13 }, abil(17, 10, 16, 9, 12, 8)) },
+  counter: { name: "세는 것", title: "계단 밑의 외눈", hero: null, kind: "nothic", side: "count", band: "count", brave: true, cries: { turn: ["셈을 흐트러뜨리는 아이는, 나쁜 아이다."] } },
+  corin: { name: "코린", title: "술 창고의 붉은 망토", side: "cloak", band: "cellar", hp: 26, brave: true, cries: { turn: ["어차피 여기서 늙어 죽느니!"] }, hero: local("코린", "human", "m", "rogue", "bandit", { hair: "mane", bangs: "swept", hairColor: 3, eyes: "sleepy", eyeColor: 3, mark: "freckles", main: 7, accent: 5 }, abil(10, 15, 12, 11, 9, 14)) },
+  benna: { name: "베나", title: "술 창고의 붉은 망토", side: "cloak", band: "cellar", hp: 32, brave: true, hero: local("베나", "dwarf", "f", "fighter", "bandit", { hair: "braid", hairColor: 2, eyes: "keen", eyeColor: 1, build: "strong", main: 7, accent: 13 }, abil(15, 10, 15, 10, 13, 9)) },
+  ulf: { name: "울프", title: "교대를 기다리는 붉은 망토", side: "cloak", band: "bunks", hp: 36, brave: true, hero: local("울프", "human", "m", "fighter", "bandit", { hair: "short", hairColor: 0, beard: "full", eyes: "droop", build: "heavy", height: 4, main: 7, accent: 14 }, abil(16, 9, 15, 9, 11, 10)) },
+  dunya: { name: "두냐", title: "교대를 기다리는 붉은 망토", side: "cloak", band: "bunks", hp: 26, brave: true, cries: { turn: ["그럴 줄 알았지. 울프, 일어나!"] }, hero: local("두냐", "tiefling", "f", "ranger", "bandit", { hair: "tail", hairColor: 13, eyes: "sharp", eyeColor: 9, main: 7, accent: 6 }, abil(10, 16, 12, 12, 14, 12)) },
+  osk: { name: "오스크", title: "지하 마구간의 말지기", side: "cloak", brave: false, cries: { flee: ["말은 잘못 없어요! 나도요!"] }, hero: local("오스크", "gnome", "m", "monk", "bandit", { hair: "crop", hairColor: 5, eyes: "round", eyeColor: 0, mark: "freckles", main: 7, accent: 12 }, abil(8, 13, 11, 11, 15, 12)) },
+  hodge: { name: "호지", title: "굴 파는 곳의 감독", side: "cloak", band: "dig", hp: 44, brave: true, cries: { turn: ["일손이 늘었군. 산 채로 잡아!"] }, hero: local("호지", "human", "m", "fighter", "bandit", { hair: "bald", hairColor: 1, beard: "goatee", eyes: "keen", mark: "scar", build: "strong", main: 7, accent: 13 }, abil(16, 11, 15, 9, 10, 12)) },
+  lisk: { name: "리스크", title: "굴 파는 곳의 감독", side: "cloak", band: "dig", hp: 26, brave: true, hero: local("리스크", "halfling", "f", "rogue", "bandit", { hair: "bob", hairColor: 6, eyes: "sharp", eyeColor: 2, main: 7, accent: 7 }, abil(9, 17, 12, 11, 11, 12)) },
+  jory: { name: "조리", title: "다리를 다친 광부", side: "miner", brave: false, cries: { flee: ["잠깐, 나 못 뛴다고…!"] }, hero: local("조리", "human", "m", "monk", "wounded", { hair: "short", bangs: "wild", hairColor: 3, eyes: "round", eyeColor: 0, main: 14, accent: 5 }, abil(13, 11, 12, 10, 11, 13)) },
+  petra: { name: "페트라", title: "끌려온 광부", side: "miner", brave: true, cries: { join: ["조리한테서 떨어져!"] }, hero: local("페트라", "human", "f", "fighter", "farmer", { hair: "tail", hairColor: 2, eyes: "keen", eyeColor: 3, mark: "scar", build: "strong", main: 14, accent: 7 }, abil(15, 11, 14, 11, 12, 11)) },
+  obb: { name: "오브", title: "끌려온 늙은 광부", side: "miner", brave: false, cries: { flee: ["무릎아, 오늘만 참아라!"] }, hero: local("오브", "dwarf", "m", "monk", "farmer", { hair: "short", hairColor: 8, beard: "braided", eyes: "droop", eyeColor: 1, build: "heavy", main: 14, accent: 12 }, abil(14, 9, 15, 12, 15, 10)) },
+  pepper: { name: "후추", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
+  bramble: { name: "가시", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
+  honey: { name: "꿀", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */
@@ -226,5 +248,14 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
     rise: ["…빚은 적어 두었다.", "아직 설 수 있군. 다행이다."],
     focus: ["저자인가. 알겠다.", "받들지."],
     boss: ["앞은 내가 막는다. 옆을 쳐라."],
+  },
+  tallis: {
+    fight: ["소리로 알 수 있어요. 저기요.", "보고 계세요. 늘 보고 계세요.", "가까이 오지 마세요. 빛이 나요."],
+    hurt: ["…이런 색이구나.", "괜찮아요. 어두운 건 익숙해요."],
+    down: ["일어나요. 아직 별이 안 떴어요.", "숨소리가 작아요. 누가 좀!"],
+    win: ["조용해졌어요. 좋은 쪽으로요.", "그분이 실망하셨어요. 조금 기뻐요."],
+    rise: ["…아직 여기네요. 다행이에요.", "별인 줄 알았는데, 당신 눈이었어요."],
+    focus: ["네. 저 사람이죠.", "겨눴어요."],
+    boss: ["발소리가 커요. 아주 커요."],
   },
 };

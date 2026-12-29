@@ -577,7 +577,7 @@ export const TELLS: Record<string, Tell> = {
     win: [{ xp: 25 }],
   },
   carterhome: { lines: [{ text: "마부의 집이다. 벽에 마구가 걸려 있다. 일곱 벌. 말은 한 마리도 없다. 마구마다 기름칠은 되어 있다." }] },
-  eastbend: { lines: [{ text: "길은 동쪽으로 굽어 산으로 들어간다. 통나무가 길을 막고 있고, 막은 사람은 보이지 않는다. 광산으로 가던 길이다." }], do: [{ flag: "mine_watch" }] },
+  eastbend: { if: { not: "logs_open" }, lines: [{ text: "길은 동쪽으로 굽어 산으로 들어간다. 통나무가 길을 막고 있고, 막은 사람은 보이지 않는다. 광산으로 가던 길이다." }], do: [{ flag: "mine_watch" }] },
   orchardstone: {
     look: "작은 돌 살피기",
     lines: [{ text: "넷째 나무 밑의 돌에는 이름이 없다. 대신 사과 하나가 놓여 있다. 이 과수원에서 가장 잘생긴 사과다." }],
@@ -615,8 +615,11 @@ export const TELLS: Record<string, Tell> = {
     lines: [
       { text: "트레센다 저택. 이 마을을 세운 집안의 집이고, 그 집안이 끝난 집이다. 앞벽이 무너져, 방들이 무대처럼 마을을 내려다본다." },
       { text: "무대 위에 모닥불이 하나, 붉은 망토가 둘. 둘 다 안이 아니라 밖을 보고 있다. 안쪽을 보고 싶지 않은 사람들의 자세다.", if: { not: "town_free" } },
+      { text: "안마당의 양쪽 끝이 내려앉았다. 땅이 집을 한 입 베어 문 것 같다. 그 밑에 무엇이 묻혔는지 아는 사람은 많지 않다.", if: { flag: "door_buried" } },
     ],
   },
+  eastlogs: { look: "통나무 살피기", scene: "eastlogs", if: { not: "logs_open" } },
+  horsesback: { if: { flag: "horses_home" }, lines: [{ text: "마부의 집 옆에 말 세 마리가 서 있다. 누군가 마구 세 벌을 벽에서 내려 기름을 새로 먹이고 있다. 네 벌은 그대로 걸려 있다." }] },
   hatch: { look: "뚜껑문 살피기", scene: "hatch" },
   payroll: { look: "궤짝 살피기", scene: "payroll" },
   northroad: {
@@ -626,4 +629,96 @@ export const TELLS: Record<string, Tell> = {
       { text: "이 길로 사흘을 걸어 돌아왔다. 숲은 당신을 기억하지 않는다. 당신은 기억한다.", if: { flag: "castle_found" } },
     ],
   },
+  // ---- 트레센다 저택 지하
+  manorfoot: {
+    lines: [
+      { text: "벽돌 계단이 끝나고 저택의 배 속이 시작된다. 위층의 공기는 술 냄새이고, 아래층에서 올라오는 것은 돌의 냄새다." },
+      { text: "횃불은 새것인데 그을음은 석 달 치다. 꾸준히 드나드는 사람이 있다는 뜻이다.", if: { cls: ["rogue", "ranger"] } },
+      { text: "벽돌이 끝나는 곳부터 돌의 결이 바뀐다. 집은 사람이 지었고, 집이 앉은 자리는 드워프가 지었다.", if: { race: ["dwarf"] } },
+    ],
+    check: { skill: "지각", dc: 11 },
+    found: [{ text: "세는 소리는 바로 앞의 계단 밑에서 난다. 서쪽에서는 술병이, 동쪽에서는 장작이 소리를 낸다. 사람은 계단 쪽에 등을 대지 않으려 한다." }],
+    do: [{ flag: "manor_deep" }],
+    win: [{ xp: 25 }],
+  },
+  underhatch: { look: "뚜껑문 밀어 올리기", if: { not: "hatch_open" }, lines: [{ text: "어깨로 밀자 위에서 돌이 구른다. 하나, 둘, 셋. 빛이 네모나게 떨어진다. 누군가 정성껏 막아 둔 것을, 안에서는 이렇게 쉽게 연다." }], do: [{ flag: "hatch_open" }] },
+  corinhail: { hail: "corin", if: { not: ["corin_met", "manor_free"] } },
+  winecellar: {
+    lines: [{ text: "누운 술통이 벽을 이룬다. 백 년 묵은 술이 있었을 자리에, 어제 뚜껑을 딴 병이 줄을 섰다." }],
+    check: { skill: "조사", dc: 12 },
+    found: [{ text: "계단 머리의 술통 하나는 옆으로 누웠고, 받침돌은 하나뿐이다. 발로 차면 납골당까지 굴러 내려갈 것이다." }],
+    win: [{ flag: "barrel_hint" }, { xp: 25 }],
+  },
+  dunyahail: { hail: "dunya", if: { not: ["dunya_met", "manor_free"] } },
+  cloakpeg: { look: "망토 걸이 살피기", scene: "cloakpeg" },
+  hesterhail: { hail: "hester", if: { not: ["hester_met", "manor_free"] } },
+  draftdesk: { look: "책상 살피기", scene: "draftdesk" },
+  thirteensteps: {
+    if: { not: ["counter_gone", "counter_dead"] },
+    lines: [
+      { text: "계단은 열세 칸이다. 아래에서 세는 소리는 열둘에서 멈춘다. 멈추고, 처음부터 다시." },
+      { text: "소리는 화가 나 있지 않다. 잠든 아이를 깨우지 않으려는 목소리다." },
+    ],
+  },
+  counterhail: { hail: "counter", if: { not: ["counter_met", "counter_gone"] } },
+  cryptstep: {
+    lines: [
+      { text: "트레센다 집안의 납골당이다. 관은 여섯, 벽감의 뼈는 그보다 많다. 푸른 버섯이 촛불을 대신한다." },
+      { text: "관 옆에 갑옷 입은 뼈가 기대앉아 있다. 다섯이 모두 제단을 본다. 발소리가 날 때마다 턱이 조금씩 이쪽으로 돈다.", if: { not: ["crypt_rest", "beat_crypt"] } },
+      { text: "서 있는 채로 묻힌 사람들을 안다. 이들은 지키라는 말을 들었고, 그만두라는 말을 못 들었다.", if: { cls: ["cleric", "paladin"] } },
+    ],
+    check: { skill: "종교", dc: 11 },
+    found: [{ text: "북서쪽 벽에 이름을 새긴 판이 있다. 죽은 사람의 집에서는 이름부터 읽는 것이 예의다. 조용히 다가간다면." }],
+    win: [{ xp: 25 }],
+  },
+  famplaque: { look: "벽의 판 살피기", scene: "famplaque" },
+  fambook: { look: "제단 살피기", scene: "fambook" },
+  tombrob: { look: "밀린 뚜껑 살피기", scene: "tombrob" },
+  celljory: { look: "감방 문 살피기", scene: "celljory" },
+  cellpetra: { look: "감방 문 살피기", scene: "cellpetra" },
+  guardbook: {
+    look: "탁자 위의 장부 살피기",
+    lines: [{ text: "간수의 장부다. '광부 셋. 하나는 다리 부러짐. 넷째는 도망침. 다섯째는 세는 것에게.' 다섯째 줄 뒤로는 글씨체가 바뀌었다." }],
+    check: { skill: "조사", dc: 12 },
+    found: [{ text: "뒷장에 다른 글이 있다. '열쇠는 할머니 방에. 자물쇠는 왼쪽으로 돌림. 술 마시고 까먹지 말 것.'" }],
+    do: [{ flag: "miners_hint" }],
+    win: [{ flag: "lock_hint" }, { xp: 25 }],
+  },
+  railing: {
+    lines: [
+      { text: "난간 너머로 바닥이 꺼진다. 아래에는 집보다 오래된 홀이 있다. 기둥마다 망치와 물결. 푸른빛이 난간 바로 밑에서 새어 나와 천장에 물무늬를 그린다." },
+      { text: "빛은 발밑에서 나온다. 난간이 선 이 벽의, 바로 아래쪽 얼굴에서.", if: { not: "door_seen" } },
+    ],
+    do: [{ flag: "door_glow" }],
+  },
+  cisternhall: {
+    if: { not: "spill_open" },
+    lines: [
+      { text: "저수조다. 기둥 넷이 검은 물에 발을 담그고 서 있다. 물은 고요한데, 남쪽 벽의 쇠문 뒤에서만 가늘게 운다." },
+      { text: "물이 저 문을 미는 힘은 황소 스무 마리쯤 된다. 그리고 문의 돌쩌귀는 바깥쪽에 있다.", if: { back: ["artisan", "sailor", "soldier"] } },
+    ],
+  },
+  spillway: { look: "수문의 바퀴 살피기", scene: "spillway" },
+  littleshoe: { look: "쇠살 살피기", scene: "littleshoe" },
+  deephall: { lines: [{ text: "여기부터는 드워프의 돌이다. 이백 년 전에 누군가 산까지 가려고 이 길을 냈고, 다른 누군가가 닫았다. 지금은 세 번째 누군가가 삽으로 묻고 있다." }] },
+  deephallwest: { lines: [{ text: "계단이 끝나고 홀이 열린다. 흙더미 사이로 삽 소리와, 삽 소리보다 큰 목소리가 들린다." , if: { not: ["manor_free", "hodge_gone", "hodge_dead"] } }, { text: "계단이 끝나고 홀이 열린다. 흙더미 사이에 버려진 삽들이 아직 서 있다.", if: { flag: "manor_free" } }] },
+  hodgehail: { hail: "hodge", if: { not: ["hodge_met", "manor_free"] } },
+  olddoor: { look: "문 살피기", scene: "olddoor" },
+  digpit: {
+    lines: [{ text: "파다 만 굴이다. 도면대로라면 문의 뒤로 돌아 들어갈 셈이었던 모양이다. 불기름 세 통이 바위 앞에 얌전히 앉아 있다. 불만 기다리면서." }],
+    check: { skill: "조사", dc: 12 },
+    found: [{ text: "굴의 버팀목은 새 나무인데, 옛 문 앞의 둘만 다른 솜씨다. 빼라고 세운 버팀목이다." }],
+    win: [{ flag: "sag_hint" }, { xp: 25 }],
+  },
+  stablesmell: {
+    if: { not: "horses_home" },
+    lines: [
+      { text: "말 냄새가 난다. 땅속에서 맡으면 이상할 만큼 그리운 냄새다." },
+      { text: "안장에 상단의 표가 찍혀 있다. 당신이 물을 길어 먹이던 말들이다. 저쪽도 당신을 알아본다.", if: { role: ["porter"] } },
+    ],
+  },
+  underlogs: { look: "굴 어귀의 통나무 밀어내기", if: { not: "logs_open" }, lines: [{ text: "바깥에서는 산을 막은 것 같더니, 안에서는 쐐기 하나를 뽑으면 그만이다. 통나무가 도랑으로 쏟아지고 바깥 공기가 굴로 들어온다." }], do: [{ flag: "logs_open" }] },
+  crevicepath: { lines: [{ text: "쌓은 벽이 끝나고 갈라진 바위가 이어진다. 누군가 이 길을 자주 오간다. 버섯이 한 줄로만 밟혔다. 불을 든 사람의 걸음은 아니다." }] },
+  tallishail: { hail: "tallis", if: { not: "tallis_met" } },
+  sunkdoor: { if: { flag: "door_buried" }, lines: [{ text: "먼지가 가라앉는다. 문이 있던 자리에는 돌뿐이다. 이백 년 전에 문을 닫은 사람이 보았다면 고개를 끄덕였을 것이다." }] },
 };

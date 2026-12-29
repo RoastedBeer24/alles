@@ -18,7 +18,7 @@ export const DT = 1 / TICK_HZ;
 export type Facing = 0 | 1 | 2 | 3;
 
 /** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
-export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear";
+export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse";
 
 /** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";
@@ -260,7 +260,7 @@ export interface NightState {
   eve: boolean;
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door";
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;

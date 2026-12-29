@@ -54,7 +54,9 @@ export class Site {
 
   /** 옮겨진 돌과 통나무를 본래 자리에서 지운다. things는 움직이는 물건들. */
   moved(things: { from: number; kind: string }[], raised: string[]): void {
-    if (this.cave) this.cave.full = !things.some((t) => t.kind === "dam");
+    const gate = this.map.cave?.stream?.flag;
+    if (this.cave) this.cave.full = gate ? raised.includes(gate) : !things.some((t) => t.kind === "dam");
+    if (this.cave) this.cave.raised = raised;
     const gone = [...things.filter((t) => t.from >= 0).map((t) => t.from), ...this.map.props.flatMap((p, i) => ((p.if && !raised.includes(p.if)) || (p.not && raised.includes(p.not)) ? [i] : []))], key = gone.join();
     if (key === this.movedKey) return;
     this.movedKey = key;

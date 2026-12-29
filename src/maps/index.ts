@@ -5,6 +5,7 @@ import { createAmbushSite } from "./ambush-site";
 import { createCamp } from "./camp";
 import { createCastle } from "./castle";
 import { createLair } from "./lair";
+import { createManor } from "./manor";
 import { createPhandalin } from "./phandalin";
 import { createWilds } from "./wilds";
 
@@ -15,6 +16,7 @@ const MAPS = {
   lair: { name: "크래그모 소굴", make: createLair },
   phandalin: { name: "판달린", make: createPhandalin },
   castle: { name: "크래그모 성", make: createCastle },
+  manor: { name: "트레센다 저택 지하", make: createManor },
   /** 수문을 연 뒤의 같은 땅. 저장에서는 wilds와 한자리를 쓴다. */
   low: { name: "트라이보어 길 외곽", make: () => createWilds(true) },
 };

@@ -254,7 +254,7 @@ export class Overlay {
       }
       if (e.id === me || !e.foe) continue;
       seen.add(e.id);
-      const big = isBig(e.kind), p = this.plate(e.id, big ? (e.who ? PEOPLE[e.who].name : STATS[e.kind].name) : ""), top = e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
+      const big = isBig(e.kind), p = this.plate(e.id, big ? (e.who ? PEOPLE[e.who].name : STATS[e.kind].name) : ""), top = e.kind === "nothic" ? 1.4 : e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "horse" ? 1.5 : e.kind === "skeleton" ? 1.36 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);
       fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
       const left = (this.found.get(e.id) ?? 0) - dt;

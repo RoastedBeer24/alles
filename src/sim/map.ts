@@ -134,6 +134,8 @@ export interface Lamp {
   power: number;
   r: number;
   still?: boolean;
+  /** 이 깃발이 서면 꺼진다. */
+  not?: string;
 }
 /** 장치의 자리와 이름. */
 export interface MapWorks {
@@ -142,13 +144,23 @@ export interface MapWorks {
   /** 초병: 허락 없이 z보다 안쪽으로 들어서면 무리가 덤빈다. */
   post?: { band: string; z: number };
   /** 둑이 터지면 물살이 흐르는 길(끝에서 떨어진다)과, 휩쓸리는 물가. */
-  flood?: { line: [number, number][]; pool: { x: number; z: number; rx: number; rz: number } };
+  flood?: { line: [number, number][]; pool: { x: number; z: number; rx: number; rz: number };
+    /** 둑이 아니라 이 깃발로 터진다 (수문). */
+    flag?: string;
+    /** 물가에 서 있으면 말 상대라도 함께 쓸려 가는 무리. 나머지 말 상대는 다치기만 하고, 그때 wet이 선다. */
+    band?: string; wet?: string };
+  /** 버팀목이 모두 부러지면(need) 조금 뒤에 천장이 내려앉고 flag가 선다. at은 돌이 떨어지는 자리들. */
+  sag?: { need: string[]; flag: string; at: [number, number][]; r: number };
+  /** 풀려난 말: 깃발이 서면 길을 따라 내달리고, 앞을 막은 사람을 밟고 지나간다. 길 끝에서 사라진다. */
+  stampede?: { flag: string; path: [number, number][]; side: string };
   /** 술에 취해 잠드는 무리: 이만큼 가까이서 ticks틱이 지나면 깃발이 서고 잠든다. */
   nap?: { band: string; flag: string; near: number; ticks: number };
   /** 경보가 울리면 사나워지는 묶인 짐승의 무리. */
   kennel?: string;
   /** 가둬 둔 짐승의 무리. `<이름>_out` 깃발이 서면 풀려나 아무에게나 덤빈다. */
   wild?: string;
+  /** 깃발이 서 있는 동안 먼저 덤비지 않는 무리. wild로 풀려나면 소용없다. */
+  hush?: { band: string; flag: string };
   /** 서로 손님으로 대하기로 한 무리들. 하나를 치면 모두와의 약속이 깨진다. */
   guests?: string[];
   /** 사이가 틀어지면(flag) 서로 싸우는 두 패. calls는 싸우러 나서는 길, over는 끝났을 때 서는 깃발(앞의 패가 이겼는지, 뒤의 패가 이겼는지). */
@@ -162,7 +174,9 @@ export interface MapWorks {
   /** 지키는 자리: 이 네모 안에서 band의 눈에 띄면 say로 한 번 부르고, 듣지 않으면 덤빈다. met이 있으면 그 깃발이 선 뒤부터 지키고, paid 가운데 하나라도 서면 보내 준다. */
   toll?: { band: string; box: { x0: number; z0: number; x1: number; z1: number }; met?: string; paid: string[]; say: string }[];
   /** 이 편이 물러난다: beat 가운데 하나라도 서면 flag가 서고, flag가 서면 side의 사람은 모두 떠난다. */
-  rout?: { flag: string; beat: string[]; side: string };
+  rout?: { flag: string; beat: string[]; side: string;
+    /** 함께 서는 깃발: 다른 맵의 제 편도 물러난다. */
+    also?: string[] };
   /** 매단 돌무더기: 깃발이 서면 떨어진다. band의 무리는 싸울 때 밑에 온 일행에게 떨어뜨린다. */
   rocks?: { flag: string; band: string; x: number; z: number; r: number };
   /** 투석기에서 날아간 돌이 떨어지는 자리. */
@@ -173,7 +187,15 @@ export interface Cave {
   rock: Field;
   lamps: Lamp[];
   /** 수면과 따로 흐르는 냇물. 끝에서 턱 아래로 떨어진다. */
-  stream?: { line: [number, number][]; w: number; fall: { x: number; z: number } };
+  stream?: { line: [number, number][]; w: number; fall: { x: number; z: number };
+    /** 떨어진 뒤 흐르는 거리. 없으면 수면에 닿을 때까지 흐른다. */
+    run?: number;
+    /** 수문이 있는 물길. 이 깃발이 서기 전에는 새는 물만 가늘게 흐른다. */
+    flag?: string };
+  /** 쌓아 지은 벽과 바닥: 0 그대로의 바위, 1 벽돌, 2 판석, 3 드워프의 돌. 사이 값이 없으므로 가까운 격자의 값을 읽는다. */
+  built?: Field;
+  /** 남쪽으로 내려가는 돌계단의 자리. 비탈에 단을 그린다. */
+  steps?: { x0: number; z0: number; x1: number; z1: number }[];
 }
 
 export interface GameMap {

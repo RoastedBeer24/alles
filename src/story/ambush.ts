@@ -139,7 +139,7 @@ export const surina: Scene = {
     },
     stay: { lines: [s("그럴 줄 알았습니다.", "smile")] },
     waits: {
-      lines: [s("불은 살아 있습니다. 나설 때가 되었습니까?")],
+      lines: [s("저를 값으로 쓰신 일은 기억하고 있습니다. 다음에는 먼저 말씀해 주십시오. 그거면 됩니다.", "calm", { flag: "surina_sore" }), s("불은 살아 있습니다. 나설 때가 되었습니까?")],
       opts: [
         { text: "다시 함께 갑시다.", if: { room: true }, to: "back" },
         { text: "일행이 꽉 찼어요. 자리가 나면 부를게요.", if: { room: false } },

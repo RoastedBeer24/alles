@@ -86,7 +86,7 @@ export const nan: Scene = {
   beats: {
     meet: { lines: [na("사과 사. 하나에 한 닢. 소문은 덤이야. 요즘은 소문이 더 많이 나가.", "wink"), n("노파의 좌판에는 사과가 네 알뿐이다. 그 대신 노파의 자리에서는 광장의 문이 전부 보인다.")], do: [{ flag: "nan_met" }], to: "ask" },
     again: { lines: [na("또 왔네. 이 빠진 늙은이가 뭐가 재밌다고.", "smile")], to: "ask" },
-    free: { lines: [na("오늘은 사과가 서른 알이야! 내일은 배도 온대!", "laugh")], do: [], opts: [{ text: "좀 볼게요.", do: [{ shop: "nan" }] }, { text: "잘 파세요." }] },
+    free: { lines: [na("오늘은 사과가 서른 알이야! 내일은 배도 온대!", "laugh")], do: [], opts: [{ text: "좀 볼게요.", do: [{ shop: "nan" }] }, { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: "nan_shoe" }, to: "shoe" }, { text: "잘 파세요." }] },
     ask: {
       lines: [na("그래, 사과야, 소문이야?")],
       opts: [
@@ -95,6 +95,7 @@ export const nan: Scene = {
         { text: "저 종은 뭐예요?", once: true, to: "bell" },
         { text: "요즘 마을에 낯선 사람이 있나요?", once: true, to: "strangers" },
         { text: "크래그모 성이 어디 있는지 아세요?", if: SEEK, to: "castle" },
+        { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: "nan_shoe" }, to: "shoe" },
         { text: "다음에 살게요." },
       ],
     },
@@ -102,6 +103,28 @@ export const nan: Scene = {
     bell: { lines: [na("불이 나면 치고, 오크가 오면 치고, 애가 없어지면 치지. 치면 다 나왔어. 삽 들고, 국자 들고."), n("노파는 종 줄을 본다. 줄에 매듭이 지어져 닿지 않게 묶여 있다."), na("지금 치면? 글쎄. 마음 먹은 사람만 나오겠지. 마음은 누가 먹여 줘야 먹는 거고.", "sad")], do: [{ flag: "bell_hint" }], to: "ask" },
     strangers: { lines: [na("많지. 여관엔 방바닥을 두드리는 노움. 회관엔 웃는데 눈은 안 웃는 나리. 무덤엔 갑옷 입은 처자. 거래소엔 검은 옷들."), na("그리고 너희.", "wink")], do: [{ flag: "strangers" }], to: "ask" },
     castle: { lines: [na("성? 그런 델 왜 가. 과수원 에드란한테 물어. 젊어서 안 가 본 데가 없대. 절반은 뻥이고."), na("절반은 진짜라는 소리야.", "wink")], do: [{ flag: "edran_hint" }], to: "ask" },
+    // 저택의 열셋째 아이. 신발은 저수조의 물길에서 나온다 (manor-things.ts)
+    shoe: {
+      lines: [
+        n("당신은 뜨개 신발을 꺼내 좌판에 놓는다. 사과 옆에. 물길에서 주웠다고 말한다."),
+        n("노파의 손이 사과를 떨어뜨린다."),
+        na("…물이 차가웠어.", "surprise"),
+        n("한참 동안 광장의 소리만 들린다."),
+        na("유모가 물길에는 가지 말라고 했는데. 신발을 벗으라고 한 것도 유모였거든. 소리 나면 들키니까. 한 짝은 벗었고, 한 짝은 못 벗었지."),
+        na("할머니가 이름을 물었는데, 이가 부딪혀서 제대로 말을 못 했어. '니아'라고 했는데, '난'이라고 들으신 거야.", "smile"),
+        n("유모는 아직 세고 있다고, 당신은 말할 수도 있다.", { flag: "counter_met", not: ["counter_rest", "counter_dead"] }),
+        na("찾으러 나온 거야? 나를? …그 바보 같은 사람이.", "sad", { flag: "counter_rest" }),
+      ],
+      do: [{ flag: "nan_shoe" }, { flag: "child_name" }, { xp: 150 }],
+      opts: [
+        { text: "유모가 아직 당신을 세고 있어요.", if: { flag: "counter_met", not: ["counter_rest", "counter_dead"] }, to: "still" },
+        { text: "유모는 이제 쉬어요. 열셋까지 세고 갔어요.", if: { flag: "counter_rest" }, to: "gone" },
+        { text: "신발은 두고 갈게요.", to: "keep" },
+      ],
+    },
+    still: { lines: [n("노파는 저택이 있는 언덕을 올려다본다. 오래, 눈도 깜빡이지 않고."), na("그럼 가서 말해 줘. 니아는 다 컸다고. 이도 다 빠졌다고. 사과도 판다고.", "sad"), na("…내 무릎으로는 그 계단을 못 내려가. 열세 칸이거든.", "smile")], do: [{ flag: "nan_word" }] },
+    gone: { lines: [na("열셋까지."), n("그녀는 앞치마로 신발의 흙을 닦고, 품에 넣는다. 그날은 사과를 팔지 않고 나눠 주었다.")], do: [{ food: 3, what: "apple" }] },
+    keep: { lines: [n("노파는 고개만 끄덕인다. 신발은 사과보다 작다.")] },
   },
 };
 

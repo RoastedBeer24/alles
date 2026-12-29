@@ -203,9 +203,12 @@ const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food:
   king: { gold: [8, 6], potion: 1, food: 1 },
   shaman: { gold: [2, 6], potion: 1, food: 0.5 },
   owlbear: { gold: null, potion: 0, food: 1 },
+  skeleton: { gold: null, potion: 0, food: 0 },
+  nothic: { gold: null, potion: 1, food: 0 },
+  horse: { gold: null, potion: 0, food: 1 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
-  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? rollFood(kind === "wolf" || kind === "owlbear" ? "beast" : kind === "boss" || kind === "king" ? "chief" : "goblin", 1, dice) : {}, items: [...carry] };
+  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? rollFood(kind === "wolf" || kind === "owlbear" || kind === "horse" ? "beast" : kind === "boss" || kind === "king" ? "chief" : "goblin", 1, dice) : {}, items: [...carry] };
   return loot.gold || loot.potions || loot.flasks || countOf(loot.food) || loot.items.length ? loot : null;
 }
 /** 이미 가진 장비를 또 주우면 금화로 친다. */

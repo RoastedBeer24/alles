@@ -3,7 +3,7 @@
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum"), rw = voice("roywyn"), we = voice("westra");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum"), rw = voice("roywyn"), we = voice("westra"), ta = voice("tallis");
 
 /** 첫날 밤의 꿈: 따뜻하던 상자. */
 export const dream: Scene = {
@@ -288,8 +288,35 @@ export const vigil: Scene = {
   },
 };
 
+/** 탈리스가 처음으로 하늘을 센다. */
+export const skylight: Scene = {
+  title: "가지런하지 않은 별",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("불에서 멀리 떨어진 풀밭에 누군가 누워 있다. 탈리스다. 두 손으로 풀을 꼭 쥐고 있다. 놓으면 떨어진다는 듯이."),
+        ta("천장이 없어요. 정말로요. 끝까지 봤는데 없어요.", "surprise"),
+        ta("그리고 하나도 가지런하지 않아요. 누가 쏟은 것 같아요."),
+      ],
+      opts: [
+        { text: "옆에 눕는다.", to: "lie" },
+        { text: "저건 이름이 있어요. 밤길을 걷는 사람이 쓰는 별이죠.", check: { skill: "자연", dc: 10, ok: "name", no: "wrong" } },
+        { text: "무서우면 불가로 와요.", to: "fire" },
+        { text: "방해하지 않는다.", to: "leave" },
+      ],
+    },
+    lie: { lines: [n("풀은 차갑고, 하늘은 생각보다 가깝다. 한참 동안 두 사람은 아무 말도 하지 않는다."), ta("저기 혼자 있는 별이요. 외로워 보이지 않네요. 자리가 넓어서 좋은가 봐요.", "smile")], do: [{ flag: "tallis_sky" }, { xp: 50 }], to: "thread" },
+    name: { lines: [ta("움직이지 않는 별이요? 다른 별이 다 돌아도?", "surprise"), ta("그럼 그 별은, 다들 자기를 보고 집에 간다는 걸 알까요.")], do: [{ flag: "tallis_sky" }, { xp: 50 }], to: "thread" },
+    wrong: { lines: [n("당신이 가리킨 별이 천천히 움직이더니 날개를 퍼덕이며 나무로 내려앉는다."), ta("울음소리도 있네요, 그 별은.", "laugh")], do: [{ flag: "tallis_sky" }], to: "thread" },
+    fire: { lines: [ta("불은 따뜻한데 별을 지워요. 조금만 더 있을게요."), n("그녀는 풀을 쥔 손 하나를 놓는다. 떨어지지 않는다. 다른 손도 놓는다.")], do: [{ flag: "tallis_sky" }], to: "thread" },
+    leave: { lines: [n("등 뒤에서 작게 세는 소리가 난다. 백까지 세고, 처음부터 다시 세지 않고, 백하나로 이어진다.")] },
+    thread: { lines: [n("그녀는 겉옷을 뒤집어 안감의 별 하나를 이로 끊는다. 가지런하던 줄에 빈자리가 하나 생긴다."), ta("이건 여기가 아니었어요.", "smile")] },
+  },
+};
+
 /** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
-export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil" | "skylight"; who?: Npc; dark?: boolean; if?: Cond }[] = [
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },
   { scene: "stakes", who: "vistra" },
@@ -301,6 +328,7 @@ export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pock
   { scene: "tea", who: "gureum" },
   { scene: "tapping", who: "roywyn" },
   { scene: "vigil", who: "westra" },
+  { scene: "skylight", who: "tallis" },
 ];
 
 /** 아무 일도 없는 밤. */

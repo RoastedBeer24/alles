@@ -239,7 +239,9 @@ export class Talks {
       else if ("off" in e) {
         const q = [...w.ents.values()].find((r) => r.npc === e.off);
         party.flags.add(`${e.off}_gone`);
+        // 말하던 사람이라면 몇 걸음 걷다가 사라진다
         if (q && q !== to) w.ents.delete(q.id);
+        else if (q && !q.away) q.away = 400;
       } else if ("rout" in e) w.fight.rout(e.rout, e.n);
       else if ("send" in e) {
         const q = party.all().find((r) => r.who === e.send);
@@ -357,6 +359,7 @@ export class Talks {
 
   /** 자리를 떠난다. 멀어지면 사라진다. */
   private wander(e: Ent): void {
+    if (this.world.works.gallop(e)) return;
     // 나갈 곳이 적혀 있지 않은 넓은 맵에서는 사람들에게서 멀어진다
     const w = this.world, from = w.party.all()[0] ?? e, far = Math.hypot(e.x - from.x, e.z - from.z) || 1, exit = w.map.exit ?? { x: e.x + ((e.x - from.x) / far) * 7, z: e.z + ((e.z - from.z) / far) * 7 };
     const d = !w.map.exit ? ([(e.x - from.x) / far, (e.z - from.z) / far] as const) : w.fight.nav.toward(-1000 - e.id, e.x, e.z, e.y, exit.x, exit.z, w.floor(exit.x, exit.z));

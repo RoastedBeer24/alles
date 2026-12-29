@@ -180,6 +180,12 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   put("tent", 107, 11, -0.2, 1); put("bedroll", 104.8, 12.6, 0.3, 1); put("table", 84.6, 11, 0.1); put("stool", 86.2, 11.2); put("chest", 104.8, 8.6, 0.1); put("crate", 86.8, 8.6, 0.2); put("barrel", 109.6, 14.2);
   fire(96, 17.6, 1.4); put("log", 93.8, 18.4, 0.7); put("log", 98.4, 18.2, -0.6);
   put("flag", 90.4, 21.8); put("flag", 101.6, 21.8);
+  // 저택 지하의 옛 문을 묻으면 안마당의 한쪽이 내려앉는다
+  for (const [kind, x, z, t, v] of [["cavein", 109, 19.6, 0.2, 0], ["heap", 105.4, 20.4, 0.9, 1], ["cavein", 80.4, 19.6, -0.3, 0]] as const) put(kind, x, z, t, v).if = "door_buried";
+  // 산길을 막은 통나무와, 굴에서 실어 낸 흙
+  put("logjam", 173.6, 119.6).not = "logs_open";
+  put("log", 173.4, 123.4, 0.3).if = "logs_open";
+  put("spoil", 170.4, 116.4, 0.4, 1); put("spoil", 173.4, 116.2, -0.3, 0);
 }
 /** 잠그고 여는 문. */
 export const doorAt = (map: GameMap, plant: Planter, x: number, z: number, turn: number, flag: string): void => {

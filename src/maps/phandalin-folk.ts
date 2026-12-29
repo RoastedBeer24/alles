@@ -33,6 +33,13 @@ export function settle(map: GameMap): void {
     at("maren", 80.4, 81.4, 84, 83, { if: "maren_free", back: true }),
     at("tam", 82.2, 80.8, 84, 83, { if: "tam_free", back: true }),
     at("mila", 63, 126.6, 66, 123),
+    // ---- 저택 지하에서 돌아온 이들
+    at("jory", 164.4, 111.4, 168, 109, { if: "jory_free", back: true }),
+    at("petra", 166.6, 112.2, 168, 109, { if: "petra_free", back: true }),
+    at("obb", 169.4, 111.8, 168, 109, { if: "obb_free", back: true }),
+    at("pepper", 49.8, 121.6, 48, 126, { if: "horses_home", back: true }),
+    at("bramble", 51.6, 123.6, 50, 128, { if: "horses_home", back: true }),
+    at("honey", 49.8, 126, 49, 130, { if: "horses_home", back: true }),
     at("edran", 15.4, 64.6, 22, 60),
     at("grun", 166.2, 107.4, 168, 109),
     at("asha", 170.6, 106.8, 168, 109),
@@ -75,6 +82,8 @@ export function settle(map: GameMap): void {
     spot("emptyhouse", "hut", 0, 0.6, 2),
     spot("carterhome", "carter", -0.4, 0.4, 1.8),
     { id: "eastbend", x: 171, z: 119.4, r: 4 },
+    { id: "eastlogs", x: 172, z: 119.4, r: 1.8 },
+    { id: "horsesback", x: 50, z: 129.6, r: 4 },
     // ---- 윗마을과 저택
     { id: "orchardstone", x: 9, z: 70.6, r: 2 },
     spot("elderhome", "elder", 1.6, 1.4, 1.8),
@@ -107,6 +116,7 @@ export function settle(map: GameMap): void {
     { id: "tents", name: "천막촌", x: 168, z: 109, icon: "tent" },
     { id: "culvert", name: "물 나오는 굴", x: 118, z: 34.8, icon: "cave" },
     { id: "manor", name: "트레센다 저택", x: 96, z: 14, icon: "tower" },
+    { id: "eastroad", name: "막힌 산길", x: 172, z: 119.4, icon: "sign" },
     { id: "north", name: "북쪽 숲길", x: 174, z: 49, icon: "sign" },
   ];
   map.exit = { x: 8, z: 116 };
@@ -118,6 +128,10 @@ export function settle(map: GameMap): void {
     { x: 85.4, z: 13.4, r: 1.5, to: "phandalin", at: { x: 117.4, z: 37.4, yaw: Math.PI }, if: "culvert", label: "굴을 타고 개울로 내려가기" },
     { x: 112.6, z: 42, r: 1.5, to: "phandalin", at: { x: 116.8, z: 42, yaw: Math.PI / 2 }, label: "밧줄을 타고 개울로 내려가기" },
     { x: 116.4, z: 42, r: 1.4, to: "phandalin", at: { x: 111.8, z: 42, yaw: Math.PI / 2 }, label: "밧줄을 타고 올라가기" },
+    // 저택 지하로 들어가는 세 길
+    { x: 96, z: 11.4, r: 1.8, to: "manor", at: { x: 62.5, z: 7.4, yaw: Math.PI }, if: "hatch_open", way: true, label: "뚜껑문 아래로 내려가기" },
+    { x: 119.2, z: 39, r: 1.3, to: "manor", at: { x: 123.4, z: 47, yaw: Math.PI / 2 }, if: "culvert", way: true, label: "굴의 옆길로 기어들기" },
+    { x: 171.6, z: 119.4, r: 2, to: "manor", at: { x: 123.4, z: 73.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "산길 끝의 마차굴로 들어가기" },
   ];
   const up: [number, number][] = [[89.4, 56], [92, 72], [90, 81]];
   map.works = {
