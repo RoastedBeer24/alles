@@ -41,7 +41,7 @@ export class Site {
     this.leaves = new FallingLeaves(map);
     this.solids = new Bins(map.props.filter((p) => p.solid), (p) => p.solid!);
     this.group.add(this.terrain.group, this.props.group, this.models.group, this.nature.group, this.leaves.mesh);
-    this.cave = map.cave ? new CaveLayer(map) : null;
+    this.cave = map.cave || map.lamps ? new CaveLayer(map) : null;
     if (this.cave) this.group.add(this.cave.group);
     // 움직이는 물건의 선은 물건에 붙여 함께 움직인다
     const known = new Set<string>();
@@ -53,9 +53,9 @@ export class Site {
   }
 
   /** 옮겨진 돌과 통나무를 본래 자리에서 지운다. things는 움직이는 물건들. */
-  moved(things: { from: number; kind: string }[]): void {
+  moved(things: { from: number; kind: string }[], raised: string[]): void {
     if (this.cave) this.cave.full = !things.some((t) => t.kind === "dam");
-    const gone = things.filter((t) => t.from >= 0).map((t) => t.from), key = gone.join();
+    const gone = [...things.filter((t) => t.from >= 0).map((t) => t.from), ...this.map.props.flatMap((p, i) => ((p.if && !raised.includes(p.if)) || (p.not && raised.includes(p.not)) ? [i] : []))], key = gone.join();
     if (key === this.movedKey) return;
     this.movedKey = key;
     const set = new Set(gone);

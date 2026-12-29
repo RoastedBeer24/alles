@@ -45,12 +45,15 @@ export async function bake(gltf: string): Promise<Baked> {
   return { body: mergeGeometries(body), hull: mergeGeometries(hull), map: m.map, depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: 0.5 }) };
 }
 
+/** 이어 붙여 한 벽을 이루는 토막들. 번호를 함께 써서, 토막 사이에는 외곽선이 서지 않는다. */
+const JOINED = ["cwall", "rwall", "deck", "toppled"], joined: Record<string, number> = {};
+
 const baked = new Map<string, Promise<Baked>>();
 /** 소품 하나를 세운다. 눕히는 것은 안쪽에서 눕혀 두므로, 바깥은 자리와 각도만 움직이면 된다. */
 async function make(kind: string, variant: number): Promise<{ holder: THREE.Group; body: THREE.MeshLambertMaterial }> {
   const list = GLTF[kind], gltf = list[variant % list.length], lie = MODELS[kind]?.lie;
   if (!baked.has(gltf)) baked.set(gltf, bake(gltf));
-  const b = await baked.get(gltf)!, id = nextId();
+  const b = await baked.get(gltf)!, id = JOINED.includes(kind) ? (joined[kind] ??= nextId()) : nextId();
   const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
   body.onBeforeCompile = (sh) => (sh.vertexShader = evenLight(sh.vertexShader, EVEN_LIGHT));
   // 외곽선도 텍스처의 뚫린 자리(타서 구멍 난 포장)는 비운다. 색은 텍스처를 따르지 않는다.

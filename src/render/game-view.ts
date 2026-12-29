@@ -73,6 +73,8 @@ const SKY = {
   night: { far: "#080d1c", air: "#5f74cc", earth: "#1c1a34", fill: 1.55, sun: "#93acff", key: 1.15 },
   dawn: { far: "#39405a", air: "#aab4e6", earth: "#54424a", fill: 2.3, sun: "#ffcf9c", key: 2.9 },
   /** 굴속: 빛은 불에서만 온다. 위에서 드는 희미한 빛은 발밑의 그림자와 벽의 굴곡을 알아볼 만큼만 준다. */
+  /** 땅거미: 해는 산 너머로 넘어가고, 불을 켠 자리가 또렷하다. */
+  eve: { far: "#121830", air: "#7f8cd8", earth: "#30263c", fill: 1.85, sun: "#ff9f78", key: 2 },
   cave: { far: "#05060b", air: "#6a78b8", earth: "#2a2030", fill: 1.3, sun: "#8a98d0", key: 0.7 },
 };
 /** 굴속에서 빛이 드는 쪽. 거의 바로 위다. */
@@ -283,7 +285,7 @@ export class GameView {
     this.shots = s.shots;
     this.things = s.things;
     this.loose.push(s.things);
-    this.site.moved(s.things);
+    this.site.moved(s.things, s.party.set);
     this.ground.push(s.patches, s.drops);
     for (const ev of s.events) {
       if (ev.kind === "cast") {

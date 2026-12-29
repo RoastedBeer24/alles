@@ -7,28 +7,28 @@ import { C } from "../palette";
 import { around, model, prism, SINK, tone } from "./props";
 import type { BoxDef, ModelDef, RGBA, Texel, V3 } from "./types";
 
-type Paint = (t: Texel) => RGBA;
-const box = (name: string, from: V3, to: V3, paint: Paint, rot?: V3, pivot?: V3): BoxDef => ({ name, bone: "root", from, to, paint, ...(rot ? { rot } : {}), ...(pivot ? { pivot } : {}) });
+export type Paint = (t: Texel) => RGBA;
+export const box = (name: string, from: V3, to: V3, paint: Paint, rot?: V3, pivot?: V3): BoxDef => ({ name, bone: "root", from, to, paint, ...(rot ? { rot } : {}), ...(pivot ? { pivot } : {}) });
 /** 이름에 머리말을 붙이고 옮긴다. */
 const shift = (tag: string, d: V3, list: BoxDef[]): BoxDef[] =>
   list.map((b) => {
     const mv = (v: V3): V3 => [v[0] + d[0], v[1] + d[1], v[2] + d[2]];
     return { ...b, name: `${tag}_${b.name}`, from: mv(b.from), to: mv(b.to), ...(b.pivot ? { pivot: mv(b.pivot) } : {}), paint: (t: Texel) => b.paint({ ...t, x: t.x - d[0], y: t.y - d[1], z: t.z - d[2] }) };
   });
-const wrap = (v: number, n: number) => ((v % n) + n) % n;
+export const wrap = (v: number, n: number) => ((v % n) + n) % n;
 /** 옆면에서 가로 방향의 자리. */
-const side = (t: Texel) => (Math.abs(t.nx) > 0.5 ? t.z : t.x);
+export const side = (t: Texel) => (Math.abs(t.nx) > 0.5 ? t.z : t.x);
 
 // ---- 칠하기
 
 /** 널. 세로로 세우거나(up) 눕힌다. */
-const boards = (ramp: number[], l: number, seed: number, wide = 6, up = true): Paint => (t) => {
+export const boards = (ramp: number[], l: number, seed: number, wide = 6, up = true): Paint => (t) => {
   const flat = Math.abs(t.ny) > 0.5, a = flat ? t.x : up ? side(t) : t.y, b = flat ? t.z : up ? t.y : side(t);
   const i = Math.floor(a / wide), cut = Math.floor((b + rand(seed, i, 3) * 40) / 40);
   return tone(ramp, l + (rand(seed, i, cut) - 0.5) * 0.14 - (wrap(a, wide) >= wide - 1 ? 0.2 : 0) - (wrap(b + rand(seed, i, 3) * 40, 40) < 1 ? 0.14 : 0) + noise2(a * 0.5, b * 0.09, seed) * 0.07);
 };
 /** 쌓은 돌. */
-const stones = (l: number, seed: number, h = 8, w = 14, ramp = C.rock, moss = 0): Paint => (t) => {
+export const stones = (l: number, seed: number, h = 8, w = 14, ramp = C.rock, moss = 0): Paint => (t) => {
   const flat = Math.abs(t.ny) > 0.5, a = flat ? t.x : side(t), y = flat ? t.z : t.y, row = Math.floor(y / h), off = rand(seed, row, 1) * w, i = Math.floor((a + off) / w), fx = wrap(a + off, w), fy = wrap(y, h);
   if (moss && noise2(a * 0.09, y * 0.09, seed + 5) + (flat ? 0.25 : 0) > 1 - moss) return tone(C.moss, 0.4 + rand(Math.floor(a), Math.floor(y), seed) * 0.25);
   const gap = fx < 1 || fy < 1, lit = fy > h - 2.2 || fx < 2;
@@ -52,7 +52,7 @@ const shingle = (seed: number, ramp: number[], l = 0.5): Paint => (t) => {
   if (noise2(t.x * 0.06, s * 0.06, seed + 3) > 0.5) return tone(C.moss, 0.42 + rand(i, row, seed) * 0.2);
   return tone(ramp, l + (rand(i, row, seed) - 0.5) * 0.2 - (wrap(a, 9) < 1 || f > 7.6 ? 0.2 : 0) + (f < 2 ? 0.08 : 0));
 };
-const plain = (ramp: number[], l: number, seed = 1): Paint => (t) => tone(ramp, l + noise2(t.x * 0.3 + t.z * 0.2, t.y * 0.3, seed) * 0.09 + (t.ny > 0.5 ? 0.1 : 0));
+export const plain = (ramp: number[], l: number, seed = 1): Paint => (t) => tone(ramp, l + noise2(t.x * 0.3 + t.z * 0.2, t.y * 0.3, seed) * 0.09 + (t.ny > 0.5 ? 0.1 : 0));
 
 // ---- 집
 
@@ -107,7 +107,7 @@ const chimney = (x: number, z: number, w: number, h: number, seed: number): BoxD
   box("stack_top", [x - w - 2, h, z - w * 0.8 - 2], [x + w + 2, h + 5, z + w * 0.8 + 2], stones(0.54, seed + 1, 7, 11)),
   box("stack_hole", [x - w + 3, h + 5, z - w * 0.8 + 3], [x + w - 3, h + 5.6, z + w * 0.8 - 3], () => tone(C.char, 0.1)),
 ];
-const post = (name: string, x: number, z: number, h: number, r = 2.5): BoxDef => box(name, [x - r, -SINK * 2, z - r], [x + r, h, z + r], plain(C.wood, 0.38, 5));
+export const post = (name: string, x: number, z: number, h: number, r = 2.5): BoxDef => box(name, [x - r, -SINK * 2, z - r], [x + r, h, z + r], plain(C.wood, 0.38, 5));
 
 /** 세 갈래 여관: 두 층짜리 본채와 낮은 곁채, 앞에는 처마를 달아 낸 자리. */
 function inn(): ModelDef {

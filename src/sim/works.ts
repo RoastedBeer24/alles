@@ -2,8 +2,9 @@
 // 자리와 이름은 맵이 적고(GameMap.works), 여기서는 그것이 언제 어떻게 움직이는지만 정한다.
 
 import { STATS } from "./rules";
+import { heightAt } from "./map";
 import type { Thing } from "./things";
-import { turnTo, yawOf, type Ent, type World } from "./world";
+import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 import type { Group } from "./fight";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -32,6 +33,29 @@ export class Works {
     return this.world.map.works;
   }
 
+  /** 깃발에 따라 나타나고 사라지는 소품의 블록 (PropInst의 if와 not). */
+  private shown = new Map<number, Block>();
+  /** 그 가운데 지금 서 있는 깃발. */
+  set: string[] = [];
+
+  /** 깃발에 맞춰 다리를 놓거나 걷고, 쏟아진 돌을 쌓는다. */
+  swap(): void {
+    const w = this.world, flags = w.party.flags, set = new Set<string>();
+    w.map.props.forEach((p, i) => {
+      if (!p.if && !p.not) return;
+      for (const f of [p.if, p.not]) if (f && flags.has(f)) set.add(f);
+      const on = (!p.if || flags.has(p.if)) && !(p.not && flags.has(p.not)), b = this.shown.get(i), s = p.solid;
+      if (on === !!b || !s) return;
+      if (b) return w.removeBlock(b), void this.shown.delete(i);
+      const n: Block = { ...s, baseY: s.y ?? heightAt(w.map, s.x, s.z) };
+      this.shown.set(i, n);
+      w.addBlock(n);
+      // 그 밑에 있던 사람은 옆으로 비켜난다
+      for (const e of w.ents.values()) if (e.y < n.baseY - 1 && gap(e, n) < s.shape.reach) (e.x = n.x + (e.x < n.x ? -1 : 1) * (s.shape.reach + 0.6)), (e.y = w.floor(e.x, e.z));
+    });
+    if ([...set].sort().join() !== this.set.join()) this.set = [...set].sort();
+  }
+
   reset(): void {
     this.fresh = true;
     this.leg.clear();
@@ -42,7 +66,8 @@ export class Works {
 
   step(): void {
     const w = this.world, d = this.data, flags = w.party.flags;
-    if (!d) return;
+    if (this.fresh || w.tick % 5 === 0) this.swap();
+    if (!d) return void (this.fresh = false);
     if (this.fresh || w.tick % 5 === 0) for (const t of [...w.things.all.values()]) if (t.flag && flags.has(t.flag) && !t.open) w.things.give(t, this.fresh);
     this.fresh = false;
     if (this.flood > 0) this.sweep();

@@ -35,7 +35,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 - Blockbench는 처음 한 번 소스에서 빌드한다 (`.cache/blockbench`, 저장소에는 올리지 않는다).
 - 뽑은 뒤에는 `records/model/*.png`(Blockbench 화면)와 `npm run shot -- props`, `npm run shot -- hero`로 게임 안에서 본다.
 - 단위: Blockbench 1단위 = 텍스처 1픽셀 = 게임의 1/32칸. 캐릭터는 -Z를 보고, 소품은 +Z(카메라 쪽)가 앞면이다.
-- 건물과 장소의 소품은 `src/art/model/places.ts`에 있다.
+- 건물과 장소의 소품은 `src/art/model/places.ts`, 성벽과 성의 장치는 `castle.ts`에 있다.
 - 소품을 새로 3D로 만들면 `src/maps/solids.ts`의 목록에 넣고 `src/art/catalog.ts`(납작한 그림 목록)에서는 뺀다.
 
 ## Pixelfx
@@ -72,7 +72,7 @@ src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫�
 src/story/    인물과 대본 (장면의 목록은 index.ts, 걸어 다닐 때의 내레이션은 tells.ts, 임무 기록의 글은 quests.ts, 습격 현장과 수리나·비스트라·니브는 ambush.ts, 첫 지역의 동료 후보는 wilds-pals.ts, 사람들은 wilds-road.ts, 살피는 물건은 wilds-things.ts, 소굴은 lair.ts, 야영지의 밤은 camp.ts)
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
-src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts (건물과 소품을 놓는 것은 wilds-places.ts, 사람과 적과 살필 자리는 wilds-folk.ts. 수문을 열면 물이 빠진 `low`로 바뀐다), 크래그모 소굴 lair.ts (소품 lair-places.ts, 적과 사람 lair-folk.ts), 야영지 camp.ts, 나무와 풀을 심는 plant.ts
+src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts (건물과 소품을 놓는 것은 wilds-places.ts, 사람과 적과 살필 자리는 wilds-folk.ts. 수문을 열면 물이 빠진 `low`로 바뀐다), 크래그모 소굴 lair.ts (소품 lair-places.ts, 적과 사람 lair-folk.ts), 크래그모 성 castle.ts (벽과 소품 castle-places.ts, 적과 사람 castle-folk.ts), 야영지 camp.ts, 나무와 풀을 심는 plant.ts
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델, 지도의 그림은 atlas.ts, 지도의 표시는 marks.ts)
 src/art/stand/ 스탠딩 일러스트를 넣는 자리 (사용자가 전달한 그림만. 없으면 3D 반신이 선다)
 src/render/   Three.js 렌더러 (맵에 딸린 것은 site.ts 하나로 묶어 갈아 끼운다. 땅은 land.ts가 조각으로 만들고 land-worker.ts가 따로 돌린다. 동굴의 벽과 어둠과 폭포는 cave.ts. 지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts)

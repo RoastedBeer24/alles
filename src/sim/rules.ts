@@ -237,14 +237,14 @@ export const liftOf = (str: number, raging = false): number => Math.floor(str * 
 export const RIVAL = { rate: 0.6 };
 
 /** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
-export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000 };
+export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000 };
 /** 맵에 놓인 돌과 통나무의 무게. 모델의 변형마다 다르다 (큰 바위 둘, 가운데 바위, 돌덩이, 돌). */
 export const BULK: Record<string, number[]> = { rock: [290, 380, 200, 110, 40], log: [240] };
 export const massOf = (t: { kind: ThingKind; variant: number }): number => BULK[t.kind]?.[t.variant % BULK[t.kind].length] ?? MASS[t.kind];
 /** 때리거나 던져도 부서지지 않는다. */
 export const tough = (kind: ThingKind): boolean => kind in BULK;
 /** 땅에 박혀 있어 밀거나 들 수 없는 것. 부서지거나 열릴 뿐이다. */
-export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell";
+export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell" || kind === "door";
 /** 던져서 맞힌 피해. 돌은 무거울수록 아프다. */
 export const tossDice = (t: { kind: ThingKind; variant: number }): [number, number] => (tough(t.kind) ? (massOf(t) < 90 ? [2, 4] : massOf(t) < 180 ? [2, 6] : massOf(t) < 270 ? [3, 6] : [4, 6]) : THROW.dice);
 /**
@@ -253,7 +253,7 @@ export const tossDice = (t: { kind: ThingKind; variant: number }): [number, numb
  */
 export const PHYS = {
   gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
-  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1 } as Record<ThingKind, number>,
+  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1 } as Record<ThingKind, number>,
 };
 /** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
 export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds))) * Math.min(1, 370 / pounds);

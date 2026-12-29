@@ -16,6 +16,7 @@ const SPOTS = {
     lair: [229, 52], creek: [200, 53], ford: [190, 63], chimney: [236, 22],
   },
   lair: { door: [76, 86], guard: [76, 78], pond: [52, 69], bridge: [66, 62], fall: [56, 51], wolves: [101, 73], feast: [106, 45], captives: [17, 64], ramp: [26, 48], ledge: [60, 41], deputy: [19, 29], boss: [80, 16], loot: [109, 20], dig: [43, 10], creek: [18, 82] },
+  castle: { ramp: [57, 98], gate: [59, 86], yard: [60, 74], barracks: [39, 63], beast: [25, 74], wolves: [84, 83], hall: [87, 66], kitchen: [113, 71], bridge: [62, 51], rift: [70, 41], jail: [89, 42], ladder: [101, 42], fallen: [122, 56], north: [66, 33], guest: [84, 22], chapel: [49, 23], rowan: [110, 27], cloud: [142, 77], breach: [18, 52], catapult: [39, 80] },
   camp: { fire: [24, 21], beds: [19, 19], pond: [30, 25] },
   ambush: { wreck: [22.4, 24.6], stream: [45.5, 27.4] },
 };

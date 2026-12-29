@@ -1,4 +1,4 @@
-// 굴속에만 있는 것: 자리마다 켜 둔 불빛과, 바위틈에서 나와 턱 아래로 떨어지는 냇물.
+// 굴속과 저녁의 성에만 있는 것: 자리마다 켜 둔 불빛과, 바위틈에서 나와 턱 아래로 떨어지는 냇물.
 // 불빛은 스무 개가 넘지만 카메라 가까운 몇 개만 켠다. 멀어지면 스러지고, 다음 것이 천천히 켜진다.
 
 import * as THREE from "three";
@@ -112,7 +112,7 @@ export class CaveLayer {
     this.swell.value += (Math.max(this.full ? 0.4 : 0, Math.min(1, this.gush / 2)) - this.swell.value) * Math.min(1, dt * 3);
     // 화면은 북쪽으로 더 멀리 보인다
     const far = (l: Lamp) => Math.hypot(l.x - x, (l.z - z + 3) * (l.z < z ? 0.85 : 1.2)) - l.r * 0.3;
-    const want = [...(this.map.cave?.lamps ?? [])].sort((a, b) => far(a) - far(b)).slice(0, LIT);
+    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].sort((a, b) => far(a) - far(b)).slice(0, LIT);
     for (const p of this.pool) {
       const keep = p.lamp && want.includes(p.lamp);
       p.k = Math.max(0, Math.min(1, p.k + (keep ? dt : -dt) * 2.5));

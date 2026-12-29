@@ -232,6 +232,8 @@ export interface PartyState {
   thrift: boolean;
   /** 야영지에 있으면 그 밤의 모습. */
   night: NightState | null;
+  /** 이 맵의 소품을 바꾸어 놓은 깃발들 (PropInst의 if와 not). */
+  set: string[];
 }
 /** 야영지의 하늘과 잠자리. */
 export interface NightState {
@@ -244,7 +246,7 @@ export interface NightState {
   abed: [number, number];
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell";
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;

@@ -146,7 +146,7 @@ export class World {
     this.side = new Int8Array(map.cliffs.length);
     map.props.forEach((p, i) => {
       const s = p.solid;
-      if (!s || p.loose) return;
+      if (!s || p.loose || p.if || p.not) return;
       const b: Block = { ...s, baseY: s.y ?? heightAt(map, s.x, s.z) };
       this.addBlock(b, false);
       if (BULK[p.kind]) this.wild.set(i, b);
@@ -162,6 +162,7 @@ export class World {
     this.tale = new Tale(this);
     this.chart = new Chart(this);
     this.fight = new Fight(this, seed);
+    this.works.swap();
     this.spawnFolk();
   }
 
@@ -789,6 +790,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state() }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
   }
 }

@@ -68,6 +68,9 @@ export interface PropInst {
   /** 부서지거나 열리면 서는 깃발과, 열린 뒤의 모양 (things.ts). */
   flag?: string;
   ajar?: Shape;
+  /** 이 깃발이 서 있을 때만(if), 서 있지 않을 때만(not) 있다: 오르내리는 다리, 쏟아진 돌. works.ts가 맞춘다. */
+  if?: string;
+  not?: string;
 }
 
 export interface FxSpot {
@@ -79,6 +82,11 @@ export interface FxSpot {
   /** 빛을 내는 정도. 0이면 조명을 달지 않는다. */
   glow?: number;
 }
+
+/** 깐 바닥: 널, 낡은 붉은 융단을 깐 돌, 무늬 타일, 판석. */
+export interface Floor { x0: number; z0: number; x1: number; z1: number; floor: "wood" | "red" | "tile" | "stone"; round?: boolean;
+  /** 깨져 나간 정도 (0..1). */
+  worn?: number }
 
 /** 다른 맵으로 나가는 자리. */
 export interface Gate {
@@ -187,7 +195,9 @@ export interface GameMap {
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */
-  sky?: "night" | "cave";
+  sky?: "night" | "cave" | "eve";
+  /** 밖에 켜 둔 불빛. 굴속이면 cave.lamps에 적는다. */
+  lamps?: Lamp[];
   /** 굴속이다. 하늘이 없고, 바위(rock이 양수인 곳)는 천장까지 막혀 있다. */
   cave?: Cave;
   /** 맵에 딸린 장치 (works.ts). */
@@ -208,6 +218,8 @@ export interface GameMap {
     rock: Field;
     /** 그을린 자리. */
     scorch: { x: number; z: number; r: number }[];
+    /** 바닥을 깐 방. round면 네모에 꼭 드는 원이다. */
+    floors?: Floor[];
     /** 물길을 따라 잰 좌표. 물결이 이 방향으로 흐른다. */
     flow?: { along: Field; across: Field };
   };
