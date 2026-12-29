@@ -75,7 +75,7 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** 아군 오폭을 켜고 끈다. */
   | { kind: "friendly"; on: boolean }
   /** 조종하는 캐릭터를 동료 to로 바꾼다. 없으면 다음 사람. */
-  | { kind: "control"; to?: number }
+  | { kind: "control"; to?: number; back?: boolean }
   /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
   | { kind: "reset" };
 

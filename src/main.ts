@@ -10,7 +10,7 @@ import { type Cloud, CLOUDY, startCloud } from "./cloud/cloud";
 import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
 import { camped, moved, type Save, turnTo } from "./sim/save";
-import { gearFor } from "./sim/items";
+import { gearFor, ITEMS } from "./sim/items";
 import { STATS, THROW } from "./sim/rules";
 import { wildNear } from "./sim/boulders";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
@@ -340,7 +340,7 @@ function start(): void {
     else if (act === "restart") again();
     else if (act === "interact") wheel.press(mouse.x, mouse.y);
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
-    else if (act === "swap") session.sendAction({ kind: "control" });
+    else if (act === "swap" || act === "swapBack") session.sendAction({ kind: "control", back: act === "swapBack" });
     else if (act.startsWith("skill") || act === "bonus" || act === "shove" || act === "grab") aim.press(act);
     else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "flask" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
   };
@@ -462,6 +462,7 @@ function start(): void {
       talk,
       past,
       bag,
+      items: Object.keys(ITEMS),
       set(o: { post?: boolean; scale?: number; solids?: boolean }) {
         if (o.post !== undefined) view.postOn = o.post;
         if (o.solids !== undefined) view.showSolids = o.solids;

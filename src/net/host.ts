@@ -48,7 +48,7 @@ export function tidyAction(v: unknown): Action | null {
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };
   if (a.kind === "command" && ORDERS.includes(a.order as string)) return { kind: "command", order: a.order } as Action;
   if (a.kind === "thrift") return { kind: "thrift", on: !!a.on };
-  if (a.kind === "control") return int(a.to) ? { kind: "control", to: a.to as number } : { kind: "control" };
+  if (a.kind === "control") return int(a.to) ? { kind: "control", to: a.to as number } : { kind: "control", back: a.back === true };
   return null;
 }
 

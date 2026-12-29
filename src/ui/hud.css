@@ -578,15 +578,12 @@ kbd {
   display: block;
 }
 .bag {
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: min(860px, calc(100vw - 24px));
-  max-height: calc(100vh - 24px);
+  /* 자리와 크기는 window.ts가 정한다. 담긴 것에 따라 바뀌지 않는다 */
+  container: bag / inline-size;
   display: none;
   flex-direction: column;
   padding: 0;
-  background: rgba(16, 12, 22, 0.97);
+  background: #100c16;
   pointer-events: auto;
   z-index: 2;
 }
@@ -609,112 +606,178 @@ kbd {
 .bag button:disabled {
   cursor: default;
 }
-.bag .head {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-}
-.bag .who {
-  flex: 1;
-  line-height: 1.3;
-}
-.bag .who b {
-  display: block;
-  font-size: 16px;
-}
-.bag .who span,
-.bag small {
+.bag small,
+.bag .who span {
   color: var(--dim);
   font-size: 12px;
 }
+.bag .head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(226, 214, 184, 0.05);
+  cursor: move;
+  touch-action: none;
+}
 .bag .tabs,
-.bag .filter {
+.bag .filter,
+.bag .mates {
   display: flex;
   gap: 4px;
 }
+.bag .tabs {
+  flex: 1;
+}
 .bag .tabs button {
-  padding: 4px 18px;
+  padding: 4px 20px;
   font-size: 14px;
+}
+.bag .purse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .bag .close {
   padding: 4px 14px;
 }
 .bag .tabs button.on,
-.bag .filter button.on {
+.bag .filter button.on,
+.bag .mates button.on {
   color: var(--ink);
   background: var(--gold);
   border-color: var(--gold);
 }
+.bag .grip {
+  position: absolute;
+  touch-action: none;
+}
+.bag .grip.n, .bag .grip.s { left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+.bag .grip.w, .bag .grip.e { top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+.bag .grip.n { top: -4px; }
+.bag .grip.s { bottom: -4px; }
+.bag .grip.w { left: -4px; }
+.bag .grip.e { right: -4px; }
+.bag .grip.nw, .bag .grip.ne, .bag .grip.sw, .bag .grip.se { width: 16px; height: 16px; }
+.bag .grip.nw { top: -4px; left: -4px; cursor: nwse-resize; }
+.bag .grip.ne { top: -4px; right: -4px; cursor: nesw-resize; }
+.bag .grip.sw { bottom: -4px; left: -4px; cursor: nesw-resize; }
+.bag .grip.se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, rgba(226, 214, 184, 0.4) 50% 58%, transparent 58% 70%, rgba(226, 214, 184, 0.4) 70% 78%, transparent 78%);
+}
 .bag .body {
-  display: grid;
-  grid-template-columns: 250px 1fr;
+  flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 240px minmax(0, 1fr);
+}
+.bag .body.three {
+  grid-template-columns: 240px minmax(0, 1fr) 290px;
+}
+/* 칸마다 따로 넘긴다. 넘길 것이 생겨도 폭이 바뀌지 않게 스크롤 자리를 비워 둔다 */
+.bag .person,
+.bag .list,
+.bag .about,
+.bag .skills,
+.bag .story {
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
 }
 .bag .person {
-  padding: 14px;
+  padding: 12px 6px 12px 14px;
   border-right: 1px solid var(--line);
   background: rgba(226, 214, 184, 0.03);
 }
+.bag .mates {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.bag .mates button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.bag .who {
+  margin-bottom: 10px;
+  line-height: 1.35;
+}
+.bag .who b {
+  display: block;
+  font-size: 16px;
+}
 .bag .cell {
-  position: relative;
   flex: none;
   display: grid;
   place-items: center;
   width: 58px;
   height: 58px;
-  padding: 0;
   background: #0d0a13;
   border: 1px solid var(--line);
   border-radius: 2px;
 }
-.bag .cell.empty {
-  opacity: 0.45;
-}
-.bag .cell.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold);
-}
-.bag .cell.bad .icon {
-  opacity: 0.4;
-}
-.bag .cell em {
-  position: absolute;
-  right: 4px;
-  bottom: 1px;
-  font-style: normal;
-  font-weight: 700;
-  text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 4px #000;
-}
 .bag .worn {
   display: grid;
-  gap: 6px;
+  gap: 5px;
 }
-.bag .gearslot {
+.bag .gearslot,
+.bag .row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 5px;
+  min-width: 0;
+  padding: 4px;
   text-align: left;
 }
-.bag .gearslot.on {
-  border-color: var(--gold);
-}
-.bag .gearslot .cell {
-  width: 52px;
-  height: 52px;
+.bag .gearslot .cell,
+.bag .row .cell {
+  width: 40px;
+  height: 40px;
   border: 0;
+}
+.bag .t {
+  flex: 1;
+  min-width: 0;
 }
 .bag .t b,
 .bag .t small {
   display: block;
-  line-height: 1.35;
+  line-height: 1.4;
+}
+.bag .gearslot .t > *,
+.bag .row .t > * {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bag .gearslot.on,
+.bag .row.on {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+  background: rgba(240, 180, 36, 0.1);
 }
 .bag .gearslot.none b {
   color: var(--dim);
   font-weight: 400;
+}
+.bag .row.bad .icon {
+  opacity: 0.4;
+}
+.bag .row.bad b,
+.bag .row.bad small {
+  color: #b08078;
+}
+.bag .row i {
+  margin-left: 5px;
+  font-style: normal;
+  font-size: 10px;
 }
 .bag .xpt {
   display: block;
@@ -770,24 +833,58 @@ kbd {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.bag section:not(.person) {
-  padding: 14px;
+.bag .items {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .bag .filter {
-  margin-bottom: 10px;
+  flex: none;
+  flex-wrap: wrap;
+  padding: 12px 14px 8px;
 }
 .bag .filter button {
-  padding: 2px 12px;
+  padding: 3px 12px;
+}
+.bag .list {
+  flex: 1;
+  padding: 0 6px 14px 14px;
 }
 .bag .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 58px);
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  gap: 5px;
+}
+.bag h4 {
+  margin: 12px 0 5px;
+  font-size: 12px;
+  color: var(--gold);
+}
+.bag .list h4:first-child,
+.bag .skills h4:first-child {
+  margin-top: 2px;
+}
+.bag .none {
+  color: var(--dim);
 }
 .bag .detail {
-  min-height: 236px;
-  margin-top: 14px;
-  padding-top: 12px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: rgba(226, 214, 184, 0.03);
+}
+.bag .about {
+  flex: 1;
+  padding: 14px 6px 10px 16px;
+}
+.bag .foot {
+  flex: none;
+  display: grid;
+  align-content: center;
+  min-height: 60px;
+  padding: 10px 16px;
   border-top: 1px solid var(--line);
 }
 .bag .top {
@@ -797,22 +894,23 @@ kbd {
 }
 .bag .top .t b {
   font-size: 16px;
+  line-height: 1.3;
 }
 .bag .note {
-  margin: 8px 0;
+  margin: 10px 0;
   color: #cfc3a6;
 }
 .bag .facts {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 96px 1fr;
   margin: 0;
-  gap: 2px 10px;
+  gap: 4px 10px;
 }
 .bag .facts dd {
   text-align: left;
 }
 .bag .facts i {
-  margin: 0 6px 0 10px;
+  margin: 0 5px 0 8px;
   font-style: normal;
   font-size: 11px;
 }
@@ -824,11 +922,10 @@ kbd {
 }
 .bag .vs {
   display: block;
-  margin-top: 6px;
+  margin-top: 10px;
 }
 .bag .do {
-  margin-top: 12px;
-  padding: 6px 26px;
+  padding: 7px 10px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -841,13 +938,12 @@ kbd {
   opacity: 0.55;
 }
 .bag .cannot {
-  margin: 10px 0 0;
+  margin: 0;
   color: #f0907a;
 }
-.bag h4 {
-  margin: 16px 0 6px;
-  font-size: 13px;
-  color: var(--gold);
+.bag .skills,
+.bag .story {
+  padding: 14px 8px 14px 16px;
 }
 .bag .pool {
   margin: 0 0 10px;
@@ -858,9 +954,6 @@ kbd {
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
-}
-.bag .skill .t {
-  flex: 1;
 }
 .bag .skill .note,
 .bag .gain .note {
@@ -883,9 +976,36 @@ kbd {
 .bag .extra {
   color: var(--gold);
 }
-@media (max-width: 700px) {
-  .bag .body {
-    grid-template-columns: 1fr;
+/* 창을 좁히면 설명이 목록 아래로 간다 */
+@container bag (max-width: 819px) {
+  .bag .body.three {
+    grid-template: minmax(0, 1fr) minmax(0, 1fr) / 220px minmax(0, 1fr);
+  }
+  .bag .three .person {
+    grid-row: 1 / -1;
+  }
+  .bag .three .detail {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .bag .foot {
+    min-height: 0;
+    padding: 7px 16px;
+  }
+}
+/* 폰처럼 아주 좁으면 한 줄로 늘어놓고 통째로 넘긴다 */
+@container bag (max-width: 560px) {
+  .bag .body,
+  .bag .body.three {
+    display: block;
+    overflow: hidden auto;
+  }
+  .bag .person,
+  .bag .list,
+  .bag .about,
+  .bag .skills,
+  .bag .story {
+    overflow: visible;
   }
   .bag .person {
     border-right: 0;

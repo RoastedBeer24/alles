@@ -255,7 +255,7 @@ export class World {
     if (a.kind === "command") return this.party.give(a.order, a.order === "focus" ? (this.fight.pointed(e)?.id ?? 0) : 0);
     if (a.kind === "friendly") return void (this.party.friendly = a.on);
     if (a.kind === "control") {
-      const list = this.party.linked(id).sort((p, q) => p - q), to = a.to ?? list[(list.indexOf(id) + 1) % list.length];
+      const list = this.party.linked(id).sort((p, q) => p - q), to = a.to ?? list[(list.indexOf(id) + (a.back ? list.length - 1 : 1)) % list.length];
       return void this.party.control(id, to);
     }
     if (a.kind === "thrift") return void (this.party.thrift = a.on);
