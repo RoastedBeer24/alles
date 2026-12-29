@@ -63,6 +63,6 @@ export class PartyPanel {
     const key = `${party.order}${party.thrift}`;
     if (key === this.last) return;
     this.last = key;
-    this.foot.replaceChildren(el("kbd", "", settings.short(settings.key("order"))), el("span", "", ORDERS[party.order].name), el("small", "", party.thrift ? "주문 아끼는 중" : "주문 아끼지 않음"), el("kbd", "", settings.short(settings.key("swapBack"))), el("kbd", "", settings.short(settings.key("swap"))), el("span", "", "조종 바꾸기"));
+    this.foot.replaceChildren(el("kbd", "", settings.short(settings.key("order"))), el("span", party.order === "free" ? "" : "set", ORDERS[party.order].name), el("small", "", party.thrift ? "주문 아끼는 중" : "주문 아끼지 않음"), el("kbd", "", settings.short(settings.key("swapBack"))), el("kbd", "", settings.short(settings.key("swap"))), el("span", "", "조종 바꾸기"));
   }
 }

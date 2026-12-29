@@ -28,7 +28,7 @@ export const skab: Scene = {
       opts: [
         { text: "'이빨은 하나, 배는 여럿.'", if: { flag: "post_word" }, do: [{ flag: "pact_guard" }, { flag: "pact_patrol" }], to: "word" },
         { text: "네버윈터에서 왔다. 새 금화를 보낸 쪽에서.", if: { flag: "hired_blades" }, check: { skill: "기만", dc: 11, ok: "envoy", no: "smell", react: { callista: [["어깨가 좋았어. 심부름꾼은 다 어깨로 말하거든.", "smile"], ["사신이 신발에 진흙을 묻히고 다니진 않지.", "blink"]], surina: [["…그 이름을 빌리다니, 속이 좋지 않습니다.", "sad"], ["제 뒤로.", "fight"]], cora: [["와. 나보다 낫다.", "surprise"], ["손을 너무 많이 썼어!", "surprise"]] } } },
-        { text: "고기다. 배달 왔어. (자루를 두드린다)", if: { food: 2 }, do: [{ food: -2 }, { flag: "pact_guard" }], to: "meat" },
+        { text: "고기다. 배달 왔어. (자루를 두드린다)", if: { meat: 2 }, do: [{ meat: -2 }, { flag: "pact_guard" }], to: "meat" },
         { text: "셋을 세겠다. 셋까지 셀 줄은 알겠지.", check: { skill: "위협", dc: 13, adv: { flag: "beat_post" }, ok: "cower", no: "drum", react: { surina: [["셋까지 가지 않아 다행입니다.", "smile"], ["북을 막으십시오! 북!", "shout"]], vistra: [["쟤, 둘 다음을 고민하는 얼굴이었어.", "laugh"], ["좋아, 시끄럽게 가자고!", "fight"]], naivara: [["다리가 풀렸군.", "calm"], ["북까지 열다섯 걸음. 먼저 닿아라.", "fight"]] } } },
         { text: "기습한다. (무기를 든다)", do: [{ turn: true }] },
         { text: "물러난다." },
@@ -74,7 +74,7 @@ export const wolfpen: Scene = {
         a("골짜기의 새끼들이다. 덫으로 잡아 온 것이다.", "sad", { with: "naivara" }),
       ],
       opts: [
-        { text: "고기를 나누어 던져 준다.", if: { food: 3 }, do: [{ food: -3 }], to: "fed" },
+        { text: "고기를 나누어 던져 준다.", if: { meat: 2 }, do: [{ meat: -2 }], to: "fed" },
         { text: "눈을 낮추고 천천히 손을 내민다.", check: { skill: "조련", dc: 14, adv: { flag: "wolf_friend" }, ok: "fed", no: "snarl", react: { naivara: [["서두르지 않았군. 그래서 된 거다.", "smile"], ["물러서라. 지금은 배고픔이 말하고 있다.", "calm"]], vistra: [["나도, 나도 만져 볼래.", "smile"], ["손가락 다 있어? 세어 봐!", "surprise"]], surina: [["짐승이 사람을 알아보는군요.", "smile"], ["사슬이 짧아 다행입니다.", "blink"]] } } },
         { text: "그대로 둔다." },
       ],

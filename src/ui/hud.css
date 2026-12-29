@@ -1384,6 +1384,7 @@ kbd {
   font-size: 12px;
   font-weight: 600;
   color: #f0e2bc;
+  white-space: pre-line;
   text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 6px #000;
 }
 /* 행동 휠 */

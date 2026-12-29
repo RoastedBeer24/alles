@@ -427,9 +427,17 @@ describe("전리품", () => {
   };
 
   it("쓰러진 적을 뒤져 한 번만 얻는다. 싸우는 동안에는 안 된다", () => {
-    const g = slain(["scimitar"]);
+    const g = play(field([{ ...foe(12, 11, NORTH), carry: ["scimitar"] }, foe(12, 9, NORTH)]), 1);
+    g.foes()[0].hp = 1;
+    g.hold({ attack: true, ax: 12, az: 11 });
+    g.run(10);
+    g.hold({});
+    expect(g.foes()[0].hp).toBe(0);
     g.w.act(g.id, { kind: "loot" });
     expect(g.me().bag).toEqual([]);
+    g.w.act(g.id, { kind: "interact" });
+    expect(g.me().bag).toEqual([]);
+    g.foes()[1].hp = 0;
     g.run(90);
     expect(g.me().mode).toBe("adventure");
     const dead = g.foes()[0];

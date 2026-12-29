@@ -324,7 +324,7 @@ export const QUESTS: Record<string, Quest> = {
       { id: "dead", if: (h) => h("morgan_met", "morgan_dead"), text: "모르간이 쓰러졌다. 파수탑의 불은 꺼졌다.", end: "fail" },
       { id: "gone", if: (h) => h("morgan_met", "morgan_gone") && !h("morgan_dead"), text: "모르간은 파수탑을 떠났다.", end: "fail" },
     ],
-    goals: [{ id: "food", if: () => true, text: "파수탑의 사람들에게 먹을 것을 나눠 준다. 보급품이 셋 있어야 한다.", at: ["wilds:tower"] }],
+    goals: [{ id: "food", if: () => true, text: "파수탑의 사람들에게 먹을 것을 나눠 준다. 먹을 것이 셋 있어야 한다.", at: ["wilds:tower"] }],
   },
   wall: {
     title: "왕관이 새겨진 돌벽",

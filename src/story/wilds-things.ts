@@ -180,7 +180,7 @@ export const nest: Scene = {
       opts: [
         { text: "나무를 탄다.", check: { skill: "곡예", dc: 12, ok: "got", no: "fell", react: { cora: [["나보다 빨리 올라가네. 질투 나.", "surprise"], ["푹신한 데로 떨어졌네. 다행.", "blink"]], naivara: [["가지를 읽었군.", "smile"], ["죽은 가지였다.", "blink"]] } } },
         { text: "돌을 던져 둥지를 기울인다.", check: { skill: "운동", dc: 13, ok: "got", no: "crow", react: { vistra: [["명중! 까마귀한테는 미안!", "laugh"], ["까마귀가 비웃었어. 진짜로.", "surprise"]], surina: [["팔이 좋으시군요.", "smile"], ["바람을 보셨어야 했습니다.", "blink"]] } } },
-        { text: "빵 한 조각과 바꾸자고 한다.", if: { food: 1 }, do: [{ food: -1 }], to: "trade" },
+        { text: "먹을 것 한 입과 바꾸자고 한다.", if: { food: 1 }, do: [{ food: -1 }], to: "trade" },
         { text: "까마귀의 것이다. 내버려 둔다." },
       ],
     },

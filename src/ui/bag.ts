@@ -4,6 +4,7 @@
 import { glyph, icon, type IconName } from "../art/icons";
 import { BUFFS, CLASSES, SKILLS } from "../sim/classes";
 import { ABIL_NAME, ABILS, BACKS, modOf, RACES, ROLES } from "../sim/hero";
+import { FOOD_IDS, type FoodId, FOODS } from "../sim/food";
 import { canUse, ITEMS, type ItemId, LEVEL_XP, type Sheet, sheetOf, type SlotName } from "../sim/items";
 import { STAMINA } from "../sim/rules";
 import type { Action, EntityState } from "../sim/types";
@@ -13,7 +14,8 @@ import { Frame } from "./window";
 
 const SLOT_NAME: Record<SlotName, string> = { weapon: "무기", armor: "갑옷", charm: "장신구" };
 const WEIGHT = ["천", "가벼운 갑옷", "중간 갑옷", "무거운 갑옷"], SKILL = { simple: "단순 무기", light: "가벼운 무기", martial: "군용 무기" };
-type Pick = ItemId | "potion" | "flask" | "food" | "gold";
+type Pick = ItemId | "potion" | "flask" | "gold" | FoodId;
+const isFood = (id: string): id is FoodId => Object.hasOwn(FOODS, id);
 type Tab = "가방" | "기술" | "인물";
 type Filter = "전체" | SlotName | "소모품";
 const KINDS: [Exclude<Filter, "전체">, string][] = [["weapon", "무기"], ["armor", "갑옷"], ["charm", "장신구"], ["소모품", "소모품"]];
@@ -153,7 +155,7 @@ export class Bag {
       b.dataset.f = `filter-${f}`;
       bar.append(b);
     }
-    const goods = ([["potion", me.potions], ["flask", me.flasks], ["food", me.food], ["gold", me.gold]] as [Pick, number][]).filter(([, n]) => n > 0);
+    const goods = ([["potion", me.potions], ["flask", me.flasks], ...FOOD_IDS.map((id) => [id, me.food[id] ?? 0]), ["gold", me.gold]] as [Pick, number][]).filter(([, n]) => n > 0);
     const has = (f: Filter): Pick[] => (f === "소모품" ? goods.map(([id]) => id) : me.bag.filter((id) => ITEMS[id].slot === f));
     const shown = KINDS.filter(([f]) => this.filter === "전체" || this.filter === f), all = shown.flatMap(([f]) => has(f));
     if (this.pick && !all.includes(this.pick) && !Object.values(me.gear!).includes(this.pick as ItemId)) this.pick = null;
@@ -184,14 +186,14 @@ export class Bag {
         if (Math.abs(d) > 1e-6) sub.append(el("i", d > 0 ? "up" : "down", d > 0 ? "▲" : "▼"));
         if (calm) b.addEventListener("dblclick", () => this.act({ kind: "equip", item: gear, who: this.who }));
       }
-    } else sub.textContent = `${n}개`;
+    } else sub.textContent = isFood(id) ? `${n}개 · 배 ${FOODS[id].fill}` : `${n}개`;
     t.append(el("b", "", this.nameOf(id)), sub);
     b.append(pic, t);
     return b;
   }
 
   private nameOf(id: Pick): string {
-    return id === "potion" ? "회복 물약" : id === "flask" ? "화염병" : id === "food" ? "보급품" : id === "gold" ? "금화" : ITEMS[id].name;
+    return id === "potion" ? "회복 물약" : id === "flask" ? "화염병" : id === "gold" ? "금화" : isFood(id) ? FOODS[id].name : ITEMS[id].name;
   }
 
   /** 고른 것의 설명. 가방에 든 장비면 찬 것과 견준다. */
@@ -205,8 +207,8 @@ export class Bag {
     top.append(pic, t);
     box.append(top);
     if (!(id in ITEMS)) {
-      const about = { potion: ["2d4+2만큼 회복한다. 쓰면 한 라운드 동안 보조 행동을 쉰다.", me.potions], flask: ["던지면 깨지며 불이 번진다. 기름과 나무통에 옮겨붙는다.", me.flasks], food: ["야영지에서 하룻밤 자는 데 네 개를 먹는다. 모자라면 절반만 되찾는다.", me.food], gold: ["아직 쓸 곳이 없다. 판달린에 닿으면 가게가 있을 것이다.", me.gold] }[id as "potion" | "flask" | "gold"] as [string, number];
-      t.append(el("b", "", this.nameOf(id)), el("small", "", `소모품 · ${about[1]}개`));
+      const eats = isFood(id) ? FOODS[id] : null, about: [string, number] = eats ? [`${eats.note} 야영지의 저녁상에 올리면 배를 ${eats.fill}만큼 채운다. 여덟이면 푹 쉰다.`, me.food[id as FoodId] ?? 0] : ({ potion: ["2d4+2만큼 회복한다. 쓰면 한 라운드 동안 보조 행동을 쉰다.", me.potions], flask: ["던지면 깨지며 불이 번진다. 기름과 나무통에 옮겨붙는다.", me.flasks], gold: ["아직 쓸 곳이 없다. 판달린에 닿으면 가게가 있을 것이다.", me.gold] } as Record<string, [string, number]>)[id];
+      t.append(el("b", "", this.nameOf(id)), el("small", "", `${eats ? (eats.meat ? "먹을 것 · 고기" : "먹을 것") : "소모품"} · ${about[1]}개`));
       box.append(el("p", "note", about[0]));
       const key = (a: Act) => settings.key(a);
       if (id === "potion" && !me.bot) {

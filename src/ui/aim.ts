@@ -94,15 +94,15 @@ export class Aim {
   private shoving(me: EntityState, p: HandPlan, all: EntityState[], things: ThingState[]): [HandPlan, string, string, string, string] {
     const t = all.find((e) => e.id === p.body), k = things.find((q) => q.id === p.thing), who = t ? nameOf(t) : k ? thingName(k) : "";
     const far = p.end && (t ?? k) ? Math.hypot(p.end.x - (t ?? k)!.x, p.end.z - (t ?? k)!.z) : 0;
-    const note = !who || p.need ? "" : [t && `성공 ${Math.round(p.odds * 100)}%`, p.end && p.end.drop >= FALL_UNIT ? `아래로 떨어진다 (${Math.floor(p.end.drop / FALL_UNIT)}d6)` : far < 0.5 ? "바로 막힌다" : `${far.toFixed(1)}칸 밀린다`].filter(Boolean).join(" · ");
-    const bad = p.need ? `너무 무겁다 (근력 ${p.need} 필요)` : me.hold ? "손에 든 것이 있다" : me.bonusWait > 0.05 ? `${me.bonusWait.toFixed(1)}초 뒤` : p.lost ? "밀 것이 없다" : p.on.some((q) => q.friend) ? "아군이다" : "";
+    const note = !who || p.need ? "" : [t && (p.odds < 1 || t.npc) && `성공 ${Math.round(p.odds * 100)}%`, p.end && p.end.drop >= FALL_UNIT ? `아래로 떨어진다 (${Math.floor(p.end.drop / FALL_UNIT)}d6)` : far < 0.5 ? "바로 막힌다" : `${far.toFixed(1)}칸 밀린다`, t?.npc && "싫어할 것이다"].filter(Boolean).join(" · ");
+    const bad = p.need ? `너무 무겁다 (근력 ${p.need} 필요)` : me.hold ? "손에 든 것이 있다" : me.bonusWait > 0.05 ? `${me.bonusWait.toFixed(1)}초 뒤` : p.lost ? "밀 것이 없다" : t?.who && PEOPLE[t.who].stuck ? "묶여 있어 밀리지 않는다" : "";
     return [p, who ? `밀기: ${who}` : "밀기", note, bad, "#ffd9a0"];
   }
 
   private grabbing(me: EntityState, p: HandPlan, all: EntityState[], things: ThingState[]): [HandPlan, string, string, string, string] {
     const t = all.find((e) => e.id === p.body), k = things.find((q) => q.id === p.thing), who = t ? nameOf(t) : k ? thingName(k) : "";
     const load = t ? weighOf(t) : k ? massOf(k) : 0, live = !!t && t.hp > 0, can = liftOf(me.hero?.abil.str ?? 10, me.buffs.some((b) => b.id === "rage"));
-    const note = who ? [live && `성공 ${Math.round(p.odds * 100)}%`, `무게 ${load} / ${can}`].filter(Boolean).join(" · ") : "";
+    const note = who ? [live && (t!.foe || t!.npc) && `성공 ${Math.round(p.odds * 100)}%`, `무게 ${load} / ${can}`, live && t!.npc && "싫어할 것이다"].filter(Boolean).join(" · ") : "";
     const bad = p.need ? `너무 무겁다 (근력 ${p.need} 필요)` : live && me.bonusWait > 0.05 ? `${me.bonusWait.toFixed(1)}초 뒤` : p.lost ? "들 것이 없다" : "";
     return [p, who ? `들기: ${who}` : "들기", note, bad, "#ffd9a0"];
   }

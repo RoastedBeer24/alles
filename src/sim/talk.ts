@@ -1,5 +1,6 @@
 // 대화: 대본(src/story)을 읽어 한 마디씩 나아가고, 선택지의 판정을 굴린다. 대화하는 동안에도 세상은 흐른다.
 
+import { countOf, FOODS, meatOf, mix, type Pantry, rollFood, take } from "./food";
 import { SCENES, type SceneId } from "../story";
 import { PEOPLE } from "../story/cast";
 import type { Beat, Cond, Effect, Npc, Opt, Quip } from "../story/types";
@@ -54,7 +55,7 @@ export class Talks {
     const h = p.hero!, party = this.world.party, f = new Set(party.flags);
     if (this.world.map.camp) f.add("camp");
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
-      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && p.food >= (c.food ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
+      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
 
   /** 곁에 서 있는 일행 who. */
@@ -220,14 +221,19 @@ export class Talks {
   /** 대본에 적힌 결과를 치른다. */
   run(p: Ent, list: Effect[]): void {
     const w = this.world, party = w.party, to = w.ents.get(p.talk?.to ?? 0);
-    const spoil = (o: { gold?: number; potions?: number; food?: number; items?: ItemId[] }) => w.events.push({ kind: "loot", tick: w.tick, by: p.id, gold: o.gold ?? 0, potions: o.potions ?? 0, flasks: 0, food: o.food ?? 0, items: o.items ?? [], spare: [], x: p.x, y: p.y, z: p.z });
+    const spoil = (o: { gold?: number; potions?: number; food?: Pantry; items?: ItemId[] }) => w.events.push({ kind: "loot", tick: w.tick, by: p.id, gold: o.gold ?? 0, potions: o.potions ?? 0, flasks: 0, food: o.food ?? {}, items: o.items ?? [], spare: [], x: p.x, y: p.y, z: p.z });
     for (const e of list) {
       if ("flag" in e) party.flags.add(e.flag), w.works.cue(p.id);
       else if ("clear" in e) party.flags.delete(e.clear);
       else if ("xp" in e) for (const q of party.all()) w.fight.gain(q, e.xp);
       else if ("potion" in e) (p.potions = Math.max(0, p.potions + e.potion)), e.potion > 0 && spoil({ potions: e.potion });
       else if ("gold" in e) (p.gold = Math.max(0, p.gold + e.gold)), e.gold > 0 && spoil({ gold: e.gold });
-      else if ("food" in e) (p.food = Math.max(0, p.food + e.food)), e.food > 0 && spoil({ food: e.food });
+      else if ("meat" in e) p.food = mix(p.food, take(p.food, -e.meat, (id) => FOODS[id].meat), -1);
+      else if ("food" in e) {
+        const got = e.food > 0 ? (e.what ? { [e.what]: e.food } : rollFood("shop", e.food, w.fight.dice)) : null;
+        p.food = got ? mix(p.food, got) : mix(p.food, take(p.food, -e.food), -1);
+        if (got) spoil({ food: got });
+      }
       else if ("item" in e) party.purse.bag.includes(e.item) || (party.purse.bag.push(e.item), spoil({ items: [e.item] }));
       else if ("gone" in e) w.fight.dismiss(e.gone);
       else if ("off" in e) {
@@ -284,7 +290,8 @@ export class Talks {
     e.resting = 0;
     e.bot = newBot(lead.id);
     e.potions = 1;
-    e.flasks = e.food = 0;
+    e.flasks = 0;
+    e.food = {};
     w.party.share(e);
     w.fight.gain(e, Math.max(0, lead.xp - e.xp), true);
     if (hurt) e.hp = Math.ceil(e.maxHp * 0.6);
@@ -306,7 +313,7 @@ export class Talks {
         if (to && !to.mind) to.yaw = turnTo(to.yaw, yawOf(e.x - to.x, e.z - to.z), 0.16);
       }
       if (e.npc && e.away) this.wander(e);
-      else if (e.npc && !e.asleep) this.heed(e);
+      else if (e.npc && !e.asleep && !w.manners.back(e)) this.heed(e);
     }
   }
 

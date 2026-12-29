@@ -1,5 +1,7 @@
 // 기술이 닿을 자리와 맞을 상대를 미리 셈한다. 화면의 조준 표시가 쓴다. 규칙은 cast.ts와 같다.
 
+import { PEOPLE } from "../story/cast";
+import type { Npc } from "../story/types";
 import { type Form, SKILLS, type SkillId } from "./classes";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
@@ -190,6 +192,17 @@ export function pickShove<E extends At, T extends At, W extends At = T>(me: At &
   return { body: thing ? null : body, thing, fx, fz };
 }
 
+/** 밀 상대를 고른다. 적과 물건이 먼저고, 일행과 남은 커서로 가리켰거나 달리 밀 것이 없을 때만 민다. */
+export function shoveWhom<E extends At & { foe?: unknown; mind?: unknown }, T extends At, W extends At = T>(me: At & { yaw: number }, ax: number, az: number, bodies: E[], things: T[], wild: W[] = []): ReturnType<typeof pickShove<E, T, W>> {
+  const foe = (e: E) => !!(e.foe ?? e.mind), mild = bodies.filter((e) => !foe(e));
+  const aimed = pickShove<E, T, W>(me, ax, az, mild.filter((e) => Math.hypot(e.x - ax, e.z - az) < 0.5), []);
+  if (aimed.body) return aimed;
+  const first = pickShove<E, T, W>(me, ax, az, bodies.filter(foe), things);
+  if (first.body || first.thing) return first;
+  const next = pickShove<E, T, W>(me, ax, az, mild, []);
+  return next.body ? next : pickShove<E, T, W>(me, ax, az, [], [], wild);
+}
+
 /** 가까우면서 커서에도 가까운 몸. */
 export function pickBody<E extends At>(me: At, ax: number, az: number, reach: number, bodies: Iterable<E>): E | null {
   let best: E | null = null, score = 1e9;
@@ -244,7 +257,7 @@ const chance = (dc: number, bonus: number, adv: boolean): number => {
   return adv ? 1 - (1 - p) ** 2 : p;
 };
 /** 밀거나 붙잡을 때 이길 확률. 싸움에 들지 않았거나 굳어 있는 상대는 방심하고 있다. */
-const contest = (me: EntityState, t: EntityState, brace = 0) => chance(10 + Math.max(sheet(t).mods.str, sheet(t).mods.dex) + brace, sheet(me).brawn, t.foe && (t.mode !== "combat" || t.stunned));
+const contest = (me: EntityState, t: EntityState, brace = 0) => (!t.foe && !t.npc ? 1 : chance(10 + Math.max(sheet(t).mods.str, sheet(t).mods.dex) + brace, sheet(me).brawn, t.npc || (t.foe && (t.mode !== "combat" || t.stunned))));
 
 /** (dx, dz)로 far만큼 밀리면 어디서 멈추는가. 벽과 물건 앞에서 멈추고, 턱 너머로는 떨어진다. */
 function slideTo(m: GameMap, things: ThingState[], from: { x: number; z: number; id: number }, dx: number, dz: number, far: number): { x: number; z: number; drop: number } {
@@ -267,8 +280,8 @@ const blank = (): HandPlan => ({ shapes: [], on: [], lost: false, body: 0, thing
 
 /** 밀기: 손이 닿는 부채꼴, 밀릴 상대, 밀려나 멈출 자리. */
 export function planShove(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[], m: GameMap): HandPlan {
-  const out = blank(), bodies = all.filter((e) => e.id !== me.id && (e.foe ? e.seenBy.includes(me.id) : !e.npc || me.bare) && !e.lifted && e.hp > 0);
-  const { body, thing, fx, fz } = pickShove(me, ax, az, bodies, things.filter((t) => t.id > 0 && !t.by && t.kind !== "flask"), things.filter((t) => t.id < 0)), yaw = Math.atan2(-fx, -fz);
+  const out = blank(), bodies = all.filter((e) => e.id !== me.id && (!e.foe || e.seenBy.includes(me.id)) && !e.lifted && e.hp > 0);
+  const { body, thing, fx, fz } = shoveWhom(me, ax, az, bodies, things.filter((t) => t.id > 0 && !t.by && t.kind !== "flask"), things.filter((t) => t.id < 0)), yaw = Math.atan2(-fx, -fz);
   out.shapes.push({ kind: "cone", x: me.x, z: me.z, r: SHOVE.reach, yaw, arc: Math.acos(SHOVE.wide) });
   const t = body ?? thing;
   if (!t) return (out.lost = true), out;
@@ -296,7 +309,7 @@ export function planShove(me: EntityState, ax: number, az: number, all: EntitySt
 export function planGrab(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[]): HandPlan {
   const out = blank(), far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
   out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: THROW.reach, yaw: 0, arc: 4 });
-  const thing = pickThing(me, ax, az, THROW.reach, things.filter((t) => !t.by && t.kind !== "flask" && !fixed(t.kind))), body = pickBody(me, ax, az, HOIST.reach, all.filter((e) => e.id !== me.id && !e.lifted && canHoist(e, me.id)));
+  const thing = pickThing(me, ax, az, THROW.reach, things.filter((t) => !t.by && t.kind !== "flask" && !fixed(t.kind))), body = pickHoist(me, ax, az, all.filter((e) => e.id !== me.id && !e.lifted), me.mode === "combat");
   const t = thing && (!body || far(thing) <= far(body)) ? thing : body;
   if (!t) return (out.lost = true), out;
   const load = t === thing ? massOf(thing) : weighOf(body!);
@@ -309,8 +322,14 @@ export function planGrab(me: EntityState, ax: number, az: number, all: EntitySta
   return out;
 }
 
-/** 들 수 있는 몸인가: 쓰러진 사람이거나, 보이는 적이다. */
-export const canHoist = (e: { npc: unknown; hp: number; foe?: unknown; mind?: unknown; seenBy: number[] }, by: number): boolean => !e.npc && (e.hp <= 0 || (!!(e.foe ?? e.mind) && e.seenBy.includes(by)));
+type Body = At & { who: Npc | null; npc: unknown; hp: number; foe?: unknown; mind?: unknown; seenBy: number[] };
+const isFoe = (e: Body) => !!(e.foe ?? e.mind);
+/** 들 몸을 고른다: 쓰러진 사람, 보이는 적, 그리고 커서로 가리킨 일행이나 남. 싸우는 동안에는 적이 먼저다. */
+export function pickHoist<E extends Body>(me: At & { id: number }, ax: number, az: number, all: E[], fight: boolean): E | null {
+  const able = all.filter((e) => e.hp <= 0 || !(e.who && PEOPLE[e.who].stuck)), at = (e: E) => Math.hypot(e.x - ax, e.z - az) < HOIST.point;
+  const mine = pickBody(me, ax, az, HOIST.reach, able.filter((e) => e.hp > 0 && !isFoe(e) && at(e))), rest = pickBody(me, ax, az, HOIST.reach, able.filter((e) => e.hp <= 0 || (isFoe(e) && e.seenBy.includes(me.id))));
+  return !mine || (rest && (fight || Math.hypot(rest.x - ax, rest.z - az) <= Math.hypot(mine.x - ax, mine.z - az))) ? rest : mine;
+}
 
 /** 든 것을 던지기: 던질 수 있는 거리와, 떨어질 자리에서 맞을 상대. 날아가는 곡선은 화면이 따로 그린다. */
 export function planToss(me: EntityState, ax: number, az: number, all: EntityState[], friendly: boolean): HandPlan {

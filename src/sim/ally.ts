@@ -93,6 +93,7 @@ export class Allies {
     }
     // 은신도 따라 한다
     if (e.sneak !== L.sneak && e.mode !== "combat" && L.mode !== "combat" && e.grounded) this.fight.sneak(e);
+    if (e.sneak && L.mode === "combat") this.fight.rouse(e);
     if (L.hp <= 0) return;
     const lost = d > ALLY.lost || (e.jam > 80 && d > 3);
     if (lost && L.grounded && !L.lifted) {
@@ -157,7 +158,7 @@ export class Allies {
     }
     if (part === "heal" && !e.swing && !b.stay && side.order !== "hold" && this.tend(e, side, foes)) return;
     // 세 번 휘두르면 숨을 고른다
-    if (e.swing) return void ((e.input.attack = !shot && e.swing.n < 2 && e.stamina > 20 && d < e.sheet.reach * 1.1), (b.rest = shot ? 8 + ((w.tick + e.id) % 14) : ALLY.rest + ((w.tick * 7 + e.id) % 18)));
+    if (e.swing) return void ((e.input.attack = !shot && e.swing.n < 2 && e.stamina > 20 && d < e.sheet.reach * 1.1), (b.rest = shot ? 8 + ((w.tick + e.id) % 14) : ALLY.rest + ((w.tick * 7 + e.id) % 14)), (b.loop = 0));
     const reach = shot ? 8 : e.sheet.reach * 0.88;
     if (shot) {
       const near = foes.filter((f) => gap(f, e) < 2.4 && !f.stunned).sort((p, q) => gap(p, e) - gap(q, e))[0];
@@ -192,7 +193,8 @@ export class Allies {
     if (b.stay && gap(t, b.stay) > e.sheet.reach + 0.6) return;
     const run = d > 2.6 && e.stamina > 30;
     // 날랜 사람은 제 편이 붙은 반대쪽으로 돌아 들어간다
-    if (part === "flank" && d > 1.3 && d < 5) {
+    // 상대도 돌아서므로 오래 돌지 않는다
+    if (part === "flank" && d > 1.5 && d < 5 && ++b.loop < ALLY.loop) {
       const q = side.mates.filter((q) => q !== e && q.hp > 0 && gap(q, t) < 2).sort((p, q) => gap(p, t) - gap(q, t))[0];
       if (q) {
         const l = gap(q, t) || 1, x = t.x + ((t.x - q.x) / l) * 1.1, z = t.z + ((t.z - q.z) / l) * 1.1, y = w.floor(x, z);
@@ -227,8 +229,9 @@ export class Allies {
     const { lead: L, order } = side, w = this.world, shot = !!e.sheet.shot, marked = order === "focus" ? foes.find((f) => f.id === side.mark) : null;
     if (marked) return marked;
     const fit = (f: Ent) => {
-      const own = gap(e, f);
-      return !(order === "guard" && L.hp > 0 && gap(L, f) > ALLY.guard && !(shot && own < 8)) && !(order === "hold" && own > (shot ? 9 : 2.8));
+      const own = gap(e, f), his = gap(L, f), shoots = !!f.sheet.shot || STATS[f.kind].ranged;
+      // 곁을 지킬 때도 코앞의 적과, 멀찍이서 쏘아 대는 적은 상대한다
+      return !(order === "guard" && L.hp > 0 && his > ALLY.guard && own > 2.8 && !(shot && own < 8) && !(shoots && his < ALLY.shield)) && !(order === "hold" && own > (shot ? 9 : 2.8));
     };
     const old = foes.find((f) => f.id === b.foe);
     if (old && w.tick < b.foeTil && !old.lifted && fit(old)) return old;

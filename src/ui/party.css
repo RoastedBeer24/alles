@@ -89,6 +89,10 @@
   font-size: 12px;
   text-shadow: 0 0 2px #000, 0 1px 0 #000;
 }
+.party .order .set {
+  color: #ffd27a;
+  font-weight: 700;
+}
 .party .order kbd {
   min-width: 34px;
   background: var(--panel);

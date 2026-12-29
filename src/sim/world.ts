@@ -15,6 +15,7 @@ import type { Save, SavedSite } from "./save";
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { Chart } from "./chart";
+import { Manners } from "./manners";
 import { Party } from "./party";
 import { Tale } from "./tale";
 import { Talks } from "./talk";
@@ -129,6 +130,7 @@ export class World {
   readonly fight: Fight;
   readonly party: Party;
   readonly talks: Talks;
+  readonly manners: Manners;
   readonly camp: Camp;
   readonly tells: Tells;
   readonly tale: Tale;
@@ -157,6 +159,7 @@ export class World {
     this.works = new Works(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
+    this.manners = new Manners(this);
     this.camp = new Camp(this);
     this.tells = new Tells(this);
     this.tale = new Tale(this);
@@ -270,13 +273,21 @@ export class World {
       return void this.party.control(id, to);
     }
     if (a.kind === "thrift") return void (this.party.thrift = a.on);
+    if (e.lifted && e.hp > 0 && a.kind === "jump") {
+      // 들린 사람은 뛰어서 빠져나온다
+      const by = this.ents.get(e.lifted);
+      return void (by?.hold && this.things.putDown(by, true));
+    }
     if (e.hp <= 0 || e.lifted) return;
     if (a.kind === "say") return this.talks.say(e, a.n);
     if (a.kind === "leave") return this.talks.close(e);
     if (a.kind === "wake") return this.talks.open(e, "wake", null);
     if (e.talk || this.camp.busy) return;
     if (a.kind === "camp") return this.toCamp(e);
+    if (a.kind === "meal") return this.camp.serve(a.food, a.n);
+    if (a.kind === "table") return this.camp.lay(a.auto);
     if (e.abed) return void (e.abed = false);
+    if (a.kind === "lie") return this.camp.lie(e, true);
     if (a.kind === "draw") return this.fight.draw(e);
     if (a.kind === "potion") return this.fight.potion(e);
     if (a.kind === "surge") return this.fight.surge(e);

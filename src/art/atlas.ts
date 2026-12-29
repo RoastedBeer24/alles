@@ -2,7 +2,7 @@
 // 맵을 고치면 지도도 저절로 바뀐다. 넓은 맵은 한 번에 그리면 화면이 멎으므로 조금씩 나누어 그린다.
 
 import { at, noise2 } from "pixelfx";
-import { type GameMap, inRock, type PropInst, touches } from "../sim/map";
+import { type Floor, type GameMap, inRock, type PropInst, touches } from "../sim/map";
 import { shapeTop } from "../sim/shape";
 import { C } from "./palette";
 import { makePix, type Pix } from "./pix";
@@ -15,10 +15,12 @@ const cl = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
 const TREES: Record<string, { ramp: number[]; r: number }> = { broadleaf: { ramp: C.leaf, r: 1.15 }, pine: { ramp: C.pine, r: 0.95 }, autumn: { ramp: C.autumn, r: 1.15 }, bush: { ramp: C.leaf, r: 0.5 }, deadtree: { ramp: C.bark, r: 0.8 } };
 /** 지붕을 얹어 그리는 집들. */
 const ROOFS: Record<string, number[]> = { inn: C.autumn, mill: C.autumn, cabin: C.bark, barn: C.autumn, tomb: C.rock, tent: C.cloth, cave: C.rock, "cave-low": C.rock };
-const STONE = ["rock", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem"];
+const STONE = ["rock", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem", "turret", "gatearch", "cwall", "rwall", "heap", "pillar", "altar", "oven", "toppled"];
 /** 지도에 그릴 만큼 크지 않거나, 옮겨 다니는 것. */
-const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow"];
-const FLOOR = ["bridge", "pier", "hangbridge"];
+const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow", "brazier", "banner", "ladder", "bridge-up", "bridge-down"];
+const FLOOR = ["bridge", "pier", "hangbridge", "deck", "toppled"];
+/** 깐 바닥의 빛깔. */
+const LAID: Record<Floor["floor"], [ramp: number[], tone: number]> = { wood: [C.bark, 0.62], red: [C.autumn, 0.34], tile: [C.rock, 0.66], stone: [C.rock, 0.56] };
 
 export class Atlas {
   readonly pix: Pix;
@@ -65,7 +67,7 @@ export class Atlas {
       yield;
     }
     // 집과 돌과 다리를 놓고, 나무는 남쪽 것이 앞에 오게 그 위에 덮는다
-    const things = m.props.filter((p) => !TREES[p.kind] && !SKIP.includes(p.kind)), trees = m.props.filter((p) => TREES[p.kind]).sort((a, b) => a.z - b.z);
+    const things = m.props.filter((p) => !TREES[p.kind] && !SKIP.includes(p.kind) && (!p.if || p.kind === "deck") && !p.flag), trees = m.props.filter((p) => TREES[p.kind]).sort((a, b) => a.z - b.z);
     for (const p of things) this.thing(p), yield;
     for (const [i, p] of trees.entries()) {
       this.tree(p);
@@ -80,6 +82,11 @@ export class Atlas {
       // 벽: 굴 쪽 가장자리만 밝고, 안으로 갈수록 캄캄하다
       if (inRock(m, x, z)) return r < 0.6 ? at(C.rock, 0.95) : at(C.rock, cl(0.42 - r * 0.09 + d * 0.12, 0, 0.42));
       if (r > -0.35) return at(C.rock, 0.12);
+    }
+    const laid = m.paint.floors?.find((r) => (r.round ? Math.hypot(x - (r.x0 + r.x1) / 2, z - (r.z0 + r.z1) / 2) < (r.x1 - r.x0) / 2 : x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1));
+    if (laid && (!laid.worn || (noise2(x * 0.5, z * 0.5, 19) + 1) / 2 + d * 0.3 > laid.worn)) {
+      const [ramp, tone] = LAID[laid.floor], seam = laid.floor === "wood" ? py % 3 === 0 : laid.floor === "red" ? false : ((px >> 2) + (py >> 2)) % 2 === 0;
+      return at(ramp, tone + (seam ? -0.07 : 0) + d * 0.05);
     }
     const wet = m.waterLevel === null ? -1 : m.waterLevel - y;
     if (wet > 0.03) return wet < 0.12 ? at(C.water, 0.92) : at(C.water, cl(0.72 - wet * 0.22 + d * 0.14 + n * 0.05, 0.12, 0.8));

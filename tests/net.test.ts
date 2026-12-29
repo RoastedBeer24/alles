@@ -1,3 +1,5 @@
+import { CAMP } from "../src/sim/rules";
+import { fillOf } from "../src/sim/food";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createAmbushSite } from "../src/maps/ambush-site";
 import { mapOf } from "../src/maps";
@@ -242,6 +244,14 @@ describe("둘이서", () => {
     w.teleport(next.playerId, beds[0].x, beds[0].z + 0.6);
     w.teleport(t.guest.playerId, beds[1].x, beds[1].z + 0.6);
     run(5);
+    // 상이 비었으면 저녁상부터 뜬다. 손님도 차릴 수 있다
+    t.guest.sendAction({ kind: "interact" });
+    run(30);
+    expect(night().abed).toEqual([0, 2]);
+    t.guest.sendAction({ kind: "meal", food: "bread", n: 1 });
+    t.guest.sendAction({ kind: "table", auto: true });
+    run(30);
+    expect(fillOf(night().table)).toBe(CAMP.need);
     t.guest.sendAction({ kind: "interact" });
     run(30);
     expect(night().abed).toEqual([1, 2]);

@@ -1,3 +1,4 @@
+import { countOf } from "../src/sim/food";
 import { describe, expect, it } from "vitest";
 import { mapOf, mapNow } from "../src/maps";
 import { DEFAULT_HERO } from "../src/sim/hero";
@@ -99,7 +100,7 @@ describe("첫 지역의 이야기", () => {
 
   it("늑대는 건드리기 전에는 덤비지 않고, 우두머리를 풀어 주면 초소를 친다", () => {
     const { w, p } = start();
-    p.food = 5;
+    p.food = { bread: 1, jerky: 4 };
     w.teleport(p.id, 35, 96.6);
     run(w, 90);
     expect(p.mode).toBe("adventure");
@@ -107,7 +108,7 @@ describe("첫 지역의 이야기", () => {
     expect(w.fight.groups.find((g) => g.band === "wolves")!.foes.filter((e) => e.seenBy.includes(p.id)).length).toBeGreaterThan(1);
     w.talks.greet(p, who(w, "greyjaw")!);
     chat(w, p, "고기로", "냄새를");
-    expect(p.food).toBe(3);
+    expect(countOf(p.food)).toBe(4);
     expect(w.fight.groups.find((g) => g.band === "post")!.foes.filter((e) => e.hp > 0).length).toBe(3);
     expect(carry(w, p).sites.wilds.foes.filter((f) => f.hp === 0).length).toBe(4);
   });
@@ -185,5 +186,18 @@ describe("첫 지역의 이야기", () => {
       return w.party.flags;
     };
     for (const [id, flag] of [["coffer", "surina_truth"], ["coins", "hired_blades"], ["bunk", "saw_note"], ["cairn", "saw_cairn"], ["lairfront", "moved_on"]] as const) expect(made(id).has(flag), id).toBe(true);
+  });
+});
+
+describe("지시와 이동", () => {
+  it("기다리라는 지시는 다른 땅까지 따라오지 않는다", () => {
+    const { w, p } = start();
+    w.talks.join(p, who(w, "vistra")!);
+    w.party.give("hold", 0);
+    expect(who(w, "vistra")!.bot!.stay).not.toBeNull();
+    const s = carry(w, p), n = new World(mapOf("lair"), 1);
+    restore(n, s);
+    expect(n.party.order).toBe("free");
+    expect(who(n, "vistra")!.bot!.stay).toBeNull();
   });
 });

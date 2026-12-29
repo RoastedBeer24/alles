@@ -249,9 +249,11 @@ export class Things {
   private squirm(t: Thing, holder: Ent): boolean {
     const w = this.world, e = w.ents.get(t.ent);
     if (!e) return this.remove(t), true;
-    if (e.hp <= 0 || !e.mind || ++t.peak % HOIST.every !== 0 || e.stunned) return false;
+    if (e.hp <= 0 || !(e.mind || e.npc) || ++t.peak % HOIST.every !== 0 || e.stunned) return false;
+    // 들고 돌아다니면 참던 사람도 참지 않는다
+    if (e.npc && w.manners.nudge(e, holder, "lift")) return true;
     if (w.fight.wrest(holder, e, false)) return false;
-    e.mind.wait = 20;
+    if (e.mind) e.mind.wait = 20;
     this.loose(t);
     return true;
   }
@@ -441,9 +443,15 @@ export class Things {
     }
   }
 
+  /** 일행이 움직인 것인가. 남들 사이의 싸움에 날아다니는 것은 구경하는 사람을 비켜 간다. */
+  private ours(id: number): boolean {
+    const e = this.world.ents.get(id);
+    return !!e && !e.mind && !e.npc;
+  }
+
   /** 길목에 선 상대. */
   private bump(t: Thing, r: number): Ent | null {
-    for (const e of this.world.ents.values()) if (e.hp > 0 && !e.npc && !e.lifted && e.id !== t.by && e.id !== t.met && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
+    for (const e of this.world.ents.values()) if (e.hp > 0 && (!e.npc || this.ours(t.by)) && !e.lifted && e.id !== t.by && e.id !== t.met && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
     return null;
   }
 
@@ -457,7 +465,7 @@ export class Things {
       t.y += (t.vy * DT) / 2;
       t.peak = Math.max(t.peak, t.y);
       let hit: Ent | null = null;
-      for (const q of w.ents.values()) if (q !== e && q.hp > 0 && !q.npc && !q.safe && !q.lifted && q.id !== t.by && Math.hypot(q.x - t.x, q.z - t.z) < 0.6 && t.y < q.y + 1.1 && t.y > q.y - 0.7) hit = q;
+      for (const q of w.ents.values()) if (q !== e && q.hp > 0 && (!q.npc || this.ours(t.by)) && !q.safe && !q.lifted && q.id !== t.by && Math.hypot(q.x - t.x, q.z - t.z) < 0.6 && t.y < q.y + 1.1 && t.y > q.y - 0.7) hit = q;
       const fl = w.floor(nx, nz), wall = !w.clear(nx, nz, Math.max(t.y, fl)) || fl > t.y + 0.3;
       if (!wall) (t.x = nx), (t.z = nz);
       if (!hit && !wall && fl <= t.y) continue;

@@ -1,6 +1,7 @@
 // 야영지: 불가에 모여 앉고, 모두 자리에 누우면 밤이 지나간다. 긴 휴식은 여기서만 한다.
 // 야영지에서만 돌며, 다른 맵에서는 아무 일도 하지 않는다. 맵에 적힌 자리(GameMap.camp)를 읽는다.
 
+import { autoMeal, countOf, fillOf, type FoodId, FOODS, mix, type Pantry, within } from "./food";
 import { NIGHTS, QUIET } from "../story/camp";
 import { BARKS, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
@@ -20,7 +21,34 @@ export class Camp {
   private night: (typeof NIGHTS)[number] | null = null;
   private text = "";
 
+  /** 저녁상에 올린 것. 가방에서 빠지는 것은 아침이다. */
+  private set: Pantry = {};
+
   constructor(private world: World) {}
+
+  /** 지금 상에 있는 것. 그사이 가방에서 없어진 것은 상에서도 빠진다. */
+  get table(): Pantry {
+    return within(this.set, this.world.party.purse.food);
+  }
+
+  /** 저녁이고, 솥 곁이다. */
+  pot(p: Ent): { x: number; y: number; z: number } | null {
+    const c = this.world.map.camp;
+    return c && this.phase === "eve" && Math.hypot(c.fire.x - p.x, c.fire.z - p.z) < CAMP.pot ? { ...c.fire, y: this.world.floor(p.x, p.z) } : null;
+  }
+
+  supper(p: Ent): void {
+    this.world.events.push({ kind: "supper", tick: this.world.tick, by: p.id });
+  }
+
+  serve(id: FoodId, n: number): void {
+    if (this.phase !== "eve" || !Object.hasOwn(FOODS, id) || !Number.isFinite(n)) return;
+    this.set = within({ ...this.table, [id]: Math.max(0, Math.floor(n)) }, this.world.party.purse.food);
+  }
+
+  lay(auto: boolean): void {
+    if (this.phase === "eve") this.set = auto ? autoMeal(this.world.party.purse.food, this.table) : {};
+  }
 
   /** 불가의 제 자리. */
   seat(who: Npc | null): { x: number; z: number; yaw: number } | null {
@@ -42,9 +70,11 @@ export class Camp {
     return this.world.party.all().filter((e) => !e.bot && e.hp > 0);
   }
 
-  lie(p: Ent): void {
+  /** 자리에 눕는다. 더 차릴 수 있는데 상이 모자라면 먼저 저녁상을 보여 준다 (sure면 그대로 눕는다). */
+  lie(p: Ent, sure = false): void {
     const b = this.bed(p), w = this.world;
     if (!b || p.abed || !p.grounded || p.talk || !w.things.putDown(p)) return;
+    if (!sure && fillOf(this.table) < CAMP.need && countOf(mix(w.party.purse.food, this.table, -1))) return this.supper(p);
     w.fight.rouse(p);
     // 머리가 베개에 닿도록 발치로 조금 내려 눕는다
     const x = b.x + Math.sin(b.yaw) * 0.26, z = b.z + Math.cos(b.yaw) * 0.26;
@@ -92,15 +122,16 @@ export class Camp {
     this.t = 0;
   }
 
-  /** 아침이 된다. 보급품이 모자라면 절반만 되찾는다. */
+  /** 아침이 된다. 굶으면 절반만, 상을 채운 만큼 더 되찾는다. */
   private dawn(): void {
-    const w = this.world, party = w.party, full = party.purse.food >= CAMP.food;
-    if (full) party.purse.food -= CAMP.food;
+    const w = this.world, party = w.party, ate = this.table, part = Math.min(1, fillOf(ate) / CAMP.need), full = part >= 1, back = 0.5 + part / 2;
+    party.purse.food = mix(party.purse.food, ate, -1);
+    this.set = {};
     for (const e of w.ents.values()) {
       if (e.mind || !e.hero || e.hp <= 0) continue;
       const most = e.sheet.slots;
-      e.hp = full ? e.maxHp : Math.min(e.maxHp, e.hp + Math.ceil(e.maxHp / 2));
-      const slots = Math.min(most, e.slots + Math.ceil(most / 2));
+      e.hp = full ? e.maxHp : Math.min(e.maxHp, e.hp + Math.ceil(e.maxHp * back));
+      const slots = Math.min(most, e.slots + Math.ceil(most * back));
       w.fight.cast.recover(e, true);
       if (!full) e.slots = slots;
       e.rests = full ? REST.times : Math.max(1, e.rests);
@@ -109,8 +140,8 @@ export class Camp {
     party.luck = true;
     party.nights++;
     party.flags.add("slept");
-    this.text = full ? "아침이 밝았다" : "배를 곯은 채 아침을 맞았다";
-    w.events.push({ kind: "slept", tick: w.tick, full, food: full ? CAMP.food : 0 });
+    this.text = full ? "아침이 밝았다" : part > 0 ? "조금 허기진 채 아침을 맞았다" : "배를 곯은 채 아침을 맞았다";
+    w.events.push({ kind: "slept", tick: w.tick, full, part, food: ate });
     this.go("dawn");
   }
 
@@ -118,6 +149,6 @@ export class Camp {
     const w = this.world;
     if (!w.map.camp) return null;
     const all = this.sleepers();
-    return { dawn: this.phase === "dawn" || this.phase === "morn", dark: this.phase === "fall" || this.phase === "dawn" || (this.phase === "night" && !!this.night?.dark), text: this.phase === "night" ? "" : this.text, abed: [all.filter((p) => p.abed).length, all.length] };
+    return { dawn: this.phase === "dawn" || this.phase === "morn", dark: this.phase === "fall" || this.phase === "dawn" || (this.phase === "night" && !!this.night?.dark), text: this.phase === "night" ? "" : this.text, abed: [all.filter((p) => p.abed).length, all.length], table: this.table, eve: this.phase === "eve" };
   }
 }

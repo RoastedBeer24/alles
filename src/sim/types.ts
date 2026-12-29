@@ -1,5 +1,6 @@
 // 시뮬레이션이 주고받는 데이터. 나중에 네트워크로 그대로 보낼 수 있게 평범한 객체만 쓴다.
 
+import type { FoodId, Pantry } from "./food";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
@@ -51,6 +52,11 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "rest" }
   /** 야영지로 떠난다. 야영지에서는 왔던 자리로 돌아간다. */
   | { kind: "camp" }
+  /** 저녁상: 한 가지를 n개 올리거나, 알아서 채우거나, 비운다. */
+  | { kind: "meal"; food: FoodId; n: number }
+  | { kind: "table"; auto: boolean }
+  /** 상을 덜 차렸어도 잠자리에 든다. */
+  | { kind: "lie" }
   /** 곁의 것과 어울린다: 들고 있으면 내려놓고, 뒤질 것이 있으면 뒤지고, 통이나 상자가 있으면 든다. */
   | { kind: "interact" }
   /** 가리킨 쪽의 상대나 물건을 민다. */
@@ -175,12 +181,12 @@ export interface EntityState {
   /** 기술마다 [다시 쓸 때까지의 초, 남은 횟수 (-1이면 세지 않는다)]. 마지막이 보조 기술이다. */
   arts: { id: SkillId; wait: number; left: number }[];
   flasks: number;
-  food: number;
+  food: Pantry;
 }
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "grab" | "hoist" | "gate" | "bed" | "look";
+  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -244,6 +250,10 @@ export interface NightState {
   text: string;
   /** [누운 사람, 누워야 할 사람]. */
   abed: [number, number];
+  /** 저녁상에 올린 것. */
+  table: Pantry;
+  /** 아직 저녁이라 상을 차릴 수 있다. */
+  eve: boolean;
 }
 
 export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door";
@@ -346,14 +356,16 @@ export type SimEvent =
   /** 임무 기록에 새 줄이 적혔다. 모두에게 알린다. */
   | { kind: "quest"; tick: number; quest: string; state: "new" | "add" | "done" | "fail" }
   /** 긴 휴식을 마쳤다. 보급품이 모자랐으면 full이 false다. */
-  | { kind: "slept"; tick: number; full: boolean; food: number }
+  | { kind: "slept"; tick: number; full: boolean; /** 배를 채운 정도 (0..1). */ part: number; food: Pantry }
+  /** 저녁상을 차릴 때가 되었다 (화면이 창을 연다). */
+  | { kind: "supper"; tick: number; by: number }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
   /** 휴식을 시작했거나, 할 수 없거나, 그만두었다. */
   | { kind: "rest"; tick: number; by: number; why: "start" | "fight" | "full" | "none" | "near" | "stop" }
   | { kind: "level"; tick: number; by: number; level: number; x: number; y: number; z: number }
   | { kind: "surge"; tick: number; by: number; x: number; y: number; z: number }
   /** 시신을 뒤져 얻은 것. items는 새로 얻은 장비, spare는 이미 있어서 금화로 친 장비다. */
-  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; flasks: number; food?: number; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
+  | { kind: "loot"; tick: number; by: number; gold: number; potions: number; flasks: number; food?: Pantry; items: ItemId[]; spare: ItemId[]; x: number; y: number; z: number }
   | { kind: "equip"; tick: number; by: number; item: ItemId }
   /** 굴리지 않고 맞는 피해나 내성 굴림이 있는 피해. die가 0이면 굴리지 않았다. by가 0이면 임자가 없다. */
   | { kind: "harm"; tick: number; by: number; to: number; dmg: number; type: DmgType; die: number; bonus: number; dc: number; saved: boolean; kill: boolean; dx: number; dz: number; x: number; y: number; z: number }

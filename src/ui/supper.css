@@ -1,0 +1,159 @@
+/* 야영지의 저녁상 */
+.supper {
+  display: none;
+  flex-direction: column;
+  top: 50%;
+  left: 50%;
+  width: min(560px, calc(100vw - 24px));
+  height: min(520px, calc(100vh - 24px));
+  padding: 0;
+  translate: -50% -50%;
+  background: #100c16;
+  pointer-events: auto;
+  z-index: 2;
+}
+.supper.on {
+  display: flex;
+}
+.supper button {
+  padding: 5px 14px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: rgba(226, 214, 184, 0.06);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.supper button:hover:enabled,
+.supper button:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+}
+.supper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.supper small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.supper .head,
+.supper .foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(226, 214, 184, 0.05);
+}
+.supper .head {
+  border-bottom: 1px solid var(--line);
+}
+.supper .head b {
+  font-size: 16px;
+}
+.supper .head small,
+.supper .foot small {
+  flex: 1;
+}
+.supper .foot {
+  border-top: 1px solid var(--line);
+}
+.supper .foot .auto {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.supper .foot .sleep {
+  margin-left: auto;
+}
+.supper .gauge {
+  flex: none;
+  padding: 14px 14px 12px;
+}
+.supper .gauge p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.supper .gauge.full p {
+  color: #a9d47e;
+}
+.supper .fills {
+  display: flex;
+  gap: 3px;
+}
+.supper .fills i {
+  flex: 1;
+  height: 12px;
+  background: rgba(226, 214, 184, 0.08);
+  border: 1px solid var(--line);
+}
+.supper .fills i.on {
+  background: #c98a3c;
+  border-color: #e8b468;
+}
+.supper .full .fills i.on {
+  background: #7fae52;
+  border-color: #a9d47e;
+}
+.supper .fills i.over {
+  background: #5a4a34;
+}
+.supper .foods {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px 12px;
+  scrollbar-width: thin;
+}
+.supper .food {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-bottom-color: rgba(226, 214, 184, 0.08);
+}
+.supper .food.on {
+  background: rgba(224, 184, 76, 0.08);
+  border-color: rgba(224, 184, 76, 0.35);
+}
+.supper .cell {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: rgba(226, 214, 184, 0.05);
+  border: 1px solid var(--line);
+}
+.supper .t {
+  flex: 1;
+  min-width: 0;
+}
+.supper .t b,
+.supper .t small {
+  display: block;
+}
+.supper .n {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.supper .n span {
+  min-width: 42px;
+  text-align: center;
+}
+.supper .n button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.supper .none {
+  color: var(--dim);
+  text-align: center;
+  padding: 40px 20px;
+}

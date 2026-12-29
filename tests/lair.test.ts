@@ -180,7 +180,7 @@ describe("소굴의 장치", () => {
   });
   it("늑대를 먹여 풀면 요리사들이 당한다", () => {
     const { w, p } = start();
-    p.food = 5;
+    p.food = { jerky: 5 };
     w.teleport(p.id, tell("wolfpen").x, tell("wolfpen").z + 1.6);
     w.talks.open(p, "wolfpen", null);
     chat(w, p, "고기를 나누어", "동쪽을");

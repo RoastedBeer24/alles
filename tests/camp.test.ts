@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mapOf } from "../src/maps";
 import { DEFAULT_HERO } from "../src/sim/hero";
 import { inBounds } from "../src/sim/map";
+import { autoMeal, fillOf, START_FOOD } from "../src/sim/food";
 import { CAMP, REST } from "../src/sim/rules";
 import { camped, restful, restore, type Save, saveOf, tidySave } from "../src/sim/save";
 import type { SimEvent } from "../src/sim/types";
@@ -30,6 +31,8 @@ const lie = (w: World, p: Ent, i = 0) => {
   w.step();
   w.act(p.id, { kind: "interact" });
 };
+/** 저녁을 알아서 차려 먹고 눕는다. */
+const sleep = (w: World, p: Ent, i = 0) => (w.act(p.id, { kind: "table", auto: true }), lie(w, p, i));
 /** 끝날 때까지 첫 선택지로 이야기를 넘긴다. */
 const chat = (w: World, p: Ent) => {
   for (let i = 0; i < 200 && p.talk; i++) {
@@ -80,11 +83,13 @@ describe("야영지로 오가기", () => {
       w.removePlayer(id);
     }
   });
-  it("보급품이 적히지 않은 옛 저장은 하룻밤 몫을 받는다", () => {
+  it("먹을 것이 적히지 않은 옛 저장은 하룻밤 몫을 받고, 수만 적힌 저장은 빵과 육포로 바뀐다", () => {
     const { w, id } = camp(), s = JSON.parse(JSON.stringify(saveOf(w, id)));
     delete s.party.food;
     delete s.party.nights;
-    expect(tidySave(s)!.party).toMatchObject({ food: CAMP.start, nights: 0 });
+    expect(tidySave(s)!.party).toMatchObject({ food: START_FOOD, nights: 0 });
+    s.party.food = 5;
+    expect(tidySave(s)!.party.food).toEqual({ bread: 2, jerky: 3 });
   });
 });
 
@@ -93,30 +98,70 @@ describe("긴 휴식", () => {
     const { w, me } = camp(DREAMT);
     Object.assign(me, { hp: 1, slots: 0, rests: 0 });
     w.party.luck = false;
-    expect(me.food).toBe(CAMP.start);
+    expect(me.food).toEqual(START_FOOD);
+    // 상을 차리지 않고 누우려 하면 저녁상부터 보여 준다
+    lie(w, me);
+    expect(me.abed).toBe(false);
+    expect(w.snapshot().events.some((e) => e.kind === "supper")).toBe(true);
+    w.act(me.id, { kind: "table", auto: true });
+    expect(fillOf(w.camp.table)).toBe(CAMP.need);
     lie(w, me);
     expect(me.abed).toBe(true);
     const seen = run(w, 400, () => w.camp.phase === "morn");
     expect(seen.some((e) => e.kind === "slept" && e.full)).toBe(true);
-    expect(me).toMatchObject({ hp: me.maxHp, slots: me.sheet.slots, food: 0, abed: false });
+    expect(me).toMatchObject({ hp: me.maxHp, slots: me.sheet.slots, food: {}, abed: false });
     expect(me.rests).toBeGreaterThanOrEqual(REST.times);
     expect(w.party.luck).toBe(true);
     // 같은 날 두 번 자지는 못한다
     expect(w.camp.bed(me)).toBeNull();
   });
-  it("보급품이 모자라면 절반만 되찾는다", () => {
+  it("먹을 것을 하나씩 올리고 덜며, 가진 것보다 많이 올리지는 못한다", () => {
     const { w, me } = camp(DREAMT);
-    w.party.purse.food = CAMP.food - 1;
+    w.party.purse.food = { apple: 2, ham: 1 };
+    w.act(me.id, { kind: "meal", food: "apple", n: 9 });
+    expect(w.camp.table).toEqual({ apple: 2 });
+    w.act(me.id, { kind: "meal", food: "apple", n: 1 });
+    w.act(me.id, { kind: "meal", food: "nothing" as never, n: 1 });
+    expect(w.camp.table).toEqual({ apple: 1 });
+    w.act(me.id, { kind: "table", auto: true });
+    expect(w.camp.table).toEqual({ apple: 2, ham: 1 });
+    w.act(me.id, { kind: "table", auto: false });
+    expect(w.camp.table).toEqual({});
+  });
+  it("솥 곁에서는 저녁상을 차린다", () => {
+    const { w, me } = camp(DREAMT), f = w.map.camp!.fire;
+    w.teleport(me.id, f.x + 0.2, f.z + 1.3);
+    w.step();
+    expect(w.fight.prompt(me)?.does).toBe("meal");
+  });
+  it("알아서 채우면 남기는 것이 없게 고르고, 햄은 아껴 둔다", () => {
+    expect(fillOf(autoMeal({ meat: 2, apple: 1, bread: 1, ham: 3 }))).toBe(8);
+    expect(autoMeal({ bread: 4, ham: 2 })).toEqual({ bread: 4 });
+    expect(autoMeal({ apple: 3 })).toEqual({ apple: 3 });
+    expect(fillOf(autoMeal({ ham: 1, cheese: 9 }, { ham: 1 }))).toBe(8);
+  });
+  it("덜 차린 상으로는 그만큼만, 굶으면 절반만 되찾는다", () => {
+    const half = camp(DREAMT);
+    half.w.party.purse.food = { bread: 2 };
+    half.me.hp = 1;
+    half.w.act(half.me.id, { kind: "table", auto: true });
+    lie(half.w, half.me);
+    run(half.w, 400, () => half.w.camp.phase === "morn");
+    expect(half.me.hp).toBe(Math.min(half.me.maxHp, 1 + Math.ceil(half.me.maxHp * 0.75)));
+    expect(half.me.food).toEqual({});
+    const { w, me } = camp(DREAMT);
+    w.party.purse.food = { ham: 1 };
     Object.assign(me, { hp: 1, slots: 0 });
     lie(w, me);
+    w.act(me.id, { kind: "lie" });
     run(w, 400, () => w.camp.phase === "morn");
     expect(me.hp).toBe(1 + Math.ceil(me.maxHp / 2));
     expect(me.slots).toBe(Math.ceil(me.sheet.slots / 2));
-    expect(me.food).toBe(CAMP.food - 1);
+    expect(me.food).toEqual({ ham: 1 });
   });
   it("움직이면 일어나고, 밤이 오는 동안에는 저장하지 않는다", () => {
     const { w, me } = camp(DREAMT), other = w.ents.get(w.addPlayer(hero))!;
-    lie(w, me);
+    sleep(w, me);
     run(w, 5);
     expect(me.abed).toBe(true);
     // 다른 사람이 아직 서 있으면 밤이 오지 않는다
@@ -126,8 +171,8 @@ describe("긴 휴식", () => {
     w.step();
     expect(me.abed).toBe(false);
     w.setInput(me.id, { mx: 0, mz: 0, run: false });
-    lie(w, me);
-    lie(w, other, 1);
+    sleep(w, me);
+    sleep(w, other, 1);
     w.step();
     expect(w.camp.phase).toBe("fall");
     expect(restful(w)).toBe(false);
@@ -139,8 +184,8 @@ describe("긴 휴식", () => {
   });
   it("남의 잠자리에는 눕지 못한다", () => {
     const { w, me } = camp(DREAMT), other = w.ents.get(w.addPlayer(hero))!;
-    lie(w, me);
-    lie(w, other);
+    sleep(w, me);
+    sleep(w, other);
     expect(other.abed).toBe(false);
   });
 });
@@ -150,8 +195,8 @@ describe("밤의 일", () => {
     const { w, me } = camp(["surina_camp", "vistra_camp"]), seen: string[] = [];
     for (let i = 0; i < 5; i++) {
       w.camp.phase = "eve";
-      w.party.purse.food = 9;
-      lie(w, me);
+      w.party.purse.food = { bread: 9 };
+      sleep(w, me);
       run(w, 200, () => !!me.talk || w.camp.phase === "morn");
       if (me.talk) seen.push(me.talk.scene);
       chat(w, me);
@@ -163,7 +208,7 @@ describe("밤의 일", () => {
   });
   it("없는 사람의 일은 오지 않는다", () => {
     const { w, me } = camp(["night_dream"]);
-    lie(w, me);
+    sleep(w, me);
     run(w, 400, () => w.camp.phase === "morn");
     expect([...w.party.flags].filter((f) => f.startsWith("night_"))).toEqual(["night_dream"]);
   });

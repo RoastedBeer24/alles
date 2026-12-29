@@ -1,6 +1,7 @@
 // 기술과 주문, 몸에 걸리는 효과 (docs/design.md 8장). 기술마다의 숫자는 classes.ts에 있고, 여기서는 모양(form)대로 벌인다.
 
-import { needPush, pickShove } from "./aim";
+import { PEOPLE } from "../story/cast";
+import { needPush, shoveWhom } from "./aim";
 import { type BuffId, type DmgType, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { heightAt } from "./map";
@@ -304,7 +305,7 @@ export class Cast {
   }
 
   private shove(p: Ent, ax: number, az: number): void {
-    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = pickShove(p, ax, az, [...w.ents.values()].filter((e) => e !== p && (!e.npc || f.hostile(p, e)) && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
+    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = shoveWhom(p, ax, az, [...w.ents.values()].filter((e) => e !== p && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
     if (thing) {
       if (needPush(p.hero, p.buffs.has("rage"), massOf(thing))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });
@@ -315,9 +316,17 @@ export class Cast {
       return w.things.push(t, fx, fz, SHOVE.slide, p.id);
     }
     if (!best) return this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: false, ...at });
-    p.bonus = ROUND_TICKS;
-    if (best.npc) f.provoke(best, p);
-    const t = best, unaware = !!t.mind && (t.mind.group.state !== "fight" || t.stunned);
+    const t = best, pal = !t.mind && !t.npc, folk = !!t.npc && !t.mind;
+    p.bonus = pal ? ROUND_TICKS / 6 : ROUND_TICKS;
+    w.manners.nudge(t, p, "shove");
+    if (t.who && PEOPLE[t.who].stuck) return this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die: 0, bonus: 0, dc: 0, ok: false, x: t.x, y: t.y + 0.55, z: t.z });
+    if (t.npc) t.resting = 0;
+    if (pal) {
+      // 일행은 버티지 않고 밀려 준다
+      this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die: 0, bonus: 0, dc: 0, ok: true, x: t.x, y: t.y + 0.55, z: t.z });
+      return this.send(t, fx, fz, SHOVE.dist, true, p.id);
+    }
+    const unaware = folk || !!t.mind && (t.mind.group.state !== "fight" || t.stunned);
     if (t.mind?.hidden) f.reveal(t, p);
     const die = f.d20(p, unaware ? 1 : 0), bonus = p.sheet.brawn + this.aid(p), dc = 10 + Math.max(t.sheet.mods.str, t.sheet.mods.dex) + (isBig(t.kind) ? SHOVE.brace : 0), ok = die + bonus >= dc && t.fly <= 0;
     if (t.mind) f.drawIn(t.mind.group, p);

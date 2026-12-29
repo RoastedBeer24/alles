@@ -16,13 +16,13 @@ export function garrison(map: GameMap): void {
   map.foes = [
     // 남쪽: 왕의 고블린
     ...band(0, "gate", 59, 96, [["goblin", 56, 85.6], ["archer", 62.2, 85.4]]),
-    ...band(1, "yard", 60, 74, [["goblin", 57.4, 72.8, { carry: ["scimitar"] }], ["goblin", 62.8, 75.4], ["archer", 66, 72]]),
+    ...band(1, "yard", 60, 74, [["goblin", 57.4, 72.8, { carry: ["scimitar"] }], ["goblin", 62.8, 75.4], ["archer", 66, 72], ["goblin", 55.6, 76.4]]),
     ...band(2, "winch", 60, 60, [["goblin", 58.8, 53], ["archer", 65, 53]]),
     ...band(3, "barracks", 41, 63, [["goblin", 35, 62.4], ["goblin", 39.6, 65.2], ["archer", 38.4, 61.2], ["goblin", 43.4, 61.4]]),
     ...band(4, "kennel", 84, 80, [["wolf", 80.4, 83.6], ["wolf", 87, 83.2]]),
-    ...band(5, "crown", 84, 68, [["goblin", 82, 65.4], ["goblin", 95.4, 69], ["archer", 80.8, 69.4]]),
+    ...band(5, "crown", 84, 68, [["goblin", 82, 65.4], ["goblin", 95.4, 69], ["archer", 80.8, 69.4], ["goblin", 91.8, 66.2]]),
     // 북쪽: 예배당의 복사와, 탑에 갇힌 짐승
-    ...band(6, "chapel", 48, 24, [["goblin", 45.6, 21.4]]),
+    ...band(6, "chapel", 48, 24, [["goblin", 45.6, 21.4], ["goblin", 51.4, 21.6]]),
     ...band(7, "beast", 30, 74, [["owlbear", 24.4, 74]]),
   ];
   for (const f of map.foes) if (["gate", "crown", "chapel", "beast"].includes(f.band!)) f.tame = true;

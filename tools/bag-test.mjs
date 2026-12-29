@@ -26,7 +26,7 @@ try {
       g.peace();
       g.step(3);
       const w = g.world, me = w.ents.get(g.session.playerId);
-      (me.gold = 128), (me.potions = 3), (me.flasks = 2), (me.food = 5);
+      (me.gold = 128), (me.potions = 3), (me.flasks = 2), (me.food = { apple: 2, bread: 3, ham: 1, meat: 2 });
       g.step(2);
     });
   };

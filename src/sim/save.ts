@@ -4,6 +4,7 @@
 // 싸움 도중은 적지 않는다. 누가 누구를 노리는지, 날아가는 화살까지 담는 대신 숨을 돌린 순간만 적는다.
 // 읽는 쪽은 아무것도 믿지 않는다. 손댄 값이나 없어진 장비는 버리고, 뼈대가 틀리면 통째로 버린다.
 
+import { type Pantry, readFood, START_FOOD } from "./food";
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { tidyLooks } from "./appearance";
@@ -91,7 +92,7 @@ export interface Save {
   /** 조종하던 사람이 crew의 몇 번째인가. */
   lead: number;
   crew: SavedHero[];
-  party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; food: number; nights: number; bag: ItemId[]; flags: string[]; done: string[]; tale?: string[] };
+  party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; food: Pantry; nights: number; bag: ItemId[]; flags: string[]; done: string[]; tale?: string[] };
   /** 야영지에 있으면 돌아갈 자리. */
   back?: { at: MapId; x: number; z: number; yaw: number };
   /** 지난 대화. */
@@ -200,7 +201,8 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   Object.assign(p.purse, { gold, potions, flasks, food, bag: [...bag] });
   p.thrift = thrift;
   p.luck = luck;
-  p.give(order, 0);
+  // 기다리라는 지시는 그 자리에서만 뜻이 있다. 새 땅에서까지 지키면 동료가 입구에 남겨진다
+  p.give(order === "hold" ? "free" : order, 0);
   // 일행이 된 사람은 서 있던 자리에서 빠진다
   w.spawnFolk();
   w.tale.load(s.party.tale);
@@ -224,7 +226,7 @@ const items = (v: unknown): ItemId[] => [...new Set(list(v).filter(isItem))];
 const loot = (v: unknown): Loot | null => {
   if (!v || typeof v !== "object") return null;
   const o = v as Raw;
-  return { gold: whole(o.gold, 0, 1e6), potions: whole(o.potions, 0, 99), flasks: whole(o.flasks, 0, 99), food: whole(o.food, 0, 99), items: items(o.items) };
+  return { gold: whole(o.gold, 0, 1e6), potions: whole(o.potions, 0, 99), flasks: whole(o.flasks, 0, 99), food: readFood(o.food), items: items(o.items) };
 };
 const ORDERS: Order[] = ["free", "guard", "hold"];
 
@@ -309,7 +311,7 @@ export function tidySave(v: unknown): Save | null {
   const order = ORDERS.find((q) => q === party.order) ?? "free";
   return {
     v: 2, at, sites, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
-    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: whole(party.food, 0, 999, CAMP.start), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: words(party.flags), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}) },
+    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: party.food === undefined ? START_FOOD : readFood(party.food), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: words(party.flags), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}) },
     ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),

@@ -9,7 +9,7 @@ import { sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
 import { eyeOf, isBig, lockOf, STATS, THROW } from "../sim/rules";
 import type { DmgType } from "../sim/classes";
-import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
+import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState, DropState } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
 import { Busts } from "./busts";
 import { Debris } from "./debris";
@@ -287,6 +287,7 @@ export class GameView {
     this.loose.push(s.things);
     this.site.moved(s.things, s.party.set);
     this.ground.push(s.patches, s.drops);
+    this.pouches = s.drops;
     for (const ev of s.events) {
       if (ev.kind === "cast") {
         if (hasFx(ev.fx)) this.fx.spawn(ev.fx, ev.x, ev.y, ev.z, { glow: 1 });
@@ -544,6 +545,9 @@ export class GameView {
   }
 
   /** 지금 화면에 그려진 캐릭터들. */
+  /** 바닥에 떨어진 주머니들. */
+  pouches: DropState[] = [];
+
   *shown(): Iterable<{ e: EntityState; x: number; y: number; z: number; seen: boolean }> {
     for (const a of this.actors.values()) yield { e: a.curr, x: a.x, y: a.y, z: a.z, seen: a.seen };
   }

@@ -28,7 +28,7 @@ export const grik: Scene = {
       opts: [
         { text: "금화 열 닢을 건넨다.", if: { gold: 10 }, do: [{ gold: -10 }, { flag: "pact_post" }], to: "toll" },
         { text: "'이빨은 하나, 배는 여럿.'", if: { flag: "post_word" }, do: [{ flag: "pact_post" }], to: "word" },
-        { text: "고기를 꺼내 흔든다.", if: { food: 3 }, do: [{ food: -3 }, { flag: "pact_post" }], to: "meat" },
+        { text: "고기를 꺼내 흔든다.", if: { meat: 2 }, do: [{ meat: -2 }, { flag: "pact_post" }], to: "meat" },
         { text: "네 대장이 불러서 가는 길이다. 늦으면 네 탓이라고 할 거야.", check: { skill: "기만", dc: 13, ok: "boss", no: "doubt", react: { cora: [["방금 거 나 외울래.", "surprise"], ["너무 길었어. 거짓말은 짧아야지.", "blink"]], surina: [["…통했군요.", "surprise"], ["뒤로 두 걸음. 천천히.", "fight"]], callista: [["대사 전달이 좋았어.", "smile"], ["관객이 까다롭네.", "blink"]], naivara: [["믿었군.", "surprise"], ["망루의 활이 이쪽을 본다.", "calm"]] } } },
         { text: "길세는 내가 받겠다. 비켜.", check: { skill: "위협", dc: 14, adv: { flag: "beat_cart" }, ok: "cower", no: "shout", react: { surina: [["간결하고 좋았습니다.", "smile"], ["전투 준비!", "shout"]], vistra: [["우와, 나도 비킬 뻔했어.", "surprise"], ["좋아, 판돈이 올랐네!", "fight"]], naivara: [["겁을 먹었다. 냄새로 안다.", "calm"], ["망루부터 맡겠다.", "fight"]] } } },
         { text: "기습한다. (무기를 든다)", do: [{ turn: true }] },
@@ -73,7 +73,7 @@ export const greyjaw: Scene = {
         { text: "몸을 낮추고 손등을 내민다.", check: { skill: "조련", dc: 13, adv: { with: "naivara" }, ok: "calm", no: "snap", react: { naivara: [["…잘했다.", "smile"], ["눈을 보지 마라. 도전으로 안다.", "calm"]], vistra: [["엄마야. 됐다. 됐어.", "surprise"], ["손! 손 빼!", "shout"]], surina: [["군마보다 얌전하군요.", "smile"], ["물러서십시오!", "shout"]] } } },
         { text: "덫을 힘으로 벌린다.", check: { skill: "운동", dc: 13, adv: { with: "surina" }, ok: "force", no: "slip", react: { surina: [["제가 이쪽을 잡았습니다. 지금!", "fight"], ["다시 물리기 전에 손을 빼십시오.", "hurt"]], vistra: [["힘 좋다!", "laugh"], ["아야야, 보기만 해도 아파.", "hurt"]], cora: [["나였으면 용수철을 눌렀는데. 뭐, 됐네.", "blink"], ["용수철! 옆에 용수철!", "shout"]] } } },
         { text: "덫의 용수철을 찾아 누른다.", check: { skill: "손재주", dc: 12, adv: { with: "cora" }, ok: "force", no: "slip", react: { cora: [["내가 말한 거기! 딸깍!", "laugh"], ["반대쪽이야, 반대쪽!", "surprise"]], naivara: [["빠르군.", "surprise"], ["쇠 냄새가 짙어졌다. 피다.", "sad"]] } } },
-        { text: "고기로 달래며 덫을 푼다.", if: { food: 2 }, do: [{ food: -2 }], to: "force" },
+        { text: "고기로 달래며 덫을 푼다.", if: { meat: 1 }, do: [{ meat: -1 }], to: "force" },
         { text: "숨통을 끊는다. (무기를 든다)", do: [{ turn: true }] },
         { text: "조용히 물러난다." },
       ],
@@ -167,7 +167,7 @@ export const eilda: Scene = {
       lines: [e("용건이 있으면 말하고, 없으면 저 자루 좀 들어 줘요.")],
       opts: [
         { text: "자루를 들어 준다.", once: true, to: "carry" },
-        { text: "빵을 살 수 있을까요? (금화 네 닢)", if: { gold: 4 }, do: [{ gold: -4 }, { food: 2 }], to: "bread" },
+        { text: "빵을 살 수 있을까요? (금화 네 닢)", if: { gold: 4 }, do: [{ gold: -4 }, { food: 2, what: "bread" }], to: "bread" },
         { text: "이 근처에서 이상한 걸 본 적 있어요?", once: true, to: "odd" },
         { text: "가 볼게요.", to: "bye" },
       ],
@@ -225,7 +225,7 @@ export const brum: Scene = {
     ask: {
       lines: [b("뭘 줄까.")],
       opts: [
-        { text: "먹을 것 좀 싸 주세요. (금화 여덟 닢, 보급품 넷)", if: { gold: 8 }, do: [{ gold: -8 }, { food: 4 }], to: "pack" },
+        { text: "먹을 것 좀 싸 주세요. (금화 여덟 닢, 먹을 것 넷)", if: { gold: 8 }, do: [{ gold: -8 }, { food: 4 }], to: "pack" },
         { text: "요즘 소문은요?", once: true, to: "news" },
         { text: "검문소 사람들도 여기 오나요?", once: true, to: "snakes" },
         { text: "팔씨름 한 판 하죠.", check: { skill: "운동", dc: 16, ok: "win", no: "lose", react: { surina: [["…저도 다음에 한 판 청하겠습니다.", "surprise"], ["버틴 시간은 훌륭했습니다.", "smile"]], vistra: [["이겼다! 내가 너한테 걸었어!", "laugh"], ["나 네 몫까지 잃었어.", "sad"]], cora: [["방금 팔 부러지는 소리 아니었지?", "surprise"], ["구경값은 했다.", "wink"]], callista: [["이건 노래감이야.", "laugh"], ["장송곡으로 할까?", "wink"]] } } },
@@ -250,7 +250,7 @@ export const fibs: Scene = {
       lines: [f("뭘 보여 드릴까요?", "smile")],
       opts: [
         { text: "회복 물약 하나. (금화 열다섯 닢)", if: { gold: 15 }, do: [{ gold: -15 }, { potion: 1 }], to: "sold" },
-        { text: "보급품 둘. (금화 다섯 닢)", if: { gold: 5 }, do: [{ gold: -5 }, { food: 2 }], to: "sold" },
+        { text: "먹을 것 둘. (금화 다섯 닢)", if: { gold: 5 }, do: [{ gold: -5 }, { food: 2 }], to: "sold" },
         { text: "튼튼한 밧줄 한 타래. (금화 여섯 닢)", if: { gold: 6, not: "rope" }, do: [{ gold: -6 }, { flag: "rope" }], to: "ropes" },
         { text: "젠타림 암호 같은 건 안 팔죠?", once: true, to: "word" },
         { text: "좀 깎아 줘요.", check: { skill: "설득", dc: 13, ok: "gift", no: "firm", react: { cora: [["나보다 낫다. 진심이야.", "surprise"], ["그럴 땐 그냥 돌아서는 척을 해야지.", "blink"]], vistra: [["운이 좋네! 네 운인지 내 운인지.", "smile"], ["동전으로 정하자고 해 봐.", "wink"]], callista: [["흥정에도 박자가 있지.", "smile"], ["음정이 좀 높았어.", "blink"]] } } },

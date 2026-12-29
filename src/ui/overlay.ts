@@ -2,7 +2,7 @@
 
 import type { GameView } from "../render/game-view";
 import { BUFFS } from "../sim/classes";
-import { isBig, STAMINA, STATS } from "../sim/rules";
+import { isBig, SHOVE, STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { settings, TOUCH } from "./settings";
@@ -43,7 +43,7 @@ export class Overlay {
   private hint = document.createElement("div");
 
   /** 뒤질 것이 남은 시신의 표시. 가까이 가면 누를 키가 뜬다. */
-  private spoils = new Map<number, HTMLElement>();
+  private spoils = new Map<string, HTMLElement>();
 
   /** 머리 위의 말풍선과, 인물과 동료의 이름. */
   private barks = new Map<number, { el: HTMLElement; left: number }>();
@@ -101,11 +101,11 @@ export class Overlay {
       return;
     }
     if (ev.kind === "shove") {
-      if (ev.to) this.pop(ev.ok ? "shove" : "graze", ev.ok ? "밀쳤다!" : "버텼다", this.roll("근력", ev), ev.x, ev.y + 1.1, ev.z);
+      if (ev.to) this.pop(ev.ok ? "shove" : "graze", ev.ok ? "밀쳤다!" : "버텼다", this.roll("근력", ev), ev.x - 0.8, ev.y + 0.8, ev.z);
       return;
     }
     if (ev.kind === "bark") return this.bark(ev.by, ev.text);
-    if (ev.kind === "wrest") return this.pop(ev.ok ? "shove" : "graze", ev.grip ? (ev.ok ? "붙잡았다!" : "빠져나갔다") : ev.ok ? "버둥거린다" : "뿌리쳤다!", this.roll("근력", ev), ev.x, ev.y + 1.1, ev.z);
+    if (ev.kind === "wrest") return this.pop(ev.ok ? "shove" : "graze", ev.grip ? (ev.ok ? "붙잡았다!" : "빠져나갔다") : ev.ok ? "버둥거린다" : "뿌리쳤다!", this.roll("근력", ev), ev.x - 0.9, ev.y + 0.8, ev.z);
     if (ev.kind === "raised") return this.pop("heal", "일어섰다", "", ev.x, ev.y + 1.1, ev.z);
     if (ev.kind === "slip") {
       if (this.sees(ev.by, me)) this.pop(ev.by === me ? "mine" : "shove", "미끄러짐", this.roll("민첩 내성", ev), ev.x, ev.y + 1, ev.z);
@@ -182,33 +182,40 @@ export class Overlay {
     };
     const seen = new Set<number>(), all = [...this.view.shown()], self = all.find((q) => q.e.id === me);
     // 싸우는 동안에는 시신 표시를 감춘다. 가장 가까운 하나에만 키를 띄운다.
-    const calm = !!self && self.e.mode !== "combat" && self.e.hp > 0, far = (q: { x: number; z: number }) => (self ? Math.hypot(q.x - self.x, q.z - self.z) : 1e9);
+    const reach = self?.e.near?.does, calm = !!self && (self.e.mode !== "combat" || reach === "loot" || reach === "pick") && self.e.hp > 0, far = (q: { x: number; z: number }) => (self ? Math.hypot(q.x - self.x, q.z - self.z) : 1e9);
     // 상호작용 키가 지금 하는 일. 싸우는 동안에는 일으키기만 알린다.
     const can = self && (calm || self.e.near?.does === "aid") ? self.e.near : null;
-    const left = calm ? all.filter((q) => q.e.loot && !q.e.lifted && far(q) < 14) : [], near = can?.does === "loot" ? left.find((q) => q.e.id === can.to) : undefined;
-    for (const [id, el] of this.spoils) if (!left.some((q) => q.e.id === id)) el.remove(), this.spoils.delete(id);
+    const left = calm ? [...all.filter((q) => q.e.loot && !q.e.lifted && far(q) < 14).map((q) => ({ id: `e${q.e.id}`, x: q.x, y: q.y, z: q.z })), ...this.view.pouches.filter((d) => far(d) < 14).map((d) => ({ ...d, id: `d${d.id}` }))] : [];
+    const near = can?.does === "loot" || can?.does === "pick" ? left.find((q) => q.id === (can.does === "loot" ? "e" : "d") + can.to) : undefined;
+    for (const [id, el] of this.spoils) if (!left.some((q) => q.id === id)) el.remove(), this.spoils.delete(id);
     for (const q of left) {
-      let el = this.spoils.get(q.e.id);
+      let el = this.spoils.get(q.id);
       if (!el) {
         el = document.createElement("div");
         el.className = "spoil";
         el.innerHTML = "<i></i><span></span>";
         this.root.append(el);
-        this.spoils.set(q.e.id, el);
+        this.spoils.set(q.id, el);
       }
       el.classList.toggle("near", q === near);
-      if (q === near) el.lastChild!.textContent = `${settings.key("interact")} 뒤지기`;
+      if (q === near) el.lastChild!.textContent = `${settings.key("interact")} ${can!.does === "pick" ? "줍기" : "뒤지기"}`;
       put(el, q.x, q.y + 0.6, q.z, 0, -10);
     }
     const hold = self?.e.hp && self.e.hold ? self : null;
-    this.hint.style.display = hold || (can && !near) ? "" : "none";
+    // 커서로 가리킨 곁의 사람에게는 손으로 할 수 있는 일도 알린다
+    const aim = this.view.aimAt, over = !TOUCH && calm && !hold && !near && aim ? all.find((q) => q.e.id !== me && !q.e.foe && q.e.hp > 0 && !q.e.lifted && far(q) < SHOVE.reach && Math.hypot(q.x - aim.x, q.z - aim.z) < 0.55 && !(q.e.who && PEOPLE[q.e.who].stuck)) : undefined;
+    const hands = over ? `${settings.key("shove")} 밀기 · ${settings.key("grab")} 들기` : "";
+    this.hint.style.display = hold || over || (can && !near) ? "" : "none";
     if (hold) {
       this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
-      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, look: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
-      this.hint.textContent = act.trim();
-      put(this.hint, can.x, can.y + (can.does === "talk" ? 1.42 : 0.75), can.z);
+      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
+      this.hint.textContent = act.trim() + (over?.e.id === can.to && can.does === "talk" ? `\n${hands}` : "");
+      put(this.hint, can.x, can.y + (can.does === "talk" ? 1.5 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
+    } else if (over) {
+      this.hint.textContent = hands;
+      put(this.hint, over.x, over.y + 1.42, over.z);
     }
     const tagged = new Set<number>();
     for (const { e, x, y, z } of all) {

@@ -140,7 +140,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 버그베어 왕. 팔이 길어 멀리서부터 닿는다. 고블린보다 느리지만 한 방이 무겁다
   king: {
-    name: "버그베어 왕", foe: true, mods: { str: 4, dex: 1, con: 2, wis: 1, cha: 1 }, hp: 58, ac: 16, dex: 1, hit: 5, dice: [1, 10], mod: 3, reach: 1.7, arc: 0.9, ranged: false, pace: 0.86, xp: 450, sight: { range: 8.5, half: deg(75), near: 0.8 }, rest: [20, 34],
+    name: "버그베어 왕", foe: true, mods: { str: 4, dex: 1, con: 2, wis: 1, cha: 1 }, hp: 88, ac: 16, dex: 1, hit: 5, dice: [1, 10], mod: 3, reach: 1.7, arc: 0.9, ranged: false, pace: 0.86, xp: 450, sight: { range: 8.5, half: deg(75), near: 0.8 }, rest: [20, 34],
     blows: [
       { len: 34, hit: 21, chain: 27, push: 0.6, use: [0, 1.45], then: [1, 0.8], trail: "left" },
       { len: 46, hit: 20, chain: 46, push: 1, dice: [2, 8], trip: true, trail: "chop" },
@@ -150,7 +150,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 고블린 주술사. 불덩이를 던지고, 붙으면 지팡이로 밀쳐 낸다
   shaman: {
-    name: "고블린 주술사", foe: true, mods: { str: -1, dex: 1, wis: 3, cha: 1 }, hp: 18, ac: 12, dex: 1, hit: 5, dice: [1, 10], mod: 1, reach: 8, arc: 0, ranged: true, pace: 0.86, xp: 200, sight: { range: 9, half: deg(60), near: 0.8 }, rest: [22, 34], bolt: { look: "fire", type: "불" },
+    name: "고블린 주술사", foe: true, mods: { str: -1, dex: 1, wis: 3, cha: 1 }, hp: 27, ac: 12, dex: 1, hit: 5, dice: [1, 10], mod: 1, reach: 8, arc: 0, ranged: true, pace: 0.86, xp: 200, sight: { range: 9, half: deg(60), near: 0.8 }, rest: [22, 34], bolt: { look: "fire", type: "불" },
     blows: [
       { len: 44, hit: 30, chain: 44, push: 0.3, use: [0, 7.2], shot: true },
       { len: 28, hit: 14, chain: 28, push: 1.3, use: [0, 1.05], cool: 110, dice: [1, 6], mod: 0, reach: 1.25, arc: 0.9, away: true, trail: "right" },
@@ -158,7 +158,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 올빼미곰. 앞발로 잇달아 후려치고 부리로 쫀다. 누구의 편도 아니다
   owlbear: {
-    name: "올빼미곰", foe: true, mods: { str: 5, dex: 1, con: 3, int: -4, wis: 1, cha: -2 }, hp: 54, ac: 13, dex: 1, hit: 6, dice: [1, 10], mod: 4, reach: 1.45, arc: 1, ranged: false, pace: 1.12, xp: 450, sight: { range: 9, half: deg(75), near: 1.6, ears: 1.3 }, rest: [20, 36],
+    name: "올빼미곰", foe: true, mods: { str: 5, dex: 1, con: 3, int: -4, wis: 1, cha: -2 }, hp: 76, ac: 13, dex: 1, hit: 6, dice: [1, 10], mod: 4, reach: 1.45, arc: 1, ranged: false, pace: 1.12, xp: 450, sight: { range: 9, half: deg(75), near: 1.6, ears: 1.3 }, rest: [20, 36],
     blows: [
       { len: 34, hit: 20, chain: 27, push: 0.7, use: [0, 1.3], then: [1, 0.85], trail: "claw" },
       { len: 34, hit: 13, chain: 34, push: 0.7, trail: "claw" },
@@ -239,12 +239,12 @@ export const SEARCH = { range: 9, bonus: 1, close: 2.6 };
 export const PARRY = { window: 9, daze: 42, miss: 45, pose: 12 };
 /** 짧은 휴식: 앉아 있는 시간(틱), 횟수, 레벨마다 굴리는 히트 다이스와 건강 보정, 적이 이보다 가까우면 쉴 수 없다. */
 export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
-/** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 /** 지도에 가 본 곳이 적히는 거리. far는 밖, dim은 굴속. cell과 fine은 그 격자의 크기, skin은 벽이 보이는 두께, every는 다시 보는 틱. */
 export const CHART = { far: 19, dim: 10, cell: 4, fine: 2, skin: 1.6, every: 10 };
+/** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
-/** 야영지: 하룻밤에 먹는 보급품, 처음 지닌 보급품, 적이 이만큼 가까우면 떠나지 못한다. 뒤는 밤이 지나가는 틱. */
-export const CAMP = { food: 4, start: 4, near: 14, crew: 4, fall: 45, quiet: 75, dawn: 60 };
+/** 야영지: 하룻밤을 푹 쉬려면 채워야 하는 배(food.ts의 fill), 적이 이만큼 가까우면 떠나지 못한다. 뒤는 밤이 지나가는 틱. */
+export const CAMP = { need: 8, pot: 1.9, near: 14, crew: 4, fall: 45, quiet: 75, dawn: 60 };
 /** 이만큼(10피트) 떨어질 때마다 1d6. */
 export const FALL_UNIT = 2;
 /**
@@ -259,13 +259,15 @@ export const SURFACE = { every: 30, fire: [1, 4] as [number, number], poison: [1
 export const FLASKS = 1;
 /** 대화: 말을 걸 수 있는 거리, 곁의 일행이 끼어드는 거리, 주사위가 구르는 틱. */
 export const TALK = { reach: 1.8, near: 9, roll: 42, sense: 2, log: 300 };
-/** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률. */
-export const ALLY = { near: 1.6, lost: 14, guard: 3.6, aid: 1.3, aidTicks: 60, rest: 16, parry: 0.3 };
+/** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 곁을 지키면서도 쏘는 적을 잡으러 가는 거리, 뒤로 도는 데 쓰는 틱, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률. */
+export const ALLY = { near: 1.6, lost: 14, guard: 5, shield: 10, loop: 40, aid: 1.3, aidTicks: 60, rest: 10, parry: 0.3 };
 /**
  * 몸 들기. 무게는 파운드고, 근력으로 들 수 있는 무게는 근력 × 근력 × power다 (근력 8이면 57, 12면 129, 16이면 230).
  * 산 상대는 밀기와 같은 판정으로 붙잡고, 들린 채 every틱마다 버둥거려 빠져나오려 한다.
  */
-export const HOIST = { reach: 1.25, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
+export const HOIST = { reach: 1.25, point: 0.75, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
+/** 사람에게 손대기: 몇 번째에 참지 못하는가, 잊는 데 걸리는 틱, 일행이 다시 투덜댈 때까지, 제자리로 돌아가기 전에 서 있는 틱과 걷는 데 쓰는 틱, 걸음. */
+export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7 };
 export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 

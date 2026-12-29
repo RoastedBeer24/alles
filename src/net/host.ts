@@ -3,6 +3,7 @@
 // 글은 빠질 수 있다. 손님이 어디까지 받았는지(ack)를 늘 알려 오므로, 그 뒤로 달라진 것과 일어난 일을 모두 담아 보내면
 // 몇 장이 빠져도 다음 한 장으로 따라잡는다. 다시 보내 달라고 하거나 순서를 맞출 일이 없다.
 
+import { type FoodId, FOODS } from "../sim/food";
 import { seat, unseat } from "../sim/guests";
 import { ITEMS, type ItemId } from "../sim/items";
 import { isKey, tidyHero } from "../sim/save";
@@ -37,13 +38,15 @@ interface Guest {
 }
 
 const ORDERS = ["free", "focus", "guard", "hold"];
-const PLAIN = ["jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "camp", "interact", "shove", "grab", "flask", "bonus", "leave"];
+const PLAIN = ["lie", "jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "camp", "interact", "shove", "grab", "flask", "bonus", "leave"];
 /** 손님이 보낸 행동. 현장을 되돌리거나 규칙을 바꾸는 것은 판을 연 사람만 한다. */
 export function tidyAction(v: unknown): Action | null {
   const a = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, int = (x: unknown) => typeof x === "number" && Number.isInteger(x);
   if (typeof a.kind !== "string") return null;
   if (PLAIN.includes(a.kind)) return { kind: a.kind } as Action;
   if (a.kind === "skill" && int(a.n)) return { kind: "skill", n: a.n as number };
+  if (a.kind === "meal" && typeof a.food === "string" && Object.hasOwn(FOODS, a.food) && int(a.n)) return { kind: "meal", food: a.food as FoodId, n: a.n as number };
+  if (a.kind === "table") return { kind: "table", auto: a.auto === true };
   if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number };
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };
   if (a.kind === "command" && ORDERS.includes(a.order as string)) return { kind: "command", order: a.order } as Action;

@@ -19,6 +19,8 @@ export interface Person {
   hp?: number;
   /** 이 이름의 적 무리와 한패다. 어느 쪽이 싸우든 함께 나선다. */
   band?: string;
+  /** 덫이나 사슬에 묶여 밀거나 들 수 없다. */
+  stuck?: true;
   /** 칼을 뽑아 들 사람인가. 아니면 싸움을 보고 달아난다. */
   brave: boolean;
   /** 돌아설 때, 편을 들 때, 달아날 때 외치는 말. */
@@ -78,7 +80,7 @@ export const PEOPLE: Record<Npc, Person> = {
   pike: { name: "파이크", title: "모르간의 부하", side: "bandit", brave: true, hero: local("파이크", "human", "m", "rogue", "bandit", { hair: "short", hairColor: 1, main: 14, accent: 7 }, abil(12, 14, 12, 8, 10, 8)) },
   wren: { name: "렌", title: "모르간의 부하", side: "bandit", brave: true, hero: local("렌", "halfling", "m", "ranger", "bandit", { hair: "short", hairColor: 3, main: 5, accent: 13 }, abil(10, 15, 12, 9, 12, 8)) },
   grik: { name: "그릭", title: "길세를 걷는 고블린", hero: null, side: "goblin", brave: true, cries: { turn: ["길세 없다! 그럼 피로 낸다!"] } },
-  greyjaw: { name: "회색턱", title: "덫에 걸린 우두머리 늑대", hero: null, kind: "wolf", side: "wolf", brave: true },
+  greyjaw: { name: "회색턱", title: "덫에 걸린 우두머리 늑대", hero: null, kind: "wolf", side: "wolf", stuck: true, brave: true },
   nib: { name: "니브", title: "다친 고블린", hero: null, side: "cragmaw", brave: false, cries: { turn: ["산 놈이다! 산 놈이 니브 죽인다!"], flee: ["니브 못 봤다! 니브 아무것도 못 봤다!"] } },
   // ---- 크래그모 소굴
   skab: { name: "스캅", title: "정문의 초병", hero: null, band: "guard", brave: true, cries: { turn: ["북! 북! 북 쳐라!"] } },

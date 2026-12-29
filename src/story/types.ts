@@ -1,5 +1,6 @@
 // 대본의 형식. 대사와 선택지, 판정과 결과만 적는다. 진행은 src/sim/talk.ts가 맡는다.
 
+import type { FoodId } from "../sim/food";
 import type { ClassId } from "../sim/classes";
 import type { ItemId } from "../sim/items";
 import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
@@ -22,9 +23,10 @@ export interface Cond {
   /** 이 동료가 곁에 서 있다. */
   with?: Npc;
   potion?: boolean;
-  /** 금화나 보급품이 이만큼은 있다. */
+  /** 금화나 먹을 것이 이만큼은 있다. meat은 고기만 센다. */
   gold?: number;
   food?: number;
+  meat?: number;
   /** 이 인물이 같은 맵에 있다 (일행이 아니어도). */
   here?: Npc;
   /** 이 인물이 같은 맵에 없다 (쓰러졌거나 떠났다). */
@@ -52,7 +54,10 @@ export type Effect =
   | { xp: number }
   | { potion: number }
   | { gold: number }
-  | { food: number }
+  /** what이 없으면 되는대로 고른다. */
+  | { food: number; what?: FoodId }
+  /** 고기를 건넨다 (음수). */
+  | { meat: number }
   | { item: ItemId }
   /** 이름 붙은 무리에서 n만큼이 쓰러진다. 싸움이 다른 곳에서 벌어졌다. */
   | { rout: string; n: number }

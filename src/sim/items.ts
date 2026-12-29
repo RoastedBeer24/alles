@@ -1,5 +1,6 @@
 // 장비와 전리품, 레벨. 화면과 무관한 숫자만 둔다 (docs/design.md 8장).
 
+import { countOf, type Pantry, rollFood } from "./food";
 import type { Dice } from "./rng";
 import { type ClassId, CLASSES, SKILLS, type DmgType, type ShotLook, type SkillId } from "./classes";
 import { type Abil, ABILS, type Abils, BACKS, DEFAULT_HERO, type Hero, modOf, SKILL_ABIL, type SkillName } from "./hero";
@@ -171,8 +172,8 @@ export interface Loot {
   gold: number;
   potions: number;
   flasks: number;
-  /** 보급품. 긴 휴식에 쓴다. */
-  food?: number;
+  /** 먹을 것. 긴 휴식에 쓴다. */
+  food?: Pantry;
   items: ItemId[];
 }
 /** 금화는 주사위로, 물약은 확률로 정한다. 장비는 맵에서 누가 지니는지 정해 둔다. */
@@ -187,8 +188,8 @@ const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food:
   owlbear: { gold: null, potion: 0, food: 1 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
-  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? 1 : 0, items: [...carry] };
-  return loot.gold || loot.potions || loot.flasks || loot.food || loot.items.length ? loot : null;
+  const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? rollFood(kind === "wolf" || kind === "owlbear" ? "beast" : kind === "boss" || kind === "king" ? "chief" : "goblin", 1, dice) : {}, items: [...carry] };
+  return loot.gold || loot.potions || loot.flasks || countOf(loot.food) || loot.items.length ? loot : null;
 }
 /** 이미 가진 장비를 또 주우면 금화로 친다. */
 export const SPARE_GOLD = 10;
@@ -200,6 +201,6 @@ export function rollCrate(dice: Dice): Loot | null {
   const n = dice.d(20);
   if (n >= 19) return { gold: 0, potions: 1, flasks: 0, items: [] };
   if (n >= 17) return { gold: 0, potions: 0, flasks: 1, items: [] };
-  if (n >= 9) return { gold: 0, potions: 0, flasks: 0, food: n >= 14 ? 2 : 1, items: [] };
+  if (n >= 9) return { gold: 0, potions: 0, flasks: 0, food: rollFood("crate", n >= 14 ? 2 : 1, dice), items: [] };
   return n >= 6 ? { gold: dice.d(6), potions: 0, flasks: 0, items: [] } : null;
 }

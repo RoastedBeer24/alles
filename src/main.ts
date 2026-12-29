@@ -16,6 +16,7 @@ import { wildNear } from "./sim/boulders";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
 import { Aim } from "./ui/aim";
 import { Bag } from "./ui/bag";
+import { Supper } from "./ui/supper";
 import { Book } from "./ui/book";
 import { Hud } from "./ui/hud";
 import { Keys } from "./ui/input";
@@ -51,8 +52,9 @@ function start(): void {
   const view = new GameView(canvas, session.map), veil = new Veil(), tells = new TellBox();
   const hud = new Hud(document.getElementById("hud")!);
   const bag = new Bag((a) => session.sendAction(a));
+  const supper = new Supper((a) => session.sendAction(a));
   const book = new Book(), mini = new Minimap((tab, quest) => (bag.toggle(false), book.show(tab, quest)), () => sound.tap("notice"));
-  document.getElementById("hud")!.append(mini.root, tells.root, bag.root, book.root);
+  document.getElementById("hud")!.append(mini.root, tells.root, bag.root, supper.root, book.root);
   const keys = new Keys(canvas), menu = new Menu();
   const send = (a: Action) => {
     if (a.kind === "say") sound.tap("say");
@@ -101,6 +103,7 @@ function start(): void {
     me = s.entities.find((e) => e.id === session.playerId) ?? null;
     foes = s.entities;
     squad = s.party;
+    hud.waits = squad.order === "hold" && s.entities.some((e) => e.bot);
     history = s.log;
     tale = s.book;
     chart = s.chart;
@@ -114,6 +117,7 @@ function start(): void {
     for (const ev of s.events) keeper.event(ev);
     for (const ev of s.events) if (ev.kind === "travel") depart(ev.gate);
     for (const ev of events) {
+      if (ev.kind === "supper" && ev.by === session.playerId) bag.toggle(false), book.close(), supper.toggle(true);
       if (ev.kind === "tell" && ev.by === session.playerId) tells.push(ev);
       mini.event(ev);
       hud.event(ev, session.playerId);
@@ -162,6 +166,7 @@ function start(): void {
     command.close();
     aim.cancel();
     bag.toggle(false);
+    supper.toggle(false);
     book.close();
     mini.clear();
     past.toggle(false);
@@ -190,7 +195,7 @@ function start(): void {
     gate();
     keys.clear();
     hold();
-    if (open) bag.toggle(false), book.close(), past.toggle(false), wheel.close(), command.close(), aim.cancel();
+    if (open) bag.toggle(false), supper.toggle(false), book.close(), past.toggle(false), wheel.close(), command.close(), aim.cancel();
   };
   menu.solids = { get: () => view.showSolids, set: (on) => (view.showSolids = on) };
   hud.onMenu = () => menu.toggle();
@@ -346,8 +351,8 @@ function start(): void {
     if (aim.open && act === "attack") return (keys.clicked = false), aim.release();
     if (aim.open && act === "parry") return aim.cancel();
     hud.tried = act;
-    if (act === "bag") book.close(), bag.toggle();
-    else if (act === "map" || act === "quests") bag.toggle(false), book.toggle(act === "map" ? "지도" : "임무");
+    if (act === "bag") supper.toggle(false), book.close(), bag.toggle();
+    else if (act === "map" || act === "quests") bag.toggle(false), supper.toggle(false), book.toggle(act === "map" ? "지도" : "임무");
     else if (act === "log") past.toggle();
     else if (act === "restart") again();
     else if (act === "interact") wheel.press(mouse.x, mouse.y);
@@ -358,7 +363,7 @@ function start(): void {
   };
   keys.onOther = (code) => {
     sound.wake();
-    if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : bag.open ? bag.toggle(false) : book.open ? book.close() : menu.toggle(true);
+    if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : supper.open ? supper.toggle(false) : bag.open ? bag.toggle(false) : book.open ? book.close() : menu.toggle(true);
   };
   window.addEventListener("wheel", (e) => {
     if (me?.talk && !title.open && !menu.open && !past.open) talk.spin(e);
@@ -387,7 +392,7 @@ function start(): void {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
       aim.update(me, { all: foes, things: [...view.things, ...wildNear(session.map, view.things, me.x, me.z, THROW.reach + 0.1)], map: session.map }, spot, forced ?? cmd, mouse);
     }
-    if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !book.open && !me.talk, me, foes, aim.open);
+    if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !supper.open && !book.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));
     view.talkTop = talk.top;
     view.talkTo = me?.talk && !title.open ? me.talk.to : null;
@@ -400,7 +405,7 @@ function start(): void {
     overlay.update(dt, session.playerId);
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
     if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, me, view.shown());
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), supper.update(me, squad.night), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다
@@ -475,6 +480,7 @@ function start(): void {
       talk,
       past,
       bag,
+      supper,
       book,
       mini,
       items: Object.keys(ITEMS),
