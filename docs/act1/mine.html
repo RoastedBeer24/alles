@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>파도 메아리 동굴 배치도 시안</title>
+<style>
+  body { margin: 0; background: #0e0b14; color: #efe5cd; font: 27px/1.45 "Pretendard Variable", Pretendard, system-ui, sans-serif; word-break: keep-all; }
+  section { width: 1600px; padding: 36px 0 44px; }
+  header { padding: 0 44px 22px; }
+  h1 { margin: 0; font-size: 48px; color: #ffd98a; }
+  header p { margin: 6px 0 0; font-size: 28px; }
+  .map { position: relative; width: 1600px; height: 1156px; overflow: hidden; }
+  canvas { width: 1600px; height: 1156px; image-rendering: pixelated; display: block; }
+  svg { position: absolute; inset: 0; width: 1600px; }
+  .tag { position: absolute; white-space: nowrap; font-weight: 700; font-size: 28px; line-height: 1.12; text-shadow: 0 0 5px #000, 0 0 5px #000, 0 2px 3px #000, 0 0 10px #000; }
+  .tag small { display: block; font-size: 23px; font-weight: 600; color: #fff; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 30px; padding: 16px 44px; font-size: 24px; background: #17121f; }
+  .key i { display: inline-block; width: 15px; height: 15px; margin-right: 9px; border-radius: 50%; }
+  .key .dash { width: 44px; height: 0; border-radius: 0; border-top: 5px dashed #fff; vertical-align: 6px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 26px 44px 0; }
+  h2 { margin: 0 0 6px; font-size: 29px; color: #ffd98a; }
+  ul { margin: 0; padding-left: 28px; }
+  .key .wave { width: 34px; height: 18px; border-radius: 0; border: 3px dashed #a8dcdc; background: #1f5670; vertical-align: -4px; }
+</style>
+<body>
+<script src="mine.js"></script>
+<script>
+const W = 180, H = 130, S = 1600 / W, LW = 960, K = LW / W, LH = Math.round(H * K);
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), l = (a, b, t) => a + (b - a) * t; return l(l(hash(i, j), hash(i + 1, j), u), l(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const ramp = (...a) => a.map(rgb);
+const BRICK = ramp("#4a3a38", "#5a4640", "#6b5348", "#7c6252"), FLAG = ramp("#3d434e", "#4a515c", "#59616b", "#6a727a"), SLAB = ramp("#43404e", "#524e5c", "#625d6a", "#757080"), DIRT = ramp("#4a3830", "#594438", "#6a5140", "#7b5f49"), WATER = ramp("#123048", "#1a4a68", "#26688a", "#3c8aa6", "#7cc0cc"), ROCK = ramp("#2c2a3a", "#403c4e", "#575262", "#6f6a76", "#8d8890"), VOID = ramp("#0f0c16", "#14101d");
+const WALLS = [null, ramp("#3a2a2c", "#553c38", "#6c4c42", "#82604e"), ramp("#2c3442", "#414a58", "#56606c", "#6c767e"), ramp("#322f42", "#4a4658", "#625d6e", "#7a7484")];
+const curve = (p) => { const out = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] ?? p[i], b = p[i], c = p[i + 1], d = p[i + 2] ?? c; for (let k = 0; k < 16; k++) { const t = k / 16, q = (n) => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3); out.push([q(0), q(1)]); } } out.push(p.at(-1)); return out; };
+const len = (p) => curve(p).reduce((s, q, i, l) => i ? s + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0, 0);
+
+function mask(draw) {
+  const c = document.createElement("canvas"); c.width = LW; c.height = LH;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.scale(K, K); g.lineJoin = "round"; g.strokeStyle = g.fillStyle = "#fff"; draw(g);
+  const d = g.getImageData(0, 0, LW, LH).data;
+  return (x, y) => x >= 0 && y >= 0 && x < LW && y < LH && d[(y * LW + x) * 4 + 3] > 127;
+}
+const warp = (f, k) => (x, y) => f(Math.round(x + (noise(x / 14, y / 14) - .5) * k + (noise(x / 5, y / 5 + 40) - .5) * k * .4), Math.round(y + (noise(x / 14 + 50, y / 14) - .5) * k + (noise(x / 5 + 20, y / 5) - .5) * k * .4));
+const stroke = (g, p, w, soft) => { g.lineWidth = w; g.lineCap = soft ? "round" : "square"; g.beginPath(); (soft ? curve(p) : p).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+const rect = (g, [a, b, c, d]) => g.fillRect(a, b, c - a, d - b);
+
+function paint(cv, P) {
+  cv.width = LW; cv.height = LH;
+  const g = cv.getContext("2d"), im = g.createImageData(LW, LH), kind = new Uint8Array(LW * LH), at = (x, y) => (x < 0 || y < 0 || x >= LW || y >= LH ? 0 : kind[y * LW + x]);
+  const oval = (m, list) => { for (const [x, y, a, b] of list) { m.beginPath(); m.ellipse(x, y, a, b, 0, 0, 7); m.fill(); } };
+  // 파낸 굴은 들쭉날쭉하고(4), 드워프가 쌓은 방과 길은 곧다(3). 뒤에 적은 것이 이긴다
+  const lay = [
+    [4, warp(mask((m) => { oval(m, P.cave); for (const [w, p] of P.hall) stroke(m, p, w, true); }), 17)],
+    [3, warp(mask((m) => { for (const [w, p] of P.paved) stroke(m, p, w); for (const r of P.room) rect(m, r); }), 2)],
+  ];
+  for (const [f, hit] of lay) for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) if (hit(x, y)) kind[y * LW + x] = f;
+  const pond = warp(mask((m) => oval(m, P.pool)), 12), surge = warp(mask((m) => { oval(m, P.tide); for (const [w, p] of P.tideway) stroke(m, p, w, true); }), 14);
+  const plank = mask((m) => { for (const r of P.bridge) rect(m, r); }), stair = mask((m) => { for (const [x, y, w, l] of P.step) m.fillRect(x - w / 2, y, w, l); });
+  const bed = mask((m) => { for (const p of P.rail) stroke(m, p, 2.1, true); }), iron = mask((m) => { for (const p of P.rail) stroke(m, p, 1.7, true); }), gut = mask((m) => { for (const p of P.rail) stroke(m, p, 1.1, true); });
+  const px = new Float32Array(LW * LH * 3), set = (x, y, c, k = 1) => { if (x < 0 || y < 0 || x >= LW || y >= LH) return; const i = (y * LW + x) * 3; for (let n = 0; n < 3; n++) px[i + n] = c[n] * k; };
+  const tile = (R, x, y, w, h, v) => { const r = Math.floor(y / h), u = Math.floor((x + (r % 2) * (w >> 1)) / w); return y % h === 0 || (x + (r % 2) * (w >> 1)) % w === 0 ? R[0] : R[1 + Math.min(2, Math.floor(hash(u, r) * 1.7 + v * 1.4))]; };
+  const FOAM = rgb("#a8dcdc"), WETD = rgb("#1f5670");
+  for (let x = 0; x < LW; x++) {
+    let down = 1e9, what = 0;
+    for (let y = LH - 1; y >= 0; y--) {
+      const t = at(x, y), f = hash(x, y), v = noise(x / 34, y / 34) * .6 + noise(x / 11, y / 11) * .4;
+      if (t) {
+        down = 0; what = t;
+        let c = t === 3 ? tile(SLAB, x, y, 20, 13, v) : DIRT[Math.max(0, Math.min(3, Math.floor(v * 3.6 + (f - .5) * .8)))];
+        const full = surge(x, y), wet = pond(x, y);
+        if (wet) c = pond(x, y - 3) ? WATER[Math.max(0, Math.min(3, Math.floor(.6 + noise(x / 20, y / 5) * 2.6)))] : ROCK[pond(x, y - 1) ? 1 : 3];
+        else if (full) {
+          // 파도가 칠 때만 잠기는 바닥: 젖어 푸르고, 가장자리에 거품 자국이 남는다
+          const rim = !surge(x, y - 2) || !surge(x, y + 2) || !surge(x - 2, y) || !surge(x + 2, y), q = .42 + ((x + y) % 14 < 5 ? .22 : 0);
+          c = rim ? ((x + y) % 9 < 6 ? FOAM : c) : c.map((n, i) => n * (1 - q) + WETD[i] * q);
+        }
+        if (bed(x, y) && !wet) { if (iron(x, y) && !gut(x, y)) c = rgb("#b8b4be"); else if ((x * 2 + y * 2) % 9 < 4) c = rgb("#6a4228"); }
+        if (plank(x, y)) c = x % 5 === 0 ? rgb("#3a2418") : rgb(hash(x / 5 | 0, 3) > .5 ? "#a27242" : "#865833");
+        if (stair(x, y)) c = y % 5 < 2 ? ROCK[1] : ROCK[4];
+        const edge = !at(x, y + 2) || !at(x - 2, y) || !at(x + 2, y);
+        set(x, y, c, edge ? .6 : at(x, y - 7) ? 1 : .72);
+      } else {
+        down++; const built = what === 3, tall = (built ? 4.4 : 5) * K * (built ? 1 : .84 + noise(x / 13, 7) * .34);
+        if (down < tall) {
+          const e = down / tall;
+          if (built) { const R = WALLS[3], r = Math.floor(down / 5), u = Math.floor((x + (r % 2) * 5) / 10); set(x, y, down % 5 === 0 || (x + (r % 2) * 5) % 10 === 0 ? R[0] : R[1 + Math.min(2, Math.floor(e * 1.5 + hash(u, r) * 1.3))]); }
+          else set(x, y, ROCK[Math.max(0, Math.min(4, Math.floor(.5 + e * 2.4 + (noise(x / 6, y / 11) * .65 + noise(x / 2.6, y / 4) * .35) * 1.9)))]);
+        } else if (down < tall + 3) set(x, y, built ? WALLS[3][3] : ROCK[4], .95);
+        else set(x, y, VOID[f > .8 ? 1 : 0]);
+      }
+    }
+  }
+  const box = (x, y, w, h, c) => { const r = c[0] === "#" ? rgb(c) : c; for (let j = Math.round(y); j < Math.round(y + h); j++) for (let i = Math.round(x); i < Math.round(x + w); i++) set(i, j, r); };
+  // 턱: 북쪽의 높은 바닥에서 홀로 떨어진다
+  for (const q of P.ledge) {
+    const l = curve(q.pts), h = Math.round(q.h * K * .8);
+    for (let x = Math.ceil(l[0][0] * K); x < l.at(-1)[0] * K; x++) {
+      const n = l.findIndex((o) => o[0] * K >= x), top = Math.round(l[Math.max(0, n)][1] * K);
+      for (let k = 0; k < h + 8; k++) { const y = top + k; if (!at(x, y) || stair(x, y)) continue; if (k < 3) set(x, y, ROCK[4], 1.1); else if (k < h) set(x, y, ROCK[Math.max(0, Math.min(3, Math.floor(2.6 - k / h * 1.8 + (noise(x / 5, y / 9) - .4) * 2)))]); else { const i = (y * LW + x) * 3; for (let c = 0; c < 3; c++) px[i + c] *= .5 + (k - h) * .06; } }
+    }
+  }
+  const shade = (x, y, w) => { for (let j = -w * .4; j <= w * .4; j++) for (let i = -w; i <= w; i++) if ((i / w) ** 2 + (j / (w * .4)) ** 2 <= 1) { const X = Math.round(x + i + 2), Y = Math.round(y + j + 1); if (X >= 0 && Y >= 0 && X < LW && Y < LH) { const n = (Y * LW + X) * 3; for (let q = 0; q < 3; q++) px[n + q] *= .55; } } };
+  for (const [what, x, y] of [...P.put].sort((a, b) => a[2] - b[2])) STAMP[what](box, Math.round(x * K), Math.round(y * K), shade);
+  // 빛: 불은 따뜻하고, 바깥과 물은 푸르고, 대장간의 불은 푸른 초록이다
+  for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+    let r = .7, gg = .68, b = .8;
+    for (const [lx, ly, rad, t] of P.glow) { const d = Math.hypot(x / K - lx, (y / K - ly) * 1.2) / rad; if (d < 1.35) { const v = Math.floor((1.35 - d) * 7 + hash(x, y) * .9) / 7, k = v * [.58, .62, .3, .5][t]; r += k * [1.15, .6, .4, .3][t]; gg += k * [.72, .8, .75, 1.15][t]; b += k * [.3, 1, 1, .95][t]; } }
+    const i = (y * LW + x) * 3, o = (y * LW + x) * 4; im.data[o] = px[i] * r; im.data[o + 1] = px[i + 1] * gg; im.data[o + 2] = px[i + 2] * b; im.data[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+const man = (b, x, y, s, body, hair, skin = "#e0a880") => { s(x, y, 8); b(x - 7, y - 23, 15, 24, "#100c12"); b(x - 5, y - 21, 11, 8, hair); b(x - 4, y - 18, 9, 6, skin); b(x - 3, y - 16, 2, 2, "#1a1218"); b(x + 2, y - 16, 2, 2, "#1a1218"); b(x - 6, y - 12, 13, 9, body); b(x - 5, y - 3, 4, 3, "#3a2c2c"); b(x + 2, y - 3, 4, 3, "#3a2c2c"); };
+const STAMP = {
+  fire(b, x, y, s) { s(x, y, 13); for (const [i, c] of [[-10, "#6a4228"], [5, "#4f2e1f"]]) b(x + i, y - 2, 7, 5, c); b(x - 6, y - 12, 12, 13, "#ff7a2c"); b(x - 4, y - 18, 7, 10, "#ff9a3c"); b(x - 3, y - 10, 6, 10, "#ffe066"); b(x + 1, y - 22, 2, 5, "#ffb45e"); },
+  pillar(b, x, y, s) { s(x, y, 10); b(x - 7, y - 40, 15, 41, "#14141c"); b(x - 5, y - 36, 11, 34, "#6a727a"); b(x - 5, y - 36, 4, 34, "#8c949c"); b(x - 7, y - 40, 15, 5, "#8c949c"); b(x - 7, y - 4, 15, 5, "#59616b"); },
+  bone(b, x, y, s) { s(x, y, 7); b(x - 6, y - 22, 13, 23, "#101014"); b(x - 5, y - 21, 11, 9, "#d8d0ba"); b(x - 3, y - 17, 3, 3, "#1c2a30"); b(x + 2, y - 17, 3, 3, "#1c2a30"); b(x - 4, y - 11, 9, 2, "#d8d0ba"); b(x - 3, y - 8, 7, 2, "#b0a890"); b(x - 3, y - 5, 2, 5, "#d8d0ba"); b(x + 2, y - 5, 2, 5, "#d8d0ba"); b(x + 7, y - 17, 2, 13, "#8a8890"); },
+  desk(b, x, y, s) { s(x, y, 16); b(x - 15, y - 13, 31, 14, "#140d12"); b(x - 14, y - 12, 29, 7, "#a27242"); b(x - 14, y - 5, 29, 5, "#6a4228"); b(x - 10, y - 11, 9, 5, "#efe5cd"); b(x + 1, y - 11, 6, 4, "#efe5cd"); b(x + 9, y - 13, 4, 4, "#c83a34"); },
+  merc(b, x, y, s) { man(b, x, y, s, "#4a5668", "#3a3440"); b(x - 5, y - 21, 11, 4, "#8a92a0"); b(x + 8, y - 24, 2, 24, "#865833"); b(x + 7, y - 28, 4, 5, "#c2bfc2"); b(x - 6, y - 12, 3, 9, "#e2b04a"); },
+  apple(b, x, y, s) { man(b, x, y, s, "#7c2838", "#2c2028", "#ecc8ac"); b(x - 6, y - 12, 13, 2, "#d9b04a"); b(x + 7, y - 12, 5, 5, "#d8483a"); b(x + 9, y - 7, 1, 7, "#f0a080"); },
+  heir(b, x, y, s) { s(x, y, 16); b(x - 15, y - 7, 31, 9, "#1c1210"); b(x - 14, y - 6, 29, 4, "#b83a48"); b(x - 14, y - 2, 29, 4, "#7c2838"); man(b, x, y - 5, () => {}, "#efe5d0", "#d8a050", "#f0d0b4"); b(x - 4, y - 30, 9, 3, "#e2b04a"); b(x - 4, y - 32, 2, 2, "#e2b04a"); b(x, y - 33, 2, 3, "#e2b04a"); b(x + 3, y - 32, 2, 2, "#e2b04a"); },
+  witness(b, x, y, s) { man(b, x, y, s, "#5a4a6c", "#b8b0b0"); b(x - 4, y - 17, 9, 3, "#efe5cd"); },
+  dead(b, x, y, s) { STAMP.bone(b, x, y, s); b(x - 6, y - 23, 13, 4, "#6a86a0"); b(x - 5, y - 11, 11, 5, "#46647c"); },
+  orcbone(b, x, y, s) { STAMP.bone(b, x, y, s); b(x - 6, y - 23, 13, 3, "#7a4a38"); b(x - 4, y - 13, 2, 3, "#f4ecd0"); b(x + 3, y - 13, 2, 3, "#f4ecd0"); b(x - 5, y - 11, 11, 5, "#6c4030"); },
+  smith(b, x, y, s) { man(b, x, y, s, "#6a4a38", "#c8c4c0"); b(x - 5, y - 13, 11, 8, "#d0ccc8"); b(x + 8, y - 18, 2, 17, "#865833"); b(x + 5, y - 21, 8, 5, "#9a96a0"); },
+  cart(b, x, y, s) { s(x, y, 14); b(x - 13, y - 17, 27, 15, "#140d12"); b(x - 12, y - 16, 25, 4, "#8a8890"); b(x - 11, y - 12, 23, 8, "#5c5a66"); b(x - 11, y - 19, 7, 5, "#7ce0d0"); b(x - 2, y - 20, 8, 6, "#8d8890"); for (const o of [-9, 5]) { b(x + o, y - 4, 6, 6, "#140d12"); b(x + o + 1, y - 3, 4, 4, "#a8a4b0"); } },
+  lever(b, x, y, s) { s(x, y, 8); b(x - 6, y - 5, 13, 6, "#3c3a46"); for (let i = 0; i < 16; i++) b(x - 2 + i * .5, y - 5 - i, 3, 2, "#a27242"); b(x + 5, y - 24, 5, 5, "#c83a34"); },
+  gas(b, x, y, s) { for (const [i, j, r] of [[-14, -6, 9], [2, -10, 11], [10, -2, 8], [-4, -16, 8]]) for (let v = -r; v < r; v += 2) for (let u = -r; u < r; u += 2) if (u * u + v * v < r * r && ((u + v + i) / 2) % 2 === 0) b(x + i + u, y + j + v * .7, 1, 1, "#d8e08a"); },
+  rust(b, x, y, s) { s(x, y, 13); b(x - 13, y - 13, 25, 13, "#1c0f0a"); b(x - 12, y - 12, 21, 9, "#a8582c"); b(x - 12, y - 12, 21, 3, "#d0803c"); for (const o of [-10, -4, 3]) b(x + o, y - 4, 3, 5, "#6c3420"); b(x + 7, y - 11, 6, 7, "#c06a34"); b(x + 10, y - 9, 2, 2, "#140d0a"); for (let i = 0; i < 8; i++) b(x + 11 + i, y - 12 - i, 2, 2, "#e8b46a"); b(x - 17, y - 9, 6, 3, "#8c4424"); },
+  wheel(b, x, y, s) { s(x, y, 19); for (let a = 0; a < 40; a++) { const c = Math.cos(a / 6.366), q = Math.sin(a / 6.366); b(x + c * 17 - 2, y - 18 + q * 17 - 2, 5, 5, "#1c1210"); } for (let a = 0; a < 40; a++) { const c = Math.cos(a / 6.366), q = Math.sin(a / 6.366); b(x + c * 17 - 1, y - 18 + q * 17 - 1, 3, 3, a % 5 ? "#a27242" : "#d9b878"); } b(x - 16, y - 19, 33, 3, "#865833"); b(x - 1, y - 34, 3, 33, "#865833"); b(x - 3, y - 21, 7, 7, "#514e5a"); b(x - 20, y - 2, 41, 4, "#3c8aa6"); },
+  shelf(b, x, y, s) { s(x, y, 12); b(x - 11, y - 25, 23, 26, "#140d12"); for (let j = 0; j < 3; j++) { b(x - 10, y - 24 + j * 8, 21, 7, "#3a2418"); for (let i = 0; i < 6; i++) b(x - 9 + i * 3.4, y - 23 + j * 8, 2, 6, ["#7c2c3c", "#3c6c7c", "#c8a04a", "#5a4a7c"][(i + j) % 4]); } },
+  star(b, x, y, s) { s(x, y, 13); for (const [i, j, w, h] of [[-12, -5, 25, 7], [-8, -11, 17, 8]]) b(x + i, y + j, w, h, "#2c2a3a"); b(x - 3, y - 25, 7, 21, "#1c5a5a"); b(x - 2, y - 24, 5, 19, "#7ce0d0"); b(x, y - 24, 2, 19, "#eafff8"); b(x - 8, y - 15, 4, 11, "#4aa8a0"); b(x + 5, y - 13, 4, 9, "#4aa8a0"); },
+  seal(b, x, y, s) { b(x - 24, y - 42, 49, 43, "#0c1016"); b(x - 29, y - 44, 8, 45, "#757080"); b(x + 22, y - 44, 8, 45, "#757080"); b(x - 31, y - 50, 63, 8, "#8d8890"); b(x - 6, y - 56, 13, 7, "#e2b04a"); b(x - 20, y - 39, 19, 39, "#3c4a52"); b(x + 2, y - 39, 19, 39, "#3c4a52"); for (const [i, j, w, h] of [[-17, -36, 13, 2], [-17, -4, 13, 2], [5, -36, 13, 2], [5, -4, 13, 2], [-17, -36, 2, 33], [16, -36, 2, 33]]) b(x + i, y + j, w, h, "#7ce0d0"); b(x - 6, y - 26, 13, 13, "#0c1016"); b(x - 4, y - 24, 9, 9, "#7ce0d0"); b(x - 1, y - 21, 3, 3, "#eafff8"); },
+  anvil(b, x, y, s) { s(x, y, 22); b(x - 17, y - 13, 35, 14, "#1c1a24"); b(x - 16, y - 12, 33, 12, "#625d6a"); b(x - 12, y - 28, 25, 17, "#0f3c3c"); b(x - 10, y - 26, 21, 13, "#38b0a0"); b(x - 6, y - 33, 13, 17, "#7ce0d0"); b(x - 2, y - 38, 6, 20, "#d8fff4"); b(x - 26, y - 6, 13, 7, "#17141d"); b(x - 27, y - 9, 15, 4, "#8a8890"); },
+  tent(b, x, y, s) { s(x, y, 22); for (let j = 0; j < 24; j++) b(x - 3 - j * .8, y - 28 + j, 7 + j * 1.6, 1, j < 2 ? "#1c1210" : j % 6 < 3 ? "#7c2838" : "#a03c48"); b(x - 4, y - 14, 9, 11, "#241418"); b(x - 1, y - 33, 2, 7, "#d9b04a"); },
+  wagon(b, x, y, s) { s(x, y, 22); b(x - 21, y - 22, 43, 19, "#140d12"); b(x - 20, y - 21, 41, 11, "#4c3448"); b(x - 20, y - 21, 41, 3, "#6c4c64"); b(x - 20, y - 10, 41, 5, "#865833"); b(x - 5, y - 18, 10, 6, "#e2d6b8"); for (const o of [-16, 8]) { b(x + o, y - 8, 10, 10, "#140d12"); b(x + o + 2, y - 6, 6, 6, "#a27242"); } },
+};
+for (const [id, P] of Object.entries(PLANS)) {
+  const s = document.createElement("section"); s.id = id;
+  const t = (p) => `${Math.max(5, Math.round(len(p) / 5.6 / 5) * 5)}초`;
+  s.innerHTML = `<header><h1>${P.name}</h1><p>${P.one}</p></header><div class="map"><canvas></canvas><svg viewBox="0 0 1600 1156"></svg></div>
+    <div class="key">${Object.values(KINDS).map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}<span><i class="wave"></i>파도가 칠 때만 잠기는 자리</span></div>
+    <div class="key" style="padding-top:0"><span><i class="dash"></i>걸어가는 길</span><span><i class="dash" style="border-color:#7ce0d0;border-top-style:dotted;border-width:7px"></i>기어오르거나 뛰어내리는 길</span><span>어귀에서 문을 지나 대장간까지 달려서 ${t(P.cross)}</span><span>대장간에 드는 길 ${P.ways[0]}, 돌아 만나는 고리 ${P.ways[1]}</span></div>
+    <div class="cols"><div><h2>좋은 점</h2><ul>${P.good.map((x) => `<li>${x}</li>`).join("")}</ul></div><div><h2>아쉬운 점</h2><ul>${P.bad.map((x) => `<li>${x}</li>`).join("")}</ul></div></div>`;
+  document.body.append(s);
+  paint(s.querySelector("canvas"), P);
+  const line = (p, c) => { const q = curve(p).map(([x, y]) => `${x * S},${y * S}`).join(" "); return `<polyline points="${q}" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="8" stroke-dasharray="14 16"/><polyline points="${q}" fill="none" stroke="${c}" stroke-width="4" stroke-dasharray="14 16"/>`; };
+  const dots = (p) => { const q = curve(p).map(([x, y]) => `${x * S},${y * S}`).join(" "); return `<polyline points="${q}" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="13" stroke-linecap="round" stroke-dasharray="1 17"/><polyline points="${q}" fill="none" stroke="#7ce0d0" stroke-width="8" stroke-linecap="round" stroke-dasharray="1 17"/>`; };
+  s.querySelector("svg").innerHTML = P.road.map((r) => line(r, "#fff")).join("") + P.climb.map(dots).join("") + `<g transform="translate(${1600 - 44 - 20 * S} ${Math.round(H * S) - 30})"><rect x="-14" y="-36" width="${20 * S + 28}" height="50" fill="#0e0b14" fill-opacity=".8"/><path d="M0 0h${20 * S}M0 -8v16M${20 * S} -8v16" stroke="#fff" stroke-width="4"/><text x="${10 * S}" y="-12" fill="#fff" font-size="22" text-anchor="middle">20칸</text></g>`;
+  for (const [kind, x, y, name, sub, dir] of P.tag) {
+    const d = document.createElement("div"); d.className = "tag"; d.style.color = KINDS[kind][0]; d.innerHTML = name + (sub ? `<small>${sub}</small>` : ""); s.querySelector(".map").append(d);
+    const w = d.offsetWidth, h = d.offsetHeight, X = x * S, Y = y * S;
+    d.style.left = `${Math.max(8, Math.min(1592 - w, dir === "r0" ? X : dir[0] === "r" ? X + 20 : dir === "l" ? X - w - 20 : X - w / 2))}px`; d.style.top = `${Math.max(6, Math.min(H * S - 6 - h, dir[0] === "t" ? Y - h : dir[0] === "b" ? Y : Y - h / 2))}px`;
+  }
+}
+</script>
+</body>
+</html>
