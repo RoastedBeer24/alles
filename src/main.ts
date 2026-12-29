@@ -1,6 +1,6 @@
 import { PEOPLE } from "./story/cast";
 import { heroReady } from "./render/hero-model";
-import { FIRST, mapName, mapOf } from "./maps";
+import { FIRST, type MapId, mapName, mapOf } from "./maps";
 import { GuestSession } from "./net/guest";
 import { Host } from "./net/host";
 import { pulse } from "./net/pulse";
@@ -32,14 +32,14 @@ import { TellBox } from "./ui/tell";
 import { Veil } from "./ui/veil";
 import { orders, pies, Wheel } from "./ui/wheel";
 
-/** 메인 화면에서 캐릭터가 서 있는 자리: 야영지의 모닥불 곁. */
-const STAGE = { x: 18.3, z: 30.9 };
+/** 메인 화면에서 캐릭터가 서 있는 자리: 야영지(maps/camp.ts)의 모닥불 곁. */
+const STAGE = { map: "camp", x: 22.5, z: 20.9 } as const;
 
 function start(): void {
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const shot = new URLSearchParams(location.search).has("shot");
   /** 이 브라우저가 돌리는 월드. 남의 판에 들어가 있는 동안에는 쉰다. */
-  let home = new HostSession(mapOf(FIRST));
+  let home = new HostSession(mapOf(shot ? FIRST : STAGE.map));
   let session: Session = home;
   /** 열어 둔 방, 그리고 들어갈 방을 찾는 중인 세션. */
   let host: Host | null = null, knock: GuestSession | null = null;
@@ -115,10 +115,10 @@ function start(): void {
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
     }
   };
-  /** 판을 연다. save가 있으면 거기서 잇는다. own은 하는 사람의 캐릭터 id. */
-  const open = (hero: Hero | undefined, save: Save | null = null, own = "") => {
+  /** 판을 연다. save가 있으면 거기서 잇는다. own은 하는 사람의 캐릭터 id, at은 판을 열 맵. */
+  const open = (hero: Hero | undefined, save: Save | null = null, own = "", at: MapId = save?.at ?? FIRST) => {
     const guests = host?.heroes();
-    session = home = new HostSession(mapOf(save?.at ?? FIRST), hero, save, own);
+    session = home = new HostSession(mapOf(at), hero, save, own);
     home.onSnapshot = (s) => (host?.push(s), listen(s));
     if (guests) host!.bind(home, guests);
     hud.guest = false;
@@ -173,7 +173,7 @@ function start(): void {
   };
   const gate = () => (keys.enabled = !menu.open && !title.open);
   hud.where = session.map.name;
-  open(DEFAULT_HERO);
+  open(DEFAULT_HERO, null, "", shot ? FIRST : STAGE.map);
   session.advance(DT);
 
   /** 설정을 여는 동안 멈춘다. 함께하는 사람이 있으면 멈추지 않는다. */
@@ -213,7 +213,7 @@ function start(): void {
     keeper.follow(null);
     menu.playing = false;
     // 메인 화면의 장면: 적이 없는 야영지에 캐릭터만 서 있다
-    open(title.roster.list[0]?.hero ?? DEFAULT_HERO);
+    open(title.roster.list[0]?.hero ?? DEFAULT_HERO, null, "", STAGE.map);
     home.world.fight.clearFoes();
     home.world.clearFolk();
     home.world.teleport(home.playerId, STAGE.x, STAGE.z);
