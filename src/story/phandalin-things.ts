@@ -138,7 +138,7 @@ export const vault: Scene = {
       ],
       do: [{ flag: "vault_open" }, { flag: "mine_map" }, { flag: "castle" }, { gold: 30 }, { xp: 150 }],
     },
-    caught: { lines: [n("자물쇠 안에서 무언가 딱 부러진다. 뱀의 눈이 붉어진다."), be("아… 일해야 되잖아.", "sad", { here: "bekk" }), mi("장부에 새 손님을 적어야겠네요. 이번 한 번은 수리비로 끝낼게요. 서른 닢.", "calm", { here: "mirna" })], opts: [{ text: "서른 닢을 낸다.", if: { gold: 30, here: "mirna" }, do: [{ gold: -30 }], to: "fine" }, { text: "못 내겠는데요. (무기를 든다)", do: [{ rouse: "exchange" }] }] },
+    caught: { lines: [n("자물쇠 안에서 무언가 딱 부러진다. 뱀의 눈이 붉어진다."), be("아… 일해야 되잖아.", "sad", { here: "bekk" }), n("아무도 달려오지 않는다. 뱀은 혼자 화를 내다가 식는다.", { none: "mirna" }), mi("장부에 새 손님을 적어야겠네요. 이번 한 번은 수리비로 끝낼게요. 서른 닢.", "calm", { here: "mirna" })], opts: [{ text: "서른 닢을 낸다.", if: { gold: 30, here: "mirna" }, do: [{ gold: -30 }], to: "fine" }, { text: "못 내겠는데요. (무기를 든다)", do: [{ rouse: "exchange" }] }, { text: "손을 뗀다.", if: { none: "mirna" } }] },
     fine: { lines: [mi("깨끗한 거래 감사합니다. 다음엔 창구로 오세요.", "smile")] },
     empty: { lines: [n("궤짝은 비었다. 뱀은 여전히 제 꼬리를 물고 있다.")] },
   },
@@ -171,8 +171,8 @@ export const hatch: Scene = {
     open: {
       lines: [
         n("무너진 바닥 한가운데에 쇠를 댄 뚜껑문이 있다. 돌덩이 셋을 올려 두었다. 안으로 들어가지 못하게 하려는 돌이 아니다. 무언가 나오지 못하게 하려는 돌이다."),
-        n("귀를 대면 물소리가 난다. 그 사이로, 무엇인가 계단을 세고 있다. 열둘까지 세고, 처음부터 다시."),
-        ro("…열둘 다음을 모르는 거야. 누가 안 가르쳐 준 거야.", "sad", { with: "rowan" }),
+        n("귀를 대면 물소리가 난다. 그 사이로, 무엇인가 계단을 세고 있다. 열둘까지 세고, 처음부터 다시.", { not: ["counter_rest", "counter_dead"] }), n("귀를 대면 물소리가 난다. 물소리뿐이다.", { flag: "counter_rest" }), n("귀를 대면 물소리가 난다. 물소리뿐이다.", { flag: "counter_dead" }),
+        ro("…열둘 다음을 모르는 거야. 누가 안 가르쳐 준 거야.", "sad", { with: "rowan", not: ["counter_rest", "counter_dead"] }),
       ],
       do: [{ flag: "manor_deep" }],
       opts: [
@@ -181,7 +181,7 @@ export const hatch: Scene = {
       ],
     },
     stones: {
-      lines: [n("첫 번째 돌을 밀자 안의 소리가 멎는다. 듣고 있다.")],
+      lines: [n("첫 번째 돌을 밀자 안의 소리가 멎는다. 듣고 있다.", { not: ["counter_rest", "counter_dead"] }), n("첫 번째 돌이 바닥을 긁으며 밀려난다.", { flag: "counter_rest" }), n("첫 번째 돌이 바닥을 긁으며 밀려난다.", { flag: "counter_dead" })],
       opts: [
         { text: "두 번째, 세 번째 돌도 치운다.", to: "lift" },
         { text: "돌을 제자리로 돌려놓는다.", to: "back" },
@@ -190,8 +190,8 @@ export const hatch: Scene = {
     lift: {
       lines: [
         n("뚜껑문은 생각보다 가볍게 열린다. 안에서 누가 함께 밀어 준 것처럼. 벽돌 계단이 어둠 속으로 내려가고, 찬 공기가 술 냄새와 흙냄새를 데리고 올라온다."),
-        n("그러고는 다시, 아주 멀리서. 하나. 둘. 셋."),
-        ro("…마중 나온 건 아니겠지?", "blink", { with: "rowan" }),
+        n("그러고는 다시, 아주 멀리서. 하나. 둘. 셋.", { not: ["counter_rest", "counter_dead"] }),
+        ro("…마중 나온 건 아니겠지?", "blink", { with: "rowan", not: ["counter_rest", "counter_dead"] }),
       ],
       do: [{ flag: "hatch_open" }, { xp: 50 }],
     },

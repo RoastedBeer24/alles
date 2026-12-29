@@ -108,6 +108,8 @@ export class GameView {
   speaking: { id: number; mood: Mood } | null = null;
   /** 대화할 때 양옆에 서는 두 사람. */
   readonly busts = new Busts();
+  /** 화면 위 UI의 배율 (ui/scale.ts). 대화할 때 서는 반신은 창과 함께 커진다. */
+  uiScale = 1;
   private fx: FxLayer;
   private post: Post;
   private ghosts: Ghosts;
@@ -285,7 +287,7 @@ export class GameView {
     }
     for (const [id, a] of this.actors)
       if (!seen.has(id)) {
-        this.scene.remove(a.sprite.mesh);
+        a.sprite.dispose();
         this.marks.endDanger(id);
         this.marks.endSight(id);
         this.scene.remove(a.cone);
@@ -526,7 +528,8 @@ export class GameView {
   /** 새 게임을 시작할 때 앞 판의 캐릭터를 치운다. */
   clear(): void {
     for (const [id, a] of this.actors) {
-      this.scene.remove(a.sprite.mesh, a.cone);
+      a.sprite.dispose();
+      this.scene.remove(a.cone);
       a.cone.geometry.dispose();
       this.marks.endDanger(id);
       this.marks.endSight(id);
@@ -737,7 +740,7 @@ export class GameView {
     this.ghosts.draw(this.renderer, this.camera, [...this.actors.values()].some((a) => a.sprite instanceof ActorModel && a.sprite.shining), this.canvas.height / 360);
     if (this.postOn) this.post.render(this.scene, this.camera, this.focus);
     else this.renderer.render(this.scene, this.camera);
-    this.busts.draw(this.renderer, this.canvas.width, this.canvas.height, this.canvas.width / Math.max(1, this.canvas.clientWidth));
+    this.busts.draw(this.renderer, this.canvas.width, this.canvas.height, (this.canvas.width / Math.max(1, this.canvas.clientWidth)) * this.uiScale);
   }
 
   stats(): { calls: number; triangles: number; fx: number; props: number } {

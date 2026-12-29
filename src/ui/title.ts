@@ -161,7 +161,8 @@ export class Title {
   /** Esc: 한 단계 뒤로. 이미 처음이면 false. */
   back(): boolean {
     if (this.page === "menu") return false;
-    this.home();
+    // 만들던 것을 한 번에 버리지 않는다
+    this.page === "make" ? this.undo() : this.home();
     return true;
   }
 
@@ -459,6 +460,16 @@ export class Title {
     return b;
   }
 
+  /** 만들기의 한 단계 앞으로. 첫 단계면 그만둔다. */
+  private undo(): void {
+    const i = STEPS.indexOf(this.step);
+    if (this.editing) return this.go("pick");
+    if (!i) return this.go("menu");
+    this.step = STEPS[i - 1];
+    this.tell();
+    this.draw();
+  }
+
   private maker(): HTMLElement[] {
     const d = this.draft, old = this.editing, left = el("section", "card-panel left"), tabs = el("div", "steps"), body = el("div", "scroll"), i = STEPS.indexOf(this.step), to = (n: number) => ((this.step = STEPS[n]), this.tell(), this.draw());
     STEPS.forEach((s, n) => {
@@ -468,7 +479,7 @@ export class Title {
     });
     ({ 종족: () => this.races(body), 클래스: () => this.classes(body), 배경: () => this.pasts(body), 능력치: () => this.scores(body), 외형: () => this.looks(body) })[this.step]();
     const over = spent(d.raw) > BUDGET && !d.rolled, foot = el("div", "foot");
-    foot.append(btn("", i && !old ? "이전" : "그만두기", () => (old ? this.go("pick") : i ? to(i - 1) : this.go("menu"))));
+    foot.append(btn("", i && !old ? "이전" : "그만두기", () => this.undo()));
     if (i < STEPS.length - 1) {
       const b = btn("next", "다음", () => to(i + 1));
       b.dataset.f = "next";
@@ -491,7 +502,7 @@ export class Title {
     if (s.ki) facts.push(["기", String(s.ki)]);
     for (const [k, v] of facts) nums.append(el("dt", "", k), el("dd", "", v));
     right.append(nums, el("h4", "", "처음 지닌 것"), el("p", "dim", [gear.weapon && ITEMS[gear.weapon].name, gear.armor && ITEMS[gear.armor].name, ROLES[d.role].kit].filter(Boolean).join(", ")), el("h4", "", "1레벨의 기술"));
-    const arts = el("div", "arts");
+    const arts = el("div", "knacks");
     for (const id of [...s.skills, s.bonus!] as SkillId[]) arts.append(this.skill(id, id === s.bonus));
     right.append(arts);
     const go = btn("main", old ? "이 모습으로 바꾼다" : "이 캐릭터로 떠난다", () => (old ? (this.roster.change(old, this.made()), this.go("pick")) : !over && this.start(this.roster.add(this.made()))));

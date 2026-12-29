@@ -104,11 +104,18 @@ export class Talks {
     if (l) this.note(p, `.${beatOf(t.scene, t.beat).lines.indexOf(l)}`);
   }
 
+  /** 자리를 뜬다. 이미 정해진 일은 없던 일이 되지 않는다: 굴린 판정의 결과와, 고를 것 없이 이어지는 뒷이야기를 마저 치른다. */
   close(p: Ent): void {
-    const t = p.talk;
-    if (!t) return;
-    this.pay(p);
-    // 결과가 대화를 이미 끝냈을 수 있다
+    const r = p.talk?.roll;
+    if (r) this.enter(p, r.ok ? r.opt.check!.ok : r.opt.check!.no);
+    for (let i = 0; i < 12 && p.talk; i++) {
+      this.pay(p);
+      // 결과가 대화를 이미 끝냈을 수 있다
+      if (!p.talk) return;
+      const to = p.talk.opts.length ? undefined : beatOf(p.talk.scene, p.talk.beat).to;
+      if (!to) break;
+      this.enter(p, to);
+    }
     if (!p.talk) return;
     p.talk = null;
     this.world.events.push({ kind: "talk", tick: this.world.tick, by: p.id, on: false });
@@ -148,7 +155,16 @@ export class Talks {
     const t = p.talk!;
     if (!t.due) return;
     t.due = false;
-    this.run(p, beatOf(t.scene, t.beat).do ?? []);
+    this.run(p, this.fresh(`${t.scene}.${t.beat}!`, beatOf(t.scene, t.beat).do ?? []));
+  }
+
+  /** 같은 자리에서 경험치와 선물은 한 번만 받는다. 값을 치르고 받는 것은 거래라서 몇 번이든 된다. */
+  private fresh(key: string, list: Effect[]): Effect[] {
+    const gift = (e: Effect) => ("gold" in e && e.gold > 0) || ("potion" in e && e.potion > 0) || ("food" in e && e.food > 0) || "item" in e;
+    if (!list.some((e) => "xp" in e || gift(e))) return list;
+    const done = this.world.party.done, trade = list.some((e) => ("gold" in e && e.gold < 0) || ("potion" in e && e.potion < 0) || ("food" in e && e.food < 0) || "meat" in e);
+    if (!done.has(key)) return done.add(key), list;
+    return list.filter((e) => !("xp" in e) && (trade || !gift(e)));
   }
 
   private go(p: Ent, to?: string, again = false): void {
@@ -192,7 +208,7 @@ export class Talks {
     const again = !!o[1].once && this.asked(t, o[0]);
     this.note(p, `>${o[0]}`);
     if (o[1].once || o[1].check) party.done.add(`${t.scene}.${t.beat}.${o[0]}`);
-    if (o[1].do && !again) this.run(p, o[1].do);
+    if (o[1].do && !again) this.run(p, this.fresh(`${t.scene}.${t.beat}.${o[0]}!`, o[1].do));
     if (!p.talk) return;
     if (o[1].check) this.toss(p, o[0], o[1]);
     else this.go(p, o[1].to, again);
@@ -308,7 +324,10 @@ export class Talks {
     e.npc = null;
     e.resting = 0;
     e.bot = newBot(lead.id);
-    e.potions = 1;
+    // 제 물약은 처음 올 때 한 번만 보탠다. 헤어졌다 다시 만날 때마다 늘지 않는다
+    const first = `${e.who}.joined`;
+    e.potions = w.party.done.has(first) ? 0 : 1;
+    w.party.done.add(first);
     e.flasks = 0;
     e.food = {};
     w.party.share(e);

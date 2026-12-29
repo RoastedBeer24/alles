@@ -4,6 +4,7 @@
 // 헤스터는 모든 것을 재서 말한다. 사람도 재지만, 사람이라고 부르지는 않는다.
 // 붉은 망토는 저마다 무서워하는 것이 다르다: 코린은 지루함, 베나는 아래층, 두냐는 셈이 안 맞는 품삯, 호지는 아무것도.
 
+import type { RaceId } from "../sim/hero";
 import { n, voice } from "./say";
 import type { Effect, Opt, Scene } from "./types";
 
@@ -145,6 +146,7 @@ export const ulf: Scene = {
 
 // ---- 측량사의 방
 
+const TALL: RaceId[] = ["human", "elf", "drow", "halfelf", "halforc", "dragonborn", "tiefling"];
 const GIVEN: Effect[] = [{ flag: "hester_ring" }, { flag: "apple_word" }, { flag: "noble_hint" }];
 export const hester: Scene = {
   start: [{ if: { flag: "hester_met" }, to: "again" }, { to: "meet" }],
@@ -152,7 +154,7 @@ export const hester: Scene = {
     meet: {
       lines: [
         n("책상에 산처럼 쌓인 도면 너머에서 안경 하나가 올라온다. 자를 든 손이 허공에서 당신의 키를 잰다."),
-        he("다섯 자하고 반. 문을 지나는 데는 지장이 없겠네요. 앉으세요. 의자가 아니라, 저 상자에."),
+        he("석 자하고 반. 문을 지나는 데는 지장이 없겠네요. 앉으세요. 의자가 아니라, 저 상자에.", { race: ["halfling", "gnome"] }), he("넉 자하고 반. 문을 지나는 데는 지장이 없겠네요. 앉으세요. 의자가 아니라, 저 상자에.", { race: ["dwarf"] }), he("다섯 자하고 반. 문을 지나는 데는 지장이 없겠네요. 앉으세요. 의자가 아니라, 저 상자에.", { race: TALL }),
         he("노크를 하지 않는 손님은 둘 중 하나죠. 급하거나, 초대받지 않았거나."),
         n("벽에 기댄 하프오크가 당신을 본다. 그는 아무 말도 하지 않는다. 하지 않는 것이 그의 일인 듯하다.", { here: "gav" }),
       ],
@@ -193,14 +195,14 @@ export const hester: Scene = {
         he("도면을 보시더니 '수고했다'고 하셨어요. 삼 년 만에 처음으로.", "blink"),
         n("그녀는 그 말을 하고 나서, 자기가 한 말을 다시 들은 사람처럼 멈춘다."),
       ],
-      do: [{ flag: "hester_doubt" }, { flag: "apple_man" }, { xp: 50 }],
+      do: [{ flag: "hester_doubt" }, { flag: "apple_man" }, { flag: "apple_here" }, { xp: 50 }],
       to: "ask",
     },
-    cold: { lines: [he("저는 망토가 아니에요. 품삯이 아니라 연구비를 받죠. 다른 항목이에요."), n("하지만 그녀는 장부의 그 문장을 도면의 귀퉁이에 옮겨 적는다. 옮겨 적고, 자를 대 본다.")], do: [{ flag: "hester_doubt" }], to: "ask" },
+    cold: { lines: [he("저는 망토가 아니에요. 품삯이 아니라 연구비를 받죠. 다른 항목이에요."), n("하지만 그녀는 장부의 그 문장을 도면의 귀퉁이에 옮겨 적는다. 옮겨 적고, 자를 대 본다.", { flag: "payroll" }), n("하지만 그녀는 당신이 한 말을 도면의 귀퉁이에 적는다. 적고, 자를 대 본다.", { not: "payroll" })], do: [{ flag: "hester_doubt" }], to: "ask" },
     turned: {
       lines: [
         n("그녀는 오래 말이 없다. 종이에 숫자를 몇 개 적고, 더하고, 지운다."),
-        he("'치를 사람도, 받을 사람도 없을 것이므로.' …치를 사람. 저는 치르는 사람이었어요. 이 문장에서 저는 두 번째가 아니라 첫 번째네요."),
+        he("'치를 사람도, 받을 사람도 없을 것이므로.' …치를 사람. 저는 치르는 사람이었어요. 이 문장에서 저는 두 번째가 아니라 첫 번째네요.", { flag: "payroll" }), he("남은 자들이라. …저는 남기는 쪽인 줄 알았어요. 세는 사람이 아니라, 세어지는 사람이었네요.", { not: "payroll" }),
         he("삼 년 동안 모든 것을 쟀는데, 제가 선 자리는 안 쟀군요.", "sad"),
         n("그녀는 손가락에서 반지를 뺀다. 붉은 돌이 박힌, 봉랍을 찍는 반지다. 자국이 남은 손가락을 한 번 문지른다."),
         he("성의 고블린에게 보이면 문을 열 거예요. 말도 필요 없고요. 그분 이름은 저도 몰라요. 이름이 필요 없는 분이라는 것만 알죠."),
@@ -257,8 +259,8 @@ export const hodge: Scene = {
         { text: "물러선다." },
       ],
     },
-    page: { lines: [ho("알아.", "calm"), li("…알아?", "surprise", { here: "lisk" }), ho("그런 일이 원래 그래. 끝나기 전에 뜨면 되는 거고. 난 끝나는 날을 알거든."), li("나한테는 말 안 했잖아.", "fight", { here: "lisk" }), n("리스크가 호지에게서 한 걸음 떨어진다. 한 걸음 더.")], opts: [{ text: "리스크. 지금이 그날이에요.", if: { here: "lisk" }, check: { skill: "설득", dc: 12, ok: "split", no: "caught", react: { cora: [["나라면 진작 갔어. 신발도 안 신고.", "blink"], ["아, 저 눈. 돈 떼일 눈이야.", "sad"]] } } }, { text: "당신은 못 보낼 것 같네요. (무기를 든다)", do: [{ turn: true }] }] },
-    split: { lines: [li("호지. 네 몫은 네가 파.", "fight"), n("그녀는 채찍을 구덩이에 던지고 걸어 나간다. 호지가 욕을 하며 뒤를 돌아본다. 등이 비었다.")], do: [{ flag: "lisk_split" }, ...pack("lisk"), { xp: 125 }], opts: [{ text: "그 틈에 덤빈다.", do: [{ turn: true }] }, { text: "당신도 가요. 혼자서는 아무도 못 지켜요.", check: { skill: "위협", dc: 12, ok: "gone", no: "caught", react: { surina: [["채찍을 놓았습니다. 됐습니다.", "calm"], ["물러날 줄 모르는 자입니다. 준비하십시오.", "fight"]], westra: [["전열이 무너지면 장수도 걷는다.", "calm"], ["소리만 큰 자가 가장 늦게 안다.", "fight"]] } } }] },
+    page: { lines: [ho("알아.", "calm"), li("…알아?", "surprise", { here: "lisk" }), ho("그런 일이 원래 그래. 끝나기 전에 뜨면 되는 거고. 난 끝나는 날을 알거든."), li("나한테는 말 안 했잖아.", "fight", { here: "lisk" }), n("리스크가 호지에게서 한 걸음 떨어진다. 한 걸음 더.")], opts: [{ text: "리스크. 지금이 그날이에요.", if: { here: "lisk" }, check: { skill: "설득", dc: 12, ok: "split", no: "caught", react: { cora: [["나라면 진작 갔어. 신발도 안 신고.", "blink"], ["아, 저 눈. 돈 떼일 눈이야.", "sad"]] } } }, { text: "당신은 못 보낼 것 같네요. (무기를 든다)", do: [{ turn: true }] }, { text: "물러선다." }] },
+    split: { lines: [li("호지. 네 몫은 네가 파.", "fight"), n("그녀는 채찍을 구덩이에 던지고 걸어 나간다. 호지가 욕을 하며 뒤를 돌아본다. 등이 비었다.")], do: [{ flag: "lisk_split" }, ...pack("lisk"), { xp: 125 }], opts: [{ text: "그 틈에 덤빈다.", do: [{ turn: true }] }, { text: "당신도 가요. 혼자서는 아무도 못 지켜요.", check: { skill: "위협", dc: 12, ok: "gone", no: "caught", react: { surina: [["삽을 놓았습니다. 됐습니다.", "calm"], ["물러날 줄 모르는 자입니다. 준비하십시오.", "fight"]], westra: [["전열이 무너지면 장수도 걷는다.", "calm"], ["소리만 큰 자가 가장 늦게 안다.", "fight"]] } } }] },
     gone: { lines: [n("호지는 사람 수를 센다. 저쪽의 수와, 자기 쪽의 수. 어려운 셈은 아니다."), ho("…삽은 두고 가지. 무거우니까.", "sad")], do: [{ flag: "dig_quit" }, { flag: "manor_pass" }, ...pack("hodge"), { xp: 125 }] },
     fooled: { lines: [ho("또? 아침에 봤는데. 하여간 늙은이가."), ho("보고 가. 문에 손대지 마. 지난번에 댄 놈은 사흘을 울었어. 왜 우냐니까 모르겠대.", "blink")], do: [{ flag: "manor_pass" }, { flag: "door_hint" }, { xp: 100 }] },
     caught: { lines: [ho("말이 많네. 말 많은 놈은 숨이 짧아서 못 파.", "fight")], do: [{ turn: true }] },
@@ -285,7 +287,7 @@ export const jory: Scene = {
       lines: [
         jo("조리예요. 광부고요. 아니, 광부가 되려던 사람이요. 첫 광산이 여기였어요.", "smile"),
         jo("흙수레가 넘어왔어요. 다리는, 음, 원래 이쪽으로 안 꺾이죠?", "hurt"),
-        jo("페트라 누나랑 오브 할아범이 아직 안에 있어요. 셋이 왔으니까 셋이 가야 돼요. 그룬 아저씨가 셋을 셀 거거든요.", "sad"),
+        jo("페트라 누나랑 오브 할아범이 아직 안에 있어요.", "sad", { not: ["petra_free", "petra_dead", "obb_free", "obb_dead"] }), jo("셋이 왔으니까 셋이 가야 돼요. 그룬 아저씨가 셋을 셀 거거든요.", "sad"),
       ],
       do: [{ flag: "jory_met" }, { flag: "miners_hint" }],
       to: "ask",
@@ -312,7 +314,7 @@ export const jory: Scene = {
       ],
     },
     go: { lines: [jo("고마워요. 이름을 못 들었네. 아니, 말하지 마세요. 살아서 만나면 그때 물어볼게요.", "smile"), n("그는 한 손으로 벽을 짚고, 한 칸씩 올라간다. 세는 소리가 난다. 이번에는 사람의 목소리다.")], do: [{ flag: "jory_free" }, { leave: true }, { xp: 100 }] },
-    home: { lines: [jo("이름이요! 이제 물어봐도 되죠?", "laugh"), n("당신이 이름을 말하자, 그는 지팡이에 그것을 새긴다. 맞춤법은 틀렸다."), jo("셋이 다 왔으면 좋았을 텐데.", "sad", { flag: "obb_dead" })] },
+    home: { lines: [jo("이름이요! 이제 물어봐도 되죠?", "laugh"), n("당신이 이름을 말하자, 그는 지팡이에 그것을 새긴다. 맞춤법은 틀렸다."), jo("셋이 다 왔으면 좋았을 텐데.", "sad", { flag: "obb_dead" }), jo("페트라 누나 몫의 국은, 그룬 아저씨가 아직 떠 놔요.", "sad", { flag: "petra_dead" })] },
   },
 };
 export const petra: Scene = {
@@ -374,7 +376,7 @@ export const obb: Scene = {
 // ---- 마구간
 
 export const osk: Scene = {
-  start: [{ if: { flag: "osk_ok" }, to: "ok" }, { to: "meet" }],
+  start: [{ if: { flag: "horses_home" }, to: "bye" }, { if: { flag: "osk_ok" }, to: "ok" }, { to: "meet" }],
   beats: {
     meet: {
       lines: [
@@ -393,6 +395,7 @@ export const osk: Scene = {
     friend: { lines: [os("고삐는 매듭이 아니라 고리예요. 위로 당기면 셋이 한꺼번에 풀려요. 그러면 뛰쳐나가요. 아주, 아주 크게요."), os("조용히 데려가려면 마차굴이 비어 있어야 하고요. 통나무 치우는 건 바깥에서도 돼요.")], do: [{ flag: "osk_ok" }, { flag: "horse_hint" }, { xp: 75 }] },
     quiet: { lines: [n("그는 두 손으로 입을 막고, 고개를 끄덕이고, 눈으로 말들에게 사과한다.")], do: [{ flag: "osk_ok" }, { flag: "horse_hint" }] },
     shy: { lines: [os("그, 그럼 저는 솔질을 할게요. 아무것도 안 들려요. 원래 안 들려요.")] },
+    bye: { lines: [os("다 나갔네요. 후추도, 가시도, 꿀도.", "smile"), os("…그럼 저도요. 약속했으니까.", "shy"), n("그는 솔을 벽에 걸려다가, 품에 넣고 간다.")], do: [{ leave: true }] },
     ok: { lines: [os("후추는 큰 소리를 싫어하고, 가시는 후추를 따라가고, 꿀은 꿀이에요.", "smile")], opts: [{ text: "당신도 나가요. 이제 지킬 사람이 없어요.", to: "leave" }, { text: "고마워요." }] },
     leave: { lines: [os("말들보다 먼저요? 그건 안 돼요."), os("…말들이 나가면, 그다음에 나갈게요. 약속해요.", "smile")] },
   },
@@ -414,7 +417,7 @@ const horse = (look: string, ear: string): Scene => ({
       ],
     },
     ear: { lines: [n(ear)], to: "open" },
-    loose: { lines: [n("쇠고리가 튀어 오른다. 잠깐, 아무 일도 일어나지 않는다. 석 달 동안 묶여 있던 다리가 제 힘을 기억해 내는 데 걸리는 시간이다."), n("그러고는 땅이 울린다.")], do: [{ flag: "horses_out" }, { flag: "horses_home" }, { flag: "pepper_free" }, { flag: "bramble_free" }, { flag: "honey_free" }, { xp: 125 }] },
+    loose: { lines: [n("쇠고리가 튀어 오른다. 잠깐, 아무 일도 일어나지 않는다. 며칠을 묶여 있던 다리가 제 힘을 기억해 내는 데 걸리는 시간이다."), n("그러고는 땅이 울린다.")], do: [{ flag: "horses_out" }, { flag: "horses_home" }, { flag: "pepper_free" }, { flag: "bramble_free" }, { flag: "honey_free" }, { xp: 125 }] },
     walk: { lines: [n("말들은 서로의 꼬리 냄새를 맡으며 한 줄로 걷는다. 굴 끝의 빛이 가까워질수록 걸음이 빨라진다. 빛 속에 나서자, 셋은 멈춰 서서 오래 숨을 쉰다."), n("그러고는 누가 이끌지 않아도 마을 쪽으로 간다. 마구간의 냄새를 아는 것이다.")], do: [{ flag: "horses_home" }, { flag: "pepper_free" }, { flag: "bramble_free" }, { flag: "honey_free" }, { off: "pepper" }, { off: "bramble" }, { off: "honey" }, { xp: 150 }] },
     home: { lines: [n("말이 당신을 알아보고 콧김을 뿜는다. 갈기에 누군가 리본을 매어 놓았다."), n("마렌이 멀리서 외친다. '왼쪽 귀 뒤!'", { here: "maren" })] },
   },

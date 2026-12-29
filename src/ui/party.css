@@ -130,7 +130,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 6vh;
+  height: calc(6vh / var(--k, 1));
   background: #08060c;
   animation: bars 0.35s ease-out;
 }
@@ -146,7 +146,7 @@
   z-index: 1;
   display: flex;
   justify-content: center;
-  max-height: 88vh;
+  max-height: calc(88vh / var(--k, 1));
   padding: 58px 16px 26px;
   --rise: 58px;
   pointer-events: auto;
@@ -399,8 +399,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(720px, calc(100vw - 24px));
-  height: min(760px, calc(100vh - 48px));
+  width: min(720px, calc(calc(100vw / var(--k, 1)) - 24px));
+  height: min(760px, calc(calc(100vh / var(--k, 1)) - 48px));
   padding: 14px 18px;
   background: rgba(14, 11, 20, 0.96);
 }

@@ -17,6 +17,7 @@
   transition: none;
 }
 #veil span {
+  zoom: var(--k, 1);
   color: #e8dcc0;
   font-size: 22px;
   letter-spacing: 0.12em;

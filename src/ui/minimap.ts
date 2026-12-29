@@ -6,6 +6,7 @@ import type { BookState } from "../sim/tale";
 import type { EntityState, SimEvent } from "../sim/types";
 import { goalOf, QUESTS } from "../story/quests";
 import { btn, el } from "./dom";
+import { ui } from "./scale";
 import { settings, TOUCH } from "./settings";
 import { dot, goalMarks, inSight, type Seen, sheetFor, stampMark, track } from "./sheet";
 
@@ -76,7 +77,7 @@ export class Minimap {
   }
 
   private draw(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1), n = Math.round(SIZE * dpr), sheet = sheetFor(map);
+    const dpr = Math.min(2, (window.devicePixelRatio || 1) * ui.k), n = Math.round(SIZE * dpr), sheet = sheetFor(map);
     if (this.canvas.width !== n) (this.canvas.width = this.canvas.height = n), (this.canvas.style.width = this.canvas.style.height = `${SIZE}px`);
     const g = this.canvas.getContext("2d")!, k = 2 * dpr, list = [...all], self = list.find((a) => a.e.id === me.id), cx = self?.x ?? me.x, cz = self?.z ?? me.z;
     g.imageSmoothingEnabled = false;

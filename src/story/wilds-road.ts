@@ -85,7 +85,7 @@ export const greyjaw: Scene = {
       lines: [n("쇠가 벌어진다. 늑대는 바로 달아나지 않는다. 피 묻은 앞발을 땅에 디뎌 보고, 다시 디뎌 본다.")],
       do: [{ xp: 75 }, { flag: "wolf_friend" }],
       opts: [
-        { text: "덫을 들어 냄새를 맡게 한다. 그리고 초소 쪽을 가리킨다.", to: "hunt" },
+        { text: "덫을 들어 냄새를 맡게 한다. 그리고 초소 쪽을 가리킨다.", if: { not: "beat_post" }, to: "hunt" },
         { text: "가. 이제 네 골짜기야.", to: "free" },
         { text: "덫에 걸려 있던 가죽 끈을 챙긴다. 오래된 송곳니가 꿰여 있다.", to: "fang" },
       ],
@@ -110,7 +110,7 @@ export const tomben: Scene = {
       do: [{ flag: "tomben_met" }],
       to: "ask",
     },
-    again: { lines: [t("아직 계셨소? 아니, 가라는 말은 아니고.", "shy")], to: "ask" },
+    again: { lines: [t("아직 계셨소? 아니, 가라는 말은 아니고.", "shy", { not: "mill_robbed" }), t("…더 드릴 돈은 없소.", "sad", { flag: "mill_robbed" })], to: "ask" },
     ask: {
       lines: [n("물레방아가 쿵, 쿵, 돈다. 그는 그 소리가 끊길까 봐 걱정하는 사람처럼 자꾸 돌아본다.")],
       opts: [
@@ -143,16 +143,16 @@ export const tomben: Scene = {
       ],
       opts: [
         { text: "고블린이 오면 제가 막을게요. 약속해요.", check: { skill: "설득", dc: 12, adv: { flag: "mill_kind" }, ok: "promise", no: "fear", react: { surina: [["그 약속, 저도 보증합니다.", "fight"], ["말로 될 일이 아닙니다. 보여 주면 됩니다.", "calm"]], vistra: [["여신님도 들으셨어. 이제 못 물러.", "smile"], ["무서운 걸 어떡해.", "sad"]], naivara: [["초소가 사라지면 받으러 올 자도 없다.", "calm"], ["저 사람 말이 맞다. 그들은 온다.", "calm"]] } } },
-        { text: "곡식값을 미리 치를게요. 금화 열다섯 닢.", if: { gold: 15 }, do: [{ gold: -15 }, { flag: "mill_ally" }], to: "paid" },
+        { text: "곡식값을 미리 치를게요. 금화 열다섯 닢.", if: { gold: 15 }, do: [{ gold: -15 }, { flag: "mill_ally" }, { flag: "mill_paid" }], to: "paid" },
         { text: "알겠어요. 안 열게요.", to: "ask" },
       ],
     },
     promise: { lines: [n("그는 밀가루 묻은 손을 내밀다가, 바지에 닦고 다시 내민다."), t("…좋소. 아내한테는 내가 말하리다. 에일다가 창고에 쇠뇌를 두 개 숨겨 뒀소. 우리도 가만히 있지는 않겠소.", "fight")], do: [{ flag: "mill_ally" }, { xp: 50 }], to: "ask" },
     fear: { lines: [t("약속은 지난번 보안관도 했소. 무덤이 저기 언덕에 있지.", "sad")], to: "ask" },
     paid: { lines: [t("이, 이 돈이면 판달린에서 밀을 사다 바칠 수도 있겠소. …열어 보시오. 할 수 있다면. 바퀴가 다 녹슬었을 테지만.", "surprise")], to: "ask" },
-    still: { lines: [n("물레방아가 멎은 마당은 이상할 만큼 조용하다."), t("고블린들이 오기는 왔소. 돈을 보여 주니 셈을 못 해서 그냥 갔소. 하하. 하.", "laugh"), t("당신이 뭘 찾든, 꼭 찾으시오.", "smile")] },
-    ruin: { lines: [n("물레방아가 멎었다. 톰벤은 멎은 바퀴를 올려다보고 있다."), t("당신이 열었소?", "sad"), t("…그놈들이 왔소. 밭 저쪽에 있소. 곡식이 없다니까 집을 달라더이다. 도와주시오. 부탁이오.", "hurt")] },
-    saved: { lines: [t("다 갔소? 정말로 다?", "surprise"), t("물레방아야 고치면 되오. 사람은… 사람은 못 고치지. 고맙소.", "smile"), n("에일다가 창문에서 빵을 던진다. 당신에게 주는 것인지, 톰벤을 맞히려던 것인지는 모르겠다.", { not: ["eilda_gone", "eilda_dead"] })] },
+    still: { lines: [n("물레방아가 멎은 마당은 이상할 만큼 조용하다."), t("고블린들이 오기는 왔소. 돈을 보여 주니 셈을 못 해서 그냥 갔소. 하하. 하.", "laugh", { flag: "mill_paid" }), t("고블린들이 오기는 왔소. 에일다가 창문으로 쇠뇌를 내미니 그냥 갔소. 하하. 하.", "laugh", { not: "mill_paid" }), t("당신이 뭘 찾든, 꼭 찾으시오.", "smile")], opts: [{ text: "밭의 허수아비가 상단 호위병의 외투를 입고 있던데요.", if: { flag: "saw_coat", not: "doran_out" }, to: "hide" }, { text: "몸조심하세요." }] },
+    ruin: { lines: [n("물레방아가 멎었다. 톰벤은 멎은 바퀴를 올려다보고 있다."), t("당신이 열었소?", "sad"), t("…그놈들이 왔소. 밭 저쪽에 있소. 곡식이 없다니까 집을 달라더이다. 도와주시오. 부탁이오.", "hurt")], opts: [{ text: "밭의 허수아비가 상단 호위병의 외투를 입고 있던데요.", if: { flag: "saw_coat", not: "doran_out" }, to: "hide" }, { text: "몸조심하세요." }] },
+    saved: { lines: [t("다 갔소? 정말로 다?", "surprise"), t("물레방아야 고치면 되오. 사람은… 사람은 못 고치지. 고맙소.", "smile"), n("에일다가 창문에서 빵을 던진다. 당신에게 주는 것인지, 톰벤을 맞히려던 것인지는 모르겠다.", { not: ["eilda_gone", "eilda_dead"] })], opts: [{ text: "밭의 허수아비가 상단 호위병의 외투를 입고 있던데요.", if: { flag: "saw_coat", not: "doran_out" }, to: "hide" }, { text: "몸조심하세요." }] },
     bye: { lines: [t("길 조심하시오. 특히 북쪽은.")] },
   },
 };
@@ -198,8 +198,8 @@ export const doran: Scene = {
     ask: {
       lines: [d("뭐든 물어보세요. 생각나는 건 다 말할게요.")],
       opts: [
-        { text: "상처를 봐 줄게요.", check: { skill: "의학", dc: 11, ok: "mend", no: "sore", react: { vistra: [["깔끔하다! 이제 내가 기도만 얹을게.", "smile"], ["비켜 봐, 비켜 봐. 여신님 손이 필요해.", "blink"]], surina: [["고맙습니다. 제 사람입니다.", "smile"], ["괜찮습니다. 저 녀석은 엄살이 있습니다.", "blink"]] } } },
-        { text: "회복 물약을 건넨다.", if: { potion: true }, do: [{ potion: -1 }], to: "mend" },
+        { text: "상처를 봐 줄게요.", if: { not: "doran_mended" }, check: { skill: "의학", dc: 11, ok: "mend", no: "sore", react: { vistra: [["깔끔하다! 이제 내가 기도만 얹을게.", "smile"], ["비켜 봐, 비켜 봐. 여신님 손이 필요해.", "blink"]], surina: [["고맙습니다. 제 사람입니다.", "smile"], ["괜찮습니다. 저 녀석은 엄살이 있습니다.", "blink"]] } } },
+        { text: "회복 물약을 건넨다.", if: { potion: true, not: "doran_mended" }, do: [{ potion: -1 }], to: "mend" },
         { text: "습격한 자들에 대해 기억나는 게 있어요?", once: true, to: "raid" },
         { text: "그날 길을 바꾼 건 누구였죠?", once: true, to: "guide" },
         { text: "호루라기를 돌려준다. '졸지 말 것.'", if: { flag: "doran_whistle" }, once: true, to: "whistle" },
@@ -234,7 +234,7 @@ export const brum: Scene = {
     },
     pack: { lines: [n("그는 말없이 빵과 치즈와 말린 고기를 싼다. 보자기 매듭이 놀랄 만큼 곱다.")], to: "ask" },
     news: { lines: [b("상단 하나가 통째로 사라졌다. 그건 네가 더 잘 알겠지."), b("그 다음 날 밤, 북쪽 절벽 밑으로 마차 하나가 지나갔다. 바퀴에 천을 감았더군. 천을 감아도 땅은 울린다. 나는 바닥에서 자거든."), b("북쪽에서 와서, 동쪽으로. 돌아오지는 않았다.")], do: [{ flag: "moved_on" }, { xp: 25 }], to: "ask" },
-    snakes: { lines: [b("돈을 내면 손님이다. 검은 뱀이든 흰 토끼든.", "blink"), b("저기 취한 놈, 더린. 넷째 잔은 내가 외상으로 안 준다. 네가 산다면 모를까.")], do: [{ flag: "dorrin_hint" }], to: "ask" },
+    snakes: { lines: [b("돈을 내면 손님이다. 검은 뱀이든 흰 토끼든.", "blink"), b("저기 취한 놈, 더린. 넷째 잔은 내가 외상으로 안 준다. 네가 산다면 모를까.", { here: "dorrin" })], do: [{ flag: "dorrin_hint" }], to: "ask" },
     win: { lines: [n("탁자가 삐걱거리고, 잔 두 개가 떨어지고, 마침내 그의 손등이 나무에 닿는다. 처마 밑이 조용해진다."), b("…열두 해 만이다.", "surprise"), n("그가 벽에 걸려 있던 주머니를 던져 준다. 열두 해 동안 쌓인 판돈이다.")], do: [{ gold: 25 }, { xp: 75 }], to: "ask" },
     lose: { lines: [n("시작했다고 생각했을 때는 이미 끝나 있다."), b("어깨로 하지 마라. 등으로 해.", "smile")], to: "ask" },
     bye: { lines: [n("그는 정말로 잔을 마저 닦는다.")] },
@@ -259,7 +259,7 @@ export const fibs: Scene = {
     },
     sold: { lines: [f("탁월한 선택! 환불은 안 돼요. 등이라서요.", "laugh")], to: "ask" },
     ropes: { lines: [f("절벽 하나는 거뜬해요. 두 개는 장담 못 하고요.", "wink"), n("밧줄을 얻었다. 높은 절벽 끝에 맬 자리가 있다면 쓸모가 있을 것이다.")], to: "ask" },
-    word: { lines: [f("쉿! 그런 걸 여기서!", "surprise"), f("…안 팔아요. 저도 살아야죠. 근데 저 드워프 아저씨는 취하면 공짜로 부르던데요. 노래로.", "blink")], do: [{ flag: "dorrin_hint" }], to: "ask" },
+    word: { lines: [f("쉿! 그런 걸 여기서!", "surprise"), f("…안 팔아요. 저도 살아야죠. 근데 저 드워프 아저씨는 취하면 공짜로 부르던데요. 노래로.", "blink", { here: "dorrin" })], do: [{ flag: "dorrin_hint" }], to: "ask" },
     gift: { lines: [f("으으, 그 눈빛은 반칙인데. 알았어요, 이건 덤!", "shy"), n("화염병은 아니었다. 사탕도 아니었다. 회복 물약이다.")], do: [{ potion: 1 }, { xp: 25 }], to: "ask" },
     firm: { lines: [f("깎으면 저 저녁 굶어요. 그럼 가게가 가벼워지죠. 등이 심심해해요.", "sad")], to: "ask" },
     bye: { lines: [f("살아서 또 오세요! 죽은 손님은 외상을 안 갚더라고요.", "laugh")] },
@@ -313,7 +313,7 @@ export const rask: Scene = {
       ],
     },
     word: { lines: [n("펜이 멈춘다. 그가 처음으로 고개를 든다."), r("…더린이군. 또."), r("그 말을 아는 자는 통과시키는 게 규칙이다. 규칙은 규칙이지. 지나가라.")], do: [{ flag: "zhent_pass" }, { xp: 75 }] },
-    through: { lines: [n("침묵이 길다. 장부에 무언가 적히고, 창이 벌어진다."), r("여신께 안부 전하시오. 지나가도 좋다.")], do: [{ flag: "zhent_pass" }, { xp: 75 }] },
+    through: { lines: [n("침묵이 길다. 장부에 무언가 적히고, 창이 벌어진다."), r("여신께 안부나 전해라. 지나가도 좋다.")], do: [{ flag: "zhent_pass" }, { xp: 75 }] },
     caught: { lines: [r("붉은 흙은 트라이보어 길에서만 묻는다."), r("거짓말은 한 번은 세지 않는다. 두 번째는 센다.", "fight")], to: "truth" },
     bribe: { lines: [n("동전 소리가 끝나기 전에 창이 벌어진다."), r("영수증은 없다.")] },
     truth: {
@@ -393,7 +393,7 @@ export const morgan: Scene = {
       lines: [
         n("모닥불 앞의 하프엘프가 일어나지 않고 칼만 무릎에 올린다. 안대를 했고, 남은 눈은 별로 화나 있지 않다."),
         m("여기까지 올라온 걸 보면 길을 잃은 건 아니고. 털러 왔으면 늦었어. 우리가 먼저 털려서 왔거든.", "smile"),
-        pi("대장, 저 녀석 주머니 봐요.", { not: "pike_gone" }),
+        pi("대장, 저 녀석 주머니 봐요.", { here: "pike" }),
         m("파이크, 앉아.", "blink"),
         m("모르간이다. 한 달 전까지는 용병이었고, 지금은… 그래, 산적이지. 아직 서툴러."),
       ],

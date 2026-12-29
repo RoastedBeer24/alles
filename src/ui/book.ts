@@ -7,6 +7,7 @@ import type { BookState } from "../sim/tale";
 import type { EntityState } from "../sim/types";
 import { goalOf, lineOf, QUESTS, stateOf } from "../story/quests";
 import { btn, el } from "./dom";
+import { ui } from "./scale";
 import { settings, TOUCH } from "./settings";
 import { dot, type GoalMark, goalMarks, type Sheet, sheetFor, inSight, stampMark, type Seen, track } from "./sheet";
 import { Frame } from "./window";
@@ -47,8 +48,8 @@ export class Book {
     if (!TOUCH) new Frame(this.root, this.head, "alles.book.1", { w: 1000, h: 640 }, { w: 560, h: 380 });
     this.canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
-      const r = this.canvas.getBoundingClientRect();
-      this.zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top);
+      const p = this.spot(e);
+      this.zoom(e.deltaY < 0 ? 1.25 : 0.8, p.x, p.y);
     }, { passive: false });
     this.canvas.addEventListener("pointerdown", (e) => {
       if (e.button) return;
@@ -56,7 +57,7 @@ export class Book {
       const from = { ...this.look }, s = this.sheet;
       let far = false;
       const move = (m: PointerEvent) => {
-        const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY;
+        const dx = (m.clientX - e.clientX) / ui.k, dy = (m.clientY - e.clientY) / ui.k;
         far ||= Math.hypot(dx, dy) > 4;
         if (!far || !s) return;
         this.canvas.classList.add("drag");
@@ -66,13 +67,13 @@ export class Book {
         this.canvas.removeEventListener("pointermove", move);
         this.canvas.classList.remove("drag");
         for (const k of ["pointerup", "pointercancel"]) this.canvas.removeEventListener(k, up);
-        const on = far ? null : this.over(e.offsetX, e.offsetY);
+        const on = far ? null : this.over(this.spot(e).x, this.spot(e).y);
         if (on) this.show("임무", on.quest);
       };
       this.canvas.addEventListener("pointermove", move);
       for (const k of ["pointerup", "pointercancel"]) this.canvas.addEventListener(k, up);
     });
-    this.canvas.addEventListener("pointermove", (e) => (this.mouse = { x: e.offsetX, y: e.offsetY }));
+    this.canvas.addEventListener("pointermove", (e) => (this.mouse = this.spot(e)));
     this.canvas.addEventListener("pointerleave", () => (this.mouse = null));
   }
 
@@ -160,8 +161,14 @@ export class Book {
     return this.marks.find((q) => { const [a, b] = this.toView(q.x, q.z); return Math.hypot(a - x, b - y) < 14; }) ?? null;
   }
 
+  /** 마우스가 지도의 어디에 있는가 (UI의 px). */
+  private spot(e: MouseEvent): { x: number; y: number } {
+    const r = this.canvas.getBoundingClientRect();
+    return ui.at({ x: e.clientX - r.left, y: e.clientY - r.top });
+  }
+
   private draw(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>): void {
-    const c = this.canvas, dpr = Math.min(2, window.devicePixelRatio || 1), w = this.chart.clientWidth, h = this.chart.clientHeight, s = this.sheet!, g = c.getContext("2d")!;
+    const c = this.canvas, dpr = Math.min(2, (window.devicePixelRatio || 1) * ui.k), w = this.chart.clientWidth, h = this.chart.clientHeight, s = this.sheet!, g = c.getContext("2d")!;
     if (!w || !h) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) (c.width = Math.round(w * dpr)), (c.height = Math.round(h * dpr));
     this.marks = goalMarks(map, book.goals, me);

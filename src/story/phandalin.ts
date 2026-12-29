@@ -59,7 +59,7 @@ export const pol: Scene = {
     scared: { lines: [n("폴의 손이 창을 고쳐 쥔다. 그러고는 상자를 끌어안는다. 창보다 상자가 중요한 모양이다."), po("비, 비번이라고 할게요. 오늘 우리 비번이었던 거예요.", "surprise")], do: [{ flag: "toll_paid" }, { xp: 50 }] },
     doubt: { lines: [ge("하. 아니지.", "blink"), po("다섯 닢이요. 이제 둘 다 짜증 났으니까 진짜로요.", "fight")], to: "ask" },
     pass: { lines: [po("아, 내신 분. 지나가세요. 안에서 또 걷으면 저한테 냈다고 하세요. …안 통할 거예요.")] },
-    friend: { lines: [po("어, 한솥밥! 상자 좀 봐 줄래요? 화장실만.", "smile")] },
+    friend: { lines: [po("어, 한솥밥! 상자 좀 봐 줄래요? 뒷간만.", "smile")] },
   },
 };
 
@@ -86,7 +86,7 @@ export const nan: Scene = {
   beats: {
     meet: { lines: [na("사과 사. 하나에 한 닢. 소문은 덤이야. 요즘은 소문이 더 많이 나가.", "wink"), n("노파의 좌판에는 사과가 네 알뿐이다. 그 대신 노파의 자리에서는 광장의 문이 전부 보인다.")], do: [{ flag: "nan_met" }], to: "ask" },
     again: { lines: [na("또 왔네. 이 빠진 늙은이가 뭐가 재밌다고.", "smile")], to: "ask" },
-    free: { lines: [na("오늘은 사과가 서른 알이야! 내일은 배도 온대!", "laugh")], do: [], opts: [{ text: "좀 볼게요.", do: [{ shop: "nan" }] }, { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: "nan_shoe" }, to: "shoe" }, { text: "잘 파세요." }] },
+    free: { lines: [na("오늘은 사과가 서른 알이야! 내일은 배도 온대!", "laugh")], do: [], opts: [{ text: "좀 볼게요.", do: [{ shop: "nan" }] }, { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: ["nan_shoe", "shoes_paired"] }, to: "shoe" }, { text: "니아라는 아이의 신발을 유모에게 돌려줬어요.", if: { flag: "shoes_paired", not: "nan_shoe" }, to: "paired" }, { text: "잘 파세요." }] },
     ask: {
       lines: [na("그래, 사과야, 소문이야?")],
       opts: [
@@ -95,7 +95,7 @@ export const nan: Scene = {
         { text: "저 종은 뭐예요?", once: true, to: "bell" },
         { text: "요즘 마을에 낯선 사람이 있나요?", once: true, to: "strangers" },
         { text: "크래그모 성이 어디 있는지 아세요?", if: SEEK, to: "castle" },
-        { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: "nan_shoe" }, to: "shoe" },
+        { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: ["nan_shoe", "shoes_paired"] }, to: "shoe" }, { text: "니아라는 아이의 신발을 유모에게 돌려줬어요.", if: { flag: "shoes_paired", not: "nan_shoe" }, to: "paired" },
         { text: "다음에 살게요." },
       ],
     },
@@ -122,6 +122,17 @@ export const nan: Scene = {
         { text: "신발은 두고 갈게요.", to: "keep" },
       ],
     },
+    paired: {
+      lines: [
+        n("노파의 손이 사과를 떨어뜨린다."),
+        na("…그 이름을 어디서 들었어.", "surprise"),
+        n("당신은 계단 밑에서 본 것을 말한다. 목에 걸고 있던 한 짝과, 물길에서 나온 한 짝을. 한참 동안 광장의 소리만 들린다."),
+        na("한 짝은 벗었고, 한 짝은 못 벗었지. 소리 나면 들키니까. 그걸 여태 걸고 있었다고? 그 바보 같은 사람이.", "sad"),
+        na("할머니가 이름을 물었는데, 이가 부딪혀서 제대로 말을 못 했어. '니아'라고 했는데, '난'이라고 들으신 거야.", "smile"),
+        n("그날은 사과를 팔지 않고 나눠 주었다."),
+      ],
+      do: [{ flag: "nan_shoe" }, { flag: "child_name" }, { food: 3, what: "apple" }, { xp: 150 }],
+    },
     still: { lines: [n("노파는 저택이 있는 언덕을 올려다본다. 오래, 눈도 깜빡이지 않고."), na("그럼 가서 말해 줘. 니아는 다 컸다고. 이도 다 빠졌다고. 사과도 판다고.", "sad"), na("…내 무릎으로는 그 계단을 못 내려가. 열세 칸이거든.", "smile")], do: [{ flag: "nan_word" }] },
     gone: { lines: [na("열셋까지."), n("그녀는 앞치마로 신발의 흙을 닦고, 품에 넣는다. 그날은 사과를 팔지 않고 나눠 주었다.")], do: [{ food: 3, what: "apple" }] },
     keep: { lines: [n("노파는 고개만 끄덕인다. 신발은 사과보다 작다.")] },
@@ -129,18 +140,19 @@ export const nan: Scene = {
 };
 
 export const rik: Scene = {
-  start: [{ if: { flag: "cloak_in" }, to: "friend" }, { if: { flag: "rik_off" }, to: "off" }, { if: { flag: "rik_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { flag: "cloak_in" }, to: "friend" }, { if: { flag: "rik_off" }, to: "off" }, { if: { none: "dagna" }, to: "alone" }, { if: { flag: "rik_met" }, to: "again" }, { to: "meet" }],
   beats: {
     meet: {
       lines: [
         ri("이번 달 것도 안 냈지, 다그나? 무기는 우리한테만 판다. 우리한텐 외상으로 판다. 어려운 거 아니잖아?", "fight"),
-        da("외상은 이름을 적어야 해 주지. 넌 네 이름은 쓸 줄 아냐?"),
+        da("외상은 이름을 적어야 해 주지. 넌 네 이름은 쓸 줄 아냐?", { here: "dagna" }),
         n("붉은 망토의 청년이 귀까지 붉어진다. 그러다 당신을 발견하고, 화풀이할 상대가 생겼다는 얼굴을 한다."),
         ri("뭘 봐?"),
       ],
       do: [{ flag: "rik_met" }],
       to: "ask",
     },
+    alone: { lines: [n("청년은 식은 화로 앞에 서 있다. 칼집에 손을 얹었다가, 뗀다."), ri("…외상 달아 줄 사람이 없네. 볼일 없으면 가.", "sad")] },
     again: { lines: [ri("또 너희야? 구경났어?", "fight")], to: "ask" },
     ask: {
       lines: [ri("볼일 없으면 가던 길 가.")],
@@ -152,8 +164,8 @@ export const rik: Scene = {
         { text: "지나가던 길이에요." },
       ],
     },
-    bought: { lines: [ri("뭐… 그럼 받은 걸로 하지. 다그나, 이분들한테 고마워해!"), da("돈을 버렸구먼.", "blink")] },
-    think: { lines: [n("청년의 입이 열렸다가 닫힌다. 그의 허리춤에서 이 빠진 칼이 덜걱거린다."), ri("…다음 주에 다시 온다. 그, 그리고 칼 가는 건 얼마냐?", "shy"), da("너한텐 두 배.", "smile")], do: [{ flag: "rik_off" }, { xp: 50 }] },
+    bought: { lines: [ri("뭐… 그럼 받은 걸로 하지. 다그나, 이분들한테 고마워해!"), da("돈을 버렸구먼.", "blink", { here: "dagna" })] },
+    think: { lines: [n("청년의 입이 열렸다가 닫힌다. 그의 허리춤에서 이 빠진 칼이 덜걱거린다."), ri("…다음 주에 다시 온다. 그, 그리고 칼 가는 건 얼마냐?", "shy"), da("너한텐 두 배.", "smile", { here: "dagna" })], do: [{ flag: "rik_off" }, { xp: 50 }] },
     run: { lines: [ri("나, 난 원래 가려던 참이었어. 진짜야. 이드리스 누님한테 다 말할 거야!", "surprise"), n("걸어가려고 애쓰지만 결국 뛴다.")], do: [{ flag: "rik_off" }, { flag: "idris_name" }, { xp: 50 }] },
     mad: { lines: [ri("지금 나 무시한 거지? 무시했지? 다들 나만 보면!", "shout")], do: [{ turn: true }] },
     off: { lines: [ri("뭐. 나 지금 쉬는 중이거든.", "sad")] },
@@ -162,7 +174,7 @@ export const rik: Scene = {
 };
 
 export const dagna: Scene = {
-  start: [{ if: { flag: "cloak_in", not: "dagna_trust" }, to: "cold" }, { if: { flag: "dagna_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { flag: "cloak_in", not: ["dagna_trust", "town_free"] }, to: "cold" }, { if: { flag: "dagna_met" }, to: "again" }, { to: "meet" }],
   beats: {
     meet: {
       lines: [
@@ -181,7 +193,7 @@ export const dagna: Scene = {
         { text: "릭이라는 녀석은 당분간 안 올 거예요.", if: { flag: "rik_off", not: "dagna_trust" }, to: "thanks" },
         { text: "릭은 이제 안 와요. 영영.", if: { flag: "rik_dead", not: "dagna_trust" }, to: "thanks" },
         { text: "석탄 밑에 있는 칼 말인데요. 아무한테도 말 안 할게요.", if: { flag: "dagna_blades", not: ["dagna_trust", "dagna_sold"] }, to: "stash" },
-        { text: "왜 무기를 못 팔게 하는 거예요?", once: true, to: "why" },
+        { text: "왜 무기를 못 팔게 하는 거예요?", if: { not: "town_free" }, once: true, to: "why" },
         call("dagna", "bell", "dagna_trust"),
         { text: "옛 대장간 이야기를 들은 적 있어요?", if: { with: "roywyn" }, once: true, to: "forge" },
         { text: "수고하세요." },
@@ -273,9 +285,9 @@ export const harlan: Scene = {
     },
     again: { lines: [ha("아, 또… 평화로운 하루요.", "sad")], to: "ask" },
     ask: {
-      lines: [ha("그, 짧게 부탁하오. 손님이 옆방에 계셔서.")],
+      lines: [ha("그, 짧게 부탁하오. 손님이 옆방에 계셔서.", { here: "cedric" }), ha("그, 짧게 부탁하오.", { none: "cedric" })],
       opts: [
-        { text: "옆방의 손님이 누구예요?", once: true, to: "guest" },
+        { text: "옆방의 손님이 누구예요?", if: { here: "cedric" }, once: true, to: "guest" },
         { text: "감옥이 비었네요. 붉은 망토로 가득할 줄 알았는데.", if: { not: "harlan_ok" }, check: { skill: "위협", dc: 12, ok: "shame", no: "sweat", react: { westra: [["빈 감옥은 거짓말을 못 하지.", "calm"], ["저 사람은 이미 겁을 다 썼다.", "sad"]] } } },
         { text: "혼자 감당하지 않아도 돼요. 무슨 일이 있었어요?", if: { not: "harlan_ok" }, check: { skill: "설득", dc: 12, adv: { flag: "barsen_told" }, ok: "shame", no: "sweat", react: { vistra: [["잘했어. 저 아저씨 어깨 내려간 거 봐.", "smile"], ["아직은 옆방이 더 무서운가 봐.", "sad"]] } } },
         { text: "크래그모 성이 어디 있는지 아세요?", if: { flag: ["castle_name", "harlan_ok"], not: "castle" }, to: "castle" },
@@ -299,7 +311,7 @@ export const harlan: Scene = {
     castle: { lines: [n("그가 책장 맨 위에서 두루마리를 꺼낸다. 먼지가 눈처럼 떨어진다."), ha("옛 측량 지도요. 여기, 북동쪽. 사흘 길. 우리 할아버지 때는 거기서 세금을 걷으러 왔소."), ha("가져가시오. 이 지도로는 서명을 안 했으니, 내가 준 것이오.", "smile")], do: FOUND, to: "ask" },
     noidea: { lines: [n("그의 눈이 책장 맨 위로 갔다가 황급히 돌아온다."), ha("모르오. 그런 건 지도에도 없소.", "blink")], to: "ask" },
     bell: { lines: [ha("나는 못 싸우오. 검은 드는 법도 모르고."), n("그는 한참 만에 덧붙인다."), ha("…하지만 문은 열어 두겠소. 회관 문이라도. 아이들이 들어올 수 있게.", "calm")], do: [{ flag: "harlan_door" }], to: "ask" },
-    free: { lines: [ha("어서 오시오. 판달린은… 시끄러운 마을이오.", "smile"), n("책상 위의 서류가 모두 펼쳐져 있다. 여백마다 글씨가 빽빽하다. 처음부터 다시 읽는 중이다."), ha("성을 찾는다고 했소? 북동쪽으로 사흘. 이 지도를 가져가시오.", "calm", SEEK)], do: [{ flag: "castle" }] },
+    free: { lines: [ha("어서 오시오. 판달린은… 시끄러운 마을이오.", "smile"), n("책상 위의 서류가 모두 펼쳐져 있다. 여백마다 글씨가 빽빽하다. 처음부터 다시 읽는 중이다."), ha("성을 찾는다고 했소? 북동쪽으로 사흘. 이 지도를 가져가시오.", "calm", SEEK), ha("북동쪽으로 사흘, 크래그모 성에서 고블린들이 내려온다오. 이 지도를 가져가시오.", "calm", { not: ["castle_name", "castle"] })], do: [{ flag: "castle" }] },
   },
 };
 
@@ -425,8 +437,9 @@ export const hilde: Scene = {
         { text: "방 하나 주세요. (내일 아침까지 쉰다)", if: { flag: "town_free" }, to: "free" },
         { text: "먹을 걸 좀 사고 싶어요.", do: [{ shop: "hilde" }] },
         { text: "바닥을 두드리는 손님이 있다던데요.", if: { not: ["roywyn_in", "roywyn_camp", "roywyn_paid", "roywyn_gone", "roywyn_dead"] }, once: true, to: "gnome" },
-        { text: "로이윈의 방값, 조금만 봐주세요.", if: { flag: "roywyn_rent", not: "roywyn_paid" }, check: { skill: "설득", dc: 13, ok: "waive", no: "firm", react: { roywyn: [["방금 뭐 한 거야? 말로 돈을 없앴어!", "surprise"], ["난 저 표정 알아. 찻잔 표정이야.", "sad"]] } } },
-        { text: "요즘 마을은 어때요?", once: true, to: "town" },
+        { text: "로이윈의 방값, 조금만 봐주세요.", if: { flag: "roywyn_rent", not: ["roywyn_paid", "roywyn_gone", "roywyn_dead"] }, check: { skill: "설득", dc: 13, ok: "waive", no: "firm", react: { roywyn: [["방금 뭐 한 거야? 말로 돈을 없앴어!", "surprise"], ["난 저 표정 알아. 찻잔 표정이야.", "sad"]] } } },
+        { text: "요즘 마을은 어때요?", if: { not: "town_free" }, once: true, to: "town" },
+        { text: "요즘 마을은 어때요?", if: { flag: "town_free" }, once: true, to: "loud" },
         { text: "다음에 올게요." },
       ],
     },
@@ -434,6 +447,7 @@ export const hilde: Scene = {
     gnome: { lines: [hi("동쪽 끝 방. 스물넉 닢 밀렸어. 찻잔 둘하고."), hi("나쁜 애는 아냐. 지붕 새는 데를 말도 안 했는데 고쳐 놨더라. 그러느라 천장에 구멍을 하나 더 냈지만.", "blink")], do: [{ flag: "roywyn_rent" }], to: "ask" },
     waive: { lines: [n("힐데는 국자를 든 채 천장을 본다. 고친 자리와, 새로 난 구멍을."), hi("…지붕값으로 치지 뭐. 찻잔은 못 봐줘.", "smile")], do: [{ flag: "roywyn_paid" }, { xp: 50 }], to: "ask" },
     firm: { lines: [hi("나도 밀가루를 외상으로 받는 중이야. 미안하지만 셈은 셈이지.", "sad")], to: "ask" },
+    loud: { lines: [hi("시끄러워. 저녁마다 식탁을 밖으로 내놓으래. 밀가루가 모자라.", "smile"), n("그녀는 투덜거리면서 창문을 하나 더 연다.")], to: "ask" },
     town: { lines: [hi("사람들이 창문을 닫고 저녁을 먹어. 그게 다야. 그게 얼마나 나쁜 건지 알겠어?", "sad"), hi("전엔 여름이면 이 앞길에 식탁이 스무 개쯤 나와 있었어. 종 치면 다 나와서 앉는 거야. 불난 줄 알고 온 사람도 앉히고.", "smile")], do: [{ flag: "bell_hint" }], to: "ask" },
   },
 };
@@ -500,23 +514,23 @@ export const mirna: Scene = {
       lines: [mi("사실 건가요, 파실 건가요, 아니면 빌리실 건가요? 마지막 걸 제일 좋아해요.")],
       opts: [
         { text: "뒷장부의 물건을 볼게요.", do: [{ shop: "mirna" }] },
-        { text: "코라의 빚, 이백 닢. 여기서 끝내죠.", if: { gold: 200, flag: "cora_debt", not: ["cora_paper", "cora_sold", "cora_dead"] }, do: [{ gold: -200 }, { flag: "cora_paper" }, { xp: 200 }], to: "settle" },
+        { text: "코라의 빚, 이백 닢. 여기서 끝내죠.", if: { gold: 200, flag: "cora_debt", not: ["cora_paper", "cora_sold", "cora_dead"] }, do: [{ gold: -200 }, { flag: "cora_paper" }, { flag: "paper_burnt" }, { xp: 200 }], to: "settle" },
         { text: "처음 빚은 서른이었어요. 고친 자국을 봤고요.", if: { flag: "saw_debt", not: ["cora_paper", "cora_sold", "cora_dead"] }, check: { skill: "설득", dc: 14, adv: { with: "cora" }, ok: "thirty", no: "ink", react: { cora: [["서른! 거봐, 서른이라니까!", "laugh"], ["괜찮아. 나 원래 뛰는 데는 자신 있어.", "sad"]] } } },
         { text: "광산 거래소라면 옛 광산의 지도도 있겠네요.", once: true, to: "mine" },
         { text: "크래그모 성이 어디 있죠?", if: SEEK, to: "castle" },
-        { text: "붉은 망토와는 무슨 사이예요?", once: true, to: "cloaks" },
+        { text: "붉은 망토와는 무슨 사이예요?", if: { not: "town_free" }, once: true, to: "cloaks" },
         { text: "라스크는 죽었어요.", if: { flag: "rask_dead" }, once: true, to: "rask" },
         { text: "둘러보기만 할게요." },
       ],
     },
     settle: { lines: [n("미르나가 장부의 한 줄에 자를 대고 선을 긋는다. 아주 반듯하다."), c("…진짜? 진짜로 끝이야? 그럼 나 이제 뭐부터 도망쳐?", "sad", { with: "cora" }), mi("완납이에요. 드문 말이라 발음이 어색하네요.", "blink")], to: "ask" },
-    thirty: { lines: [n("그녀는 놀라지 않는다. 다만 잉크병의 뚜껑을 닫는다."), mi("라스크가 글씨를 못 써요. 저는 틀린 장부를 싫어하고요. 서른으로 하죠."), mi("그리고 그 서른은 습격으로 잃은 물건값과 상쇄. 됐나요? 저도 가끔은 잘 자고 싶거든요.", "smile")], do: [{ flag: "cora_paper" }, { xp: 200 }], to: "ask" },
+    thirty: { lines: [n("그녀는 놀라지 않는다. 다만 잉크병의 뚜껑을 닫는다."), mi("라스크가 글씨를 못 써요. 저는 틀린 장부를 싫어하고요. 서른으로 하죠."), mi("그리고 그 서른은 습격으로 잃은 물건값과 상쇄. 됐나요? 저도 가끔은 잘 자고 싶거든요.", "smile")], do: [{ flag: "cora_paper" }, { flag: "paper_burnt" }, { xp: 200 }], to: "ask" },
     ink: { lines: [mi("잉크가 번진 거예요. 이백에서 서른으로 번질 수도 있었는데, 운이 없었네요.", "smile")], to: "ask" },
     mine: { lines: [mi("있죠. 안쪽 금고에. 파도 메아리 동굴. 이백 년 전에 닫혔고, 입구는 아무도 몰라요. 우리도요."), mi("그런데 최근 들어 그 지도를 사겠다는 분이 셋이나 오셨어요. 모두 네버윈터의 새 금화로요.", "blink")], do: [{ flag: "mine_map_hint" }, { xp: 50 }], to: "ask" },
     castle: { lines: [mi("소식에는 값이 있어요. 스무 닢.")], opts: [{ text: "스무 닢, 여기요.", if: { gold: 20 }, do: [{ gold: -20 }], to: "sold" }, { text: "다른 데서 알아볼게요.", to: "ask" }] },
     sold: { lines: [mi("북동쪽으로 사흘. 절벽 위. 고블린 왕에게 못을 팔아 봤는데 값을 돌로 치르더군요. 별로 권하진 않아요.")], do: FOUND, to: "ask" },
     cloaks: { lines: [mi("이웃이죠. 우리는 돈을 받고 장사를 하고, 저쪽은 돈을 받고 장사를 막고."), mi("저 사람들 품삯이 어디서 오는지 우리도 알아보는 중이에요. 젠타림이 아니라는 게 제일 거슬려요.", "calm")], do: [{ flag: "town_coin" }, { flag: "idris_hint" }], to: "ask" },
-    rask: { lines: [n("그녀는 장부를 몇 장 넘겨 한 줄을 찾는다."), mi("그럼 길목이 비었네요. 후임을 보내야겠어요. 글씨를 쓸 줄 아는 사람으로."), be("좋은 사람이었는데.", "sad"), mi("아니었어요, 베크.", "calm")], to: "ask" },
+    rask: { lines: [n("그녀는 장부를 몇 장 넘겨 한 줄을 찾는다."), mi("그럼 길목이 비었네요. 후임을 보내야겠어요. 글씨를 쓸 줄 아는 사람으로."), be("좋은 사람이었는데.", "sad", { here: "bekk" }), mi("아니었어요, 베크.", "calm", { here: "bekk" })], to: "ask" },
   },
 };
 
@@ -637,7 +651,7 @@ export const grun: Scene = {
       lines: [gr("뭐.")],
       opts: [
         { text: "같이 드세요. (먹을 것 넷)", if: { food: 4, not: "grun_fed" }, do: [{ food: -4 }, { flag: "grun_fed" }, { xp: 75 }], to: "fed" },
-        { text: "길은 누가 막았는데요?", once: true, to: "road" },
+        { text: "길은 누가 막았는데요?", if: { not: ["town_free", "logs_open"] }, once: true, to: "road" },
         { text: "크래그모 성 이야기를 들은 적 있어요?", if: SEEK, to: "castle" },
         call("grun", "bell", "grun_fed"),
         call("grun", "hungry"),
@@ -720,17 +734,17 @@ export const idris: Scene = {
         id("…'치르지 않아도 됨'. 예쁘게도 썼네."),
         n("그녀는 장화를 탁자에서 내린다. 망토를 벗어 의자에 건다. 아무도 앉지 않은 두목의 자리에."),
         id("토르브, 애들 불러. 저녁은 다른 데서 먹는다. 아주 먼 데서.", "calm"),
-        id("성을 찾는다며? 북동쪽으로 사흘. 이건 덤이야.", "smile", SEEK),
+        id("성을 찾는다며? 북동쪽으로 사흘. 이건 덤이야.", "smile", SEEK), id("덤 하나. 고블린한테 돈 보내던 데 있지? 크래그모 성. 북동쪽으로 사흘이야.", "smile", { not: ["castle_name", "castle"] }),
       ],
       do: [{ flag: "cloaks_bought" }, { flag: "castle" }, { xp: 300 }],
     },
     buy: { lines: [id("백 닢? 하나, 둘… 아홉이니까 한 사람에 열한 닢이네. 목숨값으론 싸고, 여비로는 넉넉하고."), id("진심이야? 그 돈이면 저 언덕 집을 살 텐데.", "surprise")], opts: [{ text: "진심이에요. 여기요.", if: { gold: 100 }, do: [{ gold: -100 }], to: "bought" }, { text: "다시 생각해 볼게요.", to: "ask" }] },
-    bought: { lines: [n("그녀는 금화 하나를 들어 불빛에 비춰 본다. 모서리가 닳은 헌 돈이다. 사람들의 주머니를 거쳐 온 돈."), id("이런 돈은 오랜만이네. …그래. 우린 여기 없었던 거야.", "smile"), id("성 찾는다는 소문 들었어. 북동쪽으로 사흘.", "calm", SEEK)], do: [{ flag: "cloaks_bought" }, { flag: "castle" }, { xp: 200 }] },
+    bought: { lines: [n("그녀는 금화 하나를 들어 불빛에 비춰 본다. 모서리가 닳은 헌 돈이다. 사람들의 주머니를 거쳐 온 돈."), id("이런 돈은 오랜만이네. …그래. 우린 여기 없었던 거야.", "smile"), id("성 찾는다는 소문 들었어. 북동쪽으로 사흘.", "calm", SEEK), id("덤 하나. 북동쪽으로 사흘 가면 크래그모 성이야. 우리한테 오던 새 돈이 거기로도 갔어.", "calm", { not: ["castle_name", "castle"] })], do: [{ flag: "cloaks_bought" }, { flag: "castle" }, { xp: 200 }] },
     job: {
       lines: [id("있지. 대장장이가 밤에도 망치질을 해. 말편자를 밤에 만드는 사람은 없거든. 뭘 만드는지, 어디에 두는지 알아 와."), id("그럼 한솥밥이야. 통행세도 없고, 저택 문도 열어 주고.", "wink")],
       opts: [
         { text: "석탄 밑이에요. 서른두 자루.", if: { flag: "dagna_blades", not: "dagna_dead" }, to: "sell" },
-        { text: "알아봤는데, 진짜로 말편자던데요.", if: { flag: "dagna_met" }, check: { skill: "기만", dc: 13, ok: "horseshoe", no: "smirk", react: { cora: [["말편자! 나도 믿을 뻔했네.", "wink"], ["숫자를 하나 넣어야 믿는다니까.", "blink"]] } } },
+        { text: "알아봤는데, 진짜로 말편자던데요.", if: { flag: "dagna_met", not: "dagna_dead" }, check: { skill: "기만", dc: 13, ok: "horseshoe", no: "smirk", react: { cora: [["말편자! 나도 믿을 뻔했네.", "wink"], ["숫자를 하나 넣어야 믿는다니까.", "blink"]] } } },
         { text: "찾아보죠.", to: "ask" },
         { text: "안 할래요.", to: "ask" },
       ],

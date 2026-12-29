@@ -4,7 +4,7 @@ import { mix, type Pantry } from "./food";
 import { BARKS } from "../story/cast";
 import type { Pal } from "../story/types";
 import type { Spot } from "./fight";
-import type { ItemId } from "./items";
+import { type Gear, type ItemId, ITEMS } from "./items";
 import type { SavedHero } from "./save";
 import { TALK } from "./rules";
 import type { LogRow } from "./types";
@@ -85,7 +85,7 @@ export class Party {
     p.potions += e.potions;
     p.flasks += e.flasks;
     p.food = mix(p.food, e.food);
-    p.bag = [...p.bag, ...e.bag.filter((i) => !p.bag.includes(i))];
+    p.bag = [...p.bag, ...e.bag];
     for (const k of SHARED) Object.defineProperty(e, k, { get: () => p[k], set: (v) => ((p as unknown as Record<string, unknown>)[k] = v), enumerable: true, configurable: true });
   }
 
@@ -100,6 +100,24 @@ export class Party {
     e.sneak = false;
     e.resting = 0;
     this.flags.delete(`${e.who}_in`);
+  }
+
+  /** 떠날 때 차고 간 것이 본래의 것과 다르면 적어 둔다. 다시 만났을 때 팔아 버린 제 장비가 되살아나지 않는다. */
+  wear(e: Ent, own: Gear): void {
+    for (const k of Object.keys(own) as (keyof Gear)[]) {
+      const head = `${e.who}.${k}=`;
+      for (const d of [...this.done]) if (d.startsWith(head)) this.done.delete(d);
+      if (e.gear![k] && e.gear![k] !== own[k]) this.done.add(head + e.gear![k]);
+    }
+  }
+  /** 헤어질 때 차고 있던 장비. */
+  worn(who: string, own: Gear): Gear {
+    const out = { ...own };
+    for (const k of Object.keys(own) as (keyof Gear)[]) {
+      const head = `${who}.${k}=`, item = [...this.done].find((d) => d.startsWith(head))?.slice(head.length);
+      if (item && Object.hasOwn(ITEMS, item)) out[k] = item as ItemId;
+    }
+    return out;
   }
 
   /** 일행 모두 (쓰러진 사람도). */
@@ -132,6 +150,8 @@ export class Party {
     const a = this.world.ents.get(from), b = this.world.ents.get(to);
     if (!a || !b?.bot || b.bot.leader !== from || a.bot) return false;
     this.world.talks.close(a);
+    // 뽑아 둔 무기는 손을 떼면 넣는다. 그대로 두면 일행이 싸우는 중으로 남아 길을 떠나지 못한다
+    if (!a.bot && !this.world.fight.inFight(a)) (a.drawn = a.bare = false), (a.sheathe = 0);
     b.bot = null;
     a.bot = newBot(to);
     if (this.order === "hold") a.bot.stay = { x: a.x, z: a.z };

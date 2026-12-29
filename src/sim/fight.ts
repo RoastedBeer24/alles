@@ -660,7 +660,7 @@ export class Fight {
     return [...this.world.ents.values()].filter((e) => !e.mind && !e.npc);
   }
 
-  private inFight(p: Ent): boolean {
+  inFight(p: Ent): boolean {
     return this.groups.some((g) => g.state === "fight" && g.with.has(p.id));
   }
 
@@ -737,12 +737,14 @@ export class Fight {
     if (moved || p.mode === "combat" || p.hp <= 0 || this.uneasy(p)) return this.rouse(p);
     if (++p.resting < REST.ticks) return;
     p.resting = 0;
-    p.rests--;
     this.world.party.luck = true;
     for (const q of this.crew(p)) {
+      q.resting = 0;
+      // 함께 쉰 사람은 저마다 한 번을 쓴다. 조종을 바꿔 가며 더 쉬지는 못한다
+      if (q.rests <= 0) continue;
+      q.rests--;
       const dice = Array.from({ length: q.level }, () => this.dice.d(q.sheet.die)), mod = q.sheet.mods.con, v = Math.min(q.maxHp - q.hp, dice.reduce((n, d) => n + Math.max(1, d + mod), 0));
       this.cast.recover(q);
-      q.resting = 0;
       q.hp += v;
       this.world.events.push({ kind: "rested", tick: this.world.tick, by: q.id, dice, mod, dmg: v, x: q.x, y: q.y, z: q.z });
     }
@@ -1057,14 +1059,18 @@ export class Fight {
   /** 일행을 떠나는 사람은 빌려 찬 것을 두고, 가방에 제 것이 있으면 도로 찬다. 두고 가지 않으면 다시 만날 때 물건이 사라져 있다. */
   undress(p: Ent): void {
     if (!p.gear || !p.hero) return;
-    const own = gearFor(p.hero);
+    const own = gearFor(p.hero), gear = { ...p.gear };
     for (const k of Object.keys(p.gear) as (keyof Gear)[]) {
       const has = p.gear[k], mine = own[k];
       if (!has || has === mine) continue;
       const i = mine ? p.bag.indexOf(mine) : -1;
+      // 제 것을 이미 팔았으면 지금 찬 것을 차고 간다
+      if (mine && i < 0) continue;
       p.bag = i < 0 ? [...p.bag, has] : p.bag.map((q, n) => (n === i ? has : q));
+      gear[k] = mine;
     }
-    p.gear = own;
+    p.gear = gear;
+    this.world.party.wear(p, own);
     this.dress(p);
   }
 
@@ -1855,6 +1861,8 @@ export class Fight {
     // 경험치는 나누지 않고 일행 모두가 똑같이 받는다. 따로 다니던 사람도 뒤처지지 않는다
     const party = this.world.party, heads = new Set([...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p && !p.mind).map((p) => party.lead(p).id));
     const ps = this.players().filter((p) => heads.has(party.lead(p).id));
+    // 함께 나선 마을 사람들이 쓰러진 것은 이긴 것이 아니다
+    if (won && !heads.size && this.world.works.friends(g.band)) return void ((g.state = "calm"), g.with.clear(), g.known.clear());
     const xp = won ? g.foes.reduce((n, e) => n + (e.hero ? 50 * e.level : STATS[e.kind].xp), 0) : 0;
     g.state = won ? "calm" : "back";
     // 다른 패와 싸우다 멀리 나온 무리는 그 자리에 머문다

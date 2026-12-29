@@ -176,7 +176,7 @@ export function repaint(map: THREE.Texture, colors: Record<Slot, string>): THREE
   t.magFilter = t.minFilter = THREE.NearestFilter;
   t.needsUpdate = true;
   painted.set(key, t);
-  // 만들기 화면에서 색을 이리저리 바꾸면 쌓이므로 오래된 것부터 치운다
-  if (painted.size > 24) for (const [k, q] of painted) { q.dispose(); painted.delete(k); break; }
+  // 만들기 화면에서 색을 이리저리 바꾸면 쌓이므로 오래된 것부터 치운다. 지금 입고 있는 것을 치우면 다시 올리느라 새므로 넉넉히 둔다
+  if (painted.size > 96) for (const [k, q] of painted) { q.dispose(); painted.delete(k); break; }
   return t;
 }

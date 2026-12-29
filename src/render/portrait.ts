@@ -65,7 +65,7 @@ export class Portraits {
     this.renderer.readRenderTargetPixels(this.rt, 0, 0, SIZE, SIZE, px);
     this.renderer.setRenderTarget(was);
     this.renderer.setClearAlpha(clear);
-    this.scene.remove(m.mesh);
+    m.dispose();
     this.waiting.delete(key);
     const c = document.createElement("canvas"), g = c.getContext("2d")!, img = g.createImageData(SIZE, SIZE);
     c.width = c.height = SIZE;

@@ -154,6 +154,7 @@ export class ActorModel {
   private blink = 0;
   private look: Look | null = null;
   private lookAs = "";
+  private gone = false;
   /** 물건을 머리 위로 든 정도. 다리의 동작에 덧댄다. */
   private lift = 0;
   /** 외곽선을 함께 그린다. 바짝 당겨 그릴 때는 너무 굵어서 끄고 따로 두른다. */
@@ -173,6 +174,7 @@ export class ActorModel {
     this.pivot.rotation.y = this.yaw;
     this.mesh.add(this.pivot);
     void Promise.all([load(own ?? SOURCE[kind]), kind === "player" ? openHero() : null]).then(([t, closet]) => {
+      if (this.gone) return;
       this.closet = closet;
       this.line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(this.id) });
       sink(this.line, this.show, this.water, waterColor, foamColor);
@@ -412,14 +414,8 @@ export class ActorModel {
     for (const [n, o] of this.faces) o.visible = n === mood;
   }
 
-  /** 외형이나 장비가 바뀌었으면 옷을 갈아입힌다. */
-  private dress(e: EntityState): void {
-    const key = lookKey(e.hero, e.gear);
-    if (key === this.lookAs && this.look) return;
-    this.lookAs = key;
-    this.top = 0;
-    const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined)), closet = this.closet!;
-    // 입었던 것을 벗는다
+  /** 입었던 것을 벗는다. 옷은 이 사람만의 것이라 그 자리에서 버린다. */
+  private strip(): void {
     for (const m of this.worn) {
       m.removeFromParent();
       this.blocks = this.blocks.filter((b) => b !== m);
@@ -428,6 +424,26 @@ export class ActorModel {
       for (const c of m.children) if ((c as THREE.Mesh).geometry !== m.geometry) (c as THREE.Mesh).geometry.dispose();
     }
     this.worn = [];
+  }
+
+  /** 다시 쓰지 않는다. 함께 쓰는 모델과 옷장은 두고, 이 사람만의 것을 버린다. 재질은 버리지 않는다: 마지막 하나를 버리면 셰이더까지 지워져 다음 맵에서 다시 엮는다. */
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mixer?.stopAllAction();
+    this.strip();
+    this.face?.dispose();
+    this.face = null;
+    this.gone = true;
+  }
+
+  /** 외형이나 장비가 바뀌었으면 옷을 갈아입힌다. */
+  private dress(e: EntityState): void {
+    const key = lookKey(e.hero, e.gear);
+    if (key === this.lookAs && this.look) return;
+    this.lookAs = key;
+    this.top = 0;
+    const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined)), closet = this.closet!;
+    this.strip();
     const mats = (this.clothes = this.recolor(this.clothes, repaint(closet.map, l.colors)));
     const wear = (names: Iterable<string>, at: (joint: string) => THREE.Object3D): THREE.Mesh[] =>
       [...bake(closet, names, l.frame, l.blade)].map(([joint, g]) => {

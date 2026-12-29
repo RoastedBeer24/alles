@@ -80,6 +80,7 @@ class Slot {
     // 다른 사람으로 바뀔 때는 앞사람이 물러난 뒤에 들어온다
     if (key !== this.key && (this.show <= 0 || !this.model?.ready)) {
       this.key = key;
+      this.model?.dispose();
       this.model = b && new ActorModel(b.e.kind, new THREE.Color(), new THREE.Color(), (b.e.who && PERSONAL[b.e.who]) ?? null);
       if (this.model) this.model.lined = false;
       this.head = this.show = 0;

@@ -40,10 +40,13 @@ export class Keys {
       if (e.button > 2) e.preventDefault();
       this.release(`Mouse${e.button}`);
     });
-    window.addEventListener("pointercancel", () => this.clear());
+    window.addEventListener("pointercancel", () => (this.clear(), this.onLost()));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-    window.addEventListener("blur", () => this.clear());
+    window.addEventListener("blur", () => (this.clear(), this.onLost()));
   }
+
+  /** 누르고 있던 것을 놓친 채 끝났다. 겨누던 것과 휠을 거둔다. */
+  onLost: () => void = () => {};
 
   clear(): void {
     this.down.clear();

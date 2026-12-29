@@ -6,6 +6,7 @@ import { isBig, SHOVE, STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { settings, TOUCH } from "./settings";
+import { ui } from "./scale";
 
 interface Pop {
   el: HTMLElement;
@@ -177,7 +178,7 @@ export class Overlay {
     const put = (el: HTMLElement, x: number, y: number, z: number, dx = 0, dy = 0): boolean => {
       const p = this.view.project(x, y, z);
       el.style.display = p ? "" : "none";
-      if (p) el.style.transform = `translate(${Math.round(p.x + dx)}px, ${Math.round(p.y + dy)}px)`;
+      if (p) el.style.transform = `translate(${Math.round(p.x / ui.k + dx)}px, ${Math.round(p.y / ui.k + dy)}px)`;
       return !!p;
     };
     const seen = new Set<number>(), all = [...this.view.shown()], self = all.find((q) => q.e.id === me);

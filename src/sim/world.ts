@@ -228,6 +228,7 @@ export class World {
       e.who = f.who;
       e.npc = f.who;
       if (PEOPLE[f.who].hp) e.hp = e.maxHp = PEOPLE[f.who].hp!;
+      if (hero && e.gear) (e.gear = this.party.worn(f.who, e.gear)), this.fight?.dress(e);
       if (f.sits) e.resting = 1;
       if (f.hurt) hero ? (e.hp = Math.ceil(e.maxHp / 2)) : ((e.hp = 3), (e.stunned = true), (e.pace = 0.6));
       this.ents.set(e.id, e);
@@ -413,7 +414,7 @@ export class World {
 
   private leave(p: Ent, gate: number, g: { x: number; z: number }, reach: number): void {
     const all = this.party.all();
-    const why = !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > reach) ? "far" : null;
+    const why = !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => e.talk) ? "talk" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > reach) ? "far" : null;
     if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
     for (const e of all) if (e.hold) this.things.putDown(e, true);
     this.events.push({ kind: "travel", tick: this.tick, by: p.id, gate });

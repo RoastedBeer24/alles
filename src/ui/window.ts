@@ -2,6 +2,7 @@
 // 크기는 담긴 것과 무관하다. 넘치는 것은 안에서 넘겨 본다.
 
 import { el } from "./dom";
+import { ui } from "./scale";
 
 export interface Rect {
   x: number;
@@ -54,10 +55,10 @@ export class Frame {
   }
 
   private now(): Rect {
-    const { w, h } = this.size, r = this.want ?? { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2, w, h };
+    const { w, h } = this.size, r = this.want ?? { x: (ui.w - w) / 2, y: (ui.h - h) / 2, w, h };
     // 화면이 작아 줄여야 할 때에도 가운데를 지킨다
-    const f = fit(r, this.min, innerWidth, innerHeight);
-    return this.want ? f : { ...f, x: (innerWidth - f.w) / 2, y: (innerHeight - f.h) / 2 };
+    const f = fit(r, this.min, ui.w, ui.h);
+    return this.want ? f : { ...f, x: (ui.w - f.w) / 2, y: (ui.h - f.h) / 2 };
   }
 
   place(r = this.now()): void {
@@ -87,7 +88,7 @@ export class Frame {
       const move = (m: PointerEvent) => {
         // 제자리에서 누르기만 한 것은 옮긴 것이 아니다
         if (!this.want && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 3) return;
-        this.want = pull(from, edge, m.clientX - e.clientX, m.clientY - e.clientY, this.min, innerWidth, innerHeight);
+        this.want = pull(from, edge, (m.clientX - e.clientX) / ui.k, (m.clientY - e.clientY) / ui.k, this.min, ui.w, ui.h);
         this.place(this.want);
       };
       const done = () => {

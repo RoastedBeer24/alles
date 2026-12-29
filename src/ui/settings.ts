@@ -22,23 +22,23 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   skill3: { name: "기술 3", key: "Digit3", group: "전투" },
   skill4: { name: "기술 4", key: "Digit4", group: "전투" },
   skill5: { name: "기술 5", key: "Digit5", group: "전투" },
-  bonus: { name: "보조 기술 (길게: 겨누기)", key: "KeyE", group: "전투" },
+  bonus: { name: "보조 기술", key: "KeyE", group: "전투" },
   shove: { name: "밀기", key: "KeyV", group: "전투" },
   grab: { name: "들기 · 던지기", key: "KeyG", group: "전투" },
   flask: { name: "화염병 꺼내기", key: "KeyH", group: "전투" },
   potion: { name: "회복 물약", key: "KeyQ", group: "전투" },
   draw: { name: "무기 뽑기 · 넣기", key: "KeyX", group: "전투" },
-  order: { name: "동료에게 지시 (길게: 지시 휠)", key: "KeyZ", group: "전투" },
-  swapBack: { name: "조종 바꾸기: 앞 사람", key: "PageUp", group: "모험" },
-  swap: { name: "조종 바꾸기: 다음 사람", key: "PageDown", group: "모험" },
-  interact: { name: "상호작용 (길게: 행동 휠)", key: "KeyF", group: "모험" },
+  order: { name: "지시 (길게: 휠)", key: "KeyZ", group: "전투" },
+  swapBack: { name: "조종: 앞 사람", key: "PageUp", group: "모험" },
+  swap: { name: "조종: 다음 사람", key: "PageDown", group: "모험" },
+  interact: { name: "상호작용 (길게: 휠)", key: "KeyF", group: "모험" },
   bag: { name: "가방", key: "Tab", group: "모험" },
   map: { name: "지도", key: "KeyM", group: "모험" },
   quests: { name: "임무 기록", key: "KeyJ", group: "모험" },
   log: { name: "지난 대화", key: "KeyL", group: "모험" },
   rest: { name: "짧은 휴식", key: "KeyT", group: "모험" },
   camp: { name: "야영지로 · 돌아가기", key: "KeyB", group: "모험" },
-  restart: { name: "쓰러졌을 때: 싸우기 전으로", key: "KeyR", group: "모험" },
+  restart: { name: "쓰러지면 되돌리기", key: "KeyR", group: "모험" },
 };
 const IDS = Object.keys(ACTS) as Act[];
 
@@ -52,6 +52,8 @@ export interface Options {
   pace: number;
   /** 렌더 해상도 배율. */
   scale: number;
+  /** 글자와 창의 크기 (scale.ts). */
+  size: number;
   post: boolean;
   /** 화면 흔들림의 세기 (0..1). */
   shake: number;
@@ -71,7 +73,7 @@ export interface Options {
 /** 손가락으로 하는 기기인가. 시험용 터치 조작(touch.ts)을 켤지 정한다. PC에서도 주소에 ?touch를 붙이면 켜진다. */
 export const TOUCH = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || new URLSearchParams(location.search).has("touch"));
 /** 폰은 그래픽이 약하므로 가볍게 시작한다. 설정에서 올릴 수 있다. */
-const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: false, help: true, minimap: true, tapRoll: true, friendly: true };
+const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, size: 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: false, help: true, minimap: true, tapRoll: true, friendly: true };
 /** 터치에서 키 대신 부르는 단추의 이름. */
 const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", grab: "행동", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", swapBack: "초상화", bag: "가방", restart: "아래", log: "지난 대화" };
 const STORE = "alles.settings.1";

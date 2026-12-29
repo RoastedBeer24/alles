@@ -13,14 +13,14 @@ export const wake: Scene = {
   beats: {
     open: {
       lines: [
-        n("탄 나무 냄새. 입안에 흙이 씹힌다."),
-        n("네버윈터에서 판달린으로 가던 상단이었다. 마차 셋, 사람 열넷. 지금 길 위에 남은 것은 부서진 마차 하나뿐이다."),
-        n("당신은 대열의 맨 앞에 있었다. 풀숲에서 첫 화살이 날아왔고, 그다음은 기억나지 않는다.", { role: ["guard"] }),
-        n("당신은 앞서 길을 살피고 돌아오던 참이었다. 지도에 없던 샛길이었다. 누군가 새벽에 길을 바꾸었다.", { role: ["scout"] }),
-        n("당신은 가운데 마차의 짐을 맡았다. 채굴 장비라던 큰 상자 하나가 이상하게 따뜻했던 것이 떠오른다.", { role: ["porter"] }),
-        n("당신은 장부를 맡았다. 채굴 장비라고 적힌 상자의 무게가 어제와 오늘이 달랐던 것이 떠오른다.", { role: ["clerk"] }),
-        n("당신은 판달린까지 가는 자리를 샀을 뿐이다. 옆자리의 사람은 이제 없다.", { role: ["passenger"] }),
-        n("당신은 짐칸의 천 아래에 있었다. 아무도 당신을 세지 않았고, 그래서 아무도 당신을 찾지 않았다.", { role: ["stowaway"] }),
+        n("탄 나무 냄새. 입안에 흙이 씹힌다.", "blink"),
+        n("네버윈터에서 판달린으로 가던 상단이었다. 마차 셋, 사람 열넷. 지금 길 위에 남은 것은 부서진 마차 하나뿐이다.", "surprise"),
+        n("당신은 대열의 맨 앞에 있었다. 풀숲에서 첫 화살이 날아왔고, 그다음은 기억나지 않는다.", "hurt", { role: ["guard"] }),
+        n("당신은 앞서 길을 살피고 돌아오던 참이었다. 지도에 없던 샛길이었다. 누군가 새벽에 길을 바꾸었다.", "fight", { role: ["scout"] }),
+        n("당신은 가운데 마차의 짐을 맡았다. 채굴 장비라던 큰 상자 하나가 이상하게 따뜻했던 것이 떠오른다.", "fight", { role: ["porter"] }),
+        n("당신은 장부를 맡았다. 채굴 장비라고 적힌 상자의 무게가 어제와 오늘이 달랐던 것이 떠오른다.", "fight", { role: ["clerk"] }),
+        n("당신은 판달린까지 가는 자리를 샀을 뿐이다. 옆자리의 사람은 이제 없다.", "sad", { role: ["passenger"] }),
+        n("당신은 짐칸의 천 아래에 있었다. 아무도 당신을 세지 않았고, 그래서 아무도 당신을 찾지 않았다.", "fight", { role: ["stowaway"] }),
       ],
       opts: [
         { text: "귀를 기울인다.", to: "listen" },
@@ -28,10 +28,10 @@ export const wake: Scene = {
         { text: "일어선다.", to: "rise" },
       ],
     },
-    listen: { lines: [n("마차 쪽에서 쇠가 바닥에 끌리는 소리. 누군가 살아 있다."), n("더 멀리, 남서쪽 숲가에서는 불 타는 소리와 낄낄거리는 웃음소리가 들린다.", { not: "wilds" }), n("그 밖에는 아무 소리도 없다. 새도, 벌레도. 숲이 숨을 참고 있다.", { flag: "wilds" })], to: "rise" },
-    tracks: { lines: [n("작은 발자국이 수십. 고블린이다. 그런데 그 사이에 장화 자국이 하나 섞여 있다. 사람의 것이고, 서두른 기색이 없다."), n("무거운 것을 끈 자국이 오솔길을 따라 북쪽 언덕으로 이어진다.", { not: "wilds" }), n("무거운 것을 끈 자국이 길을 벗어나 북쪽 숲으로 이어진다.", { flag: "wilds" })], do: [{ flag: "boots" }, { xp: 25 }], to: "rise" },
+    listen: { lines: [n("마차 쪽에서 쇠가 바닥에 끌리는 소리. 누군가 살아 있다.", "surprise"), n("더 멀리, 남서쪽 숲가에서는 불 타는 소리와 낄낄거리는 웃음소리가 들린다.", "fight", { not: "wilds" }), n("그 밖에는 아무 소리도 없다. 새도, 벌레도. 숲이 숨을 참고 있다.", "fight", { flag: "wilds" })], to: "rise" },
+    tracks: { lines: [n("작은 발자국이 수십. 고블린이다. 그런데 그 사이에 장화 자국이 하나 섞여 있다. 사람의 것이고, 서두른 기색이 없다.", "surprise"), n("무거운 것을 끈 자국이 오솔길을 따라 북쪽 언덕으로 이어진다.", "fight", { not: "wilds" }), n("무거운 것을 끈 자국이 길을 벗어나 북쪽 숲으로 이어진다.", "fight", { flag: "wilds" })], do: [{ flag: "boots" }, { xp: 25 }], to: "rise" },
     blur: { lines: [n("발자국이 뒤엉켜 무엇이 무엇인지 알 수 없다. 많았다는 것만은 확실하다.")], to: "rise" },
-    rise: { lines: [n("무릎에 힘을 준다. 아직 움직인다.")] },
+    rise: { lines: [n("무릎에 힘을 준다. 아직 움직인다.", "fight")] },
   },
 };
 
@@ -39,9 +39,9 @@ const ASK_SURINA: Opt[] = [
   { text: "무엇이 우리를 습격한 거죠?", once: true, to: "who" },
   { text: "짐은 어디로 갔습니까?", once: true, to: "cargo" },
   { text: "장화 자국을 봤어요. 사람이 섞여 있었습니다.", if: { flag: "boots" }, once: true, to: "boots" },
-  { text: "숨기는 게 있군요.", check: { skill: "통찰", dc: 12, ok: "crack", no: "wall", react: { vistra: [["오, 방금 눈이 흔들렸어. 나도 봤어.", "surprise"], ["음… 저 얼굴이랑은 카드 치면 안 되겠다.", "blink"]] } } },
-  { text: "마차에 실려 있던 상자가 따뜻했어요. 채굴 장비가 따뜻할 리 없죠.", tag: "짐꾼", if: { role: ["porter"], not: "surina_truth" }, once: true, to: "truth" },
-  { text: "장부의 무게가 매일 달랐어요. 산 것의 무게였죠.", tag: "상인의 조수", if: { role: ["clerk"], not: "surina_truth" }, once: true, to: "truth" },
+  { text: "숨기는 게 있군요.", if: { not: "surina_told" }, check: { skill: "통찰", dc: 12, ok: "crack", no: "wall", react: { vistra: [["오, 방금 눈이 흔들렸어. 나도 봤어.", "surprise"], ["음… 저 얼굴이랑은 카드 치면 안 되겠다.", "blink"]] } } },
+  { text: "마차에 실려 있던 상자가 따뜻했어요. 채굴 장비가 따뜻할 리 없죠.", tag: "짐꾼", if: { role: ["porter"], not: "surina_told" }, once: true, to: "truth" },
+  { text: "장부의 무게가 매일 달랐어요. 산 것의 무게였죠.", tag: "상인의 조수", if: { role: ["clerk"], not: "surina_told" }, once: true, to: "truth" },
 ];
 /** 수리나: 마차에 기대어 앉은 호위대장. */
 export const surina: Scene = {
@@ -78,7 +78,7 @@ export const surina: Scene = {
         s("상자에는 사람이 있었습니다. 살아 있는 사람이요. 공기구멍을 뚫고, 하루 두 번 물을 넣어 주었습니다.", "sad"),
         s("누구인지는 듣지 못했습니다. 물으면 안 되는 일이라는 것만 들었습니다."),
       ],
-      do: [{ flag: "surina_truth" }],
+      do: [{ flag: "surina_truth" }, { flag: "surina_told" }],
       opts: [
         { text: "그걸 알고도 맡았어요?", to: "shame" },
         { text: "빼앗기면 어떻게 하라던가요?", check: { skill: "통찰", dc: 14, adv: { flag: "surina_kind" }, ok: "order", no: "hush", react: { vistra: [["…말하게 둬. 오래 들고 있던 말이야.", "sad"], ["그만하자. 저건 아파서 다문 입이야.", "sad"]] } } },
@@ -99,8 +99,8 @@ export const surina: Scene = {
     join: {
       lines: [
         s("좋습니다. 앞은 제가 맡지요.", "smile"),
-        s("제 비밀을 아는 사람이 등 뒤에 있으니, 도망칠 생각은 접겠습니다.", { flag: "surina_truth" }),
-        s("하나만 약속하십시오. 상자를 찾으면, 여는 것은 제 앞에서 합니다.", { not: "surina_truth" }),
+        s("제 비밀을 아는 사람이 등 뒤에 있으니, 도망칠 생각은 접겠습니다.", { flag: "surina_told" }),
+        s("하나만 약속하십시오. 상자를 찾으면, 여는 것은 제 앞에서 합니다.", { not: "surina_told" }),
         n("수리나가 일행이 되었다."),
       ],
       do: [{ flag: "surina_in" }, { join: true }],
@@ -118,12 +118,12 @@ export const surina: Scene = {
         { text: "불을 뿜을 때 어떤 느낌이에요?", once: true, to: "fire" },
         { text: "비스트라를 어떻게 생각해요?", if: { with: "vistra" }, once: true, to: "ofVistra" },
         { text: "니브라는 고블린이 '반지 낀 손'을 봤다고 했어요.", if: { flag: "nib_ring" }, once: true, to: "ring" },
-        { text: "그 상자에 대해 아직 말하지 않은 게 있죠.", if: { not: "surina_truth" }, check: { skill: "설득", dc: 13, adv: { flag: "surina_kind" }, ok: "campTruth", no: "campWall", react: { vistra: [["봐, 물어보면 대답하는 사람이라니까.", "smile"], ["천천히 해. 문은 두드리는 거지 부수는 게 아니잖아.", "wink"]] } } },
+        { text: "그 상자에 대해 아직 말하지 않은 게 있죠.", if: { not: "surina_told" }, check: { skill: "설득", dc: 13, adv: { flag: "surina_kind" }, ok: "campTruth", no: "campWall", react: { vistra: [["봐, 물어보면 대답하는 사람이라니까.", "smile"], ["천천히 해. 문은 두드리는 거지 부수는 게 아니잖아.", "wink"]] } } },
         { text: "우두머리는 쓰러졌어요. 이제 어쩌죠?", if: { flag: "won_boss" }, once: true, to: "next" },
         { text: "야영지에서 기다려 줘요.", if: { not: "camp" }, to: "dismiss" },
         { text: "당분간 여기 남아 줘요.", if: { flag: "camp" }, to: "dismiss" },
         { text: "아무것도 아니에요. 갑시다." },
-        { text: "길을 바꾼 건 나이바라였어요.", if: { flag: "naivara_truth", not: ["naivara_clash", "naivara_gone", "naivara_dead"] }, once: true, to: "ofGuide" },
+        { text: "길을 바꾼 건 나이바라였어요.", if: { flag: "naivara_truth", not: ["naivara_clash", "naivara_gone", "naivara_dead", "naivara_in", "naivara_camp"] }, once: true, to: "ofGuide" },
         { text: "코라를 어떻게 생각해요?", if: { with: "cora" }, once: true, to: "ofCora" },
         { text: "방앗간에 도란이 살아 있어요.", if: { flag: "doran_met" }, once: true, to: "ofDoran" },
         { text: "짐은 벌써 굴을 떠났대요.", if: { flag: "moved_on" }, once: true, to: "ofCastle" },
@@ -151,7 +151,7 @@ export const surina: Scene = {
     fire: { lines: [s("재채기를 참다가 놓치는 것과 비슷합니다.", "wink"), n("그녀의 표정은 농담인지 아닌지 알려 주지 않는다.")], to: "camp" },
     ofVistra: { lines: [s("동전에 목숨을 맡기는 사람과 한 대열에 서 본 적은 없습니다."), v("맡기는 게 아니라 물어보는 거야!", "shy"), s("…그래도 등 뒤에 있으면 든든하더군요.", "smile")], to: "camp" },
     ring: { lines: [s("붉은 돌이 박힌 반지. 네버윈터의 귀족들이 봉인에 쓰는 것과 같은 모양입니다."), s("의뢰서에도 그런 봉인이 찍혀 있었습니다. 저를 고용한 쪽과 상자를 빼앗은 쪽이, 같은 도시에서 왔다는 뜻입니다.")], do: [{ flag: "noble_hint" }, { xp: 25 }], to: "camp" },
-    campTruth: { lines: [n("걷던 그녀가 멈춰 선다."), s("함께 피를 흘렸으니 말씀드리지요. 상자에는 사람이 있었습니다.")], do: [{ flag: "surina_truth" }, { xp: 25 }], to: "truth" },
+    campTruth: { lines: [n("걷던 그녀가 멈춰 선다."), s("함께 피를 흘렸으니 말씀드리지요. 상자에는 사람이 있었습니다.")], do: [{ flag: "surina_truth" }, { flag: "surina_told" }, { xp: 25 }], to: "truth" },
     campWall: { lines: [s("제 일입니다. 때가 되면 말하겠습니다.")], to: "camp" },
     next: { lines: [s("놈들의 굴이 북쪽에 있을 겁니다. 크래그모라면 그 근처를 떠나지 않습니다."), s("부상자 하나 없이 여기까지 온 것만으로도, 오늘은 충분합니다. 숨을 고르시지요.", "smile")], to: "camp" },
   },
@@ -276,7 +276,7 @@ export const vistra: Scene = {
 
 /** 니브: 다리에 화살을 맞고 버려진 고블린. */
 export const nib: Scene = {
-  start: [{ if: { flag: "nib_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { flag: "nib_talks" }, to: "talk" }, { if: { flag: "nib_met" }, to: "again" }, { to: "meet" }],
   beats: {
     meet: {
       lines: [
@@ -301,10 +301,10 @@ export const nib: Scene = {
         { text: "내버려 둔다." },
       ],
     },
-    scared: { lines: [g("말한다! 말한다! 니브 다리 하나만 있어도 된다! 아니, 둘 다 있어야 된다!")], do: [{ xp: 25 }], to: "talk" },
-    healed: { lines: [n("화살이 빠지자 고블린이 짧게 울고는, 놀란 얼굴로 제 다리를 들여다본다."), g("안 아프다. …왜?"), g("니브, 갚는다. 물어봐라.")], do: [{ flag: "nib_healed" }, { xp: 25 }], to: "talk" },
-    bitter: { lines: [g("대장이? 니브한테? 니브가 대장 밥도 데웠는데!"), g("좋다. 대장 비밀 다 말한다. 다!")], do: [{ xp: 25 }], to: "talk" },
-    calm: { lines: [n("한참 만에 고블린의 어깨가 내려앉는다."), g("…너, 안 때린다. 이상하다."), g("뭐 듣고 싶나.")], do: [{ xp: 25 }], to: "talk" },
+    scared: { lines: [g("말한다! 말한다! 니브 다리 하나만 있어도 된다! 아니, 둘 다 있어야 된다!")], do: [{ flag: "nib_talks" }, { xp: 25 }], to: "talk" },
+    healed: { lines: [n("화살이 빠지자 고블린이 짧게 울고는, 놀란 얼굴로 제 다리를 들여다본다."), g("안 아프다. …왜?"), g("니브, 갚는다. 물어봐라.")], do: [{ flag: "nib_talks" }, { flag: "nib_healed" }, { xp: 25 }], to: "talk" },
+    bitter: { lines: [g("대장이? 니브한테? 니브가 대장 밥도 데웠는데!"), g("좋다. 대장 비밀 다 말한다. 다!")], do: [{ flag: "nib_talks" }, { xp: 25 }], to: "talk" },
+    calm: { lines: [n("한참 만에 고블린의 어깨가 내려앉는다."), g("…너, 안 때린다. 이상하다."), g("뭐 듣고 싶나.")], do: [{ flag: "nib_talks" }, { xp: 25 }], to: "talk" },
     ouch: { lines: [n("고블린이 몸을 홱 빼며 비명을 삼킨다. 저쪽의 웃음소리가 잠깐 끊겼다가 다시 이어진다."), g("손대지 마! 다음엔 진짜 소리친다!")], to: "ask" },
     scream: { lines: [g("대장! 대자앙! 산 놈이다! 산 놈이 여기 있다!"), n("멀리서 들리던 웃음소리가 뚝 그친다.")], do: [{ flag: "nib_dead" }, { turn: true }] },
     talk: {
@@ -320,7 +320,7 @@ export const nib: Scene = {
       ],
     },
     post: { lines: [g("그릭이 지킨다. 그릭, 길세 받는다. 반짝이는 거 열 닢."), g("근데 암호 말하면 안 낸다. 암호 이거다. '이빨은 하나, 배는 여럿.' 니브가 지었다! 그릭이 지가 지었다고 한다.")], do: [{ flag: "post_word" }], to: "talk" },
-    hired: { lines: [g("말 탄 사람. 얼굴 가렸다. 손에 반지, 빨간 돌. 은화 한 자루 줬다."), g("그 사람이 말했다. '상자만 멀쩡하면 된다. 나머지는 아무도 말하지 못하게 하라.'"), n("고블린의 서툰 흉내에도 그 말투의 매끄러움이 남아 있다.")], do: [{ flag: "nib_ring" }], to: "talk" },
+    hired: { lines: [g("말 탄 사람. 얼굴 가렸다. 손에 반지, 빨간 돌. 금화 한 자루 줬다."), g("그 사람이 말했다. '상자만 멀쩡하면 된다. 나머지는 아무도 말하지 못하게 하라.'"), n("고블린의 서툰 흉내에도 그 말투의 매끄러움이 남아 있다.")], do: [{ flag: "nib_ring" }], to: "talk" },
     box: { lines: [g("굴로 갔다. 크래그모 굴. 북쪽, 냇물 나오는 데. 상자가 울었다."), g("니브, 상자가 우는 거 처음 봤다. 그래서 구멍에 빵 넣어 줬다. 대장한테 혼났다."), s("…살아 있군요.", "surprise", { with: "surina" })], do: [{ flag: "cave" }, { flag: "surina_truth" }], to: "talk" },
     creek: { lines: [g("있다. 활 든 놈, 개울 건너 덤불. 걔 니브 돈 안 갚았다. 말해도 된다.")], do: [{ unveil: true }, { flag: "creek_known" }], to: "talk" },
     boss: { lines: [g("대장 크다. 뛰어서 내려찍는다. 그때 비켜라. 내려찍고 나면 숨찬다."), g("그리고 옆에 서지 마라. 대장, 칼 날아오면 옆에 있는 놈 잡아서 막는다. 니브 사촌, 그렇게 갔다.")], do: [{ flag: "boss_hint" }], to: "talk" },

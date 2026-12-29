@@ -150,6 +150,7 @@ export class Menu {
     else
       body.append(
         this.pick("해상도", "scale", [[0.5, "50%"], [0.67, "67%"], [0.75, "75%"], [1, "100%"]], "낮추면 빨라진다"),
+        ...(TOUCH ? [] : [this.pick("글자와 창의 크기", "size", [[0.85, "작게"], [1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]], "큰 모니터에서는 저절로 커진다. 창이 잘릴 만큼은 커지지 않는다")]),
         this.check("후처리", "post", "먼 곳의 흐림과 빛 번짐"),
         this.pick("대화의 글자 속도", "pace", [[0.5, "느리게"], [1, "보통"], [2, "빠르게"], [0, "바로"]]),
         this.pick("화면 흔들림", "shake", [[0, "없음"], [0.5, "약하게"], [1, "보통"]]),
@@ -165,7 +166,7 @@ export class Menu {
     if (this.playing) {
       const home = el("button", "home", guest ? "판에서 나가기" : "메인 화면으로");
       home.addEventListener("click", () => (this.toggle(false), this.onHome()));
-      const back = el("button", "home", this.sure ? "정말 되돌린다" : "현장을 처음으로");
+      const back = el("button", "home", this.sure ? "정말 되돌린다" : "이 지역을 처음으로");
       back.title = "레벨, 장비, 동료는 그대로 두고 적과 물건을 되살린다";
       back.addEventListener("click", () => (this.sure ? (this.toggle(false), this.onRestore()) : ((this.sure = true), this.draw())));
       foot.append(home, ...(guest ? [] : [back]));
@@ -197,7 +198,7 @@ export class Menu {
     w.append(i, v);
     return this.row(name, w);
   }
-  private pick(name: string, k: "scale" | "shake" | "danger" | "pace", list: [number, string][], sub = ""): HTMLElement {
+  private pick(name: string, k: "scale" | "size" | "shake" | "danger" | "pace", list: [number, string][], sub = ""): HTMLElement {
     const w = el("span", "pick"), r = el("div", "opt"), t = el("span", "", name);
     if (sub) t.append(el("small", "", sub));
     for (const [v, label] of list) {
@@ -247,7 +248,7 @@ export class Menu {
     const reset = el("button", "reset", "처음 배정으로 되돌리기");
     reset.addEventListener("click", () => (settings.resetKeys(), this.ask(null, "모든 키를 처음으로 되돌렸다")));
     body.append(
-      el("div", "hint", this.note || (this.asking ? "Esc를 누르면 그만두고, Backspace를 누르면 키를 비운다" : "바꿀 키를 누른 다음 새 키나 마우스 단추를 누른다")),
+      el("div", "hint", this.note || (this.asking ? "Esc를 누르면 그만두고, Backspace를 누르면 키를 비운다" : "바꿀 키를 누른 다음 새 키나 마우스 단추를 누른다. 기술, 밀기, 들기는 누르고 있으면 겨눈다")),
       cols,
       this.check("달리기 키를 짧게 눌러 구르기", "tapRoll", "끄면 구르기에 따로 배정한 키만 쓴다"),
       reset,

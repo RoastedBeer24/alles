@@ -183,7 +183,7 @@ describe("소굴의 장치", () => {
     p.food = { jerky: 5 };
     w.teleport(p.id, tell("wolfpen").x, tell("wolfpen").z + 1.6);
     w.talks.open(p, "wolfpen", null);
-    chat(w, p, "고기를 나누어", "동쪽을");
+    chat(w, p, "고기를 나누어", "위쪽을");
     expect(band(w, "cooks").length).toBe(0);
     expect(band(w, "feast").length).toBe(2);
     expect(band(w, "kennel").length).toBe(0);

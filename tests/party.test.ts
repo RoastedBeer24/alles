@@ -213,13 +213,15 @@ describe("대화", () => {
     ask("나도 버림받은");
     const xp = g.me().xp;
     expect(xp).toBeGreaterThan(0);
+    ask("누가 시킨");
     g.act({ kind: "leave" });
+    // 이미 말문을 튼 사람은 다시 겁주거나 달랠 것 없이 하던 이야기로 돌아간다
     g.w.talks.open(g.me(), "nib", g.who("nib"));
     while (!list().length) g.act({ kind: "say", n: -1 });
-    expect(list().find((o) => o.text.startsWith("나도 버림받은"))!.old).toBe(true);
-    ask("나도 버림받은");
-    expect(g.me().xp).toBe(xp);
     expect(g.state().talk!.beat).toBe("talk");
+    expect(list().find((o) => o.text.startsWith("누가 시킨"))!.old).toBe(true);
+    ask("누가 시킨");
+    expect(g.me().xp).toBe(xp);
   });
   it("판정을 지켜본 동료가 성패에 따라 한마디 한다", () => {
     const seen = new Set<boolean>();

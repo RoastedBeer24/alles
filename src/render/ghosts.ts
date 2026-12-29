@@ -8,7 +8,8 @@ import { ORDER } from "./sprites";
 
 /** 비치는 몸이 놓이는 층. 본래의 카메라는 이 층을 보지 않는다. */
 export const GHOST_LAYER = 1;
-const OPACITY = 0.55;
+/** 우거진 나무 뒤에서 싸워도 누가 어디 있는지 보여야 한다. */
+const OPACITY = 0.74;
 
 export class Ghosts {
   private rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });

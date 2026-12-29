@@ -354,7 +354,7 @@ export type SimEvent =
   /** 다른 맵으로 떠난다. gate는 맵에 적힌 나가는 자리의 순서이고, 음수면 야영지로 가거나 야영지에서 돌아간다. 월드를 새로 세우는 일은 밖에서 한다. */
   | { kind: "travel"; tick: number; by: number; gate: number }
   /** 떠나려 했지만 일행이 모이지 않았거나 싸우는 중이다. */
-  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" }
+  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" | "talk" }
   /** 해설자의 한 줄. by에게만 보인다. tag는 나만의 앎이나 판정의 이름이고, found면 조용한 판정에 성공한 것이다. */
   | { kind: "tell"; tick: number; by: number; text: string; tag: string; found: boolean }
   /** 임무 기록에 새 줄이 적혔다. 모두에게 알린다. */

@@ -64,6 +64,12 @@ wait
 - 화면에 키 이름을 적을 때는 `settings.key("조작")`을 쓴다. `src/sim/`의 글에는 키 이름을 넣지 않는다.
 - 저장이 막힌 곳(시크릿 창 등)에서도 돌아야 하므로 `localStorage`는 `settings.ts`, `roster.ts`, `saves.ts` 안에서만, 실패를 받아 내며 쓴다.
 
+## 화면 위 UI를 고칠 때
+
+- 크기는 1080 높이의 화면을 두고 px로 적는다. 더 큰 화면에서는 `src/ui/scale.ts`의 배율로 `#hud`와 `#marks`가 통째로 커진다.
+- 코드에서 화면의 크기를 볼 때는 `innerWidth` 대신 `ui.w`, `ui.h`를, 마우스의 자리는 `ui.at()`을 쓴다. CSS의 vw, vh는 `calc(40vw / var(--k, 1))`처럼 배율로 나눈다.
+- 1366×768, 1920×1080, 2560×1440에서 모두 찍어 본다.
+
 ## 임무나 장소를 새로 넣을 때
 
 - 임무는 `src/story/quests.ts`에 적는다. 조건은 대본의 깃발이나 `~자리`(들은 해설)만 묻는다. 없는 깃발을 물으면 `tests/book.test.ts`가 잡는다.
@@ -126,7 +132,8 @@ wait
 - 넓은 맵에 물건을 놓은 뒤에는 `npx vitest run tests/wilds.test.ts`로 모든 장소에 걸어서 닿는지 본다. 물가의 폭은 눈대중이 어긋나기 쉬우니 `waterDepth`를 재서 다리의 자리를 정한다.
 - 인물을 더하려면: `types.ts`의 `Npc`(일행이 될 수 있으면 `Pal`), `cast.ts`의 `PEOPLE`(동료 후보면 `BARKS`도), `sound.ts`의 `THROAT`에 적는다. 전용 모델이면 `figure.ts`로 바탕을 만들고 머리와 옷만 적은 뒤 `tools/model.ts`와 `hero-model.ts`의 `PERSONAL`에 넣는다. 주민은 `garb` 하나면 된다. `npm run cast -- 이름`으로 본다.
 - 넓은 맵의 충돌은 `TOUR_SOLIDS=1 npm run tour -- wilds`로 선을 띄워 본다.
-- 지문은 기획서 6장의 "내레이션" 원칙에 맞춰 쓴다.
+- 지문은 기획서 6장의 "내레이션" 원칙에 맞춰 쓴다. `n("글", "표정")`으로 적으면 그동안 주인공의 얼굴이 바뀐다.
+- 비슷한 깃발을 가려 쓴다: `surina_truth`는 짐이 사람임을 누구에게서든 안 것, `surina_told`는 수리나가 제 입으로 털어놓은 것이다.
 - 걸어 다닐 때의 한 줄은 `src/story/tells.ts`에 글을 쓰고 맵의 `tells`에 자리를 적는다. `look`이 있으면 F로 살핀다. 이름과 줄의 순서가 저장에 남으므로 새 줄은 뒤에 붙인다.
 - `scene`을 적으면 살필 때 장면이 열리고, `hail`을 적으면 들어설 때 그 사람이 먼저 말을 건다.
 - 적의 무리에 `band`를 붙이면 끝났을 때 `beat_<이름>`이 선다. `pact_<이름>`을 세우면 먼저 덤비지 않고, `tame`이면 처음부터 그렇다. `when`은 표시가 섰을 때 한 번 나타나는 무리다. 사람은 `if`로 나타난다.

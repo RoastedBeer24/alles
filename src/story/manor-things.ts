@@ -30,7 +30,7 @@ export const cellpetra = cell("동쪽 감방", "cell_east", "여자 하나가 �
 const FOUND: Effect[] = [{ flag: "child_name" }, { xp: 100 }];
 export const famplaque: Scene = {
   title: "열두 이름의 비석",
-  start: [{ if: { flag: "plaque_read", not: "book_read" }, to: "again" }, { if: { flag: ["plaque_read", "child_name"] }, to: "known" }, { if: { flag: "plaque_read" }, to: "match" }, { to: "open" }],
+  start: [{ if: { flag: "name_carved" }, to: "done" }, { if: { flag: ["plaque_read", "child_name"] }, to: "known" }, { if: { flag: "plaque_read", not: "book_read" }, to: "again" }, { if: { flag: "plaque_read" }, to: "match" }, { to: "open" }],
   beats: {
     open: {
       lines: [
@@ -46,10 +46,11 @@ export const famplaque: Scene = {
         { text: "지나간다." },
       ],
     },
-    bow: { lines: [n("당신은 이름을 하나씩 소리 내어 읽는다. 읽을 때마다 관 속에서 무엇인가 돌아눕는 소리가 난다. 화난 소리가 아니다. 이불을 고쳐 덮는 소리다."), n("마지막 칸 앞에서 당신은 잠시 멈춘다. 관 옆에 기대어 있던 뼈들도 함께 멈춘 것 같다."), w("예를 아는군.", "calm", { with: "westra" })], do: [{ flag: "crypt_rest" }, { xp: 100 }] },
+    bow: { lines: [n("당신은 이름을 하나씩 소리 내어 읽는다. 읽을 때마다 관 속에서 무엇인가 돌아눕는 소리가 난다. 화난 소리가 아니다. 이불을 고쳐 덮는 소리다."), n("마지막 칸 앞에서 당신은 잠시 멈춘다. 관 옆에 기대어 있던 뼈들도 함께 멈춘 것 같다.", { not: "beat_crypt" }), n("마지막 칸 앞에서 당신은 잠시 멈춘다.", { flag: "beat_crypt" }), w("예를 아는군.", "calm", { with: "westra" })], do: [{ flag: "crypt_rest" }, { xp: 100 }] },
     match: { lines: [n("기도서의 뒷장에 적혀 있던 생일은 열셋이었다. 하나씩 지워 나간다. 에드, 마라, 콜, 콜린…"), n("하나가 남는다. 막내. 네 살. '니아.'")], do: FOUND },
     again: { lines: [n("열두 이름과 빈칸 하나. 집안의 아이들을 적어 둔 다른 기록이 있다면 맞춰 볼 수 있겠다.")], opts: [{ text: "고개를 숙이고 예를 갖춘다.", if: { not: ["crypt_rest", "crypt_out"] }, to: "bow" }, { text: "지나간다." }] },
     known: { lines: [n("열두 이름과 빈칸 하나. 이제 당신은 빈칸을 읽을 수 있다.")], opts: [{ text: "빈칸에 이름을 새긴다. '니아'.", if: { not: "name_carved" }, to: "carve" }, { text: "비워 둔다." }] },
+    done: { lines: [n("열두 이름과, 비뚤게 새긴 이름 하나. 이제 빈칸은 없다.")] },
     carve: { lines: [n("칼끝으로 짧은 이름을 새긴다. 글씨는 비뚤지만 읽을 수 있다. 날짜는 비워 둔다. 아는 사람이 없으므로.")], do: [{ flag: "name_carved" }, { flag: "crypt_rest" }, { xp: 50 }] },
   },
 };
@@ -79,16 +80,17 @@ export const tombrob: Scene = {
   start: [{ if: { not: "tomb_open" }, to: "open" }],
   beats: {
     open: {
-      lines: [n("뚜껑이 한 뼘쯤 밀려 있는 관이다. 틈으로 금붙이가 희미하게 빛난다. 관 옆에 기대앉은 뼈는 칼자루에 손을 얹고 있다.")],
+      lines: [n("뚜껑이 한 뼘쯤 밀려 있는 관이다. 틈으로 금붙이가 희미하게 빛난다."), n("관 옆에 기대앉은 뼈는 칼자루에 손을 얹고 있다.", { not: "beat_crypt" })],
       opts: [
-        { text: "뚜껑을 밀고 꺼낸다.", if: { not: "crypt_rest" }, do: [{ flag: "crypt_out" }], to: "take" },
+        { text: "뚜껑을 밀고 꺼낸다.", if: { flag: "beat_crypt", not: "crypt_rest" }, to: "take" },
+        { text: "뚜껑을 밀고 꺼낸다.", if: { not: ["crypt_rest", "beat_crypt"] }, do: [{ flag: "crypt_out" }], to: "take" },
         { text: "뚜껑을 밀고 꺼낸다.", if: { flag: "crypt_rest" }, to: "take" },
         { text: "뚜껑을 바로 닫아 준다.", to: "shut" },
         { text: "그냥 둔다." },
       ],
     },
-    take: { lines: [n("금반지, 은잔, 색 바랜 리본. 당신의 손이 관에서 나오는 순간, 기대앉은 뼈가 고개를 든다."), n("뼈는 급하지 않다. 오랜만에 할 일이 생긴 사람처럼 천천히 일어선다.", { flag: "crypt_out" }), n("뼈는 당신을 보고, 다시 고개를 숙인다. 이미 예를 받은 뒤다. 그래도 당신은 뒷목이 서늘하다.", { not: "crypt_out" }), s("…되돌려 놓으실 생각은 없으십니까.", "sad", { with: "surina" }), c("리본은 두고 와. 리본은 아니야.", "sad", { with: "cora" })], do: [{ flag: "tomb_open" }, { flag: "tomb_took" }, { gold: 45 }, { item: "wardring" }] },
-    shut: { lines: [n("돌이 제자리를 찾는 묵직한 소리. 관 옆의 뼈가 칼자루에서 손을 내린다. 처음부터 그랬는지도 모른다.")], do: [{ flag: "tomb_open" }, { flag: "crypt_rest" }, { xp: 75 }] },
+    take: { lines: [n("금반지, 은잔, 색 바랜 리본."), n("당신의 손이 관에서 나오는 순간, 기대앉은 뼈가 고개를 든다.", { not: "beat_crypt" }), n("뼈는 급하지 않다. 오랜만에 할 일이 생긴 사람처럼 천천히 일어선다.", { flag: "crypt_out" }), n("뼈는 당신을 보고, 다시 고개를 숙인다. 이미 예를 받은 뒤다. 그래도 당신은 뒷목이 서늘하다.", { not: ["crypt_out", "beat_crypt"] }), s("…되돌려 놓으실 생각은 없으십니까.", "sad", { with: "surina" }), c("리본은 두고 와. 리본은 아니야.", "sad", { with: "cora" })], do: [{ flag: "tomb_open" }, { flag: "tomb_took" }, { gold: 45 }, { item: "wardring" }] },
+    shut: { lines: [n("돌이 제자리를 찾는 묵직한 소리."), n("관 옆의 뼈가 칼자루에서 손을 내린다. 처음부터 그랬는지도 모른다.", { not: "beat_crypt" })], do: [{ flag: "tomb_open" }, { flag: "crypt_rest" }, { xp: 75 }] },
   },
 };
 
@@ -116,7 +118,7 @@ export const draftdesk: Scene = {
     again: { lines: [n("도면과 사과 껍질. 서랍은 닫혀 있다.")], opts: [{ text: "서랍을 연다.", to: "free" }, { text: "그대로 둔다." }] },
     palm: { lines: [n("그녀가 자의 눈금을 읽는 동안, 당신의 손이 서랍에 들어갔다 나온다. 반지 하나와 접힌 쪽지 하나.")], do: [{ flag: "desk_took" }], to: "note" },
     free: { lines: [n("서랍에는 자가 크기대로 놓여 있고, 맨 안쪽에 반지와 접힌 쪽지가 있다.")], do: [{ flag: "desk_took" }], to: "note" },
-    note: { lines: [n("쪽지는 짧다. '성의 정문에서는 이것을 보이거나, 내 이름 대신 사과를 대시오.' 붉은 봉랍에 반지 자국이 찍혀 있다."), n("반지의 붉은 돌은 손때가 묻지 않았다. 빌려준 것이지, 준 것이 아니다.")], do: [{ flag: "hester_ring" }, { flag: "apple_word" }, { flag: "noble_hint" }, { xp: 100 }] },
+    note: { lines: [n("쪽지는 짧다. '성의 정문에서는 이것을 보이거나, 내 이름 대신 사과를 대시오.' 붉은 봉랍에 반지 자국이 찍혀 있다."), n("반지의 붉은 돌은 손때가 묻지 않았다. 빌려준 것이지, 준 것이 아니다.", { not: "hester_turned" })], do: [{ flag: "hester_ring" }, { flag: "apple_word" }, { flag: "noble_hint" }, { xp: 100 }] },
     caught: { lines: [n("자가 당신의 손등을 짚는다. 아프지 않게, 정확하게."), he("손가락 다섯. 하나도 빼지 않고 돌아가실 기회였는데요.", "sad")], do: [{ rouse: "study" }] },
   },
 };
@@ -212,7 +214,7 @@ export const olddoor: Scene = {
     rowan: {
       lines: [
         ro("…나 이런 거 싫어. 손 대면 다들 내 얼굴을 보잖아.", "sad"),
-        n("그래도 그녀는 장갑을 벗는다. 손이 닿는다."),
+        n("그래도 그녀는 소매를 걷는다. 손이 닿는다."),
         n("무늬를 따라 빛이 돈다. 물결이 한 바퀴, 망치가 한 번. 온 굴이 숨을 들이쉬고, 멈춘다. 그리고 문은 열리지 않는다."),
         r("빛났어! 근데 안 열렸어! 왜지? 반만 맞은 건가? 아니면 맞는데 싫은 건가?", "surprise", { with: "roywyn" }),
         w("…왕의 피라면 열렸을 것이다. 아니라면 빛나지 않았을 것이고.", "sad", { with: "westra" }),

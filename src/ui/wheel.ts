@@ -8,6 +8,7 @@ import { el } from "./dom";
 import { ORDERS } from "./party";
 import type { Order } from "../sim/party";
 import type { PartyState } from "../sim/types";
+import { ui } from "./scale";
 import { type Act, settings } from "./settings";
 
 export interface Pie {
@@ -66,7 +67,7 @@ export class Wheel {
   constructor(private act: (a: Action) => void, private tap: Action, private title: string) {}
 
   press(x: number, y: number): void {
-    this.from = this.at = { x, y };
+    this.from = this.at = ui.at({ x, y });
     this.since = performance.now();
   }
 
@@ -100,14 +101,14 @@ export class Wheel {
       this.open = true;
       // 화면 밖으로 나가지 않게 민다
       const m = OUTER + 20;
-      this.at = { x: Math.max(m, Math.min(innerWidth - m, this.from.x)), y: Math.max(m, Math.min(innerHeight - m, this.from.y)) };
+      this.at = { x: Math.max(m, Math.min(ui.w - m, this.from.x)), y: Math.max(m, Math.min(ui.h - m, this.from.y)) };
       this.root.style.left = `${this.at.x}px`;
       this.root.style.top = `${this.at.y}px`;
       this.root.classList.add("on");
       document.body.classList.add("wheeling");
     }
     this.list = list();
-    const dx = mouse.x - this.from.x, dy = mouse.y - this.from.y, n = this.list.length;
+    const to = ui.at(mouse), dx = to.x - this.from.x, dy = to.y - this.from.y, n = this.list.length;
     this.pick = Math.hypot(dx, dy) < DEAD ? -1 : Math.round((Math.atan2(dx, -dy) / (2 * Math.PI)) * n + n) % n;
     const key = JSON.stringify([this.pick, this.list.map((p) => [p.name, p.count, p.off])]);
     if (key === this.key) return;

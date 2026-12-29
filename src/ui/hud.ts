@@ -188,7 +188,8 @@ export class Hud {
     this.help.style.display = o.help ? "" : "none";
     this.stats.style.display = o.fps ? "" : "none";
     this.help.replaceChildren(
-      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `누르고 있으면 달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], ...(settings.binds.roll ? [[k("roll"), "구르기"]] : []), [k("jump"), "점프"], [k("attack"), "공격 (평소에는 적을 눌렀을 때만)"], [k("parry"), "받아치기 · 맞기 직전에 누른다"], [k("sneak"), "은신 · 등 뒤에서 치면 기습"], [k("interact"), "말 걸기 · 뒤지기 · 일으키기 · 내려놓기 / 길게 누르면 행동 휠"], [k("grab"), "들기 (통, 상자, 시신, 적, 가리킨 사람) / 든 것 던지기 / 누르고 있으면 겨누기"], [k("shove"), "밀기 (사람, 통, 상자) / 누르고 있으면 겨누기"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "클래스의 기술 / 누르고 있으면 겨누기"], [k("order"), "가리킨 적부터 치게 한다 / 길게 누르면 지시 휠"], [`${k("swapBack")} ${k("swap")}`, "조종 바꾸기"], [k("flask"), "화염병 꺼내기 · 넣기"], [k("camp"), "야영지로 · 돌아가기"], [k("rest"), "짧은 휴식"], [k("bag"), "가방"], [`${k("map")} · ${k("quests")}`, "지도 · 임무 기록"], [k("log"), "지난 대화"], [k("potion"), "회복 물약"], [k("draw"), "무기 뽑기 · 넣기"], [k("restart"), "쓰러졌을 때 싸우기 전으로"], ["Esc", "설정 · 조작 바꾸기"]].map(([key, v]) => {
+      // 처음 움직이는 데 필요한 것만. 나머지는 설정의 조작에 모두 있다
+      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], [k("attack"), "공격"], [k("parry"), "받아치기 · 맞기 직전에"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "기술 · 누르고 있으면 겨누기"], [k("interact"), "말 걸기 · 줍기 · 길게 누르면 행동 휠"], [k("bag"), "가방"], [`${k("map")} · ${k("quests")}`, "지도 · 임무 기록"], ["Esc", "설정 · 나머지 조작"]].map(([key, v]) => {
         const row = el("div", "row");
         row.append(el("kbd", "", key), el("span", "", v));
         return row;
@@ -349,7 +350,7 @@ export class Hud {
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
     else if (ev.kind === "rout") this.say("우두머리가 쓰러졌다", "남은 졸개들이 얼어붙었다", "good", 2.4);
-    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다", near: "여기서는 마음 놓고 쉴 수 없다" }[ev.why], "", 2.4);
+    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", talk: "이야기가 끝난 뒤에 떠난다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다", near: "여기서는 마음 놓고 쉴 수 없다" }[ev.why], "", 2.4);
     else if (ev.kind === "tired") {
       this.wind.classList.remove("no");
       void this.wind.offsetWidth;

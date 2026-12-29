@@ -17,6 +17,7 @@ interface Card {
   face: HTMLCanvasElement;
   fill: HTMLElement;
   hp: HTMLElement;
+  name: HTMLElement;
   note: HTMLElement;
   key: string;
 }
@@ -43,12 +44,12 @@ export class PartyPanel {
     for (const e of list) {
       let c = this.cards.get(e.id);
       if (!c) {
-        const root = btn("card", "", () => (root.blur(), this.act({ kind: "control", to: e.id }))), face = el("canvas"), t = el("div", "t"), bar = el("div", "hp"), fill = el("i"), hp = el("span"), note = el("small");
+        const root = btn("card", "", () => (root.blur(), this.act({ kind: "control", to: e.id }))), face = el("canvas"), t = el("div", "t"), bar = el("div", "hp"), fill = el("i"), hp = el("span"), name = el("b"), note = el("small");
         bar.append(fill, hp);
-        t.append(el("b", "", e.hero?.name ?? ""), bar, note);
+        t.append(name, bar, note);
         root.append(face, t);
         this.root.insertBefore(root, this.foot);
-        this.cards.set(e.id, (c = { root, face, fill, hp, note, key: "" }));
+        this.cards.set(e.id, (c = { root, face, fill, hp, name, note, key: "" }));
       }
       const look = JSON.stringify([e.gear, e.hero?.looks]);
       if (c.key !== look && paintFace(c.face, this.portrait(e))) c.key = look;
@@ -57,6 +58,8 @@ export class PartyPanel {
       c.root.classList.toggle("low", e.hp > 0 && e.hp <= e.maxHp / 3);
       c.fill.style.width = `${(100 * e.hp) / e.maxHp}%`;
       const hp = `${e.hp} / ${e.maxHp}`, note = e.hp <= 0 ? (e.saves[1] >= 3 ? "숨이 멎었다" : `쓰러졌다 · 실패 ${e.saves[1]}`) : e.id === me.id ? "조종하는 중" : [e.slots[1] ? `슬롯 ${e.slots[0]}/${e.slots[1]}` : "", e.act === "aid" ? "일으키는 중" : e.mode === "combat" ? "싸우는 중" : ""].filter(Boolean).join(" · ") || (e.bot ? `레벨 ${e.level}` : "함께하는 사람");
+      // 다른 판에서는 같은 번호가 다른 사람이다
+      if (c.name.textContent !== (e.hero?.name ?? "")) c.name.textContent = e.hero?.name ?? "";
       if (c.hp.textContent !== hp) c.hp.textContent = hp;
       if (c.note.textContent !== note) c.note.textContent = note;
     }

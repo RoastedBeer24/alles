@@ -7,6 +7,7 @@ import { type FoodId, FOODS } from "../sim/food";
 import { seat, unseat } from "../sim/guests";
 import { ITEMS, type ItemId } from "../sim/items";
 import { isKey, tidyHero } from "../sim/save";
+import { type Good, isShop } from "../sim/trade";
 import { type Action, type SimEvent, type Snapshot, TICK_HZ } from "../sim/types";
 import { diff, type Flat, flatten, lean } from "./codec";
 import type { HostSession } from "./session";
@@ -46,6 +47,9 @@ export function tidyAction(v: unknown): Action | null {
   if (PLAIN.includes(a.kind)) return { kind: a.kind } as Action;
   if (a.kind === "skill" && int(a.n)) return { kind: "skill", n: a.n as number };
   if (a.kind === "meal" && typeof a.food === "string" && Object.hasOwn(FOODS, a.food) && int(a.n)) return { kind: "meal", food: a.food as FoodId, n: a.n as number };
+  // 값과 거리는 가게가 다시 따진다
+  if (a.kind === "buy" && isShop(a.shop) && typeof a.item === "string" && (a.item === "potion" || a.item === "flask" || Object.hasOwn(ITEMS, a.item) || Object.hasOwn(FOODS, a.item))) return { kind: "buy", shop: a.shop, item: a.item as Good };
+  if (a.kind === "sell" && isShop(a.shop) && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "sell", shop: a.shop, item: a.item as ItemId };
   if (a.kind === "table") return { kind: "table", auto: a.auto === true };
   if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number };
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };

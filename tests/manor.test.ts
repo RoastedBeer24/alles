@@ -317,7 +317,7 @@ describe("세는 것", () => {
   });
   it("비밀을 하나 팔면 하나를 듣고, 곁에서 들은 사람은 사과를 받지 못하면 떠난다", () => {
     const sell = (d20: number, ...pick: string[]) => {
-      const { w, p } = start(2, "surina_truth");
+      const { w, p } = start(2, "surina_truth", "surina_told");
       run(w, 3);
       const s = pal(w, p, "surina");
       w.fight.d20 = () => d20;

@@ -73,10 +73,10 @@ export const counter: Scene = {
         u("니아. 숨바꼭질을 잘했지. 제일 작은데 제일 오래 숨었어. 신발을 벗고 숨었거든. 소리가 안 나게.", "smile"),
       ],
       opts: [
-        { text: "살아서 나갔어요. 물길로. 신발 한 짝이 거기 있었어요.", if: { flag: "shoe_found" }, to: "alive" },
+        { text: "살아서 나갔어요. 물길로. 신발 한 짝이 거기 있었어요.", if: { flag: "shoe_found", not: "nan_shoe" }, to: "alive" },
         { text: "마을에서 사과를 팔아요. 이도 다 빠졌대요.", if: { flag: "nan_shoe" }, to: "grown" },
         { text: "이제 세지 않아도 돼요.", to: "rest" },
-        { text: "비석에는 이름이 비어 있었어요. 묻지 못한 거예요.", to: "blank" },
+        { text: "비석에는 이름이 비어 있었어요. 묻지 못한 거예요.", if: { flag: "plaque_read", not: "name_carved" }, to: "blank" },
       ],
     },
     grown: { lines: [n("눈이 천천히 깜빡인다. 한 번. 두 번."), u("이가 빠질 만큼 살았어? 사과를 팔 만큼?", "surprise"), u("그럼 늦은 게 아니구나. 내가 못 찾은 게 아니라, 그 애가 이긴 거구나. 숨바꼭질을.", "smile"), v("…나 안 울어. 이건 습기야.", "sad", { with: "vistra" })], do: [{ flag: "shoes_paired" }, { xp: 150 }], to: "leave" },
@@ -113,7 +113,7 @@ export const counter: Scene = {
     others: {
       lines: [u("다른 아이의 비밀? 그것도 받지. 값은 같아. 다만 그 아이가 듣고 있으면, 그건 네가 알아서 하렴.", "blink")],
       opts: [
-        { text: "수리나가 받은 명령. 짐이 사람인 줄 알고도 날랐다는 것.", if: { flag: "surina_truth", not: "sold_surina" }, do: [{ flag: "sold_surina" }], to: "soldSurina" },
+        { text: "수리나가 받은 명령. 짐이 사람인 줄 알고도 날랐다는 것.", if: { flag: "surina_told", not: "sold_surina" }, do: [{ flag: "sold_surina" }], to: "soldSurina" },
         { text: "나이바라가 삯을 받고 길을 바꾼 것.", if: { flag: "naivara_truth", not: "sold_naivara" }, do: [{ flag: "sold_naivara" }], to: "soldNaivara" },
         { text: "코라가 젠타림에게 진 빚.", if: { flag: "cora_zhent", not: "sold_cora" }, do: [{ flag: "sold_cora" }], to: "soldCora" },
         { text: "칼리스타의 옷깃 안에 있는 은빛 하프.", if: { flag: "callista_harper", not: "sold_callista" }, do: [{ flag: "sold_callista" }], to: "soldCallista" },
@@ -136,7 +136,7 @@ export const counter: Scene = {
     quiet: { lines: [n("눈이 깜빡인다. 삼키는 소리가 난다. 한동안 아무도 말하지 않는다. 당신이 한 말을 당신이 가장 크게 들었다.")], do: SOLD, to: "owe" },
     // ---- 하나를 돌려받는다
     owe: { lines: [u("자, 그럼 하나 돌려주마. 무엇이 듣고 싶니?")], opts: BUY },
-    tellHester: { lines: [u("자를 든 아이. 삼 년 동안 숫자를 먹고 살았지. 어제 사과를 깎던 아이가 그 애 얼굴을 보면서 생각했단다. '이 사람도 남은 자들에 든다'고."), u("그 애는 몰라. 아무도 말해 주지 않았거든.", "sad")], do: [{ flag: "hester_doomed" }, { flag: "hester_hint" }, { flag: "apple_man" }, { clear: "counter_owes" }, { xp: 75 }], to: "after" },
+    tellHester: { lines: [u("자를 든 아이. 삼 년 동안 숫자를 먹고 살았지. 어제 사과를 깎던 아이가 그 애 얼굴을 보면서 생각했단다. '이 사람도 남은 자들에 든다'고."), u("그 애는 몰라. 아무도 말해 주지 않았거든.", "sad")], do: [{ flag: "hester_doomed" }, { flag: "hester_hint" }, { flag: "apple_man" }, { flag: "apple_here" }, { clear: "counter_owes" }, { xp: 75 }], to: "after" },
     tellDoor: { lines: [u("그 문은 여는 문이 아니야. 연습하는 문이지. 드워프 아이들이 여기서 손을 대는 법을 배웠어."), u("진짜 문은 산속에 있고, 그 문은 손이 아니라 마음을 만져 본단다. 피가 아니라. 피라고 적은 건, 읽은 아이가 틀린 거야.", "blink"), r("틀렸다고? 내가? 와. 와! 잠깐, 어디가?", "surprise", { with: "roywyn" })], do: [{ flag: "door_secret" }, { flag: "door_hint" }, { flag: "mine_door" }, { clear: "counter_owes" }, { xp: 100 }], to: "after" },
     tellTallis: { lines: [u("서쪽 벽의 틈에 까만 아이가 하나 있어. 별을 세지. 본 적도 없으면서. 나하고 좀 닮았어."), u("불을 들고 가지 마라. 그 애는 불을 무서워해.", "sad")], do: [{ flag: "tallis_hint" }, { clear: "counter_owes" }, { xp: 50 }], to: "after" },
     tellNoble: { lines: [n("눈이 처음으로 다른 데를 본다."), u("그 아이의 비밀은 비싸. 하나로는 이만큼밖에 못 줘."), u("그 사람은 잃어버린 왕을 찾는 게 아니란다. 왕이 필요한 거지. 둘은 달라. 필요한 사람은, 찾지 못하면 만들어.", "sad"), ro("…만들어?", "surprise", { with: "rowan" })], do: [{ flag: "noble_secret" }, { flag: "noble_hint" }, { clear: "counter_owes" }, { xp: 100 }], to: "after" },

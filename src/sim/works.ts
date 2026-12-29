@@ -72,6 +72,10 @@ export class Works {
   team(band: string | undefined): number {
     return this.fraying && band ? this.data!.feud!.teams.findIndex((t) => t.includes(band)) : -1;
   }
+  /** 일행의 편에 서서 나온 무리인가. */
+  friends(band: string | undefined): boolean {
+    return !!this.data?.feud?.foe && this.team(band) === 1;
+  }
   /** 두 패가 싸우는 중이다. */
   get fraying(): boolean {
     const f = this.data?.feud, flags = this.world.party.flags;

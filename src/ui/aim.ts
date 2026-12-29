@@ -7,6 +7,7 @@ import { FALL_UNIT, HOIST, liftOf, massOf, STATS, tossDice } from "../sim/rules"
 import type { Action, EntityState, ThingKind, ThingState } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { el } from "./dom";
+import { ui } from "./scale";
 import { type Act, settings, TOUCH } from "./settings";
 
 /** 이보다 길게 누르면 범위가 보인다 (밀리초). */
@@ -121,6 +122,7 @@ export class Aim {
     tip.textContent = bad || (TOUCH ? "끌어서 겨누고, 떼면 쓴다" : `떼면 쓴다 · ${settings.short(settings.key("parry"))}으로 그만두기`);
     this.root.classList.add("on");
     this.root.classList.toggle("bad", !!bad);
-    this.root.style.transform = `translate(${Math.min(innerWidth - 210, mouse.x + 22)}px, ${Math.min(innerHeight - 80, mouse.y + 14)}px)`;
+    const at = ui.at(mouse);
+    this.root.style.transform = `translate(${Math.min(ui.w - 210, at.x + 22)}px, ${Math.min(ui.h - 80, at.y + 14)}px)`;
   }
 }

@@ -7,6 +7,7 @@ import type { Mood, Npc } from "../story/types";
 import { TALK } from "../sim/rules";
 import { type Action, DT, type EntityState, type TalkOpt, type TalkState } from "../sim/types";
 import { btn, el, signed } from "./dom";
+import { ui } from "./scale";
 import { D20 } from "./hud";
 import { settings, TOUCH } from "./settings";
 import { standArt } from "./stands";
@@ -37,7 +38,7 @@ export class TalkBox {
   private box = el("div", "box");
   private name = el("div", "name");
   private hint = el("div", "hint");
-  private past = btn("leave", "", () => this.hooks.log());
+  private past = btn("leave", "", () => (this.past.blur(), this.hooks.log()));
   private text = el("p", "text");
   private opts = el("div", "opts");
   private more = el("div", "more", "▼");
@@ -54,6 +55,8 @@ export class TalkBox {
   private turnedAt = 0;
   /** 상대가 마지막으로 지은 표정. 지문과 내 차례에도 남는다. */
   private mood: Mood = "calm";
+  /** 지문이 전하는 내 얼굴. */
+  private felt: Mood = "calm";
   /** 구르고 있는 판정: 굴린 틱과 흐른 시간. */
   private roll = { since: -1, t: 0, done: false };
   /** 지켜본 동료의 한마디. */
@@ -131,7 +134,7 @@ export class TalkBox {
       document.body.classList.toggle("talking", on);
       this.key = this.full = "";
       this.top = 1;
-      this.mood = "calm";
+      this.mood = this.felt = "calm";
       this.roll.since = -1;
       this.aside = this.saying = null;
       this.cast = { left: null, right: null };
@@ -139,6 +142,7 @@ export class TalkBox {
     if (!t) return;
     const by = t.line?.by === "n" ? null : (t.line?.by ?? null), named = by ?? t.who;
     if (by && by === t.who) this.mood = t.line!.mood;
+    if (!by && t.line) this.felt = t.line.mood;
     const key = `${t.beat}|${t.line?.text}|${t.opts.map((o) => o.text).join()}|${t.roll?.since}`;
     if (key !== this.key) {
       this.key = key;
@@ -150,7 +154,7 @@ export class TalkBox {
       this.opts.replaceChildren(...t.opts.map((o, i, all) => this.option(o, i, all.every((q) => q.ends))));
       this.point(-1);
       if (t.roll && t.roll.since !== this.roll.since) this.start(t.roll);
-      this.box.style.setProperty("--col", `${Math.round(column(innerWidth))}px`);
+      this.box.style.setProperty("--col", `${Math.round(column(ui.w))}px`);
       // 한 대화에서 가장 높았던 창에 맞춘다. 마디마다 카메라가 오르내리지 않게
       this.top = Math.min(this.top, this.name.getBoundingClientRect().top / innerHeight);
     }
@@ -177,9 +181,9 @@ export class TalkBox {
   /** 누가 양옆에 서는가. 오른쪽은 상대, 왼쪽은 나. 끼어든 동료는 내 자리에 잠깐 선다. */
   private place(t: TalkState, me: EntityState, all: EntityState[], by: Npc | null): void {
     const a = this.aside, guest = a?.by ?? (by && by !== t.who ? by : null), pal = guest && all.find((e) => e.who === guest), to = t.who && all.find((e) => e.id === t.to);
-    const rolled = t.roll && this.roll.done ? (t.roll.ok ? "smile" : "sad") : null;
-    this.saying = a ? { by: a.by, mood: a.mood } : by && t.line ? { by, mood: t.line.mood } : null;
     const calm = (m: Mood): Mood | null => (m === "calm" ? null : m);
+    const rolled = t.roll && this.roll.done ? (t.roll.ok ? "smile" : "sad") : calm(this.felt);
+    this.saying = a ? { by: a.by, mood: a.mood } : by && t.line ? { by, mood: t.line.mood } : null;
     const left: Bust = pal ? { e: pal, mood: calm(a?.mood ?? t.line?.mood ?? "calm"), lit: true } : { e: me, mood: rolled, lit: !by && (!t.who || t.opts.length > 0 || !!t.roll) };
     const right: Bust | null = to ? { e: to, mood: calm(this.mood), lit: !a && by === t.who } : null;
     this.cast = { left: this.hang("left", left), right: this.hang("right", right) };
@@ -187,7 +191,7 @@ export class TalkBox {
 
   /** 일러스트가 있으면 그것을 세우고 3D 모델은 비운다. */
   private hang(side: Side, b: Bust | null): Bust | null {
-    const img = this.art[side], at = b && standOf(side, innerWidth, innerHeight), url = at ? standArt(b!.e.who, b!.mood ?? "calm", side) : null;
+    const img = this.art[side], at = b && standOf(side, ui.w, ui.h), url = at ? standArt(b!.e.who, b!.mood ?? "calm", side) : null;
     img.classList.toggle("on", !!url);
     if (!url) return b;
     if (img.getAttribute("src") !== url) img.src = url;
@@ -207,7 +211,7 @@ export class TalkBox {
     const q = this.aside;
     this.quip.classList.toggle("on", !!q);
     if (!q) return;
-    const at = standOf("left", innerWidth, innerHeight);
+    const at = standOf("left", ui.w, ui.h);
     this.quip.replaceChildren(el("b", "", PEOPLE[q.by].name), el("span", "", q.text.slice(0, Math.floor(q.shown))));
     Object.assign(this.quip.style, at ? { left: `${Math.max(12, at.x + at.w * 0.52)}px`, bottom: `${at.h * 0.97}px` } : { left: "12px", bottom: "62%" });
   }

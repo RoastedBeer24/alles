@@ -33,6 +33,7 @@ import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
 import { fullscreen, Touch } from "./ui/touch";
 import { TellBox } from "./ui/tell";
+import { startScale, ui } from "./ui/scale";
 import { Veil } from "./ui/veil";
 import { orders, pies, Wheel } from "./ui/wheel";
 
@@ -40,6 +41,7 @@ import { orders, pies, Wheel } from "./ui/wheel";
 const STAGE = { map: "camp", x: 22.5, z: 20.9 } as const;
 
 function start(): void {
+  startScale(TOUCH, settings.opt.size);
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const shot = new URLSearchParams(location.search).has("shot");
   /** 이 브라우저가 돌리는 월드. 남의 판에 들어가 있는 동안에는 쉰다. */
@@ -101,7 +103,10 @@ function start(): void {
     // 창이 가려진 동안에는 이펙트와 소리를 쌓아 두지 않는다
     const events = document.hidden ? [] : s.events;
     view.pushSnapshot({ ...s, events });
+    const spoke = !!me?.talk;
     me = s.entities.find((e) => e.id === session.playerId) ?? null;
+    // 이야기가 시작되면 펼쳐 둔 창을 접는다. 그대로 두면 대화를 가린다
+    if (me?.talk && !spoke) bag.toggle(false), book.close();
     foes = s.entities;
     squad = s.party;
     hud.waits = squad.order === "hold" && s.entities.some((e) => e.bot);
@@ -137,17 +142,28 @@ function start(): void {
     clean();
     session.sendAction({ kind: "friendly", on: settings.opt.friendly });
   };
+  /** 손님이 받은 새 판의 수. */
+  let fresh = 0;
   /** 문밖으로 나섰다. 화면을 어둡게 하고, 판을 연 쪽이 다음 맵에 새 판을 세운다. */
   const depart = (gate: number) => {
     const g = session.map.gates?.[gate];
     if (!g && gate >= 0) return;
     if (!host?.guests.length) home.paused = session === home;
     void veil.drop(g ? (g.stay ? g.label : mapName(g.to)) : !session.map.camp ? mapName("camp") : session === home ? mapName(home.world.back?.at ?? FIRST) : "왔던 길로").then(() => {
-      if (session !== home) return;
+      if (session !== home) {
+        // 판을 연 쪽이 그사이에 길을 접었으면 새 판이 오지 않는다. 가린 채로 두지 않는다
+        const s = session, was = fresh;
+        return void setTimeout(() => session === s && fresh === was && veil.lift(), 2500);
+      }
+      // 뛰어오르거나 물건을 내려놓던 중이면 가라앉기를 기다린다
+      home.paused = false;
+      for (let i = 0; i < 60 && !home.world.party.all().some((e) => e.talk) && !home.save(); i++) home.advance(DT);
       const now = home.save(), next = now && (g ? moved(now, g) : camped(now));
       if (!next) return hold(), veil.lift();
       open(undefined, next, home.own);
       session.advance(DT);
+      // 어두워지는 사이에 설정을 열었을 수 있다
+      hold();
       keeper.flush(home);
     });
   };
@@ -181,7 +197,7 @@ function start(): void {
     if (!me || me.hp > 0 || title.open) return;
     if (session !== home) return hud.tell("되돌릴 수 없다", "판을 연 사람이 정한다");
     if (host?.guests.some((g) => (home.world.ents.get(g.id)?.hp ?? 0) > 0)) return hud.tell("아직 싸우는 사람이 있다", "모두 쓰러졌을 때 되돌린다");
-    const last = keeper.last(), own = home.own, hero = title.roster.list[0]?.hero, save = last && turnTo(last, own, own);
+    const last = keeper.last(), own = home.own, hero = (title.roster.list.find((s) => s.id === own) ?? title.roster.list[0])?.hero, save = last && turnTo(last, own, own);
     if (!save || !hero) return session.sendAction({ kind: "reset" });
     open(hero, save, own);
     session.advance(DT);
@@ -211,6 +227,8 @@ function start(): void {
     view.shake = o.shake;
     view.dangerPower = o.danger;
     overlay.dice = o.dice;
+    ui.set(o.size);
+    view.uiScale = ui.k;
     if (view.scale !== o.scale) (view.scale = o.scale), view.resize();
     hud.sync();
     bag.sync();
@@ -273,7 +291,8 @@ function start(): void {
         begin();
         session = g;
         hud.guest = true;
-      } else hud.tell("되돌아왔다", "싸우기 전으로");
+      } else if (view.map.id === session.map.id) hud.tell("되돌아왔다", "싸우기 전으로");
+      fresh++;
       clean();
     };
     g.onState = (state, why) => {
@@ -342,6 +361,7 @@ function start(): void {
     else if (code === b.attack) talk.next();
     return true;
   };
+  keys.onLost = () => (aim.cancel(), wheel.close(), command.close());
   keys.onUp = (act) => {
     if (act === "interact") wheel.release();
     else if (act === "order") command.release();
@@ -371,9 +391,9 @@ function start(): void {
   window.addEventListener("wheel", (e) => {
     if (me?.talk && !title.open && !menu.open && !past.open) talk.spin(e);
   }, { passive: true });
-  window.addEventListener("keydown", (e) => e.code === "Escape" && title.open && !menu.open && title.back());
+  window.addEventListener("keydown", (e) => e.code === "Escape" && !e.isComposing && title.open && !menu.open && title.back());
   for (const kind of ["pointermove", "pointerdown"] as const) window.addEventListener(kind, (e) => touch || ((mouse.x = e.clientX), (mouse.y = e.clientY)), true);
-  window.addEventListener("resize", () => view.resize());
+  window.addEventListener("resize", () => ((view.uiScale = ui.k), view.resize()));
 
   const frame = (dt: number) => {
     // 겨눈 자리는 캐릭터의 몸통 높이에서 잰다. 그래야 커서로 적의 몸을 가리킨 대로 맞는다.

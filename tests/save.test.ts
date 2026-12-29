@@ -230,7 +230,7 @@ describe("손댄 저장", () => {
     expect(b.me.slots).toBe(b.me.sheet.slots);
     // 위저드는 미늘판을 입지 못한다
     expect(b.me.gear).toEqual({ weapon: "firewand", armor: "robe", charm: null });
-    expect(b.me).toMatchObject({ gold: 0, bag: ["fang"], x: map.spawn.x, z: map.spawn.z });
+    expect(b.me).toMatchObject({ gold: 0, bag: ["fang", "fang"], x: map.spawn.x, z: map.spawn.z });
     expect(foes(b.w).length).toBe(map.foes!.length + 1);
     idle(b.w, 120);
     expect(Number.isFinite(b.me.y)).toBe(true);

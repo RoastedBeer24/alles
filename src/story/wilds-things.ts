@@ -50,7 +50,7 @@ export const coffer: Scene = {
       ],
       do: [{ flag: "saw_coffer" }, { flag: "surina_truth" }, { xp: 50 }],
     },
-    blanket: { lines: [n("담요 밑에 빵 껍질이 가지런히 모여 있다. 나중에 먹으려고 남겨 둔 것이다."), n("담요 귀퉁이에는 푸른 실로 수놓은 글자가 하나. 'ㄹ'로 시작하는 이름인데, 나머지는 뜯겨 나갔다.")], do: [{ flag: "saw_coffer" }, { flag: "surina_truth" }, { flag: "saw_name" }, { xp: 50 }] },
+    blanket: { lines: [n("담요 밑에 빵 껍질이 가지런히 모여 있다. 나중에 먹으려고 남겨 둔 것이다."), n("담요 귀퉁이에는 푸른 실로 수놓은 글자가 하나. 'ㄹ'로 시작하는 이름인데, 나머지는 뜯겨 나갔다.")], do: [{ flag: "saw_coffer" }, { flag: "surina_truth" }, { flag: "saw_stitch" }, { xp: 50 }] },
     again: { lines: [n("빈 상자. 열한 개의 금. 끌고 간 자국은 여기서 멎고, 사람 하나를 둘러멘 깊은 발자국이 북쪽으로 이어진다.")] },
   },
 };
@@ -187,7 +187,7 @@ export const nest: Scene = {
     got: { lines: [n("단추 셋, 유리 조각, 금화 몇 닢. 그리고 붉은 밀랍 한 덩이. 반지로 찍은 문양의 절반이 남아 있다.")], do: [{ flag: "nest_done" }, { flag: "noble_hint" }, { gold: 7 }, { xp: 25 }] },
     fell: { lines: [n("가지가 부러진다. 하늘과 땅이 한 번 자리를 바꾸고, 까마귀가 웃는 소리를 낸다.")] },
     crow: { lines: [n("돌은 멀리 날아간다. 까마귀가 날아가 그 돌을 물고 돌아온다. 마음에 든 모양이다.")] },
-    trade: { lines: [n("까마귀는 빵을 물고 한참 생각하더니, 둥지에서 붉은 것을 물어다 당신 앞에 떨어뜨린다. 봉랍 조각이다."), n("공정한 거래였다.")], do: [{ flag: "nest_done" }, { flag: "noble_hint" }, { xp: 50 }] },
+    trade: { lines: [n("까마귀는 먹이를 물고 한참 생각하더니, 둥지에서 붉은 것을 물어다 당신 앞에 떨어뜨린다. 봉랍 조각이다."), n("공정한 거래였다.")], do: [{ flag: "nest_done" }, { flag: "noble_hint" }, { xp: 50 }] },
     empty: { lines: [n("까마귀가 둥지에서 당신을 본다. 이제 아는 사이라는 얼굴이다.")] },
   },
 };
