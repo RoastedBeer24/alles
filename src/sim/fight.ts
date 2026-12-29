@@ -1054,6 +1054,20 @@ export class Fight {
     this.world.events.push({ kind: "equip", tick: this.world.tick, by: p.id, item });
   }
 
+  /** 일행을 떠나는 사람은 빌려 찬 것을 두고, 가방에 제 것이 있으면 도로 찬다. 두고 가지 않으면 다시 만날 때 물건이 사라져 있다. */
+  undress(p: Ent): void {
+    if (!p.gear || !p.hero) return;
+    const own = gearFor(p.hero);
+    for (const k of Object.keys(p.gear) as (keyof Gear)[]) {
+      const has = p.gear[k], mine = own[k];
+      if (!has || has === mine) continue;
+      const i = mine ? p.bag.indexOf(mine) : -1;
+      p.bag = i < 0 ? [...p.bag, has] : p.bag.map((q, n) => (n === i ? has : q));
+    }
+    p.gear = own;
+    this.dress(p);
+  }
+
   /** 차고 있는 것으로 싸움의 숫자를 다시 셈한다. */
   dress(p: Ent): void {
     p.sheet = sheetOf(p.kind, p.level, p.gear, p.hero);
@@ -1206,7 +1220,7 @@ export class Fight {
     if (e.swing !== s) return;
     if (s.more && s.t >= b.chain) {
       const i = e.input;
-      this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, e.mind && !e.hero ? b.then![0] : s.n >= 3 ? s.n : (s.n + 1) % 3);
+      this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, e.mind && !e.hero ? b.then![0] : s.n >= 3 ? s.n : (s.n + 1) % Math.min(3, st.blows.length));
     } else if (s.t >= s.len) {
       e.swing = null;
     }

@@ -116,13 +116,13 @@ function inn(): ModelDef {
   // 앞채의 처마: 기울인 널 지붕과 기둥
   const porch: BoxDef[] = [
     box("porch", [-2, 60, D / 2 - 3], [98, 63, D / 2 + 46], (t) => boards(C.wood, 0.5, 31, 7)(t), [14, 0, 0]),
-    post("porch_a", 2, D / 2 + 38, 54), post("porch_b", 48, D / 2 + 38, 54), post("porch_c", 94, D / 2 + 38, 54),
+    post("porch_a", 2, D / 2 + 38, 57), post("porch_b", 48, D / 2 + 38, 57), post("porch_c", 94, D / 2 + 38, 57),
     box("porch_beam", [-1, 51, D / 2 + 36], [97, 55, D / 2 + 40], plain(C.wood, 0.32)),
   ];
   // 간판: 세 갈래로 갈라진 길
   const sign: BoxDef[] = [
     box("arm", [-52, 82, D / 2], [-49, 85, D / 2 + 26], plain(C.iron, 0.4)),
-    box("board", [-52, 60, D / 2 + 6], [-49, 80, D / 2 + 26], (t) => {
+    box("links", [-51, 79, D / 2 + 15], [-50, 83, D / 2 + 17], plain(C.iron, 0.5)), box("board", [-52, 60, D / 2 + 6], [-49, 80, D / 2 + 26], (t) => {
       const u = t.z - D / 2 - 16, v = t.y - 70;
       return Math.abs(u) > 8.6 || Math.abs(v) > 8.6 ? tone(C.wood, 0.3) : (v < 0 && Math.abs(u) < 1.2) || (v >= 0 && (Math.abs(u) < 1.2 || Math.abs(Math.abs(u) - v * 0.9) < 1.4)) ? tone(C.gold, 0.75) : tone(C.pine, 0.42);
     }),
@@ -138,8 +138,8 @@ function mill(): ModelDef {
     box("band", [-W / 2 - 1.5, 50, -D / 2 - 1.5], [W / 2 + 1.5, 54, D / 2 + 1.5], plain(C.wood, 0.28)),
     box("axle", [W / 2, 34, -4], [W / 2 + 30, 42, 4], plain(C.wood, 0.3)),
     // 곡식을 끌어 올리는 도르래
-    box("hoist", [-37, 132, D / 2 - 8], [-31, 138, D / 2 + 30], plain(C.wood, 0.34)),
-    box("rope", [-34.7, 100, D / 2 + 25], [-33.3, 132, D / 2 + 26.4], plain(C.cloth, 0.5)),
+    box("hoist", [-37, 106, D / 2 - 20], [-31, 112, D / 2 + 30], plain(C.wood, 0.34)),
+    box("rope", [-34.7, 74, D / 2 + 25], [-33.3, 106, D / 2 + 26.4], plain(C.cloth, 0.5)),
   ]);
 }
 /** 물레방아. 축은 x 방향이고 원점은 축의 바로 아래 바닥이다. */
@@ -150,7 +150,7 @@ function millwheel(): ModelDef {
     const deg = i * 30, seg = 2 * R * Math.tan(Math.PI / 12);
     for (const x of [-11, 9]) out.push(box(`rim${i}_${x}`, [x, Y + R - 5, -seg / 2], [x + 2, Y + R, seg / 2], wet(0.36), [deg, 0, 0], [0, Y, 0]));
     out.push(box(`paddle${i}`, [-9, Y + R - 13, -1.2], [9, Y + R + 3, 1.2], wet(0.52), [deg + 15, 0, 0], [0, Y, 0]));
-    if (i < 6) out.push(box(`spoke${i}`, [-8, Y - R + 4, -1.8], [-5.4, Y + R - 4, 1.8], wet(0.42), [deg, 0, 0], [0, Y, 0]), box(`spokf${i}`, [5.4, Y - R + 4, -1.8], [8, Y + R - 4, 1.8], wet(0.42), [deg, 0, 0], [0, Y, 0]));
+    if (i < 6) out.push(box(`spoke${i}`, [-9.4, Y - R + 4, -1.8], [-5.4, Y + R - 4, 1.8], wet(0.42), [deg, 0, 0], [0, Y, 0]), box(`spokf${i}`, [5.4, Y - R + 4, -1.8], [9.4, Y + R - 4, 1.8], wet(0.42), [deg, 0, 0], [0, Y, 0]));
   }
   return model("millwheel", [...out, ...prism("hub", "root", 0, [0, Y, 0], 7, 26, plain(C.iron, 0.36))]);
 }
@@ -180,12 +180,12 @@ function barn(): ModelDef {
 
 // ---- 물 위에 놓인 것
 
-/** 다리 한 칸 (길이 2칸). 여러 개를 이어 놓는다. 원점의 높이가 널의 윗면이다. */
-function bridge(): ModelDef {
+/** 다리 한 칸 (길이 2칸). 여러 개를 이어 놓는다. 원점의 높이가 널의 윗면이다. high면 골짜기 위로 높이 걸려서 기둥이 널 밑에서 끝난다 (돌기둥이 따로 받친다). */
+function bridge(name: string, high = false): ModelDef {
   const L = 64, half = 48, deck: BoxDef[] = [];
   for (let i = 0; i < 8; i++) deck.push(box(`plank${i}`, [-L / 2 + i * 8 + 0.3, -4 - (i % 3 === 1 ? 0.6 : 0), -half], [-L / 2 + i * 8 + 7.7, i % 3 === 1 ? -0.6 : 0, half], (t) => tone(C.wood, 0.5 + (rand(81, i) - 0.5) * 0.16 + noise2(t.z * 0.08, i * 5, 81) * 0.14 - (half - Math.abs(t.z) < 2 ? 0.16 : 0))));
-  const rail = [-1, 1].flatMap((q) => [box(`rail${q}`, [-L / 2, 22, q * 44 - 1.6], [L / 2, 26, q * 44 + 1.6], plain(C.wood, 0.52)), box(`mid${q}`, [-L / 2, 11, q * 44 - 1], [L / 2, 13.6, q * 44 + 1], plain(C.wood, 0.4)), box(`leg${q}`, [-3, -60, q * 44 - 3], [3, 29, q * 44 + 3], plain(C.wood, 0.36))]);
-  return model("bridge", [...deck, ...[-30, 0, 30].map((z) => box(`beam${z}`, [-L / 2, -11, z - 3], [L / 2, -4, z + 3], plain(C.wood, 0.24))), ...rail]);
+  const rail = [-1, 1].flatMap((q) => [box(`rail${q}`, [-L / 2, 22, q * 44 - 1.6], [L / 2, 26, q * 44 + 1.6], plain(C.wood, 0.52)), box(`mid${q}`, [-L / 2, 11, q * 44 - 1], [L / 2, 13.6, q * 44 + 1], plain(C.wood, 0.4)), box(`leg${q}`, [-3, high ? -13 : -60, q * 44 - 3], [3, 29, q * 44 + 3], plain(C.wood, 0.36))]);
+  return model(name, [...deck, ...[-30, 0, 30].map((z) => box(`beam${z}`, [-L / 2, -11, z - 3], [L / 2, -4, z + 3], plain(C.wood, 0.24))), ...rail]);
 }
 /** 나루의 널판 (난간 없음). 원점의 높이가 널의 윗면이다. */
 function pier(): ModelDef {
@@ -193,6 +193,7 @@ function pier(): ModelDef {
   return model("pier", [
     ...Array.from({ length: 6 }, (_, i) => box(`plank${i}`, [-L / 2 + i * 8 + 0.3, -3, -half], [-L / 2 + i * 8 + 7.7, 0, half], (t) => tone(C.wood, 0.46 + (rand(82, i) - 0.5) * 0.18 + noise2(t.z * 0.1, i * 5, 82) * 0.12))),
     ...[-1, 1].map((q) => box(`leg${q}`, [-2.5, -60, q * 20 - 2.5], [2.5, 5, q * 20 + 2.5], plain(C.wood, 0.3))),
+    ...[-1, 1].map((q) => box(`beam${q}`, [-L / 2, -7.4, q * 14 - 2.4], [L / 2, -2.8, q * 14 + 2.4], plain(C.wood, 0.24))),
   ]);
 }
 /** 수문: 돌기둥 셋 사이에 널문 둘, 위로 사람이 건너는 널길, +X 쪽 끝에 바퀴. 원점의 높이가 널길의 윗면이다. open이면 문이 들려 있다. */
@@ -207,6 +208,7 @@ function sluice(open: boolean): ModelDef {
     out.push(box(`top${x}`, [x - 62, 46, 17], [x + 62, 53, 25], plain(C.wood, 0.4)), box(`chain${x}`, [x - 1.2, -8 + y, 20], [x + 1.2, 47, 22], (t) => tone(C.iron, Math.floor(t.y) % 3 ? 0.62 : 0.3)));
   }
   for (let i = 0; i < 36; i++) out.push(box(`plank${i}`, [-L / 2 + i * 8 + 0.3, -4, -24], [-L / 2 + i * 8 + 7.7, 0, 17], (t) => tone(C.wood, 0.48 + (rand(93, i) - 0.5) * 0.18 + noise2(t.z * 0.1, i * 5, 93) * 0.12)));
+  for (const z of [-20, 4]) out.push(box(`beam${z}`, [-L / 2, -9, z - 3], [L / 2, -3.8, z + 3], plain(C.wood, 0.24)));
   const c: V3 = [L / 2 - 8, 30, 27];
   out.push(...prism("wheel", "root", 0, c, 15, 4, (t) => {
     const q = around(t, 0, c), sp = Math.abs(wrap(q.ang + 0.1, Math.PI / 3) - Math.PI / 6) * q.rad;
@@ -226,7 +228,7 @@ function boat(name: string, up: boolean): ModelDef {
       if (i === 0 || i === n - 1) out.push(box(`stem${i}`, [i ? x1 - 3 : x0, rise, -w], [i ? x1 : x0 + 3, 20 + rise, w], wood(0.5)));
     }
   }
-  if (!up) out.push(box("seat_a", [-20, 10, -17], [-13, 12.5, 17], wood(0.56)), box("seat_b", [14, 10, -17], [21, 12.5, 17], wood(0.56)));
+  if (!up) out.push(box("seat_a", [-20, 10, -19.6], [-13, 12.5, 19.6], wood(0.56)), box("seat_b", [14, 10, -19.6], [21, 12.5, 19.6], wood(0.56)));
   return model(name, out);
 }
 
@@ -260,7 +262,8 @@ function totem(): ModelDef {
   return model("totem", [
     post("pole", 0, 0, 84, 2.4),
     box("arm", [-17, 74, -1.6], [17, 77, 1.6], plain(C.wood, 0.4)),
-    box("flag", [-14, 30, -0.8], [14, 74, 0.8], (t) => (t.y < 36 + Math.abs(wrap(t.x, 9) - 4.5) * 1.6 ? [0, 0, 0, 0] : Math.abs(t.y - 54 - Math.abs(wrap(t.x, 7) - 3.5) * 1.8) < 1.8 && Math.abs(t.x) < 11 ? tone(C.cloth, 0.8) : [108 + Math.round(noise2(t.x * 0.2, t.y * 0.2, 131) * 24), 34, 34, 255])),
+// 천은 세 치마다 길이가 다르다: 끝을 뚫지 않고 조각의 길이로 들쭉날쭉하게 한다
+    ...[34, 39, 32, 40, 35, 38, 31, 39, 33].map((y, i) => box(`flag${i}`, [-14 + i * (28 / 9), y, -0.8], [-14 + (i + 1) * (28 / 9), 74, 0.8], (t) => (Math.abs(t.y - 54 - Math.abs(wrap(t.x, 7) - 3.5) * 1.8) < 1.8 && Math.abs(t.x) < 11 ? tone(C.cloth, 0.8) : [108 + Math.round(noise2(t.x * 0.2, t.y * 0.2, 131) * 24), 34, 34, 255]))),
     box("skull", [-5, 80, -5], [5, 90, 5], (t) => (t.nz > 0.5 && Math.abs(Math.abs(t.x) - 2.4) < 1.4 && Math.abs(t.y - 85.5) < 1.5 ? tone(C.char, 0.2) : tone(C.cloth, 0.78))),
     ...[-1, 1].map((q) => box(`horn${q}`, [q < 0 ? -11 : 5, 86, -1.5], [q < 0 ? -5 : 11, 89, 1.5], plain(C.cloth, 0.6), [0, 0, q * 24])),
   ]);
@@ -554,7 +557,7 @@ function lamp(): ModelDef {
   return model("lamp", [
     post("pole", 0, 0, 62), box("arm", [0, 55, -1.4], [16, 58, 1.4], plain(C.wood, 0.42)),
     box("cage", [10.5, 41, -4], [18.5, 52, 4], (t) => (Math.abs(Math.abs(t.fx - 0.5) - 0.5) < 0.12 && Math.abs(t.nx) < 0.5 ? tone(C.iron, 0.36) : Math.abs(t.ny) > 0.5 ? tone(C.iron, 0.4) : [255, 214, 122, 255])),
-    box("hood", [9, 52, -5.5], [20, 54.4, 5.5], plain(C.iron, 0.36)),
+    box("hook", [13.7, 54, -0.8], [15.3, 56, 0.8], plain(C.iron, 0.5)), box("hood", [9, 52, -5.5], [20, 54.4, 5.5], plain(C.iron, 0.36)),
   ]);
 }
 /** 볏단. */
@@ -568,10 +571,10 @@ function hay(): ModelDef {
 /** 허수아비. 상단 호위병의 외투를 입었다. */
 function scarecrow(): ModelDef {
   const straw: Paint = (t) => tone(C.gold, 0.5 + rand(Math.floor(t.x), Math.floor(t.y), 281) * 0.22);
-  const coat: Paint = (t) => (Math.abs(t.x) < 1 && t.nz > 0.5 ? tone(C.gold, 0.5) : t.y < 24 + rand(282, Math.floor(t.x / 2)) * 5 ? [0, 0, 0, 0] : [52, 70, 104, 255].map((v, i) => (i === 3 ? 255 : v + Math.round(noise2(t.x * 0.3, t.y * 0.2, 283) * 16))) as unknown as RGBA);
+  const coat: Paint = (t) => (Math.abs(t.x) < 1 && t.nz > 0.5 ? tone(C.gold, 0.5) : [52, 70, 104, 255].map((v, i) => (i === 3 ? 255 : v + Math.round(noise2(t.x * 0.3, t.y * 0.2, 283) * 16))) as unknown as RGBA);
   return model("scarecrow", [
     post("pole", 0, 0, 52, 1.8), box("arms", [-24, 41, -1.6], [24, 44.4, 1.6], plain(C.wood, 0.4)),
-    box("coat", [-8, 22, -4], [8, 46, 4], coat), box("sleeve_l", [-20, 38, -3], [-8, 46, 3], (t) => coat({ ...t, y: 40, x: 5 })), box("sleeve_r", [8, 38, -3], [20, 46, 3], (t) => coat({ ...t, y: 40, x: 5 })),
+    box("coat", [-8, 29, -4], [8, 46, 4], coat), ...[-1, 1].flatMap((q) => [22, 25, 23, 27, 24].map((y, i) => box(`hem${q}${i}`, [-8 + i * 3.2, y, q < 0 ? -4 : 1], [-4.8 + i * 3.2, 29, q < 0 ? -1 : 4], coat))), box("sleeve_l", [-20, 38, -3], [-8, 46, 3], (t) => coat({ ...t, y: 40, x: 5 })), box("sleeve_r", [8, 38, -3], [20, 46, 3], (t) => coat({ ...t, y: 40, x: 5 })),
     box("hand_l", [-25, 39, -2], [-20, 45, 2], straw), box("hand_r", [20, 39, -2], [25, 45, 2], straw),
     box("head", [-6, 46, -5.5], [6, 58, 5.5], (t) => (t.nz > 0.5 && ((Math.abs(Math.abs(t.x) - 2.6) < 1 && Math.abs(t.y - 53) < 1) || (Math.abs(t.y - 48.6) < 0.7 && Math.abs(t.x) < 3.4)) ? tone(C.char, 0.3) : tone(C.cloth, 0.62 + noise2(t.x * 0.4, t.y * 0.4, 284) * 0.1))),
     box("brim", [-10, 57, -9], [10, 58.6, 9], straw), box("hat", [-5.4, 58, -5], [5.4, 64, 5], straw),
@@ -606,7 +609,7 @@ function deadtree(): ModelDef {
   return model("deadtree", [
     box("root", [-14, -SINK * 3, -11], [14, 8, 11], bark), ...prism("trunk", "root", 1, [0, 32, 0], 10, 66, bark),
     box("split_l", [-9, 60, -5], [-1, 104, 5], bark, [0, 0, 9]), box("split_r", [2, 60, -5], [9, 88, 4], bark, [0, 0, -14]),
-    box("arm_l", [-34, 74, -2.4], [-8, 79, 2.4], bark, [0, 0, -24]), box("arm_r", [6, 66, -2], [30, 70, 2], bark, [0, 0, 30]), box("twig", [-32, 84, -1.4], [-28, 102, 1.4], bark, [0, 0, 14]),
+    box("arm_l", [-34, 74, -2.4], [-6, 79, 2.4], bark, [0, 0, -24]), box("arm_r", [6, 66, -2], [30, 70, 2], bark, [0, 0, 30]), box("twig", [-32, 79, -1.4], [-28, 101, 1.4], bark, [0, 0, 14]),
   ]);
 }
 /** 벌어진 쇠덫. */
@@ -622,7 +625,7 @@ function well(): ModelDef {
   const c: V3 = [0, 8, 0];
   return model("well", [
     ...prism("ring", "root", 1, c, 20, 24, (t) => (t.ny > 0.5 && Math.hypot(t.x, t.z) < 13 ? tone(C.water, 0.12) : stones(0.54, 311, 8, 12, C.rock, 0.2)(t))),
-    post("a", -18, 0, 58), post("b", 18, 0, 58), box("roll", [-18, 44, -3], [18, 50, 3], plain(C.wood, 0.46)), box("rope", [-0.8, 24, -0.8], [0.8, 44, 0.8], plain(C.cloth, 0.5)),
+    post("a", -18, 0, 67), post("b", 18, 0, 67), box("roll", [-18, 44, -3], [18, 50, 3], plain(C.wood, 0.46)), box("rope", [-0.8, 24, -0.8], [0.8, 44, 0.8], plain(C.cloth, 0.5)),
     ...[-1, 1].map((q) => box(`roof${q}`, [-27, 62, q * 10 - 13], [27, 65, q * 10 + 13], shingle(312, C.bark, 0.56), [q * 32, 0, 0])),
   ]);
 }
@@ -638,7 +641,7 @@ function coffer(): ModelDef {
 }
 
 export const places: ModelDef[] = [
-  inn(), mill(), millwheel(), cabin(), barn(), bridge(), pier(), sluice(false), sluice(true), boat("boat-over", true), boat("boat", false), palisade(), watchtower(), totem(), cage("cage"), cage("cage-shut", true), fence(), barrier(),
+  inn(), mill(), millwheel(), cabin(), barn(), bridge("bridge"), bridge("bridge-high", true), pier(), sluice(false), sluice(true), boat("boat-over", true), boat("boat", false), palisade(), watchtower(), totem(), cage("cage"), cage("cage-shut", true), fence(), barrier(),
   menhir(0), menhir(1), menhir(2), shrine(), grave(), cairn(), tomb(), ruin(), rubble(), cave("cave", 34, 74, 341), cave("cave-low", 30, 40, 342), table(), lamp(), hay(), scarecrow(), wheat("wheat-0", 1), wheat("wheat-1", 2), vent(), deadtree(), trap(), well(), coffer(),
   drum(), dam(), throne(), hangbridge(), bridgepost(), rope(), casks(), dwarfwall(), stalagmite(0), stalagmite(1), stalagmite(2), glowcap(0), glowcap(1), bones(), torch(),
 ];

@@ -30,6 +30,7 @@ import { ITEMS } from "../sim/items";
 import type { EntityState, Kind } from "../sim/types";
 import type { Npc } from "../story/types";
 import { GHOST_LAYER } from "./ghosts";
+import { Feet } from "./feet";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR } from "./models";
 import { ORDER } from "./sprites";
 import { PITCH, PX } from "./view";
@@ -103,6 +104,8 @@ type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw
 /** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
 const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry", "cast", "shove", "throw"]);
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
+/** 발로 땅을 딛고 있지 않은 동작. */
+const AFLOAT = new Set<Clip>(["jump", "fall", "roll", "down", "rest", "sleep"]);
 /** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
 const DRAW_TIME = 0.4;
 /** 모델의 골반 높이와 몸을 굴리는 축의 높이 (src/art/model/hero.ts). */
@@ -129,6 +132,8 @@ export class ActorModel {
   /** 주인공과 동료: 관절, 관절의 본래 자리, 옷장. */
   private joints = new Map<string, THREE.Object3D>();
   private rest = new Map<string, THREE.Vector3>();
+  private feet: Feet | null = null;
+  private top = 0;
   private closet: Wardrobe | null = null;
   /** 입고 있는 것 (다시 입을 때 벗는다). */
   private worn: THREE.Mesh[] = [];
@@ -184,6 +189,9 @@ export class ActorModel {
           this.joints.set(n, o);
           if (n.startsWith("face_")) this.faces.set(n.slice(5), o);
         });
+      const bones = new Map<string, THREE.Object3D>();
+      root.traverse((o) => { if (!(o as THREE.Mesh).isMesh) bones.set(plain(o), o); });
+      this.feet = new Feet(bones.get("root") ?? root, (n) => bones.get(n));
       this.pivot.add(root);
       this.mixer = new THREE.AnimationMixer(root);
       for (const clip of t.clips) {
@@ -241,6 +249,22 @@ export class ActorModel {
   get headAt(): number {
     const h = this.joints.get("head");
     return h ? h.getWorldPosition(new THREE.Vector3()).y - this.mesh.getWorldPosition(new THREE.Vector3()).y + 0.17 : 0.8;
+  }
+
+  /** 발에서 정수리(뿔과 모자까지)의 높이. 머리 위에 띄우는 이름표가 쓴다. 한 번 재면 옷을 갈아입을 때까지 그대로 쓴다. */
+  get crown(): number {
+    if (this.top) return this.top;
+    const h = this.joints.get("head");
+    if (!h || !this.mesh.visible) return 1.2;
+    h.updateWorldMatrix(true, true);
+    const box = new THREE.Box3(), part = new THREE.Box3();
+    h.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible || !m.parent?.visible) return;
+      m.geometry.boundingBox ?? m.geometry.computeBoundingBox();
+      box.union(part.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
+    });
+    return box.isEmpty() ? 1.2 : (this.top = box.max.y - this.mesh.getWorldPosition(new THREE.Vector3()).y);
   }
 
   /** 모델을 다 읽었는가. */
@@ -324,7 +348,7 @@ export class ActorModel {
     }
 
     const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : e.stunned && this.actions.has("cower") ? "cower" : armed && this.actions.has("guard") ? "guard" : "idle";
-    const next: Clip =
+    const wish: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
       : e.act === "aid" ? "rest"
@@ -333,6 +357,8 @@ export class ActorModel {
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
       : e.speed > 4.5 ? "run" : e.speed > 0.2 ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : still;
+    // 짐승에게는 없는 동작이 있다 (주문, 밀기). 비슷한 것으로 갈음한다
+    const next: Clip = this.actions.has(wish) ? wish : e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? "attack1" : still;
     if (next !== this.now) {
       // 한 번만 트는 동작은 처음부터 다시 튼다
       if (this.actions.has(next) && ONCE.has(next) && next !== "draw") this.actions.get(next)?.reset().play();
@@ -363,10 +389,12 @@ export class ActorModel {
       this.lift += ((e.hold ? 1 : 0) - this.lift) * Math.min(1, dt / 0.08);
       carry.setEffectiveWeight(this.lift * 30);
     }
+    this.feet?.release();
     this.mixer.update(dt);
     // 앉고 눕고 숙이는 높이는 다리 길이를 따른다
     const root = this.joints.get("root"), hips = this.joints.get("tumble");
     if (root && hips && !this.own) root.position.y = (HIPS * PX + hips.position.y - TUMBLE * PX) * (this.legs - 1);
+    if (e.act !== "jump" && !e.lifted && !AFLOAT.has(next)) this.feet?.plant();
   }
 
   /** 하는 일에 맞는 얼굴을 켠다. 평소와 싸움 중에는 몇 초에 한 번 눈을 깜박인다. */
@@ -389,6 +417,7 @@ export class ActorModel {
     const key = lookKey(e.hero, e.gear);
     if (key === this.lookAs && this.look) return;
     this.lookAs = key;
+    this.top = 0;
     const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined)), closet = this.closet!;
     // 입었던 것을 벗는다
     for (const m of this.worn) {
@@ -441,5 +470,6 @@ export class ActorModel {
     this.worn.push(face);
     this.joints.get("head")!.add(face);
     this.pivot.scale.setScalar(l.frame.size);
+    this.feet?.measure();
   }
 }

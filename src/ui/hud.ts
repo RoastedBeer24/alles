@@ -41,6 +41,7 @@ export class Hud {
   private lifeFill = el("div", "fill");
   private lifeLag = el("div", "fill lag");
   private ouch = el("div", "ouch");
+  private full = 1;
   private lifeText = el("span", "num");
   private wind = el("div", "wind");
   private windFill = el("i", "");
@@ -239,6 +240,7 @@ export class Hud {
       this.eyeFill.style.width = `${100 * wary}%`;
       this.eye.classList.toggle("hot", wary > 0.5);
     }
+    this.full = me.maxHp;
     this.night.style.opacity = String(me.resting > 0 ? Math.min(0.72, me.resting * 2) : 0);
     this.slots.parry.shade.style.height = `${Math.min(1, me.reactWait / 6) * 100}%`;
     this.slots.parry.root.classList.toggle("on", me.act === "parry");
@@ -337,7 +339,8 @@ export class Hud {
       this.dieNum.textContent = "20";
     }
     if ((ev.kind === "hit" && ev.to === me) || (ev.kind === "harm" && ev.to === me && ev.dmg > 0) || (ev.kind === "fallDamage" && ev.by === me)) {
-      // 잇달아 맞아도 처음부터 다시 번쩍이게 한다
+      // 많이 다칠수록 진하고, 잇달아 맞아도 처음부터 다시 번쩍인다
+      this.ouch.style.setProperty("--pain", String(Math.min(1, 0.3 + (2.4 * ev.dmg) / this.full)));
       this.ouch.classList.remove("hit", "low");
       void this.ouch.offsetWidth;
       this.ouch.classList.add("hit");

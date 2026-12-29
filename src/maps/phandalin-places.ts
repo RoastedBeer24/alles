@@ -108,7 +108,7 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   for (const [z, y, half] of [[54, land.level[2] + 0.04, 5], [86.2, land.level[1] + 0.04, 4], [117.7, land.level[0] + 0.14, 3]] as const) {
     let x = 122;
     for (let q = 112; q < 140; q += 0.1) if (nearest(land.stream, q, z).d < nearest(land.stream, x, z).d) x = q;
-    for (let i = 0; i < half; i++) put("bridge", x + (i - (half - 1) / 2) * 2, z, 0, 0, y);
+    for (let i = 0; i < half; i++) put("bridge", x + (i - (half - 1) / 2) * 2, z, 0, half > 3 ? 1 : 0, y);
     if (half > 3) for (const u of [-2.6, 2.6]) put("stilt", x + u, z, 0, 0, y);
   }
   // 저택 밑의 물 나오는 굴
@@ -133,7 +133,7 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   put("signpost", 146.8, 116.2);
   put("signpost", 78, 54.6);
   put("hay", 60, 129, 0.3); put("hay", 61.2, 129.6, 0.8); put("hay", 66.8, 122, 0.2);
-  put("crate", 101.6, 79.4, 0.2); put("barrel", 117.8, 75.6); put("log", 119, 71, 0.3);
+  put("crate", 101.6, 79.4, 0.2); put("barrel", 117.8, 75.6); put("log", 116.9, 73.2, 0.3);
   put("barrel", 169.6, 49.2); put("barrel", 170.2, 48.6); put("crate", 150.6, 48.8, 0.3);
   put("crate", 135, 82, 0.2); put("crate", 134.2, 81.4, -0.2, 1);
   put("bush", 58.2, 50, 0);

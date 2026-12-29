@@ -6,7 +6,9 @@ import { recall } from "../src/sim/log";
 import { restore, type Save, saveOf, tidySave } from "../src/sim/save";
 import type { SimEvent } from "../src/sim/types";
 import { type Ent, World } from "../src/sim/world";
+import { SCENES } from "../src/story";
 import { TELLS } from "../src/story/tells";
+import type { Beat } from "../src/story/types";
 
 type Told = Extract<SimEvent, { kind: "tell" }>;
 const hero: Hero = { ...DEFAULT_HERO, name: "시험이", role: "porter" };
@@ -89,5 +91,21 @@ describe("걸어 다닐 때의 내레이션", () => {
     fix(w2, 20);
     expect(w2.party.log.length).toBe(w.party.log.length);
     expect(go(w2, w2.ents.get(id)!, "wreck")).toEqual([]);
+  });
+});
+
+describe("지난 대화의 자리", () => {
+  it("대본과 내레이션의 모든 줄을 적은 자리에서 도로 읽는다", () => {
+    const lost: string[] = [];
+    for (const [id, sc] of Object.entries(SCENES))
+      for (const [k, b] of Object.entries(sc.beats as Record<string, Beat>)) {
+        b.lines.forEach((_, i) => recall(`${id}/${k}.${i}`) ?? lost.push(`${id}/${k}.${i}`));
+        b.opts?.forEach((o, i) => {
+          recall(`${id}/${k}>${i}`) ?? lost.push(`${id}/${k}>${i}`);
+          if (o.check) for (const who of Object.keys(o.check.react ?? {})) recall(`${id}/${k}!${i}+${who}`) ?? lost.push(`${id}/${k}!${i}+${who}`);
+        });
+      }
+    for (const [id, t] of Object.entries(TELLS)) t.lines?.forEach((_, i) => recall(`~${id}.${i}`) ?? lost.push(`~${id}.${i}`));
+    expect(lost).toEqual([]);
   });
 });

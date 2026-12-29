@@ -247,6 +247,20 @@ describe("남은 동료", () => {
     restore(out, pass(camped(save)!));
     expect(who(out, "surina")).toBeUndefined();
   });
+  it("떠나는 동료는 빌려 찬 장비를 두고 간다", () => {
+    const { w, me } = camp(["surina_camp"]), s = who(w, "surina")!, own = { ...s.gear! };
+    w.party.flags.add("surina_in");
+    w.talks.join(me, s);
+    me.bag = ["greatsword"];
+    w.fight.equip(s, "greatsword");
+    expect(s.gear!.weapon).toBe("greatsword");
+    w.talks.open(me, "surina", s);
+    pick(w, me, "남아 줘요");
+    pick(w, me, "부탁해요");
+    chat(w, me);
+    expect(s.gear).toEqual(own);
+    expect(me.bag).toEqual(["greatsword"]);
+  });
   it("길에서 보내면 걸어서 떠난다", () => {
     const w = new World(mapOf("ambush")), me = w.ents.get(w.addPlayer(hero))!, s = who(w, "surina")!;
     s.hp = s.maxHp;

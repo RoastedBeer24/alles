@@ -59,7 +59,7 @@ export function createCamp(): GameMap {
   plant.put("log", 24.1, 22.0, 0);
   plant.put("log", 26.6, 21.4, 0, true);
   plant.put("stump", 21.4, 21.1, 0);
-  for (const [kind, x, z, v] of [["crate", 31.4, 16.4, 0], ["crate", 31.9, 17.5, 1], ["barrel", 30.6, 15.6, 0], ["water", 16.6, 16.8, 0], ["sack", 17.2, 17.8, 0], ["sack", 32.6, 16.6, 1]] as const) plant.put(kind, x, z, v);
+  for (const [kind, x, z, v] of [["crate", 31.4, 18, 0], ["crate", 32, 19.1, 1], ["barrel", 30.5, 17.2, 0], ["water", 16.6, 16.8, 0], ["sack", 17.2, 17.8, 0], ["sack", 32.5, 18.1, 1]] as const) plant.put(kind, x, z, v);
   plant.trees(() => 0.55, 1.6);
   plant.scree([LEDGE]);
   plant.cover();

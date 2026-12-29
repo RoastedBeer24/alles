@@ -54,7 +54,8 @@ export const MODELS: Record<string, Kind> = {
   cookpot: { models: ["cookpot"], tall: true },
   // 건물과 장소의 소품 (src/art/model/places.ts)
   ...Object.fromEntries(["inn", "mill", "millwheel", "cabin", "barn", "palisade", "watchtower", "totem", "cage", "barrier", "shrine", "tomb", "ruin", "cave", "cave-low", "lamp", "scarecrow", "deadtree", "well", "fence", "drum", "dam", "throne", "bridgepost", "casks", "dwarfwall", "torch"].map((n) => [n, { models: [n], tall: true }])),
-  ...Object.fromEntries(["bridge", "pier", "boat", "boat-over", "grave", "cairn", "rubble", "table", "hay", "trap", "coffer", "vent", "hangbridge", "rope", "bones"].map((n) => [n, { models: [n] }])),
+  ...Object.fromEntries(["pier", "boat", "boat-over", "grave", "cairn", "rubble", "table", "hay", "trap", "coffer", "vent", "hangbridge", "rope", "bones"].map((n) => [n, { models: [n] }])),
+  bridge: { models: ["bridge", "bridge-high"] },
   // 크래그모 성 (src/art/model/castle.ts)
   ...Object.fromEntries(["turret", "gatearch", "rocknet", "winch", "ironbars", "catapult", "altar", "banner", "brazier", "oven", "bridge-down", "bridge-up"].map((n) => [n, { models: [n], tall: true }])),
   ...Object.fromEntries(["deck", "ladder", "bed"].map((n) => [n, { models: [n] }])),

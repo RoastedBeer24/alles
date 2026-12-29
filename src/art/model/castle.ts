@@ -70,7 +70,7 @@ function rocknet(): ModelDef {
     const s = 8 + rand(731, i) * 6, x = -26 + (i % 5) * 13, y = 66 + Math.floor(i / 5) * 12 + rand(732, i) * 3;
     out.push(box(`r${i}`, [x - s, y - s * 0.7, -s + 2], [x + s, y + s * 0.7, s - 2], stones(0.5, 733 + i, 9, 11), [rand(734, i) * 20, rand(735, i) * 90, 0]));
   }
-  for (const x of [-34, -17, 0, 17, 34]) out.push(box(`n${x}`, [x - 1, 58, 12.4], [x + 1, 98, 14.2], rope), box(`u${x}`, [x - 1, 55, -13], [x + 1, 57, 13], rope));
+  for (const x of [-34, -17, 0, 17, 34]) out.push(box(`n${x}`, [x - 1, 56, 12.4], [x + 1, 98, 14.2], rope), box(`u${x}`, [x - 1, 55, -13], [x + 1, 57, 14.2], rope), box(`b${x}`, [x - 1, 55, -14.2], [x + 1, 98, -12.4], rope));
   for (const y of [60, 71, 82]) out.push(box(`h${y}`, [-37, y, 12.2], [37, y + 1.8, 14], rope));
   return model("rocknet", out);
 }
@@ -139,6 +139,7 @@ function catapult(): ModelDef {
     out.push(box(`rail${q}`, [q * 22 - 5, 6, -44], [q * 22 + 5, 18, 44], w(0.42, 801)), box(`post${q}`, [q * 22 - 4, 18, -2], [q * 22 + 4, 62, 8], boards(C.wood, 0.46, 802, 5)), box(`brace${q}`, [q * 22 - 3, 16, -4], [q * 22 + 3, 58, 3], plain(C.wood, 0.36), [-34, 0, 0], [q * 22, 56, 3]));
     for (const z of [-32, 32]) out.push(...prism(`wheel${q}${z}`, "root", 0, [q * 31, 10, z], 11, 6, (t) => { const a = around(t, 0, [q * 31, 10, z]); return a.cap ? tone(C.wood, a.rad < 3 ? 0.2 : a.rad > 9 ? 0.34 : 0.54) : tone(C.iron, 0.36); }));
   }
+  for (const z of [-32, 32]) out.push(box(`axle${z}`, [-34.6, 8, z - 2], [34.6, 12, z + 2], plain(C.wood, 0.26)));
   out.push(box("cross", [-30, 56, -1], [30, 64, 9], w(0.5, 803)), box("sillf", [-22, 7, 34], [22, 16, 42], w(0.38, 804)), box("sillb", [-22, 7, -42], [22, 16, -34], w(0.38, 805)),
     ...prism("skein", "root", 0, [0, 22, 3], 7, 40, (t) => tone(C.cloth, 0.4 + (wrap(t.x, 4) < 2 ? 0.14 : 0))),
     box("arm", [-3.6, 20, -62], [3.6, 27, 6], boards(C.wood, 0.56, 806, 5), [14, 0, 0], [0, 23, 3]), box("cup", [-10, 24, -74], [10, 32, -56], plain(C.wood, 0.4), [14, 0, 0], [0, 23, 3]), box("shot", [-7, 30, -71], [7, 42, -58], stones(0.5, 807, 6, 8), [14, 0, 0], [0, 23, 3]));

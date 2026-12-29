@@ -12,6 +12,7 @@ import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import type { BoxDef, ModelDef, RGBA } from "../src/art/model/types";
+import { settle } from "./settle";
 import { hero } from "../src/art/model/hero";
 import { goblins } from "../src/art/model/goblin";
 import { boss } from "../src/art/model/boss";
@@ -301,7 +302,7 @@ try {
     await page.goto(site.url + "index.html");
     await page.waitForFunction(() => typeof (window as any).Formats?.free === "object" && typeof (window as any).newProject === "function");
     await page.waitForTimeout(1500);
-    await build(def, page, outDir, shotDir);
+    await build(settle(def), page, outDir, shotDir);
     await page.close();
   }
 } finally {

@@ -191,7 +191,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 말. 싸우지 않는다. 겁을 먹으면 달아나고, 몰리면 뒷발로 찬다
   horse: {
-    name: "말", foe: false, mods: { str: 4, dex: 0, con: 1, int: -4, wis: 1, cha: -2 }, hp: 19, ac: 10, dex: 0, hit: 5, dice: [2, 4], mod: 3, reach: 1.4, arc: 0.9, ranged: false, pace: 1.5, xp: 0, sight: { range: 10, half: deg(120), near: 1.6, ears: 1.4 }, rest: [40, 60],
+    name: "말", foe: true, mods: { str: 4, dex: 0, con: 1, int: -4, wis: 1, cha: -2 }, hp: 19, ac: 10, dex: 0, hit: 5, dice: [2, 4], mod: 3, reach: 1.4, arc: 0.9, ranged: false, pace: 1.5, xp: 0, sight: { range: 10, half: deg(120), near: 1.6, ears: 1.4 }, rest: [40, 60],
     blows: [{ len: 40, hit: 20, chain: 40, push: 1.6, use: [0, 1.2], trip: true, trail: "slam" }],
   },
 };

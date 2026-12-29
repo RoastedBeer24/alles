@@ -164,6 +164,23 @@ describe("저택 지하의 장치", () => {
     const again = start(4, "spill_open");
     expect(run(again.w, 60).some((e) => e.kind === "flood")).toBe(false);
   });
+  it("돌아선 말은 말답게 싸우고, 저장했다 열어도 그대로 있다", () => {
+    const { w, p } = start(3), h = who(w, "bramble");
+    w.teleport(p.id, h.x + 1, h.z);
+    p.maxHp = p.hp = 5000;
+    w.fight.provoke(h, p);
+    h.maxHp = h.hp = 5000;
+    // 물약도 칼도 없다
+    expect(h.hero).toBeNull();
+    const blows = run(w, 900).filter((e) => e.kind === "windup" && e.by === h.id);
+    expect(blows.length).toBeGreaterThan(3);
+    const again = new World(map);
+    restore(again, tidySave(JSON.parse(JSON.stringify(saveOf(w, p.id))))!);
+    const b = [...again.ents.values()].filter((e) => e.who === "bramble");
+    expect(b.length).toBe(1);
+    expect(b[0].mind).toBeTruthy();
+    expect(b[0].npc).toBeNull();
+  });
   it("말을 풀면 길을 내달려 감독을 밟고 굴 밖으로 사라진다", () => {
     const { w, p } = start(6);
     const horses = () => [...w.ents.values()].filter((e) => e.kind === "horse").length;

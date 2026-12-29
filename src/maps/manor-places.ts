@@ -56,7 +56,7 @@ export function stock(map: GameMap, plant: Planter): void {
   put("barrel", 32.6, 22.4);
 
   // ---- 붉은 망토의 숙소
-  for (const x of [82.6, 87.4, 92.2]) put("bed", x, 10.4);
+  for (const x of [82.1, 87.4, 92.2]) put("bed", x, 10.4);
   put("cloakrack", 79.7, 9.2);
   put("rack", 97.2, 9.2);
   put("chest", 85, 9.4);

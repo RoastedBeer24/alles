@@ -102,6 +102,9 @@ wait
 
 ## 시험 도구
 
+- 규칙을 크게 고치면 `npm run fuzz`를 돌린다. 봇이 아무 단추나 누르며 저장하고 맵을 옮긴다. 찾은 줄의 맵과 씨앗을 `npm run fuzz -- 16 16 12000 low`처럼 적으면 같은 판이 되풀이된다. 짧은 판은 `npm test`에도 들어 있다.
+- 동작이나 모델을 고치면 `npm run poses -- 이름…`으로 자세를 한 장에 모아 본다. `POSES=walk,run`으로 고르고 `YAW`로 돌려 세운다.
+
 - `?shot`으로 열면 메인 화면을 건너뛰고 준비된 캐릭터로 멈춰 선다. `__game.play({ cls: "wizard" })`로 다른 캐릭터를, `__game.front()`로 메인 화면을 연다.
 - `__game.act("shove")`처럼 이름만 주거나 `__game.act({ kind: "skill", n: 0 })`처럼 통째로 준다.
 - `__game.talk`(대화 창), `__game.aim`(겨누기), `__game.command`(지시 휠)도 있다. 겨누기는 `aim.press("skill1")` 다음 `aim.show()`로 바로 연다.

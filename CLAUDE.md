@@ -57,6 +57,8 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 npm run dev      # 개발 서버
 npm run tour -- wilds   # 넓은 맵의 여러 자리를 한 번에 찍는다 (records/tour)
 npm run cast    # 인물을 한 줄로 세워 찍고 얼굴을 표정마다 모은다 (records/cast)
+npm run poses -- cora goblin   # 인물의 동작을 자세마다 모은다 (records/poses)
+npm run fuzz    # 아무 입력이나 넣는 봇을 맵마다 오래 돌려 멎거나 어긋나는 데를 찾는다 (tools/fuzz.ts)
 npm run build    # 타입 검사 + 빌드
 npm test         # 로직 테스트
 npm run build:cloud   # 주소로 여는 판 (dist-cloud). 이 가지에 올리면 깃허브가 알아서 배포한다
@@ -72,10 +74,10 @@ src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫�
 src/story/    인물과 대본 (장면의 목록은 index.ts, 걸어 다닐 때의 내레이션은 tells.ts, 임무 기록의 글은 quests.ts, 습격 현장과 수리나·비스트라·니브는 ambush.ts, 첫 지역의 동료 후보는 wilds-pals.ts, 사람들은 wilds-road.ts, 살피는 물건은 wilds-things.ts, 소굴은 lair.ts, 성은 castle.ts, 판달린의 사람들은 phandalin.ts, 동료 후보는 phandalin-pals.ts, 살피는 물건은 phandalin-things.ts, 저택 지하의 붉은 망토와 끌려온 사람들은 manor.ts, 탈리스와 세는 것과 옛 문은 manor-deep.ts, 살피는 물건은 manor-things.ts, 야영지의 밤은 camp.ts, 밀치거나 들었을 때 하는 말은 touch.ts)
 src/net/      세션 (session.ts), 방을 연 쪽 host.ts, 들어간 쪽 guest.ts, 바뀐 것만 적는 codec.ts, 글을 나르는 통로 wire.ts, 가려진 창의 시계 pulse.ts
 src/cloud/    로그인, 초대, 서버 저장(firebase.ts), 다른 PC와 잇기(peers.ts). 주소로 여는 판에만 실린다. 준비와 운영은 docs/wiki/firebase.md
-src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts (건물과 소품을 놓는 것은 wilds-places.ts, 사람과 적과 살필 자리는 wilds-folk.ts. 수문을 열면 물이 빠진 `low`로 바뀐다), 크래그모 소굴 lair.ts (소품 lair-places.ts, 적과 사람 lair-folk.ts), 크래그모 성 castle.ts (벽과 소품 castle-places.ts, 적과 사람 castle-folk.ts), 판달린 phandalin.ts (집과 살림 phandalin-places.ts, 사람과 적 phandalin-folk.ts), 저택 지하 manor.ts (소품 manor-places.ts, 적과 사람 manor-folk.ts), 야영지 camp.ts, 나무와 풀을 심는 plant.ts
+src/maps/     맵 데이터. 목록은 index.ts, 습격 현장(시험용) ambush-site.ts, 1막의 첫 지역 wilds.ts (건물과 소품을 놓는 것은 wilds-places.ts, 사람과 적과 살필 자리는 wilds-folk.ts. 수문을 열면 물이 빠진 `low`로 바뀐다), 크래그모 소굴 lair.ts (소품 lair-places.ts, 적과 사람 lair-folk.ts), 크래그모 성 castle.ts (벽과 소품 castle-places.ts, 적과 사람 castle-folk.ts), 판달린 phandalin.ts (집과 살림 phandalin-places.ts, 사람과 적 phandalin-folk.ts), 저택 지하 manor.ts (소품 manor-places.ts, 적과 사람 manor-folk.ts), 야영지 camp.ts, 나무와 풀을 심는 plant.ts, 놓은 소품을 땅에 앉히고 이웃한 면을 떼는 seat.ts
 src/art/      코드로 그린 픽셀 그림 (model/ 은 블록형 3D 모델, 쌓은 돌벽과 깐 바닥은 masonry.ts, 지도의 그림은 atlas.ts, 지도의 표시는 marks.ts)
 src/art/stand/ 스탠딩 일러스트를 넣는 자리 (사용자가 전달한 그림만. 없으면 3D 반신이 선다)
-src/render/   Three.js 렌더러 (맵에 딸린 것은 site.ts 하나로 묶어 갈아 끼운다. 땅은 land.ts가 조각으로 만들고 land-worker.ts가 따로 돌린다. 동굴의 벽과 어둠과 폭포는 cave.ts. 지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts)
+src/render/   Three.js 렌더러 (맵에 딸린 것은 site.ts 하나로 묶어 갈아 끼운다. 땅은 land.ts가 조각으로 만들고 land-worker.ts가 따로 돌린다. 동굴의 벽과 어둠과 폭포는 cave.ts. 지형, 스프라이트, 이펙트, 후처리, 대화할 때 양옆에 서는 반신 busts.ts, 발이 땅에 파묻히지 않게 무릎을 굽히는 feet.ts)
 src/ui/       화면 위 UI와 효과음 (만든 캐릭터는 roster.ts, 진행을 브라우저에 담는 일은 saves.ts, 옮기고 늘리는 창은 window.ts, 지도와 임무 창은 book.ts, 오른쪽 위의 작은 지도와 알림은 minimap.ts, 둘이 함께 쓰는 지도 한 장은 sheet.ts, 야영지의 저녁상은 supper.ts, 가게 창은 shop.ts. touch.ts와 touch.css는 폰에서 시험해 볼 때만 켜지는 터치 조작. 게임은 PC 전용이다)
-tools/        렌더, 스크린샷, 모델 조립 도구. duo.mjs 는 창 두 개로 해 보는 2인 시험. talk-shot.mjs 는 대화 창을 여러 크기로 재고 찍는 시험, talk-test.mjs 는 눌러 보는 시험. bag-test.mjs 는 가방 창을 열고 끌어 보는 시험. book-test.mjs 는 지도와 임무 창의 시험. emu.sh 안에서 돌리는 rules-test.mjs 와 cloud-test.mjs 는 로그인과 서버의 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
+tools/        렌더, 스크린샷, 모델 조립 도구. settle.ts 는 모델을 뽑을 때 겹친 면을 떼어 깜빡임을 막는다. duo.mjs 는 창 두 개로 해 보는 2인 시험. talk-shot.mjs 는 대화 창을 여러 크기로 재고 찍는 시험, talk-test.mjs 는 눌러 보는 시험. bag-test.mjs 는 가방 창을 열고 끌어 보는 시험. book-test.mjs 는 지도와 임무 창의 시험. emu.sh 안에서 돌리는 rules-test.mjs 와 cloud-test.mjs 는 로그인과 서버의 시험. teaser/ 는 티저 영상 (장면 clips.js, 촬영 film.mjs, 음악 music.js, 편집 edit.mjs)
 ```

@@ -10,6 +10,11 @@ import { WATER } from "./terrain";
 /** 한꺼번에 켜는 불빛의 수. */
 const LIT = 7;
 
+// 불빛은 다가갈수록 끝없이 밝아져서, 등롱이나 불가에 앉은 사람이 하얗게 타 버린다. 한 칸 남짓부터는 더 밝아지지 않게 한다.
+const FALLOFF = "max( pow( lightDistance, decayExponent ), 0.01 )";
+if (!THREE.ShaderChunk.lights_pars_begin.includes(FALLOFF)) console.warn("불빛의 셈이 바뀌었다: src/render/cave.ts");
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(FALLOFF, "max( pow( lightDistance, decayExponent ), 1.6 )");
+
 const NOISE = /* glsl */ `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {

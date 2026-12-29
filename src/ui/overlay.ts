@@ -212,13 +212,14 @@ export class Overlay {
     } else if (can && !near) {
       const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
       this.hint.textContent = act.trim() + (over?.e.id === can.to && can.does === "talk" ? `\n${hands}` : "");
-      put(this.hint, can.x, can.y + (can.does === "talk" ? 1.5 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
+      put(this.hint, can.x, can.y + (can.does === "talk" ? this.view.crown(can.to) + 0.36 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
     } else if (over) {
       this.hint.textContent = hands;
-      put(this.hint, over.x, over.y + 1.42, over.z);
+      put(this.hint, over.x, over.y + this.view.crown(over.e.id) + 0.3, over.z);
     }
     const tagged = new Set<number>();
-    for (const { e, x, y, z, seen: shown } of all) {
+    for (const { e, x, y, z, seen, tucked } of all) {
+      const shown = seen && !tucked;
       const pal = !e.foe && !e.npc && e.id !== me, name = e.npc ? (shown && far({ x, z }) < 9 && e.who ? PEOPLE[e.who].name : "") : e.foe && e.who && e.hp > 0 ? PEOPLE[e.who].name : pal && !e.lifted ? (e.hp <= 0 ? `${e.hero?.name} 쓰러짐` : (e.hero?.name ?? "")) : "";
       if (!name || (can?.does === "talk" && can.to === e.id)) continue;
       tagged.add(e.id);
@@ -234,7 +235,7 @@ export class Overlay {
       const bar = t.lastChild as HTMLElement;
       bar.style.display = pal && e.hp > 0 && (e.hp < e.maxHp || e.mode === "combat") ? "" : "none";
       (bar.firstChild as HTMLElement).style.width = `${(100 * e.hp) / e.maxHp}%`;
-      put(t, x, y + (e.hp > 0 ? 1.12 : 0.4), z, 0, -16);
+      put(t, x, y + (e.hp > 0 ? this.view.crown(e.id) + 0.02 : 0.4), z, 0, -12);
     }
     for (const [id, t] of this.tags) if (!tagged.has(id)) t.remove(), this.tags.delete(id);
     for (const [id, b] of this.barks) {
@@ -242,7 +243,7 @@ export class Overlay {
       if ((b.left -= dt) <= 0 || !q) {
         b.el.remove();
         this.barks.delete(id);
-      } else put(b.el, q.x, q.y + 1.3, q.z, 0, -22);
+      } else put(b.el, q.x, q.y + this.view.crown(id) + 0.16, q.z, 0, -22);
     }
     for (const { e, x, y, z, seen: visible } of all) {
       if (e.id === me) {

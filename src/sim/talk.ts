@@ -285,6 +285,7 @@ export class Talks {
   private part(e: Ent): void {
     const party = this.world.party;
     if (!e.bot || !e.who) return;
+    this.world.fight.undress(e);
     party.part(e);
     party.flags.add(`${e.who}_camp`);
     if (this.world.map.camp) e.resting = 1;

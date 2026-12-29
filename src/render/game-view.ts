@@ -41,6 +41,8 @@ interface Actor {
   z: number;
   /** 조종하는 캐릭터의 눈에 보이는가. */
   seen: boolean;
+  /** 보는 사람이 들어가지 않은 집 안에 있다. 벽 너머로 이름표만 떠 보이므로 감춘다. */
+  tucked: boolean;
   /** 마지막으로 무기가 반짝인 순간의 상태. */
   glint: EntityState | null;
   /** 시야를 보여 주는 선 (C 키). */
@@ -249,6 +251,12 @@ export class GameView {
     this.zoom = low ? Math.max(0.5, Math.min(h / Math.min(270, Math.max(200, this.canvas.clientHeight * 0.75)), w / 260)) : Math.max(1, Math.round(h / 360));
   }
 
+  /** 그 인물의 이름표를 띄울 높이. */
+  crown(id: number): number {
+    const s = this.actors.get(id)?.sprite;
+    return s instanceof ActorModel ? s.crown : 1.2;
+  }
+
   /** 얼굴 그림. 모델을 읽는 중이면 null. */
   face(e: EntityState, mood?: Mood): HTMLCanvasElement | null {
     return this.portraits.get(e, mood);
@@ -272,7 +280,7 @@ export class GameView {
       } else {
         const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol, (e.who && PERSONAL[e.who]) ?? null);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, glint: null, cone: this.sightCone(e) });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, tucked: false, glint: null, cone: this.sightCone(e) });
       }
     }
     for (const [id, a] of this.actors)
@@ -550,8 +558,8 @@ export class GameView {
   /** 바닥에 떨어진 주머니들. */
   pouches: DropState[] = [];
 
-  *shown(): Iterable<{ e: EntityState; x: number; y: number; z: number; seen: boolean }> {
-    for (const a of this.actors.values()) yield { e: a.curr, x: a.x, y: a.y, z: a.z, seen: a.seen };
+  *shown(): Iterable<{ e: EntityState; x: number; y: number; z: number; seen: boolean; tucked: boolean }> {
+    for (const a of this.actors.values()) yield { e: a.curr, x: a.x, y: a.y, z: a.z, seen: a.seen, tucked: a.tucked };
   }
 
   /** 시간을 흘린다: 보간, 카메라, 이펙트. */
@@ -574,6 +582,7 @@ export class GameView {
       // 지붕이 덮인 집 안의 사람은 보이지도 비치지도 않는다
       const roof = a.curr.foe || a.curr.npc ? houseAt(this.map, a.curr.x, a.curr.z) : -1, under = roof >= 0 && roof !== home;
       if (under && a.curr.z < this.map.houses![roof].z1 - PEEK && !(fighting && a.curr.foe)) a.seen = seen = false;
+      a.tucked = under;
       a.cone.visible = this.showSolids && a.curr.hp > 0;
       a.cone.position.set(x, y + 0.3, z);
       a.cone.rotation.y = a.curr.yaw;

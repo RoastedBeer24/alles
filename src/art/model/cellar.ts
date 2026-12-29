@@ -67,7 +67,7 @@ const ossuary = (): ModelDef => {
     if (r === 3) return;
     for (let i = 0; i < 6; i++) {
       const x = -24 + i * 9.6 + (i > 2 ? 2 : 0), s = 3.6 + rand(r, i, 1436) * 0.7, z = 1 + rand(r, i, 1437) * 2;
-      if (rand(r, i, 1438) < 0.24) { out.push(...[0, 1, 2].map((q) => box(`b${r}${i}${q}`, [x - 3.6, y + q * 2.2, -4], [x + 3.6 - q, y + q * 2.2 + 1.9, 4], plain(C.cloth, 0.56 + q * 0.06)))); continue; }
+      if (rand(r, i, 1438) < 0.24) { out.push(...[0, 1, 2].map((q) => box(`b${r}${i}${q}`, [x - 3.6, y + q * 2.2, -4], [x + 3.6 - q, y + q * 2.2 + 2.2, 4], plain(C.cloth, 0.56 + q * 0.06)))); continue; }
       out.push(box(`k${r}${i}`, [x - s, y + 2, z - 4], [x + s, y + 9.6, z + 3.4], (t) => (t.nz > 0.5 && Math.abs(Math.abs(t.x - x) - 1.7) < 1.1 && Math.abs(t.y - y - 5.6) < 1.3 ? tone(C.char, 0.1) : t.nz > 0.5 && Math.abs(t.x - x) < 0.6 && Math.abs(t.y - y - 3.4) < 0.8 ? tone(C.char, 0.3) : tone(C.cloth, 0.66 + noise2(t.x * 0.4, t.y * 0.4, 1439) * 0.14))), box(`j${r}${i}`, [x - s + 0.9, y, z - 2], [x + s - 0.9, y + 2, z + 3], (t) => tone(C.cloth, wrap(t.x, 1.6) < 0.6 ? 0.36 : 0.62)));
     }
   });
@@ -219,7 +219,7 @@ const picks = (): ModelDef => model("picks", [
 
 /** 도면이 펼쳐진 책상. 사과 껍질이 한 줄로 길게 늘어져 있다. */
 const drafting = (): ModelDef => model("drafting", [
-  box("top", [-36, 23, -16], [36, 26, 16], boards(C.wood, 0.42, 1551, 8, false)), ...[[-32, -12], [32, -12], [-32, 12], [32, 12]].map(([x, z], i) => box(`l${i}`, [x - 2.4, -SINK, z - 2.4], [x + 2.4, 23, z + 2.4], plain(C.wood, 0.3))), box("bar", [-32, 7, -1.6], [32, 10, 1.6], plain(C.wood, 0.34)),
+  box("top", [-36, 23, -16], [36, 26, 16], boards(C.wood, 0.42, 1551, 8, false)), ...[[-32, -12], [32, -12], [-32, 12], [32, 12]].map(([x, z], i) => box(`l${i}`, [x - 2.4, -SINK, z - 2.4], [x + 2.4, 23, z + 2.4], plain(C.wood, 0.3))), ...[-32, 32].map((x) => box(`tie${x}`, [x - 1.6, 7, -12], [x + 1.6, 10, 12], plain(C.wood, 0.32))), box("bar", [-32, 7, -1.6], [32, 10, 1.6], plain(C.wood, 0.34)),
   // 도면: 문 하나를 그린 큰 종이
   box("plan", [-26, 26, -12], [14, 26.7, 13], (t) => { if (t.ny < 0.5) return pale(0.8); const x = t.x + 6, z = t.z, r = Math.hypot(x, z); return Math.abs(r - 8) < 0.5 || Math.abs(r - 4.4) < 0.45 || (Math.abs(Math.abs(x) - 11) < 0.5 && Math.abs(z) < 10) || (Math.abs(z + 10) < 0.5 && Math.abs(x) < 11) || (wrap(x, 6) < 0.6 && Math.abs(z - 11) < 0.7) ? tone(C.water, 0.4) : pale(0.9 + noise2(t.x * 0.1, t.z * 0.1, 1552) * 0.05); }),
   box("ruler", [-22, 26.7, 6], [12, 27.6, 8.4], (t) => tone(C.gold, wrap(t.x, 2) < 0.6 ? 0.3 : 0.7), [0, 12, 0]), box("lens", [17, 26, -11], [25, 27.6, -3], (t) => (Math.hypot(t.x - 21, t.z + 7) < 3 ? tone(C.water, 0.9) : tone(C.gold, 0.6))), box("candle", [28, 26, -11], [32, 34, -7], (t) => (t.y > 32.4 ? [255, 220, 130, 255] : pale(0.86))),

@@ -13,7 +13,9 @@
     "art": "tsx tools/art-sheet.ts",
     "tour": "node tools/tour.mjs",
     "cast": "node tools/cast.mjs",
+    "poses": "node tools/poses.mjs",
     "shot": "node tools/shot.mjs",
+    "fuzz": "tsx tools/fuzz.ts",
     "model": "tsx tools/model.ts"
   },
   "dependencies": {

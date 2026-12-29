@@ -7,6 +7,7 @@ import { createCastle } from "./castle";
 import { createLair } from "./lair";
 import { createManor } from "./manor";
 import { createPhandalin } from "./phandalin";
+import { seat } from "./seat";
 import { createWilds } from "./wilds";
 
 const MAPS = {
@@ -38,6 +39,6 @@ export function mapNow(id: MapId, flags: string[]): MapId {
 const made = new Map<MapId, GameMap>();
 export function mapOf(id: MapId): GameMap {
   let m = made.get(id);
-  if (!m) made.set(id, (m = MAPS[id].make()));
+  if (!m) made.set(id, (m = seat(MAPS[id].make())));
   return m;
 }

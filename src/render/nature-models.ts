@@ -121,7 +121,7 @@ export class NatureModels {
         this.stocks.push(stock);
         for (const p of mine) {
           const { x, z, yaw, scale } = p.place!;
-          all.push({ x, y: heightAt(map, x, z), z, yaw, size: scale, kind, stock, n: p.n, i: -1, shook: null });
+          all.push({ x, y: p.place!.y ?? heightAt(map, x, z), z, yaw, size: scale, kind, stock, n: p.n, i: -1, shook: null });
         }
         const key = `${kind}:${v}`;
         if (!built.has(key)) built.set(key, stockOf(kind, src));

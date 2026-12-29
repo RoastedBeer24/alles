@@ -43,7 +43,7 @@ export function prism(name: string, bone: string, axis: 0 | 1 | 2, c: V3, r: num
     rot[axis] = deg;
     return { name: `${name}_${tag}`, bone, from, to, paint, ...(deg ? { rot, pivot: [c[0], c[1], c[2]] as V3 } : {}) };
   };
-  return [mk("a", r, b, 0), mk("b", b, r, 0.03), mk("c", r, b, 0.06, 45), mk("d", r, b, 0.06, -45)];
+  return [mk("a", r, b, 0), mk("b", b, r, 0.03), mk("c", r, b, 0.06, 45), mk("d", r, b, 0.09, -45)];
 }
 /** 기둥의 축에서 본 자리: 축까지의 거리, 둘레의 각, 끝면인지. */
 export function around(t: Texel, axis: 0 | 1 | 2, c: V3) {

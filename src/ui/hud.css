@@ -494,7 +494,7 @@ kbd {
   animation: pulse 1.1s ease-in-out infinite;
 }
 @keyframes ouch {
-  0% { opacity: 1; }
+  0% { opacity: var(--pain, 1); }
   100% { opacity: 0; }
 }
 @keyframes pulse {

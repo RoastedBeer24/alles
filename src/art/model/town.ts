@@ -204,7 +204,7 @@ function counter(k: number): ModelDef {
     box("body", [-32, -SINK, -7], [32, 24, 7], boards(C.wood, 0.42, 1201, 8)), box("top", [-34, 24, -9], [34, 28, 10], boards(C.wood, 0.6, 1202, 9, false)), box("foot", [-32, 0, 7], [32, 4, 8.4], plain(C.wood, 0.26)),
     ...(k === 0
       ? [[-20, 2], [-11, -3], [14, 1]].map(([x, z], i) => box(`mug${i}`, [x - 2.4, 28, z - 2.4], [x + 2.4, 33, z + 2.4], (t) => (t.ny > 0.5 ? tone(C.cloth, 0.88) : tone(C.wood, wrap(t.y, 3) < 1 ? 0.3 : 0.66))))
-      : [box("scale", [-1, 28, -1], [1, 40, 1], plain(C.gold, 0.5)), box("beam", [-9, 39, -1], [9, 40.6, 1], plain(C.gold, 0.6)), ...[-9, 9].map((x) => box(`pan${x}`, [x - 4, 32 + x * 0.1, -4], [x + 4, 33.4 + x * 0.1, 4], plain(C.gold, 0.62))), box("book", [14, 28, -5], [26, 30, 5], (t) => (t.ny > 0.5 ? tone(C.cloth, wrap(t.z, 2) < 1 && Math.abs(t.x - 20) > 1 ? 0.6 : 0.88) : tone(C.autumn, 0.3)))]),
+      : [box("scale", [-1, 28, -1], [1, 40, 1], plain(C.gold, 0.5)), box("beam", [-9, 39, -1], [9, 40.6, 1], plain(C.gold, 0.6)), ...[-9, 9].map((x) => box(`pan${x}`, [x - 4, 32 + x * 0.1, -4], [x + 4, 33.4 + x * 0.1, 4], plain(C.gold, 0.62))), ...[-9, 9].flatMap((x) => [-3.4, 2.6].map((z) => box(`cord${x}${z}`, [x - 0.4, 33 + x * 0.1, z], [x + 0.4, 40, z + 0.8], plain(C.gold, 0.4)))), box("yard", [-9.6, 39, -3.6], [-8.4, 40.6, 3.6], plain(C.gold, 0.5)), box("yard2", [8.4, 39, -3.6], [9.6, 40.6, 3.6], plain(C.gold, 0.5)), box("book", [14, 28, -5], [26, 30, 5], (t) => (t.ny > 0.5 ? tone(C.cloth, wrap(t.z, 2) < 1 && Math.abs(t.x - 20) > 1 ? 0.6 : 0.88) : tone(C.autumn, 0.3)))]),
   ]);
 }
 /** 벽에 붙이는 시렁: 잡화, 장부, 술병. */
@@ -243,7 +243,7 @@ const anvil = (): ModelDef => model("anvil", [
 const forge = (): ModelDef => model("forge", [
   box("bed", [-30, -SINK, -16], [30, 24, 16], stones(0.46, 1251, 8, 13)), box("rim", [-31, 24, -17], [31, 28, 17], (t) => (t.ny > 0.5 && Math.abs(t.x) < 24 && Math.abs(t.z) < 11 ? (rand(Math.floor(t.x / 2), Math.floor(t.z / 2), 1252) < 0.55 ? [250, 128, 44, 255] : tone(C.char, 0.5)) : stones(0.56, 1253, 6, 16)(t))),
   box("iron", [-6, 28, 2], [20, 30, 4.4], (t) => (t.x < 4 ? [255, 176, 80, 255] : tone(C.iron, 0.6)), [0, 16, 0]),
-  box("bellow", [32, 12, -9], [52, 24, 9], (t) => (wrap(t.y, 4) < 1.4 ? tone(C.wood, 0.3) : tone(C.dirt, 0.6)), [0, 0, 7]), box("grip", [50, 20, -1.6], [62, 23, 1.6], plain(C.wood, 0.5)), leg("prop", 46, 0, 13),
+  box("bellow", [32, 12, -9], [52, 24, 9], (t) => (wrap(t.y, 4) < 1.4 ? tone(C.wood, 0.3) : tone(C.dirt, 0.6)), [0, 0, 7]), box("nozzle", [28, 15, -2.4], [34, 19, 2.4], plain(C.iron, 0.36)), box("grip", [50, 20, -1.6], [62, 23, 1.6], plain(C.wood, 0.5)), leg("prop", 46, 0, 13),
 ]);
 const pew = (): ModelDef => model("pew", [box("seat", [-30, 11, -6], [30, 14, 6], boards(C.wood, 0.52, 1261, 6, false)), box("back", [-30, 14, 4], [30, 27, 6.6], boards(C.wood, 0.44, 1262, 6, false)), ...[-30, 27].map((x) => box(`end${x}`, [x, -SINK, -7], [x + 3, 28, 7], plain(C.wood, 0.36)))]);
 /** 티모라의 제단: 동전을 든 여신의 돌상. */
@@ -277,7 +277,7 @@ function stall(k: number): ModelDef {
 }
 /** 광장의 종. */
 const bell = (): ModelDef => model("bell", [
-  box("step", [-26, -SINK, -13], [26, 5, 13], stones(0.54, 1301, 6, 14)), ...[-19, 19].map((x) => leg(`p${x}`, x, 0, 72, 3)), box("beam", [-25, 68, -3.4], [25, 74, 3.4], plain(C.wood, 0.42)),
+  box("step", [-26, -SINK, -13], [26, 5, 13], stones(0.54, 1301, 6, 14)), ...[-19, 19].map((x) => leg(`p${x}`, x, 0, 85, 3)), box("beam", [-25, 68, -3.4], [25, 74, 3.4], plain(C.wood, 0.42)),
   ...[-1, 1].map((q) => box(`roof${q}`, [-31, 80, q * 8 - 11], [31, 83, q * 8 + 11], (t) => shingle(1302, C.autumn, 0.36)({ ...t, fz: t.fz * 0.16 }), [q * 30, 0, 0])),
   box("yoke", [-6, 64, -2.4], [6, 68, 2.4], plain(C.iron, 0.4)), box("crown", [-7, 56, -7], [7, 64, 7], plain(C.gold, 0.5)), box("waist", [-9, 47, -9], [9, 56, 9], plain(C.gold, 0.6)), box("lip", [-11.4, 43, -11.4], [11.4, 47, 11.4], plain(C.gold, 0.74)), box("tongue", [-2, 38, -2], [2, 43, 2], plain(C.iron, 0.4)), box("rope", [-0.9, 17, -0.9], [0.9, 38, 0.9], plain(C.cloth, 0.6)), box("knot", [-1.8, 14, -1.8], [1.8, 18, 1.8], plain(C.cloth, 0.5)),
 ]);

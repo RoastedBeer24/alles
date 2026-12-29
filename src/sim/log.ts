@@ -9,8 +9,8 @@ import type { Beat, Mood, Npc } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";
 
-const FORM = /^([a-z]{1,20})\/([A-Za-z]{1,20})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
-const HEARD = /^~([a-zA-Z]{1,24})([.+])(\d{1,2})$/;
+const FORM = /^([a-z][a-z0-9]{0,23})\/([A-Za-z][A-Za-z0-9]{0,23})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
+const HEARD = /^~([a-zA-Z][a-zA-Z0-9]{0,23})([.+])(\d{1,2})$/;
 export const stamp = (scene: SceneId, beat: string, mark: string): string => `${scene}/${beat}${mark}`;
 
 /** 화면에 보일 지난 대화의 한 줄. */
