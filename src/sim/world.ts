@@ -22,6 +22,7 @@ import { Tale } from "./tale";
 import { Talks } from "./talk";
 import { Tells } from "./tell";
 import { Works } from "./works";
+import { mineEnter } from "./mine";
 import { Ground } from "./ground";
 import { HOP } from "./nav";
 import { Things } from "./things";
@@ -212,6 +213,7 @@ export class World {
   spawnFolk(): void {
     this.clearFolk();
     if (this.map.mark) this.party.flags.add(this.map.mark);
+    if (this.map.works?.mine) mineEnter(this.party.flags);
     this.arrive();
     this.fight?.muster();
   }
@@ -470,7 +472,17 @@ export class World {
 
   /** 몸이 잠긴 깊이. 다리나 물건 위에 서 있으면 젖지 않는다. */
   wet(e: { x: number; y: number; z: number }): number {
-    return Math.min(waterDepth(this.map, e.x, e.z), (this.map.waterLevel ?? -99) - e.y);
+    return Math.min(this.depth(e.x, e.z), (this.level ?? -99) - e.y);
+  }
+
+  /** 지금의 수면. 파도가 치는 곳에서는 때마다 오르내린다. */
+  get level(): number | null {
+    const wl = this.map.waterLevel;
+    return wl === null ? null : wl + (this.works?.mine.swell ?? 0);
+  }
+  /** 지금 이 자리의 물의 깊이. 물 밖이면 음수. */
+  depth(x: number, z: number): number {
+    return waterDepth(this.map, x, z, this.works?.mine.swell ?? 0);
   }
 
   /** 덤불 속에 있는가. 덤불의 윗면보다 발이 높으면 뛰어넘는 중이다. */
@@ -605,6 +617,13 @@ export class World {
       e.still = e.stop > 0;
       if (e.lifted) {
         // 들렸거나 던져졌다. 자리는 things.ts가 옮긴다
+        e.speed = 0;
+        this.pose(e, false);
+        continue;
+      }
+      if (e.aboard && this.works.mine.aboard(e)) {
+        // 광차에 탔다. 자리는 mine.ts가 옮긴다
+        if (e.stop > 0) e.stop--;
         e.speed = 0;
         this.pose(e, false);
         continue;
@@ -818,6 +837,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20 }, book: this.tale.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
   }
 }

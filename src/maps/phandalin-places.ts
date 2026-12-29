@@ -186,7 +186,10 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   for (const [kind, x, z, t, v] of [["cavein", 109, 19.6, 0.2, 0], ["heap", 105.4, 20.4, 0.9, 1], ["cavein", 80.4, 19.6, -0.3, 0]] as const) put(kind, x, z, t, v).if = "door_buried";
   // 산길을 막은 통나무와, 굴에서 실어 낸 흙
   put("logjam", 173.6, 119.6).not = "logs_open";
-  put("log", 173.4, 123.4, 0.3).if = "logs_open";
+  put("log", 170.6, 125.4, 0.3).if = "logs_open";
+  // 통나무 밑에 깔려 있던 광산 옛길의 레일
+  for (const x of [171.2, 173.2, 175.2]) plant.put("rail", x, 123.4, x > 172 ? 0 : 1, false, false, 0);
+  put("shoring", 175.6, 123.4, Math.PI / 2);
   put("spoil", 170.4, 116.4, 0.4, 1); put("spoil", 173.4, 116.2, -0.3, 0);
 }
 /** 잠그고 여는 문. */

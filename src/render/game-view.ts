@@ -52,7 +52,7 @@ interface Actor {
 
 /** 맞았을 때 튀는 조각의 색. */
 const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"], skeleton: ["#e0d2b0", "#b8a88c", "#84756a"], nothic: ["#5c2a5c", "#8a4a7a", "#847c96"], horse: ["#7a1c1c", "#b0302a", "#7c4630"], ashen: ["#dcd4ce", "#8c858a", "#f0a050"], blight: ["#8a34a0", "#5e4440", "#a39c80"], drake: ["#4c1c3c", "#8a2a4a", "#349058"], stag: ["#7a1c1c", "#b0302a", "#8a5c3a"],
-  orc: ["#5c1a1c", "#96282a", "#7c8468"], hurler: ["#5c1a1c", "#96282a", "#8a6c48"], chief: ["#5c1a1c", "#96282a", "#a88a58"], ogre: ["#7a1c1c", "#b0302a", "#a08a66"], wyvern: ["#6a1c24", "#a42c34", "#6a5a48"], rothe: ["#7a1c1c", "#b0302a", "#4a3a30"], sheep: ["#7a1c1c", "#b0302a", "#e6dcc8"] };
+  orc: ["#5c1a1c", "#96282a", "#7c8468"], hurler: ["#5c1a1c", "#96282a", "#8a6c48"], chief: ["#5c1a1c", "#96282a", "#a88a58"], ogre: ["#7a1c1c", "#b0302a", "#a08a66"], wyvern: ["#6a1c24", "#a42c34", "#6a5a48"], rothe: ["#7a1c1c", "#b0302a", "#4a3a30"], sheep: ["#7a1c1c", "#b0302a", "#e6dcc8"], delver: ["#e0d2b0", "#b8a88c", "#c08a34"], raider: ["#e0d2b0", "#b8a88c", "#783224"], rust: ["#c26c2c", "#8e4622", "#a07860"] };
 const STONE = ["#8d8f96", "#6a6c74", "#b0b2b8"];
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
@@ -146,6 +146,12 @@ export class GameView {
   private lines = false;
   /** 재바람의 세기와, 지금 화면에 드리운 만큼. */
   private blown = 0;
+  /** 파도가 치는 곳에서 수면이 평소보다 높은 만큼: 그리는 값과 규칙의 값. */
+  private tide = 0;
+  private tideTo = 0;
+  private get level(): number | null {
+    return this.map.waterLevel === null ? null : this.map.waterLevel + this.tide;
+  }
   private gale = 0;
   /** 와이번의 창끝을 뽑아 주었는가. */
   private pulled = false;
@@ -319,6 +325,7 @@ export class GameView {
     this.loose.push(s.things);
     this.site.moved(s.things, s.party.set);
     this.blown = s.party.gale;
+    this.tideTo = s.party.tide;
     this.pulled = s.party.set.includes("spear_out");
     this.site.blaze?.push(s.heath, s.tick);
     this.ground.push(s.patches, s.drops);
@@ -419,9 +426,9 @@ export class GameView {
         this.fx.spawn("nature/healing-bloom", ev.x, ev.y, ev.z, { glow: 0.5 });
         continue;
       }
-      if (ev.kind !== "land" && ev.kind !== "jump" && ev.kind !== "roll") continue;
+      if (ev.kind !== "land" && ev.kind !== "jump" && ev.kind !== "roll" && ev.kind !== "trundle") continue;
       // 발밑의 먼지와 물보라. 물에서는 수면 높이에 띄운다.
-      const wl = this.map.waterLevel, wet = wl !== null && ev.y < wl && waterDepth(this.map, ev.x, ev.z) > 0.04, seed = ev.tick + ev.by * 7;
+      const wl = this.level, wet = wl !== null && ev.y < wl && waterDepth(this.map, ev.x, ev.z, this.tide) > 0.04, seed = ev.tick + ev.by * 7;
       if (wet) this.fx.spawn(ev.kind === "land" ? "alles/splash" : "alles/ripple", ev.x, wl + 0.02, ev.z, { seed });
       else if (ev.kind === "land") {
         if (ev.drop > 0.25 || (this.actors.get(ev.by)?.curr.hp ?? 1) <= 0) this.fx.spawn(ev.hard ? "alles/dust-big" : "alles/dust", ev.x, ev.y, ev.z, { seed });
@@ -639,6 +646,10 @@ export class GameView {
     this.time += dt;
     windTime.value = this.time;
     this.site.terrain.waterTime.value = this.time;
+    this.tide += (this.tideTo - this.tide) * (1 - Math.exp(-dt * 8));
+    if (Math.abs(this.tideTo - this.tide) < 0.002) this.tide = this.tideTo;
+    this.site.terrain.tide(this.tide);
+    this.ground.tide = this.tide;
 
     let fx = 0, fy = 0, fz = 0, found = false;
     const sneaking = this.actors.get(focusId)?.curr.sneak;
@@ -649,7 +660,7 @@ export class GameView {
     if (this.site.cave) this.site.cave.home = home;
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
-      const wl = this.map.waterLevel, inWater = wl !== null && y < wl + 0.1 && waterDepth(this.map, x, z) > 0.02;
+      const wl = this.level, inWater = wl !== null && y < wl + 0.1 && waterDepth(this.map, x, z, this.tide) > 0.02;
       let seen = (a.seen = !a.curr.foe || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
       // 지붕이 덮인 집 안의 사람은 보이지도 비치지도 않는다
       const roof = a.curr.foe || a.curr.npc ? houseAt(this.map, a.curr.x, a.curr.z) : -1, under = roof >= 0 && roof !== home;

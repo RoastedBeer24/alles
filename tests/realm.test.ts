@@ -12,7 +12,6 @@ describe("세계 지도", () => {
     const drawn = new Set(ROADS.flatMap((r) => r.gates)), real = new Set<string>();
     for (const r of REGIONS) {
       // 폐광은 아직 맵이 없다
-      if (r.id === "mine") continue;
       const map = mapOf(r.id as MapId);
       expect(map.mark, r.id).toBe(r.mark);
       expect(map.name).toBe(r.name);

@@ -11,7 +11,7 @@ import type { Kind } from "./types";
 export type ItemId =
   | "longsword" | "scimitar" | "greatsword" | "greataxe" | "shortsword" | "rapier" | "mace" | "staff" | "fists" | "longbow" | "firewand" | "frostorb" | "pactrod"
   | "robe" | "leather" | "scale" | "chain" | "splint" | "fang" | "guardblade"
-  | "warhammer" | "keenblade" | "fineneedle" | "yewbow" | "studded" | "halfplate" | "wardring" | "focusring" | "softboots" | "luckcoin";
+  | "warhammer" | "keenblade" | "fineneedle" | "yewbow" | "studded" | "halfplate" | "wardring" | "focusring" | "softboots" | "luckcoin" | "waveblade" | "starbow" | "starring";
 export type SlotName = "weapon" | "armor" | "charm";
 export type Gear = Record<SlotName, ItemId | null>;
 /** 손에 쥐는 것의 모양. 모델의 뼈 이름과 같다. fist는 아무것도 쥐지 않는다. */
@@ -79,11 +79,19 @@ export const ITEMS: Record<ItemId, Item> = {
   wardring: { name: "보호의 반지", slot: "charm", note: "칼끝이 조금 빗나간다. 늘 그런 것은 아니다.", boost: { ac: 1 } },
   focusring: { name: "집중의 반지", slot: "charm", note: "주문의 끝음절이 또렷해진다.", boost: { magic: 1 } },
   softboots: { name: "고양이 발 신", slot: "charm", note: "밑창이 두 겹이고, 그 사이는 비밀이다.", boost: { stealth: 3 } },
+  waveblade: { name: "파도에 벼린 검", slot: "weapon", note: "휘두르면 소리가 두 번 난다. 두 번째는 산이 내는 소리다.", plus: 2, weapon: { dice: [1, 8], reach: 1.45, rate: 1.1, tire: 0.85, look: [1, 1.06], model: "sword", skill: "light", finesse: true } },
+  starbow: { name: "별촉 장궁", slot: "weapon", note: "쏜 자리에 푸른 줄이 잠깐 남는다.", plus: 2, weapon: { dice: [1, 8], reach: 9.5, rate: 1.05, tire: 1, look: [1, 1.05], model: "bow", skill: "martial", shot: { style: "bow", look: "arrow", type: "물리" } } },
+  starring: { name: "별을 문 반지", slot: "charm", note: "작은 별이 손가락 위에서 숨을 쉰다.", boost: { magic: 2 } },
   luckcoin: { name: "앞면뿐인 동전", slot: "charm", note: "뒤집어도 티모라가 웃고 있다.", boost: { saves: 1 } },
   fang: { name: "늑대 송곳니 목걸이", slot: "charm", note: "몸놀림이 가벼워진다.", rollEase: 8 },
 };
 export const START_GEAR: Gear = { weapon: "longsword", armor: "chain", charm: null };
 export const gearFor = (h: Hero): Gear => ({ ...CLASSES[h.cls].gear, charm: null });
+/** 쇠를 걸치거나 쥐었는가. 천과 가죽, 나무와 맨손은 녹슬지 않는다. */
+export function wearsIron(g: Gear): boolean {
+  const w = g.weapon ? ITEMS[g.weapon].weapon : undefined;
+  return (g.armor ? (ITEMS[g.armor].weight ?? 0) >= 2 : false) || (!!w && !w.shot && g.weapon !== "staff" && g.weapon !== "fists");
+}
 /** 이 클래스가 다룰 수 있는가. 다룰 수 없는 것은 차지 못한다. */
 export function canUse(h: Hero, id: ItemId): boolean {
   const it = ITEMS[id], c = CLASSES[h.cls];
@@ -229,6 +237,9 @@ const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food:
   wyvern: { gold: null, potion: 1, food: 1 },
   rothe: { gold: null, potion: 0, food: 1 },
   sheep: { gold: null, potion: 0, food: 1 },
+  delver: { gold: null, potion: 0, food: 0 },
+  raider: { gold: null, potion: 0, food: 0 },
+  rust: { gold: null, potion: 0, food: 0 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
   const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? rollFood(isBeast(kind) ? "beast" : kind === "boss" || kind === "king" ? "chief" : "goblin", 1, dice) : {}, items: [...carry] };

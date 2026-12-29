@@ -117,9 +117,9 @@ describe("네버윈터 숲의 땅", () => {
     expect([...new Set(m.props.map((p) => p.kind))].filter((k) => !MODELS[k] && !["sack", "tuft"].includes(k) && !["grass", "fern", "flower", "reed", "arrow"].some((g) => k.startsWith(g)))).toEqual([]);
     expect(m.tells!.filter((t) => !TELLS[t.id]).map((t) => t.id)).toEqual([]);
   });
-  it("판달린, 첫 지역, 성과 이어지고, 어느 쪽으로 가도 설 자리가 있다", () => {
+  it("판달린, 첫 지역, 성, 파도 동굴과 이어지고, 어느 쪽으로 가도 설 자리가 있다", () => {
     const here = new World(map, 1), out = map.gates!.filter((g) => !g.stay);
-    expect(out.map((g) => [g.to, g.if])).toEqual([["phandalin", undefined], ["wilds", undefined], ["castle", "warden_way"]]);
+    expect(out.map((g) => [g.to, g.if])).toEqual([["phandalin", undefined], ["wilds", undefined], ["castle", "warden_way"], ["mine", "wood_path"]]);
     for (const g of out) {
       const w = new World(mapOf(g.to as "wilds"), 1), back = w.map.gates!.filter((b) => b.to === "forest");
       expect(stands(w, g.at.x, g.at.z), g.label).toBe(true);

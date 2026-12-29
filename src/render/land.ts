@@ -31,7 +31,7 @@ export interface Piece {
 
 /** 맵에서 바닥을 그리는 데 드는 값만 추린다. */
 export const soilOf = (m: GameMap): Soil => ({
-  w: m.w, h: m.h, base: m.base, cliffs: m.cliffs, waterLevel: m.waterLevel, paint: m.paint, cave: m.cave,
+  w: m.w, h: m.h, base: m.base, cliffs: m.cliffs, waterLevel: m.waterLevel, surge: m.surge, paint: m.paint, cave: m.cave,
   stones: m.props.filter((p) => p.kind === "rock" && waterDepth(m, p.x, p.z) >= 0.03).map((p) => ({ x: p.x, z: p.z, r: p.solid ? 0.42 : 0.3 })),
 });
 
@@ -138,7 +138,7 @@ export function pieceOf(soil: Soil, box: Box): Piece {
         const v = poly.pts.map((p) => vert(p, poly.side));
         for (let e = 1; e + 1 < v.length; e++) top.tri(v[0], v[e], v[e + 1]);
       }
-      if (WL !== null && Math.min(map.base.at(x0, z0), map.base.at(x1, z0), map.base.at(x0, z1), map.base.at(x1, z1)) < WL + 0.03) {
+      if (WL !== null && Math.min(map.base.at(x0, z0), map.base.at(x1, z0), map.base.at(x0, z1), map.base.at(x1, z1)) < WL + 0.03 + (soil.surge ?? 0)) {
         const q = (x: number, z: number) => [x, WL, z, 0, 0, 0, 1, 0];
         water.tri(q(x0, z0), q(x0, z1), q(x1, z1));
         water.tri(q(x0, z0), q(x1, z1), q(x1, z0));

@@ -132,11 +132,14 @@ export class GroundLayer {
     this.group.add(this.flames, this.spirits, ...this.lights);
   }
 
+  /** 파도가 치는 곳에서 수면이 평소보다 높은 만큼. */
+  tide = 0;
+
   private lay(s: PatchState): Laid {
     const show = { value: 0 }, kind = { value: LOOK[s.kind] }, r = { value: s.r }, it: Laid = { s, mesh: null, show, kind, r, gone: false };
     // 모닥불의 불씨는 모닥불 그림이 대신한다
     if (s.kind === "ember") return it;
-    const wl = this.map.waterLevel, river = wl !== null && Math.abs(s.y - wl) < 1e-6, R = s.r * 1.3;
+    const wl = this.map.waterLevel, river = wl !== null && Math.abs(s.y - wl - this.tide) < (this.map.surge ? 0.05 : 1e-6), R = s.r * 1.3;
     const walks = s.kind === "guardian";
     const g = sheet(R, R, R, river || walks ? 1 : Math.ceil(R * 5), 0, (dx, dz) => (walks ? 0.12 : river ? 0.03 : heightAt(this.map, s.x + dx, s.z + dz) - s.y + 0.035));
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uT: this.time, uR: r, uShow: show, uSeed: { value: (s.id % 17) * 1.7 }, uKind: kind }, transparent: true, depthWrite: false, side: THREE.DoubleSide });

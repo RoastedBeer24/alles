@@ -9,6 +9,7 @@ import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 import type { Group } from "./fight";
 import { Ashes } from "./ashes";
 import { Heath } from "./heath";
+import { Mine } from "./mine";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -45,9 +46,12 @@ export class Works {
   readonly ash: Ashes;
   /** 황야의 바람과 불, 털소 떼와 와이번. */
   readonly heath: Heath;
+  /** 폐광의 파도와 광차, 죽은 이들. */
+  readonly mine: Mine;
   constructor(private world: World) {
     this.ash = new Ashes(world);
     this.heath = new Heath(world);
+    this.mine = new Mine(world);
   }
 
   private get data() {
@@ -94,7 +98,7 @@ export class Works {
   }
   /** 저희끼리 싸울 수 있는 무리가 이 맵에 있다. */
   get torn(): boolean {
-    return this.fraying || (!!this.data?.wild && this.world.party.flags.has(`${this.data.wild}_out`));
+    return this.fraying || this.mine.awake || (!!this.data?.wild && this.world.party.flags.has(`${this.data.wild}_out`));
   }
   /** 대화나 살피기가 깃발을 세웠다. 장치를 움직인 사람을 적어 둔다. */
   cue(by: number): void {
@@ -105,6 +109,7 @@ export class Works {
     this.fresh = true;
     this.ash.reset();
     this.heath.reset();
+    this.mine.reset();
     this.rope = this.sagging = 0;
     this.spilled = false;
     this.herd.clear();
@@ -122,6 +127,7 @@ export class Works {
     if (this.fresh || w.tick % 5 === 0) this.swap();
     this.ash.step();
     this.heath.step();
+    this.mine.step();
     if (!d) return void (this.fresh = false);
     if (this.fresh || w.tick % 5 === 0) for (const t of [...w.things.all.values()]) if (t.flag && flags.has(t.flag) && !t.open) w.things.give(t, this.fresh);
     if (d.flood?.flag) this.spill(d.flood.flag);

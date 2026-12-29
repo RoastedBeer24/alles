@@ -8,11 +8,13 @@ import { baseMoves } from "./strides";
 import type { BoneDef, ModelDef } from "./types";
 
 // ---------------------------------------------------------------- 해골: 삭은 사슬옷과 트레센다 집안의 헝겊을 걸쳤다
+// 파도 메아리 동굴의 죽은 이들도 같은 뼈대다: 이백 년 전의 드워프 광부(delver)와 쳐들어온 오크(raider).
 const BONE = ramp("#4a3e44", "#84756a", "#b8a88c", "#e0d2b0", "#f8f0d8"), RUST = ramp("#2a1c1e", "#4e3430", "#7a5040", "#a07458", "#c8a488");
-function skeletal(): ModelDef {
+function skeletal(who: "skeleton" | "delver" | "raider" = "skeleton"): ModelDef {
+  const miner = who === "delver", orc = who === "raider";
   const H = 12.4, N = 23, X = 5, G = H + 0.4, { boxes, add, pair, bar, bars } = sculpt();
   const bone = (lift = 0): Paint => (t) => pick(BONE, 0.62 + lift + 0.18 * t.ny - 0.05 * t.nz + (hash(Math.floor(t.x * 2), Math.floor(t.y * 2), Math.floor(t.z * 2)) > 0.9 ? -0.16 : 0));
-  const ink = { K: hex("#120c18"), G: hex("#5ce0c8"), g: hex("#d8fff4") };
+  const ink = { K: hex("#120c18"), G: hex(orc ? "#ff8a4c" : "#5ce0c8"), g: hex(orc ? "#ffe0b0" : "#d8fff4") };
   // 눈구멍 속에 푸른 불씨가 하나씩 남아 있다
   const EYE = [".KKKKKKK.", "KKKKKKKKK", "KKKGGGKKK", "KKGGggGKK", "KKGGggGKK", "KKKGGGKKK", ".KKKKKKK.", "..KKKKK.."], NOSE = ["..K..", ".KKK.", "KK.KK"], TEETH = ["K.K.K.K.K.K.K.K.K", "K.K.K.K.K.K.K.K.K", "KKKKKKKKKKKKKKKKK"];
   const at = boxes.length;
@@ -21,10 +23,26 @@ function skeletal(): ModelDef {
   setDensity(boxes, at, 4);
   add("head", [-3.8, N + 10.9, -3.2], [3.8, N + 11.8, 3.4], bone(0.06));
   add("head", [-2.8, N + 0.4, -3.8], [2.8, N + 1.5, 0.6], bone(-0.1));
+  if (miner) {
+    // 광부의 투구: 테가 넓고, 이마의 별빛 조각이 아직 켜져 있다. 뼈만 남았어도 수염은 땋은 그대로다
+    const lamp: Paint = (t) => (t.nz < -0.5 ? hex(t.fx > 0.3 && t.fx < 0.7 && t.fy > 0.3 && t.fy < 0.7 ? "#ffffff" : "#9fe8f4") : hex("#4aa8c4"));
+    add("head", [-5.2, N + 9, -4.8], [5.2, N + 11.6, 4.8], steel({ ramp: RUST, rivet: true })); add("head", [-3.9, N + 11.4, -3.6], [3.9, N + 13.4, 3.6], steel({ ramp: RUST, lift: 0.06 })); add("head", [-6, N + 8.2, -6], [6, N + 9.2, 5.6], steel({ ramp: RUST, lift: 0.12 }));
+    add("head", [-1.5, N + 9.4, -6.2], [1.5, N + 12, -4.6], lamp);
+    const beard: Paint = (t) => pick(ramp("#5a5460", "#8a848c", "#bab4b4", "#e2dcd2"), 0.6 - 0.3 * (1 - t.fy) + (Math.floor(t.x * 1.6 + t.y * 0.8 + 40) % 2 ? 0.12 : -0.08));
+    for (const [x, l] of [[-2.4, 5], [0, 7.4], [2.4, 5]] as const) add("head", [x - 1.1, N + 1.8 - l, -4.7], [x + 1.1, N + 2.4, -3.7], beard), add("head", [x - 1.25, N + 1.2 - l * 0.6, -4.9], [x + 1.25, N + 2 - l * 0.6, -3.5], () => hex("#c08a34"));
+  }
+  if (orc) {
+    // 오크의 엄니와 뿔 박은 쇠테
+    pair("head", [1.7, N + 3, -5], [2.9, N + 7, -4], (t) => pick(BONE, 0.7 + 0.3 * t.fy)); pair("head", [1.9, N + 6.6, -4.9], [2.7, N + 8, -4.1], () => BONE[4]);
+    add("head", [-4.4, N + 0.6, -4.8], [4.4, N + 2.8, 1], bone(-0.02));
+    add("head", [-5, N + 8.6, -4.6], [5, N + 10.4, 4.6], steel({ ramp: RUST, rivet: true })); bars("head", [4.4, N + 9.6, 0], [8, N + 12.4, -1], 1.9, 1.9, (t) => pick(BONE, 0.3 + 0.5 * t.fx)); bars("head", [7.7, N + 12, -1], [8.6, N + 15, -1.6], 1.2, 1.2, bone(0.1));
+  }
   // 삭은 투구: 한쪽이 떨어져 나갔다
-  add("head", [-5, N + 8.8, -4.6], [2.6, N + 12.2, 4.7], steel({ ramp: RUST, rivet: true }));
-  add("head", [-5.4, N + 8.2, -5], [3, N + 9.2, 5], steel({ ramp: RUST, lift: 0.1 }));
-  add("head", [-5.2, N + 3.6, -2], [-4.4, N + 8.6, 2.4], steel({ ramp: RUST, lift: -0.06 }));
+  if (!miner && !orc) {
+    add("head", [-5, N + 8.8, -4.6], [2.6, N + 12.2, 4.7], steel({ ramp: RUST, rivet: true }));
+    add("head", [-5.4, N + 8.2, -5], [3, N + 9.2, 5], steel({ ramp: RUST, lift: 0.1 }));
+    add("head", [-5.2, N + 3.6, -2], [-4.4, N + 8.6, 2.4], steel({ ramp: RUST, lift: -0.06 }));
+  }
   // 등뼈와 갈비
   add("body", [-0.9, H, -0.6], [0.9, N + 1, 1], (t) => (on(t).v % 1.6 < 0.4 ? BONE[0] : bone()(t)));
   for (let i = 0; i < 4; i++) { const y = N - 2.4 - i * 1.8, w = 3.5 - i * 0.25; add("body", [-w, y, -2.2], [w, y + 0.9, -1.4], (t) => (Math.abs(t.x) < 0.5 ? BONE[3] : bone(0.04)(t))); pair("body", [w - 0.6, y + 0.1, -1.8], [w + 0.2, y + 1, 1.8], bone(-0.04)); add("body", [-w, y + 0.3, 1.2], [w, y + 1.2, 2], bone(-0.08)); }
@@ -34,7 +52,7 @@ function skeletal(): ModelDef {
   // 남은 사슬옷과 푸른 헝겊
   add("body", [-3.8, N - 4.4, -2.6], [-0.4, N - 0.2, 2.6], (t) => ((Math.floor(on(t).u * 2) + Math.floor(on(t).v * 2)) & 1 ? pick(RUST, 0.6) : pick(RUST, 0.3)));
   add("body", [-3.4, H - 0.2, -2], [3.4, H + 0.9, 2.1], leather({ lift: -0.1 }));
-  const rag = silk(ramp("#1c2638", "#2c3e58", "#44607e", "#6c8ca4", "#a4bcc4"), { fold: 0.16, lift: -0.08 });
+  const rag = silk(orc ? ramp("#2a1210", "#4e2018", "#783224", "#a05038", "#c88460") : miner ? ramp("#2a2414", "#4e4220", "#7a6830", "#a89048", "#d4bc78") : ramp("#1c2638", "#2c3e58", "#44607e", "#6c8ca4", "#a4bcc4"), { fold: 0.16, lift: -0.08 });
   add("body", [-1.8, H - 5.4, -2.3], [1.2, H + 0.2, -1.8], rag);
   add("body", [-1.1, H - 6.6, -2.25], [0.2, H - 5.2, -1.85], rag);
   add("scarfTail", [-3, H - 5, 1.8], [2.4, H + 0.2, 2.3], rag, [8, 0, 0], [0, H, 2]);
@@ -47,9 +65,19 @@ function skeletal(): ModelDef {
   limb("legR", 1.8, H - 6, H, 0.7); limb("shinR", 1.8, 1.4, H - 5.8, 0.62);
   pair("shinR", [0.7, 0, -3], [2.9, 1.2, 1.2], (t) => (t.nz < -0.5 && on(t).u % 0.8 < 0.2 ? BONE[0] : bone(0.04)(t)));
   // 녹슨 칼
+  if (miner) {
+    // 곡괭이: 자루 끝에 양쪽으로 휜 쇠
+    add("blade", [X - 0.5, G - 0.5, -13], [X + 0.5, G + 0.5, 3], (t) => pick(ramp("#2e1c18", "#543424", "#7c5434", "#a47c4c"), 0.5 + 0.2 * t.ny + (Math.floor(t.z) % 5 ? 0 : -0.15)));
+    add("blade", [X - 0.8, G - 2.2, -13.4], [X + 0.8, G + 2.2, -11.2], steel({ ramp: RUST, lift: 0.1 })); add("blade", [X - 0.6, G + 2, -13], [X + 0.6, G + 5.4, -11.4], steel({ ramp: RUST, lift: 0.16 }), [-14, 0, 0], [X, G + 2, -12.2]); add("blade", [X - 0.6, G - 5.4, -13], [X + 0.6, G - 2, -11.4], steel({ ramp: RUST, lift: 0.16 }), [14, 0, 0], [X, G - 2, -12.2]);
+  }
+  if (orc) {
+    // 이 빠진 도끼
+    add("blade", [X - 0.5, G - 0.5, -14], [X + 0.5, G + 0.5, 3.4], leather({ lift: -0.05 }));
+    add("blade", [X - 0.55, G + 0.3, -13.6], [X + 0.55, G + 5, -8.6], (t) => (t.fy > 0.8 ? RUST[4] : pick(RUST, 0.42 + 0.3 * t.fy + (hash(Math.floor(t.z), Math.floor(t.y)) > 0.8 ? 0.2 : 0)))); add("blade", [X - 0.4, G + 4.8, -14.4], [X + 0.4, G + 6.2, -7.8], (t) => (Math.abs(t.fz - 0.4) < 0.08 ? RUST[1] : RUST[4])); add("blade", [X - 0.7, G - 2, -12.4], [X + 0.7, G + 0.4, -9.8], steel({ ramp: RUST }));
+  }
   const edge: Paint = (t) => pick(RUST, t.fy < 0.2 || t.fy > 0.84 ? 0.95 : hash(Math.floor(t.z), Math.floor(t.y * 2)) > 0.6 ? 0.45 : 0.68);
-  add("blade", [X - 0.3, G - 0.9, -13.4], [X + 0.3, G + 0.9, -2], edge); add("blade", [X - 0.25, G - 0.5, -15], [X + 0.25, G + 0.6, -13.2], edge);
-  add("blade", [X - 0.6, G - 2, -2.2], [X + 0.6, G + 2, -1.3], steel({ ramp: RUST })); add("blade", [X - 0.42, G - 0.42, -1.4], [X + 0.42, G + 0.42, 2], leather({ lift: -0.1 }));
+  if (!miner && !orc) add("blade", [X - 0.3, G - 0.9, -13.4], [X + 0.3, G + 0.9, -2], edge), add("blade", [X - 0.25, G - 0.5, -15], [X + 0.25, G + 0.6, -13.2], edge);
+  if (!miner && !orc) add("blade", [X - 0.6, G - 2, -2.2], [X + 0.6, G + 2, -1.3], steel({ ramp: RUST })), add("blade", [X - 0.42, G - 0.42, -1.4], [X + 0.42, G + 0.42, 2], leather({ lift: -0.1 }));
   bars("body", [2.4, N - 1.4, 1.4], [3.6, N - 5.6, 2.2], 1.2, 0.8, bone(-0.12));
   bar("body", [0, H + 1.2, 1.6], [0, H - 0.8, 2], 1.4, 1, bone(-0.1));
   const bones: BoneDef[] = [
@@ -58,7 +86,8 @@ function skeletal(): ModelDef {
     { name: "legR", parent: "tumble", pivot: [1.8, H, 0] }, { name: "legL", parent: "tumble", pivot: [-1.8, H, 0] }, { name: "shinR", parent: "legR", pivot: [1.8, H - 5.8, 0] }, { name: "shinL", parent: "legL", pivot: [-1.8, H - 5.8, 0] },
     { name: "scarfTail", parent: "body", pivot: [0, H, 2] }, { name: "blade", parent: "foreR", pivot: [X, G, 0] },
   ];
-  return { name: "skeleton", bones, boxes, anims: merged(baseMoves, fightMoves({ weapon: "scimitar", by: "skeleton", lie: 12 })).map(flex(bones)), density: 3 };
+  const def: ModelDef = { name: who, bones, boxes, anims: merged(baseMoves, fightMoves({ weapon: "scimitar", by: who, lie: 12 })).map(flex(bones)), density: 3 };
+  return miner ? grow(def, 0.84) : orc ? grow(def, 1.14) : def;
 }
 
 // ---------------------------------------------------------------- 세는 것: 굽은 등, 바닥에 닿는 팔, 얼굴을 다 차지한 눈 하나
@@ -130,4 +159,4 @@ function watcher(): ModelDef {
   const rest = fightMoves({ weapon: "scimitar", lie: 9 }).filter((a) => a.name === "hurt" || a.name === "down");
   return grow({ name: "nothic", bones, boxes, anims: merged(baseMoves, [idle, guard, rake("attack1", b1, 1), rake("attack2", b2, -1), gaze, stalk, ...rest]).map(flex(bones)), density: 3 }, 1.22);
 }
-export const undead: ModelDef[] = [skeletal(), watcher()];
+export const undead: ModelDef[] = [skeletal(), skeletal("delver"), skeletal("raider"), watcher()];

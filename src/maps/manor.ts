@@ -5,6 +5,7 @@
 import { noise2 } from "pixelfx";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap, Lamp } from "../sim/map";
+import { crownOf, RIM } from "./crown";
 import { cellar } from "./manor-folk";
 import { stock } from "./manor-places";
 import { Planter } from "./plant";
@@ -14,8 +15,6 @@ const W = 130, H = 96;
 /** 세 층의 바닥과 저수조의 수면. */
 export const HI = 5.7, MID = 2.9, LOW = 0.14;
 const WATER = MID - 0.36;
-/** 벽이 바닥에서 솟은 높이와, 남쪽을 막는 벽의 가장자리 높이, 거기서 남쪽으로 갈수록 높아지는 정도 (lair.ts와 같다). */
-const WALL = 3.1, RIM = 0.55, RAMP = 0.52;
 /** 두 턱이 지나는 z. 위턱은 흙 속에 묻혀 보이지 않고, 아래턱은 감방의 난간 밑에서 드러난다. */
 const UPPER = 33.25, LOWER = 63.25;
 
@@ -98,36 +97,7 @@ export function createManor(): GameMap {
   /** 그 자리의 바닥 높이 (흙 속이면 가까운 방의 것). */
   const ground = (x: number, z: number) => (z < UPPER ? high.at(x, z) : z < LOWER ? MID : low.at(x, z));
 
-  // ---- 벽의 윗면. 북쪽에 바닥이 있으면 거기서 멀어질수록 높아진다
-  const crown = new Field(W, H), C = crown.cols;
-  for (let i = 0; i < C; i++) {
-    let run = 1e3, y = 0;
-    for (let j = 0; j < crown.rows; j++) {
-      const n = j * C + i, x = i * 0.5, z = j * 0.5, g = ground(x, z), rough = built.data[n] ? 0 : 0.35 * noise2(x * 0.3, z * 0.3, 41);
-      if (rock.data[n] <= 0) (run = 0), (y = g), (crown.data[n] = NaN);
-      else (run += 0.5), (crown.data[n] = Math.max(g + RIM, Math.min(g + WALL + rough, y + RIM + RAMP * run)));
-    }
-  }
-  for (let pass = 0; pass < 4; pass++) {
-    const was = crown.data.slice();
-    for (let n = 0; n < was.length; n++) {
-      if (!Number.isNaN(was[n])) continue;
-      let t = 0, k = 0;
-      for (const d of [-1, 1, -C, C, -C - 1, -C + 1, C - 1, C + 1]) if (was[n + d] > -99) (t += was[n + d]), k++;
-      if (k) crown.data[n] = t / k;
-    }
-  }
-  for (let n = 0; n < crown.data.length; n++) if (Number.isNaN(crown.data[n])) crown.data[n] = ground((n % C) * 0.5, Math.floor(n / C) * 0.5) + RIM;
-  const smoothed = F((x, z) => {
-    let t = 0, k = 0;
-    for (let d = -2; d <= 2; d++) {
-      const i = Math.round(x / 0.5) + d, j = Math.round(z / 0.5);
-      if (i < 0 || i >= C) continue;
-      const w = 3 - Math.abs(d);
-      (t += crown.data[j * C + i] * w), (k += w);
-    }
-    return t / k;
-  });
+  const smoothed = crownOf(rock, ground, (x, z, n) => (built.data[n] ? 0 : 0.35 * noise2(x * 0.3, z * 0.3, 41)), 2);
 
   // ---- 물: 저수조와, 거기서 나가는 두 물길
   const wet = F((x, z) => Math.max(Math.min(x - POOL.x0, POOL.x1 - x, z - POOL.z0, POOL.z1 - z), z < 50 && x > 110 ? 0.85 - nearest(DRAIN, x, z, near).d : -9));

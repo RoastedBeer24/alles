@@ -22,7 +22,7 @@ const PLACES: { id: string; at: Pt; size?: Pt; name: string; level: string; note
   { id: "forest", at: [330, 62], name: "네버윈터 숲", level: "레벨 4~6", note: "레샤나", state: "made" },
   { id: "castle", at: [866, 80], name: "크래그모 성", level: "레벨 5~7", note: "로완, 구름", state: "made" },
   { id: "tor", at: [744, 330], name: "와이번 토르 황야", level: "레벨 4~6", note: "볼라, 때를 놓치면 로완", state: "made" },
-  { id: "mine", at: [914, 604], size: [126, 84], name: "파도 메아리 동굴", level: "1막의 결말", note: "아직 없음", state: "none" },
+  { id: "mine", at: [900, 566], name: "파도 메아리 동굴", level: "레벨 7~8", note: "1막의 결말", state: "made", under: true },
 ];
 /** 맵을 잇는 길. gate는 그 길을 이루는 문들 "맵>맵:조건" (가고 오는 문을 모두 적는다). */
 const LINKS: { kind: Kind; line: Pt[]; text?: string; at?: Pt; gate?: string[] }[] = [
@@ -40,8 +40,10 @@ const LINKS: { kind: Kind; line: Pt[]; text?: string; at?: Pt; gate?: string[] }
   { kind: "open", line: [[643, 440], [700, 462], [749, 472]], text: "하루", at: [700, 440], gate: ["phandalin>tor:", "tor>phandalin:"] },
   { kind: "open", line: [[329, 494], [390, 600], [520, 668], [740, 660], [840, 600], [866, 536]], text: "하루 반", at: [420, 634], gate: ["wilds>tor:", "tor>wilds:"] },
   { kind: "open", line: [[1038, 436], [1072, 330], [1010, 232], [900, 236], [852, 200], [874, 142]], text: "이틀 · 전쟁길", at: [1000, 252], gate: ["tor>castle:", "castle>tor:"] },
-  { kind: "late", line: [[563, 593], [640, 636], [760, 604], [914, 640]], text: "옛 문", at: [700, 622] },
-  { kind: "late", line: [[569, 196], [672, 330], [712, 560], [914, 620]], text: "광산 옛길", at: [704, 500] },
+  { kind: "find", line: [[563, 594], [640, 660], [760, 660], [902, 636]], text: "옛 문", at: [700, 672], gate: ["manor>mine:olddoor_open", "mine>manor:"] },
+  { kind: "find", line: [[644, 435], [690, 560], [800, 716], [990, 694]], text: "광산 옛길 · 하루", at: [738, 604], gate: ["phandalin>mine:logs_open", "mine>phandalin:logs_open"] },
+  { kind: "find", line: [[778, 492], [860, 548], [980, 540], [1074, 569]], text: "늪의 물구멍", at: [930, 540], gate: ["tor>mine:boghole", "mine>tor:"] },
+  { kind: "find", line: [[337, 80], [290, 200], [430, 700], [700, 712], [850, 640], [905, 569]], text: "숲의 옛길 · 숲이 살아나면", at: [560, 712], gate: ["forest>mine:wood_path", "mine>forest:wood_path"] },
 ];
 /** 그림에서 뺀 길: 소굴과 성을 바로 잇는 옛길. */
 const LEFT_OUT = ["lair>castle:castle", "castle>lair:"];
@@ -63,13 +65,13 @@ for (const p of made) {
 for (const g of real) if (!drawn.has(g)) console.log(`지도에 없는 길: ${g}`);
 for (const g of drawn) if (!real.has(g)) console.log(`맵에 없는 길: ${g}`);
 
-const W = 1090, H = 716, K = 1.72;
+const W = 1100, H = 768, K = 1.72;
 const curve = (p: Pt[]) => p.flatMap((b, i): Pt[] => {
   if (i === p.length - 1) return [b];
   const a = p[Math.max(0, i - 1)], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
   return Array.from({ length: 14 }, (_, k): Pt => { const t = k / 14, q = (m: 0 | 1) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t ** 3); return [q(0), q(1)]; });
 });
-const STYLE: Record<Kind, [string, string, string]> = { open: ["#fff3cf", "", "처음부터 갈 수 있는 길"], find: ["#ffc04a", "16 11", "알아내거나 직접 열어야 하는 길"], late: ["#a79db4", "9 10", "동굴을 만들 때 이을 길"] };
+const STYLE: Record<Kind, [string, string, string]> = { open: ["#fff3cf", "", "처음부터 갈 수 있는 길"], find: ["#ffc04a", "16 11", "알아내거나 직접 열어야 하는 길"], late: ["#a79db4", "9 10", "아직 잇지 않은 길"] };
 const road = (l: (typeof LINKS)[number]) => {
   const p = curve(l.line).map(([x, y]) => `${(x * K).toFixed(1)},${(y * K).toFixed(1)}`).join(" "), [c, dash] = STYLE[l.kind], end = [l.line[0], l.line[l.line.length - 1]];
   return `<polyline points="${p}" stroke="#0d0b12" stroke-width="12" opacity=".75"/><polyline points="${p}" stroke="${c}" stroke-width="${l.kind === "late" ? 4 : 5.5}" stroke-dasharray="${dash}"/>` + end.map(([x, y]) => `<circle cx="${x * K}" cy="${y * K}" r="7" fill="${c}" stroke="#0d0b12" stroke-width="3"/>`).join("");
@@ -92,7 +94,7 @@ header{padding:34px 44px 22px}h1{font-size:44px;color:#ffd98a;letter-spacing:-.0
 footer{display:flex;flex-wrap:wrap;gap:14px 40px;padding:26px 44px 32px;font-size:23px}footer span{display:flex;align-items:center;gap:14px}footer svg{position:static;width:70px;height:14px}
 </style><header><h1>1막의 세계 지도 (지금까지)</h1><p>맵의 그림은 게임에 든 실제 지도이고, 모두 같은 배율이다.</p></header>
 <div class="world"><canvas id="land"></canvas>${box}<svg viewBox="0 0 ${W * K} ${H * K}">${LINKS.map(road).join("")}</svg>${names}${pills}</div>
-<footer>${Object.values(STYLE).map(([c, d, n]) => `<span><svg viewBox="0 0 70 14"><path d="M5 7h60" stroke="${c}" stroke-width="6" stroke-dasharray="${d}"/></svg>${n}</span>`).join("")}</footer>
+<footer>${Object.entries(STYLE).filter(([k]) => LINKS.some((l) => l.kind === k)).map(([, v]) => v).map(([c, d, n]) => `<span><svg viewBox="0 0 70 14"><path d="M5 7h60" stroke="${c}" stroke-width="6" stroke-dasharray="${d}"/></svg>${n}</span>`).join("")}</footer>
 <script>
 const c=document.getElementById("land"),w=c.width=${Math.round(W * K / 3)},h=c.height=${Math.round(H * K / 3)},g=c.getContext("2d");
 const hash=(x,y)=>{let k=Math.imul(x,374761393)+Math.imul(y,668265263);k=Math.imul(k^(k>>>13),1274126177);return((k^(k>>>16))>>>0)/4294967296};

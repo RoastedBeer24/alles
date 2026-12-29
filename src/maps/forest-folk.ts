@@ -92,6 +92,7 @@ export function settle(map: GameMap, mood: Mood): void {
     { id: "irsashail", x: 206, z: 32.6, r: 4 },
     { id: "spireroot", x: SPIRE.x, z: SPIRE.z + 4, r: 2.4 },
     { id: "voicejars", x: 207.6, z: 34.6, r: 1.7 },
+    { id: "woodtrail", x: 7.6, z: 18, r: 2.6 }, { id: "woodtrailroot", x: 7.6, z: 18, r: 2.6 }, { id: "woodtrailshut", x: 8.4, z: 18, r: 3.4 }, { id: "afterwood", x: 109, z: 154, r: 6 },
   ];
   map.places = [
     { id: "gate", name: "숲 어귀", x: 111, z: 156, icon: "sign" },
@@ -106,6 +107,7 @@ export function settle(map: GameMap, mood: Mood): void {
     { id: "camp", name: "재꾼의 천막", x: 148, z: 48, icon: "tent" },
     { id: "spire", name: "용의 망루", x: 205, z: 32, icon: "tower" },
     { id: "hideout", name: "개울가 바위틈", x: 213, z: 114, icon: "cave" },
+    { id: "oldtrail", name: "재에 묻힌 굴", x: 7.2, z: 18, icon: "cave" },
     { id: "vines", name: "덩굴이 엉킨 문", x: 233.6, z: 87.6, icon: "sign" },
   ];
   map.exit = { x: 109, z: 160 };
@@ -116,6 +118,7 @@ export function settle(map: GameMap, mood: Mood): void {
     { x: 109.4, z: 160.6, r: 2, to: "phandalin", at: { x: 170.4, z: 45, yaw: S / 2 }, label: "판달린으로 떠나기 (하룻길)" },
     { x: 6, z: 101.6, r: 2, to: "wilds", at: { x: 50.4, z: 131.4, yaw: S }, way: true, label: "높은 숲길로 떠나기 (벼락 맞은 나무)" },
     { x: 234.9, z: 87.6, r: 1.8, to: "castle", at: { x: 70, z: 41.4, yaw: S }, if: "warden_way", way: true, label: "숲지기의 길로 떠나기 (하룻길)" },
+    { x: 7.2, z: 18, r: 1.9, to: "mine", at: { x: 5.6, z: 6.4, yaw: Math.PI }, if: "wood_path", way: true, label: "뿌리 밑의 굴로 들어가기 (파도 메아리 동굴)" },
   ];
   const all = [{ flag: "bell_tolled", gate: 0 }, { flag: "village_rooted", gate: 1 }, { flag: "ash_loosed", gate: 2 }];
   if (mood === "forest") map.shift = all;

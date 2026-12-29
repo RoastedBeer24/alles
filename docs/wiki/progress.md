@@ -18,7 +18,8 @@
    네버윈터 숲과 선더트리는 "두 숲"으로 첫 판을 만들었다 (`docs/act1/forest.md`). 판달린, 첫 지역, 성과 이어진다. 사용자의 평을 기다리는 중
    와이번 토르 황야는 "말굽 고원"으로 첫 판을 만들었다 (`docs/act1/tor.md`). 첫 지역, 판달린, 성과 이어진다. 사용자의 평을 기다리는 중
    게임 안의 세계 지도도 넣었다 (지도 창에서 끝까지 줄이거나 "세계 지도" 단추)
-   남은 맵: 파도 메아리 동굴. 배치도 시안 셋을 그렸다 (`docs/act1/mine.md`). 사용자가 고르기를 기다리는 중
+   파도 메아리 동굴은 "메아리 홀"로 첫 판을 만들었다 (`docs/act1/mine.md`). 판달린, 저택 지하, 황야, 숲과 이어진다. 사용자의 평을 기다리는 중
+   이로써 1막의 지역 여덟 곳이 모두 이어졌다. 처음부터 끝까지 사람이 해 보는 일이 남았다
 
 ## 전체 점검 (2026-12-29)
 
@@ -67,11 +68,13 @@
 - 판달린: 180×136칸, 안에 들어갈 수 있는 집 열다섯, 말하는 사람 스물셋, 로이윈과 웨스트라의 전용 모델과 대본, 통행세와 저택의 문지기, 종과 마을 싸움, 저택으로 숨어드는 굴 (`src/maps/phandalin*.ts`, `src/story/phandalin*.ts`, 시험은 `tests/phandalin.test.ts`)
 - 저택 지하: 130×96칸의 세 층, 돌벽과 계단, 말하는 사람 열셋과 말 셋, 세는 것과 뼈, 탈리스의 전용 모델과 대본, 수문·말·버팀목의 장치, 비밀을 사고파는 거래 (`src/maps/manor*.ts`, `src/story/manor*.ts`, 시험은 `tests/manor.test.ts`)
 - 네버윈터 숲과 선더트리: 240×165칸, 산 숲과 잿빛 숲, 안에 들어갈 수 있는 묻힌 집, 말하는 사람과 짐승 열넷(재가 된 산파와 용까지), 레샤나의 전용 모델과 대본, 재바람, 마지막 하루를 되풀이하는 사람들, 종 하나로 바뀌는 네 가지 땅 (`src/maps/forest*.ts`, `src/story/forest*.ts`, `src/sim/ashes.ts`, 시험은 `tests/forest.test.ts`)
+- 파도 메아리 동굴: 180×130칸, 차고 빠지는 물, 레일과 광차 넷, 고인 가스, 파도에 일어나는 죽은 이들, 쇠를 먹는 벌레, 풀무의 바퀴, 대장간에 드는 길 넷, 말하는 사람 열여덟, 의식과 불의 끝, 여섯 사람의 방문, 임무 여섯, 다른 지역에 남는 뒷일 (`src/maps/mine*.ts`, `src/sim/mine.ts`, `src/story/mine*.ts`, 시험은 `tests/mine.test.ts`)
+  남은 것: 의식 장면은 봇이 대본만 따라가 보았다. 여럿이 지켜보는 자리에서 끼어드는 맛은 사람이 해 봐야 안다
 - 가게와 돈: 다섯 가게, 새 장비 열 가지, 사고파는 창, 여관방 (`src/sim/trade.ts`, `src/ui/shop.ts`)
 - 사람에게 손대기: 일행과 남도 밀고, 들고, 던진다. 남은 세 번째에 돌아선다 (`src/sim/manners.ts`, 시험은 `tests/manners.test.ts`)
 - 음식 열 가지와 저녁상 창. 무엇을 먹을지 고르고, 자동은 단추로 한다 (`src/sim/food.ts`, `src/ui/supper.ts`)
 - 부순 통의 주머니를 F로 줍는다. 무기를 든 채로도 된다
-- 임무 기록(J), 지도(M), 오른쪽 위의 작은 지도, 알림. 임무 스물한 가지 (`src/story/quests.ts`, `src/sim/tale.ts`, `src/sim/chart.ts`, 그림은 `src/art/atlas.ts`). 시험은 `tests/book.test.ts`와 `node tools/book-test.mjs`
+- 임무 기록(J), 지도(M), 오른쪽 위의 작은 지도, 알림. 임무 서른아홉 가지 (`src/story/quests.ts`, `src/sim/tale.ts`, `src/sim/chart.ts`, 그림은 `src/art/atlas.ts`). 시험은 `tests/book.test.ts`와 `node tools/book-test.mjs`
 - 맵마다 남은 것(적, 인물의 체력, 물건, 떨어진 것)이 따로 저장된다. 맵이 하나뿐이던 때의 저장도 읽는다
 
 ## 화면 시험에서 된 것

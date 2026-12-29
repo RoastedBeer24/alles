@@ -187,6 +187,9 @@ export interface MapWorks {
   /** 마른 황야 (heath.ts): 오크의 진과 떠나는 길, 도전하는 돌 자리, 와이번과 둥지, 털소가 도는 풀밭, 봉화마다 무리가 달려가는 길. */
   moor?: { camp: { x: number; z: number; r: number; bands: string[]; leave: [number, number][] }; ring: { x: number; z: number; r: number }; wyvern: Npc; nest: [number, number];
     graze: [number, number][]; beacon: Record<string, Record<string, [number, number][]>> };
+  /** 파도가 드나드는 폐광 (mine.ts): 물이 차오르는 못, 광차의 길과 갈림목(깃발이 서면 on으로 이어진다), 가스가 고인 자리, 풀무의 바퀴, 별의 불. */
+  mine?: { pool: { x: number; z: number; rx: number; rz: number }; rails: Record<string, [number, number][]>; joints: { from: string; flag: string; off: string; on: string }[];
+    gas: [x: number, z: number, r: number][]; fan: { x: number; z: number; flag: string }; star: { x: number; z: number } };
   ash?: { lee: { x: number; z: number; r: number }[]; walks: Record<string, [number, number][]>; pace?: Partial<Record<Npc, [number, number][]>> };
 }
 export interface Cave {
@@ -228,6 +231,8 @@ export interface GameMap {
   bounds: Field;
   /** 수면의 높이. 바닥이 이보다 낮은 곳에 물이 찬다. 물이 없는 맵은 null. */
   waterLevel: number | null;
+  /** 파도가 치는 맵에서 수면이 가장 높이 오르는 만큼. 수면의 메시와 깊이를 여기까지 넉넉히 만들어 둔다. */
+  surge?: number;
   props: PropInst[];
   houses?: House[];
   spawn: { x: number; z: number };
@@ -336,8 +341,8 @@ export function solidTop(s: Solid, x: number, z: number): number {
 }
 
 /** 물의 깊이. 물 밖이면 음수. */
-export function waterDepth(m: GameMap, x: number, z: number): number {
-  return m.waterLevel === null ? -1 : m.waterLevel - m.base.at(x, z);
+export function waterDepth(m: GameMap, x: number, z: number, swell = 0): number {
+  return m.waterLevel === null ? -1 : m.waterLevel + swell - m.base.at(x, z);
 }
 
 export const inBounds = (m: GameMap, x: number, z: number) => x >= 0 && z >= 0 && x <= m.w && z <= m.h && m.bounds.at(x, z) > 0;

@@ -3,6 +3,7 @@
 //
 // 왕은 스스로를 "짐"이라 부른다. 상단의 짐, 짐짝 같은 짐과 자꾸 겹치는 것은 일부러다.
 
+import { CALL } from "./mine-callers";
 import { n, voice } from "./say";
 import type { Effect, Scene } from "./types";
 import { PART, partings } from "./wilds-pals";
@@ -197,6 +198,7 @@ export const catapult: Scene = {
 
 export const urg: Scene = {
   start: [
+    { if: { at: "mine" }, to: "mine" },
     { if: { flag: "feud_king", not: "urg_end" }, to: "won" },
     { if: { flag: ["rowan_in", "urg_deal"] }, to: "leaving" },
     { if: { flag: "rowan_in", not: "urg_seen" }, to: "caught" },
@@ -207,6 +209,7 @@ export const urg: Scene = {
     { to: "meet" },
   ],
   beats: {
+    ...CALL.urg,
     alarm: { lines: [ur("부르지 않은 손님이군. 짐은 손님을 부른 적이 없다.", "fight")], do: [{ turn: true }] },
     meet: {
       lines: [

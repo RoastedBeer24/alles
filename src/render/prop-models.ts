@@ -14,7 +14,7 @@ const FILES = import.meta.glob<string>("../art/model/*.gltf", { query: "?raw", i
 /** 나무, 덤불, 바위는 nature-models.ts가 한꺼번에 그린다. */
 const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat", "snag", "fade", "thicket", "windfall", "ashbank", "crag", "tallgrass"];
 /** 종류와 변형마다의 모델. 목록과 놓는 자리, 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
+const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]], ["fanparts", ["fan-frame", "fan-blades"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;
@@ -110,9 +110,9 @@ export const PEEK = 2.6;
 
 const inFrame = (f: Frame, p: { x: number; z: number }, pad: number) => p.x > f.x0 - pad && p.x < f.x1 + pad && p.z > f.z0 - pad && p.z < f.z1 + pad;
 
-/** 물레방아의 바퀴가 축(바닥에서 38/32칸)을 중심으로 돌게 마디를 하나 끼운다. */
-function axle(holder: THREE.Object3D): THREE.Object3D {
-  const hub = new THREE.Group(), y = 38 / 32;
+/** 바퀴가 축(바닥에서 y칸)을 중심으로 돌게 마디를 하나 끼운다. */
+function axle(holder: THREE.Object3D, y: number): THREE.Object3D {
+  const hub = new THREE.Group();
   for (const c of [...holder.children]) hub.add(c), (c.position.y -= y), c.updateMatrix();
   hub.position.y = y;
   holder.add(hub);
@@ -158,7 +158,8 @@ export class PropModels {
           holder.traverse((o) => (o.matrixAutoUpdate = false));
           holder.userData.n = i;
           holder.visible = !this.frame || this.seen(holder, this.frame);
-          if (p.kind === "millwheel" && !map.dry) this.wheels.push(axle(holder));
+          if (p.kind === "millwheel" && !map.dry) this.wheels.push(axle(holder, 38 / 32));
+          if (p.kind === "waterwheel" && !p.variant) this.wheels.push(axle(holder, 44 / 32));
           this.group.add(holder);
         }),
       );
@@ -203,6 +204,8 @@ interface Shown {
   prev: ThingState;
   curr: ThingState;
   holder: THREE.Group | null;
+  /** 돌고 있는 날개. */
+  wheel?: THREE.Object3D;
   body: THREE.MeshLambertMaterial | null;
 }
 
@@ -242,12 +245,15 @@ export class LooseModels {
       }
       const n: Shown = { prev: t, curr: t, holder: null, body: null, line: null };
       this.all.set(t.id, n);
-      void make(t.kind, t.variant).then(({ holder, body }) => {
+      const fan = t.kind === "door" && t.variant === 8;
+      if (fan) void make("fanparts", 1).then(({ holder }) => ((n.wheel = axle(holder, 54 / 32)), (n.wheel.userData.of = holder), n.holder?.add(holder)));
+      void make(fan ? "fanparts" : t.kind, fan ? 0 : t.variant).then(({ holder, body }) => {
         if (this.all.get(t.id) !== n) return;
         // 날아가며 앞으로 구른다. 물건의 가운데를 축으로 돌린다.
         holder.rotation.order = "YXZ";
         n.holder = holder;
         n.body = body;
+        if (n.wheel) holder.add(n.wheel.userData.of as THREE.Object3D);
         const ring = this.rings.get(`${t.kind}:${t.variant}`);
         if (ring) {
           n.line = new THREE.LineLoop(ring, this.lineMat);
@@ -267,8 +273,9 @@ export class LooseModels {
 
   /** at은 들고 있는 사람이 화면에 그려진 자리. 물건이 손과 따로 떨리지 않게 한다. */
   update(alpha: number, time: number, at: (id: number) => { x: number; y: number; z: number; yaw: number; act: string; actT: number } | null): void {
-    for (const { prev: p, curr: c, holder: h, body, line } of this.all.values()) {
+    for (const { prev: p, curr: c, holder: h, body, line, wheel } of this.all.values()) {
       if (!h) continue;
+      if (wheel) (wheel.rotation.x = time * 3.4), wheel.updateMatrixWorld(true);
       if (line) line.visible = this.lines && !c.by;
       const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : c.kind === "rock" ? 0.15 : 0.28;
       if (by) {
@@ -277,7 +284,8 @@ export class LooseModels {
         h.position.set(by.x + Math.sin(by.yaw) * back, by.y + (c.kind === "flask" ? 1.12 : 1.08), by.z + Math.cos(by.yaw) * back);
         h.rotation.set(0, by.yaw, 0);
       } else {
-        const spin = p.by ? c.spin : p.spin + (c.spin - p.spin) * alpha, x = p.x + (c.x - p.x) * alpha, y = p.y + (c.y - p.y) * alpha, z = p.z + (c.z - p.z) * alpha;
+        // 광차는 바퀴로 구르지 몸통째 뒹굴지 않는다
+        const spin = c.kind === "minecart" ? 0 : p.by ? c.spin : p.spin + (c.spin - p.spin) * alpha, x = p.x + (c.x - p.x) * alpha, y = p.y + (c.y - p.y) * alpha, z = p.z + (c.z - p.z) * alpha;
         h.rotation.set(-spin, c.yaw, 0);
         // 돌리는 축이 밑동이 아니라 가운데에 오도록 되민다
         const off = new THREE.Vector3(0, -mid, 0).applyEuler(h.rotation);

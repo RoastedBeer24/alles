@@ -9,7 +9,7 @@ export type ClassId = "fighter" | "barbarian" | "rogue" | "ranger" | "paladin" |
 export type DmgType = "물리" | "불" | "냉기" | "번개" | "천둥" | "독" | "산성" | "광휘" | "사령" | "역장" | "정신";
 /** 몸에 걸리는 효과. */
 export type BuffId = "rage" | "reckless" | "bless" | "inspire" | "shield" | "faith" | "smite" | "sneak" | "mark" | "held" | "guided" | "slow" | "daze" | "taunt"
-  | "haste" | "fear" | "ward" | "weapon" | "vow" | "crusade";
+  | "haste" | "fear" | "ward" | "weapon" | "vow" | "crusade" | "starlit" | "rust";
 export const BUFFS: Record<BuffId, { name: string; note: string; good: boolean }> = {
   rage: { name: "분노", note: "근접 피해 +2, 물리 피해를 절반만 받는다", good: true },
   reckless: { name: "무모한 공격", note: "공격 굴림에 유리함. 대신 적도 유리함을 받는다", good: true },
@@ -31,6 +31,8 @@ export const BUFFS: Record<BuffId, { name: string; note: string; good: boolean }
   weapon: { name: "신성한 무기", note: "명중에 매력 보정을 더하고, 물리 피해가 광휘가 된다", good: true },
   vow: { name: "적대의 맹세", note: "맹세한 사람의 공격은 언제나 유리함을 받는다", good: false },
   crusade: { name: "십자군의 망토", note: "무기에 광휘 피해 1d4가 붙는다", good: true },
+  starlit: { name: "별의 불", note: "무기에 피해 1d6이 더 붙는다", good: true },
+  rust: { name: "녹슮", note: "쇠붙이가 삭았다. 방어도 -2, 무기 피해 -2", good: false },
 };
 
 /** 날아가는 것의 생김새. */

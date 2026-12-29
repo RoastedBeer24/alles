@@ -2,7 +2,7 @@
 // 조각의 모양과 그림은 일꾼(Worker)이 만든다 (land.ts). 일꾼을 못 쓰는 곳에서는 이 자리에서 만든다. 개울에는 물결치는 수면을 덮는다.
 
 import * as THREE from "three";
-import { type Dusty, paintCliff, paintFringe, paintSkirt } from "../art/ground";
+import { DEEP, type Dusty, paintCliff, paintFringe, paintSkirt } from "../art/ground";
 import { paintMasonry } from "../art/masonry";
 import { STEP, type Box } from "../sim/field";
 import type { GameMap } from "../sim/map";
@@ -93,6 +93,11 @@ export class Terrain {
   private crew: { w: Worker | null; busy: Chunk | null }[] = [];
   private soil;
   private texFlow: THREE.DataTexture;
+  /** 파도: 가장 높이 찼을 때에 견준 지금의 깊이 (DEEP을 1로 친다). */
+  private ebb = { value: 0 };
+  private span: number;
+  private sheets = new Set<THREE.Mesh>();
+  private rise = 0;
   private at = { x: 0, z: 0 };
   private waits: (() => void)[] = [];
   private gone = false;
@@ -100,6 +105,8 @@ export class Terrain {
   constructor(private map: GameMap, private aniso: number) {
     this.walls = wallsOf(map);
     this.soil = soilOf(map);
+    this.span = (DEEP + (map.surge ?? 0)) / DEEP;
+    this.tide(0);
     // 물길을 따라 잰 좌표(흐르는 방향으로 along, 가로질러 across)를 텍스처로 올린다. 물결이 물길의 굽이를 따라 흐른다.
     const flow = map.paint.flow, fc = flow ? flow.along.cols : 1, fr = flow ? flow.along.rows : 1, data = new Float32Array(fc * fr * 2);
     if (flow)
@@ -225,12 +232,31 @@ export class Terrain {
       mesh.receiveShadow = false;
       mesh.renderOrder = 1;
       own.push(wm);
+      if (this.map.surge) {
+        this.sheets.add(mesh);
+        own.push({ dispose: () => void this.sheets.delete(mesh) });
+        this.lift(mesh);
+      }
     }
     this.group.add(g);
     c.free = () => {
       this.group.remove(g);
       for (const o of own) o.dispose();
     };
+  }
+
+  /** 수면을 평소보다 swell만큼 올린다. */
+  tide(swell: number): void {
+    const s = this.map.surge ?? 0;
+    this.ebb.value = (s - swell) / DEEP;
+    if (swell === this.rise) return;
+    this.rise = swell;
+    for (const m of this.sheets) this.lift(m);
+  }
+  private lift(m: THREE.Mesh): void {
+    m.position.y = this.rise;
+    m.updateMatrix();
+    m.updateMatrixWorld(true);
   }
 
   private waterMaterial(ground: THREE.Texture, box: Box, w: number, h: number): THREE.ShaderMaterial {
@@ -240,6 +266,8 @@ export class Terrain {
       depthWrite: false,
       uniforms: {
         uTime: this.waterTime,
+        uEbb: this.ebb,
+        uSpan: { value: this.span },
         tGround: { value: ground },
         tFlow: { value: this.texFlow },
         // 바닥 그림의 왼쪽 위 모서리와 크기 (칸)
@@ -260,7 +288,7 @@ export class Terrain {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uDim;
+        uniform float uTime, uDim, uEbb, uSpan;
         uniform sampler2D tGround, tFlow;
         uniform vec4 uArea;
         uniform vec3 uGrid, uDeep, uShallow, uLight, uFoam, uGlint;
@@ -283,7 +311,9 @@ export class Terrain {
           // 바닥 그림의 알파에 물의 깊이가 적혀 있다 (255는 땅, 250은 물가, 50은 깊은 곳)
           float mark = textureLod(tGround, (p - uArea.xy) / uArea.zw, 0.0).a * 255.0;
           if (mark > 252.0) discard;
-          float depth = (250.0 - mark) / 200.0;
+          // 가장 깊은 값은 그보다 더 깊은 곳까지 뭉뚱그린 것이라, 물이 빠져도 깊은 채로 둔다
+          float depth = mark < 50.5 ? 1.0 : min(1.0, (250.0 - mark) / 200.0 * uSpan - uEbb);
+          if (depth <= 0.0) discard;
           float t = floor(uTime * 8.0) / 8.0;
           // 물길 좌표: s는 흐르는 방향, d는 가로지르는 방향
           vec2 sd = flowAt(p / uGrid.x);

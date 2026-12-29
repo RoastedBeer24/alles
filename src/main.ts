@@ -93,7 +93,7 @@ function start(): void {
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
   let ticks = 0, lying = 0;
   let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [], realm: [] }, chart = "";
-  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], gale: 0 };
+  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], gale: 0, tide: 0 };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;

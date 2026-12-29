@@ -6,6 +6,7 @@
 //   town_coin   패거리의 돈이 고블린의 돈과 같다             payroll      패거리의 품삯 장부를 읽었다
 //   cloak_in    한패가 되었다                                 town_free    붉은 망토가 마을을 떠났다
 
+import { CALL } from "./mine-callers";
 import { n, voice } from "./say";
 import type { Cond, Opt, Scene } from "./types";
 
@@ -647,8 +648,9 @@ export const mila: Scene = {
 };
 
 export const grun: Scene = {
-  start: [{ if: { flag: "grun_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "mine" }, to: "mine" }, { if: { flag: "grun_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    ...CALL.grun,
     meet: {
       lines: [
         gr("광산 보고 왔다가 묶였다. 길은 막혔고, 돈은 떨어졌고, 곡괭이는 멀쩡하다. 물어볼 거 다 대답했지?"),
@@ -726,8 +728,9 @@ export const asha: Scene = {
 // ---- 선술집
 
 export const idris: Scene = {
-  start: [{ if: { flag: "cloak_in" }, to: "friend" }, { if: { flag: "idris_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "mine" }, to: "mine" }, { if: { flag: "cloak_in" }, to: "friend" }, { if: { flag: "idris_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    ...CALL.idris,
     meet: {
       lines: [
         n("뒷방의 티플링은 장화를 탁자에 올리고 손톱을 다듬는 중이다. 붉은 머리가 망토보다 붉다."),

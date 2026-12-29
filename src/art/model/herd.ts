@@ -10,8 +10,8 @@ import { legs } from "./wolf";
 type P = Pose[1];
 const HORN = ramp("#4a3c38", "#7a6858", "#ac9880", "#d8c8a8", "#f4ead0"), HOOF = ramp("#1c1a20", "#3a363c", "#5e565a");
 /** 두 짐승이 함께 쓰는 동작: 풀을 뜯고, 걷고, 놀라 뛰고, 들이받는다. low는 풀을 뜯을 때 목을 숙이는 각도. */
-function herdMoves(kind: "rothe" | "sheep", low: number, bones: BoneDef[], sink: number): AnimDef[] {
-  const still: P = { ...legs(0, 0, 0, 0), body: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], jaw: [0, 0, 0], tail: [0, 0, 0] }, B = STATS[kind].blows, sheep = kind === "sheep", stride = sheep ? 0.66 : 1;
+function herdMoves(kind: "rothe" | "sheep" | "rust", low: number, bones: BoneDef[], sink: number): AnimDef[] {
+  const still: P = { ...legs(0, 0, 0, 0), body: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], jaw: [0, 0, 0], tail: [0, 0, 0] }, B = STATS[kind].blows, sheep = kind !== "rothe", stride = sheep ? 0.66 : 1;
   const idle = poses("idle", 5.6, "loop", [[0, still], [0.9, { ...still, neck: [-low, 0, 0], head: [8, 0, 0] }], [1.4, { ...still, neck: [-low - 3, 5, 0], head: [6, 0, 0], jaw: [-9, 4, 0] }], [1.9, { ...still, neck: [-low, -5, 0], head: [8, 0, 0], jaw: [0, -4, 0], tail: [0, 0, 18] }], [2.4, { ...still, neck: [-low - 3, 0, 0], head: [6, 0, 0], jaw: [-9, 4, 0], tail: [0, 0, -18] }], [3.3, { ...still, neck: [2, 14, 0], head: [2, 8, 0], jaw: [-5, 0, 0] }], [4.4, { ...still, neck: [2, -10, 0], jaw: [0, 0, 0] }], [5.6, still]]);
   const walk = poses("walk", stride, "loop", [0, 0.25, 0.5, 0.75, 1].map((k, i) => { const s = [1, 0, -1, 0, 1][i] * 20; return [k * stride, { ...still, ...legs(s, -s, -s, s), neck: [-6 + (i % 2) * 5, 0, 0], tail: [0, 0, s * 0.5] }]; }));
   const run = (name: string, len: number, dip: number): AnimDef => poses(name, len, "loop", [[0, { ...still, ...legs(46, 34, -42, -32), body: [6, 0, 0], neck: [-14 - dip, 0, 0], head: [-6, 0, 0], tail: [44, 0, 0] }], [len / 2, { ...still, ...legs(-32, -44, 34, 44), body: [-7, 0, 0], neck: [2 - dip, 0, 0], head: [-6, 0, 0], tail: [30, 0, 0] }], [len, { ...still, ...legs(46, 34, -42, -32), body: [6, 0, 0], neck: [-14 - dip, 0, 0], head: [-6, 0, 0], tail: [44, 0, 0] }]], { tumble: [[0, 0, sheep ? 3 : 1.8, 0], [len * 0.25, 0, -0.5, 0], [len * 0.5, 0, 1.2, 0], [len * 0.75, 0, -0.5, 0], [len, 0, sheep ? 3 : 1.8, 0]] });
@@ -63,4 +63,31 @@ function sheep(): ModelDef {
   const bones = quad(10, -5, 5.4, [15.6, -6.6], [19.6, -10], [16.4, -13], [16, 9], 2.9);
   return grow({ name: "sheep", bones, boxes, anims: herdMoves("sheep", 58, bones, 6), density: 3 }, 0.94);
 }
-export const herd: ModelDef[] = [rothe(), sheep()];
+/** 녹벌레: 갑옷 같은 등딱지, 쇠 냄새를 맡는 두 더듬이, 끝이 부채처럼 갈라진 꼬리. 배와 다리는 무르다. */
+function rustling(): ModelDef {
+  const SHELL = ramp("#2e1618", "#5a2a1c", "#8e4622", "#c26c2c", "#e69a48", "#f8cc84"), SOFT = ramp("#3e2a2c", "#6e4a40", "#a07860", "#ccaa88", "#ecd4b0"), { boxes, add, pair, bar, bars } = sculpt();
+  /** 등딱지: 뒤 가장자리가 밝고, 가운데에 녹이 앉았다. */
+  const plate = (lift = 0): Paint => (t) => { const p = on(t); return pick(SHELL, 0.42 + lift + 0.2 * t.ny + (t.fz > 0.82 ? 0.24 : 0) + (p.n === 1 ? 0 : 0.1 * (p.v / p.h - 0.5)) - (hash(Math.floor(t.x * 1.4), Math.floor(t.y * 1.4), Math.floor(t.z * 1.4)) > 0.84 ? 0.16 : 0)); };
+  const soft = (lift = 0): Paint => (t) => pick(SOFT, 0.5 + lift + 0.14 * t.ny + (Math.floor(t.z * 1.2 + 40) % 3 === 0 ? -0.12 : 0));
+  add("body", [-4.8, 7.4, -9], [4.8, 13.6, 9], soft());
+  // 겹쳐 덮은 등딱지 다섯 장: 가운데가 가장 높다
+  for (const [z, w, h] of [[-8, 5.6, 16.4], [-4, 6.6, 18.4], [0.4, 7, 19.2], [4.8, 6.4, 18], [8.8, 5.2, 15.8]] as const) {
+    add("body", [-w, h - 5, z - 2.8], [w, h - 1.2, z + 2.8], plate()); add("body", [-w + 1.6, h - 1.4, z - 2.4], [w - 1.6, h, z + 2.9], plate(0.08)); pair("body", [w - 0.4, h - 7.4, z - 2.2], [w + 0.7, h - 3.4, z + 2.5], plate(-0.06));
+    bar("body", [0, h - 0.4, z - 0.4], [0, h + 1.6, z + 2.4], 1.8, 1.5, plate(0.22));
+  }
+  bar("neck", [0, 12, -8.4], [0, 12.6, -13], 6.6, 6, soft(-0.04)); add("neck", [-4, 13.6, -13], [4, 16.2, -8.6], plate(0.02));
+  // 머리: 넓은 이마판, 앵무새 같은 부리
+  add("head", [-3.7, 9.8, -19.4], [3.7, 15.6, -12.6], plate(0.04)); add("head", [-4.3, 14.6, -18.6], [4.3, 17, -12], plate(0.14)); add("head", [-2.2, 9.6, -22.4], [2.2, 13.6, -19], (t) => pick(SOFT, 0.86 - 0.5 * t.fz * 0 + 0.12 * t.ny - (t.fy < 0.2 ? 0.3 : 0))); add("head", [-1.3, 8.4, -23.2], [1.3, 12.2, -21.8], (t) => pick(SOFT, 0.5 + 0.4 * t.fy));
+  add("jaw", [-2, 8, -20.8], [2, 9.8, -14], soft(0.1));
+  const at = boxes.length; pair("head", [3.6, 12, -18.4], [4.2, 14.4, -16], (t) => (t.fz < 0.7 && t.fz > 0.3 && t.fy > 0.2 && t.fy < 0.86 ? hex("#120a0c") : hex(t.fy > 0.6 ? "#ffe06a" : "#e8a828"))); setDensity(boxes, at, 4);
+  // 더듬이: 앞으로 길게 뻗고 깃처럼 갈라진다
+  bars("head", [2.4, 16, -17.6], [5.4, 22, -22.4], 1.3, 1.3, plate(0.1)); bars("head", [5.3, 21.8, -22.2], [7.2, 21.2, -30], 1.05, 1.05, plate(0.24));
+  for (const [z, l] of [[-24.4, 2.6], [-26.6, 2.2], [-28.8, 1.6]] as const) bars("head", [6.4, 21.6, z], [6.4 + l, 23, z - 1.6], 0.7, 0.7, plate(0.36)), bars("head", [6.2, 21.5, z], [6.2 - l, 22.6, z - 1.6], 0.7, 0.7, plate(0.36));
+  // 다리: 가늘고 마디가 굵다
+  for (const [b, z] of [["foreR", -6], ["hindR", 6]] as const) pair(b, [3, 6, z - 1.8], [6.6, 11.6, z + 1.8], soft(-0.06)), pair(b, [4.4, 1.6, z - 1.1], [6.8, 7, z + 1.1], soft(-0.12)), pair(b, [3.8, 5, z - 1.7], [7.4, 7.2, z + 1.5], plate(0.06)), pair(b, [3.8, 0, z - 2.8], [7.2, 1.8, z + 1.4], plate(-0.1)), pair(b, [4.6, 0, z - 3.9], [6.4, 1, z - 2.6], () => SOFT[3]);
+  // 꼬리: 끝의 판이 두 갈래로 벌어진다
+  bar("tail", [0, 12.4, 9.6], [0, 11.4, 16.6], 4, 3.6, plate()); bar("tail", [0, 11.6, 16], [0, 13.4, 22], 2.6, 2.4, plate(0.08)); bars("tail", [0.4, 13.2, 21.4], [4.4, 15.6, 26], 1.2, 3.4, plate(0.2)); bars("tail", [0.4, 13.2, 21.4], [3.6, 11.6, 25.6], 1.2, 2.8, plate(0.12));
+  const bones = quad(11, -6, 6, [12, -8.6], [12.6, -12.8], [9.4, -14.6], [12.6, 9.4], 5);
+  return { name: "rust", bones, boxes, anims: herdMoves("rust", 26, bones, 5), density: 3 };
+}
+export const herd: ModelDef[] = [rothe(), sheep(), rustling()];

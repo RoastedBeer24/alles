@@ -52,6 +52,8 @@ export function paintCave(map: Soil, box: Box): Pix {
   const gradX = grid((x, z) => (sideAt(x, z), (heightAt(land, x + E, z, side) - heightAt(land, x - E, z, side)) / (2 * E)));
   const ledge = near.find((c) => c.f.data !== map.cave!.rock.data) ?? null;
   const fields = [read(map.base), read(map.paint.path), read(map.cave!.rock), gradX, ledge ? read(ledge.f) : grid(() => 9), ledge ? read(ledge.rise) : grid(() => 0)];
+  // 파도가 치는 맵은 물이 가장 높이 찼을 때의 깊이를 적어 두고, 수면을 그리는 쪽이 지금의 높이를 뺀다
+  const surge = map.surge ?? 0, mark = (wd: number) => 250 - Math.round(cl((wd + surge) / (DEEP + surge)) * 200);
   const WL = map.waterLevel ?? -99, val = new Float32Array(fields.length), line = map.cave!.stream?.line ?? [];
   const brook = (x: number, z: number) => {
     let d = 99;
@@ -105,7 +107,7 @@ export function paintCave(map: Soil, box: Box): Pix {
         ramp = C.bed;
         t = 0.8 - cl(wd / (DEEP * 1.6)) * 0.66 + blot * 0.12;
         if (speck > 0.92) (ramp = C.rock), (t = 0.5 - cl(wd) * 0.4);
-        alpha = 250 - Math.round(cl(wd / DEEP) * 200);
+        alpha = mark(wd);
       } else if (kind && !(p > 0.12 + speck * 0.24) && pavedAt(kind, px, py, x, z, laid)) {
         (ramp = laid.ramp), (t = laid.t);
         // 돌계단: 디딤판은 밝고, 단의 코는 닳아 빛나고, 앞면은 어둡다
@@ -144,6 +146,7 @@ export function paintCave(map: Soil, box: Box): Pix {
         t -= 0.17 * (1 - ss(0.35, 1.1, -inside));
         t += Math.max(-0.07, Math.min(0.07, val[3] * 0.16));
       }
+      if (surge && wd > -surge) alpha = mark(wd);
       c = at(ramp, cl(t));
       // 불빛 아래에서 붉게 뜨지 않도록 흙에 돌가루의 회색을 섞는다
       if (ramp === C.dirt) c = half(c, at(C.rock, cl(t * 0.92)));

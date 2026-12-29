@@ -47,7 +47,7 @@ const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood,
 const green = (m: number) => m === M.Grass || m === M.Litter;
 
 /** 바닥을 그리는 데 드는 값만 추린 맵. 다른 스레드로 보낼 수 있다. */
-export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "paint" | "cave"> & {
+export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "surge" | "paint" | "cave"> & {
   /** 물에 잠긴 돌. 둘레를 얕은 것으로 적는다. */
   stones: { x: number; z: number; r: number }[];
 };

@@ -49,6 +49,7 @@ export function garrison(map: GameMap): void {
     at("gureum", 140.6, 77.4, 130, 66),
   ];
   map.tells = [
+    { id: "aftercastle", x: 17, z: 102, r: 7 },
     // ---- 성 밖과 정문
     { id: "castleroad", x: 17, z: 104, r: 5 },
     { id: "castleview", x: 47, z: 102.6, r: 3 },

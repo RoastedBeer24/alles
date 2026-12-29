@@ -104,6 +104,8 @@ export function settle(map: GameMap): void {
     { id: "hatch", x: 96, z: 11.4, r: 1.8 },
     { id: "payroll", x: 104.8, z: 9.8, r: 1.4 },
     { id: "northroad", x: 170, z: 50.4, r: 4 },
+    { id: "oldrail", x: 171, z: 122.6, r: 4 },
+    { id: "aftertown", x: 84, z: 84, r: 9 }, { id: "afterking", x: 88, z: 80, r: 7 }, { id: "aftertents", x: 168, z: 109, r: 7 }, { id: "afterpay", x: 36, z: 112, r: 7 },
   ];
   map.places = [
     { id: "gate", name: "들머리", x: 34, z: 116, icon: "sign" },
@@ -124,6 +126,7 @@ export function settle(map: GameMap): void {
     { id: "heathroad", name: "황야 가는 길", x: 172, z: 128.6, icon: "sign" },
     { id: "eastroad", name: "막힌 산길", x: 172, z: 119.4, icon: "sign" },
     { id: "north", name: "북쪽 숲길", x: 174, z: 49, icon: "sign" },
+    { id: "minetrack", name: "광산 옛길", x: 174, z: 123.4, icon: "cave" },
   ];
   map.exit = { x: 8, z: 116 };
   // 번호는 바꾸지 않는다. 새 길은 뒤에 붙인다
@@ -140,6 +143,7 @@ export function settle(map: GameMap): void {
     { x: 171.6, z: 119.4, r: 2, to: "manor", at: { x: 123.4, z: 73.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "산길 끝의 마차굴로 들어가기" },
     { x: 174, z: 44, r: 1.7, to: "forest", at: { x: 110.4, z: 155.6, yaw: 0 }, label: "네버윈터 숲으로 떠나기 (하룻길)" },
     { x: 173.4, z: 128.6, r: 1.9, to: "tor", at: { x: 8.4, z: 142.4, yaw: -Math.PI / 2 }, label: "와이번 토르 황야로 떠나기 (하룻길)" },
+    { x: 174, z: 123.4, r: 1.8, to: "mine", at: { x: 90, z: 125.4, yaw: 0 }, if: "logs_open", way: true, label: "광산 옛길로 떠나기 (파도 메아리 동굴, 하룻길)" },
   ];
   const up: [number, number][] = [[89.4, 56], [92, 72], [90, 81]];
   map.works = {

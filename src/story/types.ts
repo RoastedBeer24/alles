@@ -13,7 +13,8 @@ export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran
   | "hilde" | "barsen" | "dagna" | "harlan" | "cedric" | "yeva" | "mirna" | "bekk" | "edran" | "mila" | "grun" | "asha" | "nan" | "idris" | "torv" | "nils" | "pol" | "gemma" | "oda" | "sten" | "rik"
   | "hester" | "gav" | "counter" | "corin" | "benna" | "ulf" | "dunya" | "osk" | "hodge" | "lisk" | "jory" | "petra" | "obb" | "pepper" | "bramble" | "honey"
   | "irsas" | "mossy" | "limp" | "doret" | "hask" | "willa" | "juno" | "tolm" | "reeve" | "orsa" | "maud" | "brann" | "pirn"
-  | "karga" | "mung" | "nuga" | "tarsh" | "bo" | "iso" | "clover" | "cotton" | "pebble" | "button" | "heda" | "rolf" | "minka" | "jaro" | "ilse" | "felik" | "talon";
+  | "karga" | "mung" | "nuga" | "tarsh" | "bo" | "iso" | "clover" | "cotton" | "pebble" | "button" | "heda" | "rolf" | "minka" | "jaro" | "ilse" | "felik" | "talon"
+  | "emil" | "brina" | "ella" | "adela" | "ino" | "perr" | "gaspa" | "renka" | "bruno" | "dill" | "odil" | "marcel" | "finch" | "ross" | "yuta" | "kamil" | "bella" | "tod";
 /** 일행이 될 수 있는 사람. */
 export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum" | "roywyn" | "westra" | "tallis" | "reshana" | "vola";
 
@@ -61,6 +62,8 @@ export type Effect =
   /** 말하던 상대가 일행이 된다. */
   | { join: true }
   | { heal: true }
+  /** 일행 모두의 무기에 별의 불이 깃들고, 녹이 벗겨진다. */
+  | { starlit: true }
   /** 몸을 써서 해낸다: 일행 저마다 최대 체력의 이만큼이 깎인다. 쓰러지지는 않는다. */
   | { wear: number }
   | { xp: number }

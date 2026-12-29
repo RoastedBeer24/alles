@@ -50,6 +50,8 @@ export class Senses {
 
   /** b가 내는 소리가 a에게 들린다. quiet면 숨죽이는 데 성공했다. 싸우는 소리는 멀리 간다. */
   hears(a: Ent, b: Ent, quiet = false): boolean {
+    // 파도의 울림이 지나는 동안에는 바로 곁의 소리만 들린다
+    if (this.world.works.mine.loud) return gap(a, b) < 1.1;
     const eye = this.eye(a), loud = b.swing || b.task ? HEAR.fight : b.speed < 0.3 ? 0 : b.speed > 4.2 ? HEAR.run : HEAR.walk;
     return gap(a, b) < (b.sneak ? eye.near * (quiet ? 0.6 : 1) : Math.max(eye.near, loud * (eye.ears ?? 1)));
   }

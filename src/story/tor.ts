@@ -4,6 +4,7 @@
 // 이소는 느린 노인의 말("~구먼", "~지"). 양에게 하는 말과 사람에게 하는 말이 같다.
 // 뭉은 저를 뭉이라고 부르고 셋까지 센다. 약속을 잊지 않는다. 펠릭은 겁이 나면 숫자를 말한다.
 
+import { CALL } from "./mine-callers";
 import { n, voice } from "./say";
 import type { Effect, Opt, Scene } from "./types";
 import { PART, partings } from "./wilds-pals";
@@ -436,8 +437,9 @@ export const mung: Scene = {
 // ---- 골짜기의 서기
 
 export const felik: Scene = {
-  start: [{ if: { at: "phandalin", flag: "felik_desk" }, to: "desk" }, { if: { at: "phandalin" }, to: "inn" }, { if: { flag: "felik_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "mine" }, to: "mine" }, { if: { at: "phandalin", flag: "felik_desk" }, to: "desk" }, { if: { at: "phandalin" }, to: "inn" }, { if: { flag: "felik_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    ...CALL.felik,
     inn: {
       lines: [
         n("여관의 숙박부 앞에 낯익은 안경이 앉아 있다. 금이 간 알은 그대로다."),

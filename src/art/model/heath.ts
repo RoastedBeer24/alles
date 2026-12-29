@@ -177,7 +177,14 @@ function wagonover(): ModelDef {
 /** 벼랑 끝의 돌무덤. k 0: 돌을 쌓아 덮고 부러진 무기를 꽂았다, 1: 파 놓기만 한 빈 자리. */
 function howl(k: number): ModelDef {
   const out: BoxDef[] = [];
-  if (k) {
+  if (k === 2) {
+    // 늪의 물이 한쪽으로 돌며 빨려 드는 구멍
+    out.push(...prism("swirl", "root", 1, [0, 0, 0], 40, 2.4, (t) => {
+      const r = Math.hypot(t.x, t.z), a = Math.atan2(t.z, t.x), arm = wrap((a + r * 0.075) / (Math.PI / 1.5), 1);
+      return r < 17 ? tone(C.char, 0.06 + r * 0.004) : tone(C.water, (arm < 0.16 ? 0.62 : 0.2) + Math.min(0.16, (r - 17) * 0.008) + noise2(t.x * 0.2, t.z * 0.2, 1761) * 0.1);
+    }));
+    for (let i = 0; i < 15; i++) { const a = (i / 15) * Math.PI * 2, far = 42 + rand(1762, i) * 6, x = Math.sin(a) * far, z = Math.cos(a) * far, s = 6 + rand(1763, i) * 5; out.push(box(`s${i}`, [x - s, -SINK, z - s], [x + s, (z > 14 ? 3 : 6) + rand(1764, i) * (z > 14 ? 3 : 12), z + s], (t) => tone(C.rock, 0.36 + rand(1765, i) * 0.18 + (t.ny > 0.5 ? 0.12 : 0) + noise2(t.x * 0.3, t.z * 0.3, 1766) * 0.1), [0, i * 37, 0])); }
+  } else if (k) {
     out.push(box("hole", [-9, -SINK, -20], [9, 0.7, 20], (t) => tone(C.char, 0.14 + Math.max(0, Math.abs(t.x) - 6) * 0.1 + Math.max(0, Math.abs(t.z) - 17) * 0.1)));
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, x = Math.sin(a) * 13, z = Math.cos(a) * 25, s = 3 + rand(1741, i) * 2; out.push(box(`s${i}`, [x - s, -SINK, z - s], [x + s, 2.4 + rand(1742, i) * 3, z + s], (t) => tone(C.rock, 0.5 + rand(1743, i) * 0.2 + (t.ny > 0.5 ? 0.12 : 0)), [0, i * 41, 0])); }
     out.push(box("spoil", [18, -SINK, -16], [32, 7, 14], (t) => tone(C.dirt, 0.46 + noise2(t.x * 0.3, t.z * 0.3, 1744) * 0.2), [0, 8, -7]));
@@ -263,4 +270,4 @@ function longrope(): ModelDef {
   const line: Paint = (t) => tone(C.cloth, 0.5 + (wrap(t.y + t.x + t.z, 4) < 1.4 ? -0.18 : 0.06));
   return model("longrope", [post("stake", 0, -26, 20, 3.4), box("knot", [-4.6, 8, -30.6], [4.6, 13, -21.4], line), box("lie", [-1.3, 1, -22], [1.3, 3.6, 19], line), box("hang", [-1.3, -178, 18], [1.3, 3, 20.6], line), ...Array.from({ length: 9 }, (_, i) => box(`k${i}`, [-2.5, -18 - i * 18, 16.8], [2.5, -13.4 - i * 18, 21.8], line))]);
 }
-export const heath: ModelDef[] = [ledge(), longrope(), tor(0), tor(1), tor(2), hidetent(0), hidetent(1), bonesign(), warstone(), warbanner(), chainpost(0), chainpost(1), beacon(0), beacon(1), nest(), eggs(), wagonover(), howl(0), howl(1), earline(), hideframe(), meatrack(), sunken(), kingbox(0), kingbox(1), relief(0), relief(1), relief(2)];
+export const heath: ModelDef[] = [ledge(), longrope(), tor(0), tor(1), tor(2), hidetent(0), hidetent(1), bonesign(), warstone(), warbanner(), chainpost(0), chainpost(1), beacon(0), beacon(1), nest(), eggs(), wagonover(), howl(0), howl(1), howl(2), earline(), hideframe(), meatrack(), sunken(), kingbox(0), kingbox(1), relief(0), relief(1), relief(2)];

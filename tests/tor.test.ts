@@ -121,9 +121,9 @@ describe("와이번 토르 황야의 땅", () => {
     expect(m.tells!.filter((t) => !TELLS[t.id]).map((t) => t.id)).toEqual([]);
     for (const t of m.tells!) for (const s of [TELLS[t.id].scene, TELLS[t.id].hail]) if (s) expect(SCENES[s as SceneId], s).toBeDefined();
   });
-  it("세 지역과 이어지고, 어느 쪽으로 가도 설 자리가 있다", () => {
+  it("네 지역과 이어지고, 어느 쪽으로 가도 설 자리가 있다", () => {
     const here = new World(map, 1), out = map.gates!.filter((g) => g.to !== "tor");
-    expect(out.map((g) => [g.to, g.if])).toEqual([["wilds", undefined], ["phandalin", undefined], ["castle", undefined]]);
+    expect(out.map((g) => [g.to, g.if])).toEqual([["wilds", undefined], ["phandalin", undefined], ["castle", undefined], ["mine", "boghole"]]);
     for (const g of out) {
       const w = new World(mapOf(g.to as "wilds"), 1), back = w.map.gates!.filter((b) => b.to === "tor");
       expect(stands(w, g.at.x, g.at.z), g.label).toBe(true);

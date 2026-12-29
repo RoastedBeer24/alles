@@ -28,6 +28,9 @@ import ogreGltf from "../art/model/ogre.gltf?raw";
 import wyvernGltf from "../art/model/wyvern.gltf?raw";
 import rotheGltf from "../art/model/rothe.gltf?raw";
 import sheepGltf from "../art/model/sheep.gltf?raw";
+import delverGltf from "../art/model/delver.gltf?raw";
+import raiderGltf from "../art/model/raider.gltf?raw";
+import rustGltf from "../art/model/rust.gltf?raw";
 import volaGltf from "../art/model/vola.gltf?raw";
 import owlbearGltf from "../art/model/owlbear.gltf?raw";
 import skeletonGltf from "../art/model/skeleton.gltf?raw";
@@ -58,7 +61,7 @@ const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
 
-const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf, orc: orcGltf, hurler: hurlerGltf, chief: chiefGltf, ogre: ogreGltf, wyvern: wyvernGltf, rothe: rotheGltf, sheep: sheepGltf };
+const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf, orc: orcGltf, hurler: hurlerGltf, chief: chiefGltf, ogre: ogreGltf, wyvern: wyvernGltf, rothe: rotheGltf, sheep: sheepGltf, delver: delverGltf, raider: raiderGltf, rust: rustGltf };
 /** 레벨이 이만큼 되는 고블린은 투구와 쇠판을 갖춘 모습이다. 멀리서도 어느 쪽인지 보여야 한다. */
 const VETERAN: Partial<Record<Kind, [level: number, source: string]>> = { goblin: [4, goblinVetGltf], archer: [4, archerVetGltf], orc: [6, orcVetGltf] };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */

@@ -3,6 +3,7 @@
 // 재가 된 사람은 그날의 일에만 그날의 말로 답한다. 지금의 일을 물으면 듣지 못한다.
 // 이르사스는 남의 목소리로 말하기를 좋아하고, 제 목소리로 말할 때는 어리다. 돈에는 관심이 없다.
 
+import { CALL } from "./mine-callers";
 import { n, voice } from "./say";
 import type { Cond, Effect, Opt, Scene } from "./types";
 
@@ -308,8 +309,9 @@ const GIVE: Opt[] = [
 ];
 
 export const irsas: Scene = {
-  start: [{ if: { flag: "irsas_pact" }, to: "friend" }, { if: { flag: "irsas_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "mine" }, to: "mine" }, { if: { flag: "irsas_pact" }, to: "friend" }, { if: { flag: "irsas_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    ...CALL.irsas,
     meet: {
       lines: [
         ir("'피른, 저녁 먹어.'"),

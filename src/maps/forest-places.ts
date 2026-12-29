@@ -133,6 +133,8 @@ export function raise(map: GameMap, plant: Planter, mood: Mood): void {
   // 골짜기 어귀의 뼈
   put("bones", 167.4, 126.4, 0.5); put("bones", 169.2, 123.4, 2.1);
   put("signpost", 114.4, 154.6); put("wagon", 104.4, 149.6, 0.4); put("crate", 106.6, 151, 0.4); put("sack", 103, 152); put("barrelDown", 107, 147.8, 0.6);
+  // 재에 묻힌 옛 갱도의 어귀
+  put("shoring", 6, 18, Math.PI / 2); put("picks", 8.4, 15.4, 0.4); put("spoil", 8.6, 21, 0.6, 0);
   put("signpost", 12.4, 102.6); put("deadtree", 9.6, 94.4);
 }
 /** 다리의 가운데와 뻗은 방향. */

@@ -34,7 +34,7 @@ export const isShop = (v: unknown): v is ShopId => typeof v === "string" && Obje
 export const WORTH: Record<ItemId, number> = {
   longsword: 30, scimitar: 25, greatsword: 60, greataxe: 50, shortsword: 20, rapier: 45, mace: 15, staff: 8, fists: 0, longbow: 60, firewand: 40, frostorb: 40, pactrod: 40,
   robe: 10, leather: 20, scale: 60, chain: 80, splint: 200, fang: 40, guardblade: 180,
-  warhammer: 60, keenblade: 140, fineneedle: 140, yewbow: 140, studded: 70, halfplate: 160, wardring: 140, focusring: 140, softboots: 70, luckcoin: 100,
+  warhammer: 60, keenblade: 140, fineneedle: 140, yewbow: 140, studded: 70, halfplate: 160, wardring: 140, focusring: 140, softboots: 70, luckcoin: 100, waveblade: 320, starbow: 320, starring: 320,
 };
 export const resale = (id: ItemId): number => Math.floor(WORTH[id] / 2);
 const isGear = (id: Good): id is ItemId => Object.hasOwn(ITEMS, id);

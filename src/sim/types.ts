@@ -19,7 +19,7 @@ export const DT = 1 / TICK_HZ;
 export type Facing = 0 | 1 | 2 | 3;
 
 /** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
-export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse" | "ashen" | "blight" | "drake" | "stag" | "orc" | "hurler" | "chief" | "ogre" | "wyvern" | "rothe" | "sheep";
+export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse" | "ashen" | "blight" | "drake" | "stag" | "orc" | "hurler" | "chief" | "ogre" | "wyvern" | "rothe" | "sheep" | "delver" | "raider" | "rust";
 
 /** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";
@@ -193,7 +193,7 @@ export interface EntityState {
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal";
+  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -249,6 +249,8 @@ export interface PartyState {
   set: string[];
   /** 재바람의 세기 (0..1). 스물로 나눈 단계로 보낸다. */
   gale: number;
+  /** 파도가 치는 곳에서 지금의 수면이 평소보다 높은 만큼. */
+  tide: number;
 }
 /** 야영지의 하늘과 잠자리. */
 export interface NightState {
@@ -265,7 +267,7 @@ export interface NightState {
   eve: boolean;
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring";
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring" | "minecart";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;
@@ -387,7 +389,11 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" }
+  /** 폐광의 파도: 물이 빠지고, 두 번 울리고, 쓸려 나간다. near면 못가에 있다. */
+  | { kind: "tide"; tick: number; by: number; phase: "draw" | "boom" | "ebb"; near: boolean; x: number; y: number; z: number }
+  /** 광차가 구른다. */
+  | { kind: "trundle"; tick: number; by: number; x: number; y: number; z: number; v: number }
   | { kind: "buff"; tick: number; by: number; to: number; id: BuffId; x: number; y: number; z: number }
   /** 집중이 깨졌다. */
   | { kind: "broke"; tick: number; by: number; die: number; bonus: number }

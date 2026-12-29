@@ -84,10 +84,12 @@ export interface Stat {
   blows: Blow[];
 }
 
-/** 말도 못 하고 겁도 셈도 없는 짐승. */
 /** 말을 못 하는 것들: 고함을 질러 부르거나 겁에 질려 외치지 않는다. */
-export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || k === "nothic" || k === "ashen" || k === "blight" || k === "drake" || k === "wyvern";
-export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear" || k === "horse" || k === "stag" || k === "rothe" || k === "sheep";
+export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || isRisen(k) || k === "nothic" || k === "ashen" || k === "blight" || k === "drake" || k === "wyvern";
+/** 파도 메아리 동굴에서 이백 년째 싸우는 이들. 물이 빠지면 눕고, 다음 파도에 다시 일어난다 (mine.ts). */
+export const isRisen = (k: Kind): boolean => k === "delver" || k === "raider";
+/** 말도 못 하고 겁도 셈도 없는 짐승. */
+export const isBeast = (k: Kind): boolean => k === "rust" || k === "wolf" || k === "owlbear" || k === "horse" || k === "stag" || k === "rothe" || k === "sheep";
 /** 하늘을 나는 것들. 말 없이 떠나고, 떠오르면 닿지 않는다. */
 export const isWinged = (k: Kind): boolean => k === "drake" || k === "wyvern";
 /** 이름을 걸고 버티는 큰 적: 밀거나 묶기 어렵고, 졸개가 그 앞에서는 달아나지 못한다. */
@@ -299,13 +301,39 @@ export const STATS: Record<Kind, Stat> = {
     name: "양", foe: true, mods: { str: 0, dex: 1, int: -4, cha: -1 }, hp: 6, ac: 10, dex: 1, hit: 2, dice: [1, 4], mod: 0, reach: 0.9, arc: 0.7, ranged: false, pace: 1, xp: 0, sight: { range: 7, half: deg(130), near: 1.6, ears: 1.4 }, rest: [60, 90],
     blows: [{ len: 36, hit: 20, chain: 36, push: 0.8, use: [0, 0.8], trail: "slam" }],
   },
+  // 옛 광부. 곡괭이를 크게 찍는다. 느리지만 갑옷을 뚫는다
+  delver: {
+    name: "옛 광부", foe: true, mods: { str: 2, dex: 0, con: 4, int: -1, wis: 1, cha: -2 }, hp: 74, ac: 15, dex: 0, hit: 8, dice: [2, 8], mod: 5, reach: 1.3, arc: 0.8, ranged: false, pace: 0.78, xp: 100, sight: { range: 8, half: deg(90), near: 1.6 }, rest: [14, 32],
+    blows: [
+      { len: 42, hit: 25, chain: 32, push: 0.5, use: [0, 1.15], then: [1, 0.5], trail: "chop" },
+      { len: 34, hit: 14, chain: 34, push: 0.5, trail: "left" },
+      { len: 66, hit: 36, chain: 66, push: 0.9, use: [0.6, 1.7], cool: 210, dice: [3, 8], reach: 1.4, arc: 0.55, trip: true, trail: "slam" },
+    ],
+  },
+  // 옛 오크. 살아 있을 때보다 더 물러설 줄 모른다
+  raider: {
+    name: "옛 오크", foe: true, mods: { str: 4, dex: 1, con: 2, int: -2, wis: -1, cha: -2 }, hp: 80, ac: 14, dex: 1, hit: 8, dice: [2, 8], mod: 6, reach: 1.45, arc: 0.95, ranged: false, pace: 0.96, xp: 100, sight: { range: 8, half: deg(80), near: 1.4 }, rest: [12, 30],
+    blows: [
+      { len: 38, hit: 22, chain: 28, push: 0.7, use: [0, 1.25], then: [1, 0.5], trail: "chop" },
+      { len: 36, hit: 15, chain: 36, push: 0.7, trail: "left" },
+      { len: 62, hit: 32, chain: 62, push: 0.9, use: [1.8, 4], cool: 220, leap: { dist: 3.2, air: 10, keep: 0.7 }, reach: 1.2, arc: 0.7, trail: "thrust" },
+    ],
+  },
+  // 녹벌레. 쇠만 먹는다. 사람은 쇠를 걸치고 있을 때만 문다 (mine.ts)
+  rust: {
+    name: "녹벌레", foe: true, mods: { str: 1, dex: 1, con: 3, int: -4, wis: 1, cha: -2 }, hp: 96, ac: 16, dex: 1, hit: 8, dice: [2, 6], mod: 4, reach: 1.45, arc: 0.7, ranged: false, pace: 1.12, xp: 200, sight: { range: 7, half: deg(120), near: 1.8, ears: 1.3 }, rest: [30, 55],
+    blows: [
+      { len: 40, hit: 22, chain: 40, push: 0.3, use: [0, 1.25], trail: "bite" },
+      { len: 60, hit: 32, chain: 60, push: 1.2, use: [1.5, 3.4], cool: 180, leap: { dist: 2.6, air: 9, keep: 0.7 }, trip: true, trail: "slam" },
+    ],
+  },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
 // ---- 적의 레벨. 지역마다 정해져 있고, 일행의 레벨을 따라 오르내리지 않는다
 
 /** 종류마다 STATS에 적힌 숫자가 몇 레벨의 것인가. */
-export const BASE_LEVEL: Record<Kind, number> = { player: 1, goblin: 1, archer: 1, wolf: 1, boss: 3, king: 5, shaman: 4, owlbear: 5, skeleton: 2, nothic: 4, horse: 2, ashen: 2, blight: 2, drake: 8, stag: 2, orc: 4, hurler: 4, chief: 6, ogre: 5, wyvern: 6, rothe: 3, sheep: 1 };
+export const BASE_LEVEL: Record<Kind, number> = { player: 1, goblin: 1, archer: 1, wolf: 1, boss: 3, king: 5, shaman: 4, owlbear: 5, skeleton: 2, nothic: 4, horse: 2, ashen: 2, blight: 2, drake: 8, stag: 2, orc: 4, hurler: 4, chief: 6, ogre: 5, wyvern: 6, rothe: 3, sheep: 1, delver: 5, raider: 5, rust: 5 };
 /** 바탕보다 몇 레벨 위인가. */
 export const stepsOf = (kind: Kind, level: number): number => Math.max(0, level - BASE_LEVEL[kind]);
 export const foeHp = (kind: Kind, level: number): number => Math.round(STATS[kind].hp * (1 + 0.6 * stepsOf(kind, level)));
@@ -372,7 +400,7 @@ export const POTIONS = 2;
  */
 export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
 /** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
-export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11, ashen: 8, blight: 10, drake: 14, stag: 13, orc: 10, hurler: 11, chief: 13, ogre: 8, wyvern: 14, rothe: 10, sheep: 10 };
+export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11, ashen: 8, blight: 10, drake: 14, stag: 13, orc: 10, hurler: 11, chief: 13, ogre: 8, wyvern: 14, rothe: 10, sheep: 10, delver: 10, raider: 9, rust: 12 };
 /** 사람(주민, 동료 후보, 적으로 돌아선 인물)의 눈과 귀. 조종하는 캐릭터의 넓은 시야는 화면을 보는 사람을 위한 것이다. */
 const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
 export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
@@ -426,19 +454,19 @@ export const HOIST = { reach: 1.25, point: 0.75, power: 0.9, rage: 1.4, every: 6
 /** 숨결의 건강 내성과, 독구름이 머무는 틱. */
 export const BREATH = { dc: 12, linger: 110 };
 export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7 };
-export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000, ashen: 40, blight: 25, drake: 1500, stag: 330, orc: 230, hurler: 210, chief: 300, ogre: 700, wyvern: 1400, rothe: 900, sheep: 90 };
+export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000, ashen: 40, blight: 25, drake: 1500, stag: 330, orc: 230, hurler: 210, chief: 300, ogre: 700, wyvern: 1400, rothe: 900, sheep: 90, delver: 40, raider: 70, rust: 260 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */
 export const RIVAL = { rate: 0.6 };
 
 /** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
-export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000 };
+export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000, minecart: 400 };
 /** 맵에 놓인 돌과 통나무의 무게. 모델의 변형마다 다르다 (큰 바위 둘, 가운데 바위, 돌덩이, 돌). */
 export const BULK: Record<string, number[]> = { rock: [290, 380, 200, 110, 40], log: [240] };
 export const massOf = (t: { kind: ThingKind; variant: number }): number => BULK[t.kind]?.[t.variant % BULK[t.kind].length] ?? MASS[t.kind];
 /** 때리거나 던져도 부서지지 않는다. */
-export const tough = (kind: ThingKind): boolean => kind in BULK;
+export const tough = (kind: ThingKind): boolean => kind in BULK || kind === "minecart";
 /** 땅에 박혀 있어 밀거나 들 수 없는 것. 부서지거나 열릴 뿐이다. */
 export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell" || kind === "door" || kind === "shoring";
 /** 던져서 맞힌 피해. 돌은 무거울수록 아프다. */
@@ -449,7 +477,7 @@ export const tossDice = (t: { kind: ThingKind; variant: number }): [number, numb
  */
 export const PHYS = {
   gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
-  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12 } as Record<ThingKind, number>,
+  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12, minecart: 0 } as Record<ThingKind, number>,
 };
 /** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
 export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds))) * Math.min(1, 370 / pounds);

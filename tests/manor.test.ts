@@ -112,11 +112,12 @@ describe("저택 지하의 땅", () => {
     expect([...new Set(map.props.map((p) => p.kind))].filter((k) => !MODELS[k] && k !== "sack")).toEqual([]);
     expect(map.tells!.filter((t) => !TELLS[t.id]).map((t) => t.id)).toEqual([]);
   });
-  it("마을과 세 군데로 이어지고, 어느 쪽으로 가도 설 자리가 있다", () => {
+  it("마을과 세 군데로, 파도 동굴과는 옛 문으로 이어지고, 어느 쪽으로 가도 설 자리가 있다", () => {
     const town = mapOf("phandalin"), a = new World(town, 1), b = new World(map, 1);
-    const down = town.gates!.filter((g) => g.to === "manor"), up = map.gates!;
+    const down = town.gates!.filter((g) => g.to === "manor"), up = map.gates!.filter((g) => g.to !== "mine");
     expect(down.map((g) => g.if)).toEqual(["hatch_open", "culvert", "logs_open"]);
     expect(up.map((g) => g.to)).toEqual(["phandalin", "phandalin", "phandalin"]);
+    expect(map.gates!.filter((g) => g.to === "mine").map((g) => [g.if, g.not])).toEqual([["olddoor_open", "door_buried"]]);
     for (const g of down) expect(inBounds(map, g.at.x, g.at.z) && b.clear(g.at.x, g.at.z, b.floor(g.at.x, g.at.z)), g.label).toBe(true);
     for (const g of up) expect(inBounds(town, g.at.x, g.at.z) && a.clear(g.at.x, g.at.z, a.floor(g.at.x, g.at.z)), g.label).toBe(true);
   });

@@ -3,6 +3,7 @@
 // "당신"에게 말하는 해설자, 현재형, 한 줄은 짧게. 다음에 일어날 일이나 놓친 것은 말하지 않는다.
 // 이름과 줄의 순서는 지난 대화와 저장에 적히므로, 줄을 더할 때는 뒤에 붙인다.
 
+import { MINE_TELLS } from "./mine-tells";
 import type { SkillName } from "../sim/hero";
 import type { SceneId } from ".";
 import type { Cond, Effect, Npc } from "./types";
@@ -710,7 +711,7 @@ export const TELLS: Record<string, Tell> = {
   deephall: { lines: [{ text: "여기부터는 드워프의 돌이다. 이백 년 전에 누군가 산까지 가려고 이 길을 냈고, 다른 누군가가 닫았다. 지금은 세 번째 누군가가 삽으로 묻고 있다." }] },
   deephallwest: { lines: [{ text: "계단이 끝나고 홀이 열린다. 흙더미 사이로 삽 소리와, 삽 소리보다 큰 목소리가 들린다." , if: { not: ["manor_free", "hodge_gone", "hodge_dead"] } }, { text: "계단이 끝나고 홀이 열린다. 흙더미 사이에 버려진 삽들이 아직 서 있다.", if: { flag: "manor_free" } }] },
   hodgehail: { hail: "hodge", if: { not: ["hodge_met", "manor_free"] } },
-  olddoor: { look: "문 살피기", scene: "olddoor" },
+  olddoor: { look: "문 살피기", scene: "olddoor", if: { not: "olddoor_open" } },
   digpit: {
     lines: [{ text: "파다 만 굴이다. 도면대로라면 문의 뒤로 돌아 들어갈 셈이었던 모양이다. 불기름 세 통이 바위 앞에 얌전히 앉아 있다. 불만 기다리면서." }],
     check: { skill: "조사", dc: 12 },
@@ -1014,4 +1015,5 @@ export const TELLS: Record<string, Tell> = {
     lines: [{ text: "탑의 문이 열려 있다. 안은 비었다. 벽에 그은 줄은 어제까지다. 계단에 새 바퀴 자국이 있다. 서쪽으로 난 자국이다." }],
     do: [{ flag: "convoy_word" }],
   },
+  ...MINE_TELLS,
 };

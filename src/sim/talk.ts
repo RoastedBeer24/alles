@@ -243,6 +243,7 @@ export class Talks {
       else if ("clear" in e) party.flags.delete(e.clear);
       else if ("xp" in e) w.fight.award(e.xp);
       else if ("wear" in e) { for (const q of party.all()) if (q.hp > 0) q.hp = Math.max(1, q.hp - Math.round(q.maxHp * e.wear)); }
+      else if ("starlit" in e) for (const q of party.all()) q.buffs.delete("rust"), w.fight.cast.put(q, q, "starlit", 54000);
       else if ("potion" in e) (p.potions = Math.max(0, p.potions + e.potion)), e.potion > 0 && spoil({ potions: e.potion });
       else if ("gold" in e) (p.gold = Math.max(0, p.gold + e.gold)), e.gold > 0 && spoil({ gold: e.gold });
       else if ("meat" in e) p.food = mix(p.food, take(p.food, -e.meat, (id) => FOODS[id].meat), -1);

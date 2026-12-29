@@ -103,6 +103,10 @@ const DRAWN = {
   keenblade: (p: Pen) => p.line(6, 9, 13, 2, "s", 2).line(6, 8, 13, 1, "S").dot(9, 6, "#5aa0c8").dot(10, 6, "#5aa0c8").dot(11, 4, "#5aa0c8").line(3, 8, 7, 12, "d").line(2, 14, 4, 11, "r", 2),
   fineneedle: (p: Pen) => p.line(5, 10, 14, 1, "S").line(6, 10, 13, 3, "c").disc(4.5, 10.5, 1.8, "r").dot(4, 10, "R").line(1, 14, 3, 12, "b"),
   yewbow: (p: Pen) => p.arc(3, 13, 11, -Math.PI / 2 + 0.1, -0.1, "r").arc(3, 13, 10, -Math.PI / 2 + 0.1, -0.1, "n").line(4, 2, 14, 12, "w").disc(10.4, 5.4, 1.2, "g"),
+  // 날을 따라 별의 불이 흐른다
+  waveblade: (p: Pen) => p.line(6, 9, 13, 2, "#4f86c8", 2).line(6, 8, 13, 1, "#d8f0ff").dot(8, 7, "#58d8f0").dot(10, 5, "#58d8f0").dot(12, 3, "#58d8f0").line(3, 8, 7, 12, "g").line(2, 14, 4, 11, "d", 2),
+  starbow: (p: Pen) => p.arc(3, 13, 11, -Math.PI / 2 + 0.1, -0.1, "#3e4a78").arc(3, 13, 10, -Math.PI / 2 + 0.1, -0.1, "#6c86c8").line(4, 2, 14, 12, "#a8e8ff").disc(10.4, 5.4, 1.4, "#58d8f0").dot(10, 5, "w"),
+  starring: (p: Pen) => ring(p, "#58d8f0", "w"),
   studded: (p: Pen) => {
     vest(p, "#7a5634", "#4e3420", "d");
     for (let y = 4; y < 13; y += 3) for (let x = 5 + (y % 2); x < 12; x += 3) p.dot(x, y, "S");

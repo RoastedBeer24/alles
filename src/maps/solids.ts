@@ -7,6 +7,7 @@ import { ash } from "../art/model/ash";
 import { castle } from "../art/model/castle";
 import { cellar } from "../art/model/cellar";
 import { heath } from "../art/model/heath";
+import { forge } from "../art/model/forge";
 import { nature } from "../art/model/nature";
 import { places } from "../art/model/places";
 import { props } from "../art/model/props";
@@ -19,7 +20,7 @@ import { makeShape, uprightBox, type Box, type Shape } from "../sim/shape";
 const PX = 1 / 32;
 
 /** 밀고 들고 부술 수 있는 것. */
-export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water", "drum", "dam", "cell", "door", "shoring"];
+export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water", "drum", "dam", "cell", "door", "shoring", "minecart"];
 
 interface Kind {
   /** 변형마다의 모델. */
@@ -80,7 +81,14 @@ export const MODELS: Record<string, Kind> = {
   heap: { models: ["heap-0", "heap-1"] },
   pillar: { models: ["pillar-0", "pillar-1", "pillar-2"], tall: true },
   // 닫힌 것과 열린 것이 짝을 이룬다: 널문, 감방의 쇠창살문
-  door: { models: ["door-shut", "door-open", "grille-shut", "grille-open"], tall: true },
+  door: { models: ["door-shut", "door-open", "grille-shut", "grille-open", "drain-0", "drain-1", "crackwall-0", "crackwall-1", "fan-0", "fan-1"], tall: true },
+  // 파도 메아리 동굴 (src/art/model/forge.ts)
+  minecart: { models: ["minecart-0", "minecart-1"] },
+  rail: { models: ["rail-0", "rail-1"] },
+  ...Object.fromEntries(["lever", "sealdoor", "starshard", "waterwheel"].map((n) => [n, { models: [`${n}-0`, `${n}-1`], tall: true }])),
+  starforge: { models: ["starforge-0", "starforge-1", "starforge-2"], tall: true },
+  ...Object.fromEntries(["starlamp", "gearing", "roster", "shiftbell", "helmrack", "birdcage", "mirror", "mockthrone", "lectern"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["buffer", "scrap", "witnessbench"].map((n) => [n, { models: [n] }])),
   // 잠긴 우리. 열리면 둘째 모습이 된다
   cell: { models: ["cage-shut", "cage"], tall: true },
   stalagmite: { models: ["stalagmite-0", "stalagmite-1", "stalagmite-2"], turn: 1.5, tall: true },
@@ -108,7 +116,7 @@ export const MODELS: Record<string, Kind> = {
   ...Object.fromEntries(["hidetent", "chainpost", "beacon"].map((n) => [n, { models: [`${n}-0`, `${n}-1`], tall: true }])),
   ...Object.fromEntries(["bonesign", "warstone", "warbanner", "wagonover", "earline", "hideframe", "meatrack"].map((n) => [n, { models: [n], tall: true }])),
   ...Object.fromEntries(["nest", "eggs", "sunken", "ledge", "longrope"].map((n) => [n, { models: [n] }])),
-  howl: { models: ["howl-0", "howl-1"] },
+  howl: { models: ["howl-0", "howl-1", "howl-2"] },
   kingbox: { models: ["kingbox-0", "kingbox-1"] },
   relief: { models: ["relief-0", "relief-1", "relief-2"], tall: true },
   // 맵의 가장자리를 두르는 것 (hem.ts)
@@ -156,7 +164,7 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
   return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
-const DEFS = new Map([...props, ...ash, ...places, ...castle, ...cellar, ...town, ...heath, ...nature].map((d) => [d.name, d]));
+const DEFS = new Map([...props, ...ash, ...places, ...castle, ...cellar, ...town, ...heath, ...forge, ...nature].map((d) => [d.name, d]));
 const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.air ? [] : k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
 /** 자루는 납작한 그림이라 모델이 없다. */
 const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });

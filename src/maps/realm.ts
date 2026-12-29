@@ -27,7 +27,7 @@ export const REGIONS: Region[] = [
   { id: "forest", name: "네버윈터 숲", at: [196, 64], wide: [52, 34], mark: "forest_in", heard: ["high_way", "forest_word", "forest_sign", "ash_word", "phandalin_in"], level: [4, 6], rumor: "판달린의 북쪽을 덮은 숲이다. 안쪽에는 재에 묻힌 마을이 있다고 한다.", about: "북쪽으로 갈수록 색이 빠지는 숲. 재 밑에 선더트리가 묻혀 있다." },
   { id: "castle", name: "크래그모 성", at: [358, 58], wide: [36, 26], mark: "castle_in", heard: ["castle_name", "castle"], level: [5, 7], rumor: "고블린의 왕이 산다는 폐허다. 짐이 그리로 갔다.", about: "땅이 갈라져 두 동강 난 성. 왕과 심부름꾼이 한쪽씩 차지했다." },
   { id: "tor", name: "와이번 토르 황야", at: [340, 160], wide: [52, 36], mark: "tor_in", heard: ["tor_notice", "tor_word", "phandalin_in", "warpath_seen"], level: [4, 6], rumor: "판달린의 동쪽에 펼쳐진 마른 황야다. 오크가 자리를 잡았다고 한다.", about: "말굽처럼 휜 고원과 마른풀. 하늘에는 주인이 따로 있다." },
-  { id: "mine", name: "파도 메아리 동굴", at: [378, 236], wide: [28, 18], mark: "mine_in", heard: ["mine_map", "mine_door"], rumor: "피를 알아보는 문이 있다는 옛 광산이다. 가는 길은 아직 아무도 모른다.", about: "" },
+  { id: "mine", name: "파도 메아리 동굴", at: [378, 236], wide: [28, 18], mark: "mine_in", heard: ["mine_map", "mine_door", "mine_word", "olddoor_open", "boghole", "wood_path"], level: [7, 8], rumor: "피를 알아보는 문이 있다는 옛 광산이다. 판달린의 막힌 산길과 저택 밑의 옛 문이 그리로 난 길이라고 한다.", about: "파도가 드나드는 홀을 갱도가 한 바퀴 감싼 산속. 문 너머에서 별이 탄다." },
 ];
 
 export interface Road {
@@ -51,6 +51,10 @@ export const ROADS: Road[] = [
   { ends: ["phandalin", "tor"], line: [[244, 160], [266, 168], [292, 162]], text: "하루 길", gates: ["phandalin>tor:", "tor>phandalin:"] },
   { ends: ["wilds", "tor"], line: [[118, 202], [150, 236], [220, 250], [290, 232], [322, 190]], text: "하루 반 걸리는 양치기의 길", gates: ["wilds>tor:", "tor>wilds:"], shy: true },
   { ends: ["tor", "castle"], line: [[388, 146], [402, 118], [388, 94], [370, 78]], text: "이틀 걸리는 전쟁길", gates: ["tor>castle:", "castle>tor:"], shy: true },
+  { ends: ["phandalin", "mine"], line: [[246, 172], [286, 190], [320, 214], [352, 232]], text: "하루 걸리는 광산 옛길", gates: ["phandalin>mine:logs_open", "mine>phandalin:logs_open"] },
+  { ends: ["manor", "mine"], line: [[270, 204], [300, 226], [330, 240], [352, 242]], text: "옛 문 너머의 지름길", gates: ["manor>mine:olddoor_open", "mine>manor:"], shy: true },
+  { ends: ["tor", "mine"], line: [[334, 190], [350, 206], [368, 220]], text: "늪의 물구멍", gates: ["tor>mine:boghole", "mine>tor:"], shy: true },
+  { ends: ["forest", "mine"], line: [[150, 78], [142, 130], [168, 220], [240, 262], [330, 262], [360, 250]], text: "뿌리 밑의 이틀 길", gates: ["forest>mine:wood_path", "mine>forest:wood_path"], shy: true },
 ];
 
 /** 일행이 아는 것: 가 본 곳은 "이름!", 들은 곳은 "이름", 아는 길은 "길번호#". 차례는 늘 같다. */

@@ -14,7 +14,9 @@ import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
 const ROUND = 0.2;
-const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16 };
+const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16, minecart: 1e9 };
+/** 돌벽과 쇠로 된 것은 나무 문보다 질기다: 쇠격자, 금 간 벽, 풀무의 바퀴. */
+const DOORS: Record<number, number> = { 4: 34, 6: 44, 8: 38 };
 /** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
 const FLOATS: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown", "oil", "log"]);
 /** 던진 것이 손을 떠나는 높이. */
@@ -55,6 +57,8 @@ export interface Thing {
   flag: string;
   /** 문이 열린 우리. */
   open: boolean;
+  /** 실려 있는 광차의 id. 바닥에 있으면 0. */
+  on: number;
   /** 열린 뒤의 모양. */
   ajar: Shape | null;
 }
@@ -165,7 +169,7 @@ export class Things {
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
     const p = n >= 0 ? this.listed()[n] : null;
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ajar: p?.ajar ?? null };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ajar: p?.ajar ?? null };
     this.all.set(t.id, t);
     if (kind !== "flask" && kind !== "body") this.settle(t);
     return t;
@@ -173,7 +177,7 @@ export class Things {
 
   /** 물건이 놓이는 높이: 바닥, 또는 뜨는 물건이면 물 위. */
   private bed(kind: ThingKind, x: number, z: number): number {
-    const fl = this.world.floor(x, z), wl = this.world.map.waterLevel;
+    const fl = this.world.floor(x, z), wl = this.world.level;
     return wl !== null && FLOATS.has(kind) && heightAt(this.world.map, x, z) < wl ? Math.max(fl, wl - PHYS.sink) : fl;
   }
 
@@ -334,11 +338,15 @@ export class Things {
   heave(t: Thing, dx: number, dz: number, dist: number, by: number): void {
     if (fixed(t.kind)) return;
     this.push(t, dx, dz, dist, by);
+    if (t.kind === "minecart") return;
     Object.assign(t, { state: "fly", vy: 3.4 * heft(massOf(t) * 2), peak: t.y });
   }
 
   /** 초속 v로 움직이기 시작한다. */
   private nudge(t: Thing, dx: number, dz: number, v: number, by: number): void {
+    // 광차는 레일이 가는 쪽으로만 구른다
+    if (t.kind === "minecart") return void (t.state === "rest" && this.world.works.mine.shove(t, dx, dz, v, by));
+    t.on = 0;
     this.lift(t);
     Object.assign(t, { state: "slide", by, met: 0, thrown: false, vx: dx * v, vy: 0, vz: dz * v });
     this.world.events.push({ kind: "knock", tick: this.world.tick, by, what: t.kind, x: t.x, y: t.y, z: t.z, dx, dz });
@@ -358,6 +366,52 @@ export class Things {
     if (t.hp > 0) return false;
     this.shatter(t, by, hit);
     return true;
+  }
+
+  // ---- 광차와 물 (mine.ts)
+
+  /** 광차가 구르기 시작한다. 위에 놓인 것은 함께 간다. */
+  board(t: Thing): void {
+    this.lift(t);
+    for (const q of this.all.values()) if (q !== t && q.state === "rest" && !fixed(q.kind) && q.kind !== "minecart" && Math.hypot(q.x - t.x, q.z - t.z) < 0.5 && q.y > t.y + 0.15 && q.y < t.y + 1.2) this.lift(q), (q.on = t.id);
+  }
+  /** 실은 것을 광차의 자리로 옮긴다. */
+  carry(t: Thing): void {
+    for (const q of this.all.values()) if (q.on === t.id) (q.x = t.x), (q.z = t.z), (q.y = t.y + 0.34);
+  }
+  /** 광차가 멎었다. k만큼의 힘으로 실은 것이 앞으로 쏟아진다. */
+  unload(t: Thing, k: number): void {
+    const { vx, vz, by } = t;
+    this.settle(t);
+    for (const q of [...this.all.values()]) if (q.on === t.id) {
+      q.on = 0;
+      if (k) Object.assign(q, { state: "fly", vx: vx * k, vz: vz * k, vy: 2.6, thrown: false, met: 0, by, peak: q.y });
+      else (q.y = this.bed(q.kind, q.x, q.z)), this.settle(q);
+    }
+  }
+  /** 무거운 것이 들이받았다. 길이 트였으면 true. */
+  batter(t: Thing, dx: number, dz: number, v: number, mass: number, by: number): boolean {
+    if (v < 1.5) return false;
+    if (fixed(t.kind)) return this.hurt(t, (mass * v) / 60, by, dx, dz), t.open || !this.all.has(t.id);
+    if (t.kind === "minecart") return this.nudge(t, dx, dz, v * 0.8, by), false;
+    this.shoved(t, dx, dz, v, mass, by);
+    return true;
+  }
+  /** 물이 오르내리는 동안 뜨는 것을 수면에 맞춘다. flow가 있으면 물살이 그쪽으로 민다. */
+  float(flow: ((p: { x: number; z: number }) => [number, number]) | null): void {
+    const w = this.world, m = w.map, wl = w.level!;
+    for (const t of this.all.values()) {
+      if (t.on || t.state !== "rest" || !FLOATS.has(t.kind) || !t.block) continue;
+      const ground = heightAt(m, t.x, t.z), deep = wl - PHYS.sink - ground;
+      // 쌓아 올린 것과 물 밖의 것은 그대로다
+      if (t.y > Math.max(ground, wl) + 0.1 || (deep <= 0 && t.y - ground < 0.02)) continue;
+      const y = Math.max(ground, wl - PHYS.sink);
+      if (y > t.y || t.y - y < 0.3) t.block.baseY = t.y = y;
+      if (!flow || deep < 0.08 || (w.tick + t.id) % 24) continue;
+      const [x, z] = flow(t);
+      this.lift(t);
+      Object.assign(t, { state: "slide", by: 0, met: 0, thrown: false, vx: x * 0.75, vy: 0, vz: z * 0.75 });
+    }
   }
 
   /** 얻어맞는다. */
@@ -414,6 +468,11 @@ export class Things {
         const { x, z } = t, by = t.by;
         this.remove(t);
         w.fight.explode(x, z, by);
+        continue;
+      }
+      if (t.on) continue;
+      if (t.kind === "minecart" && t.state !== "rest") {
+        if (!w.works.mine.roll(t)) this.settle(t);
         continue;
       }
       if (t.state === "rest") {
@@ -532,7 +591,7 @@ export class Things {
 
   /** 바닥에서 미끄러지거나 구른다. */
   private slide(t: Thing): void {
-    const w = this.world, m = w.map, wl = m.waterLevel, afloat = wl !== null && FLOATS.has(t.kind) && t.y <= wl - PHYS.sink + 0.02 && heightAt(m, t.x, t.z) < wl - PHYS.sink - 0.02;
+    const w = this.world, m = w.map, wl = w.level, afloat = wl !== null && FLOATS.has(t.kind) && t.y <= wl - PHYS.sink + 0.02 && heightAt(m, t.x, t.z) < wl - PHYS.sink - 0.02;
     const rolls = t.kind === "barrelDown" && !afloat, h = 0.25;
     if (!afloat) {
       // 비탈이 끌어내린다
@@ -597,7 +656,7 @@ export class Things {
 
   /** 땅이나 물에 닿았다. */
   private touch(t: Thing): void {
-    const w = this.world, wl = w.map.waterLevel, v = -t.vy, wet = wl !== null && heightAt(w.map, t.x, t.z) < wl - 0.12 && t.y < wl;
+    const w = this.world, wl = w.level, v = -t.vy, wet = wl !== null && heightAt(w.map, t.x, t.z) < wl - 0.12 && t.y < wl;
     if (wet) {
       // 물이 힘을 받아 준다
       if (v > 1.5) w.events.push({ kind: "splash", tick: w.tick, by: t.by, x: t.x, y: wl!, z: t.z });

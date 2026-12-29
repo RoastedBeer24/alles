@@ -93,8 +93,8 @@ export interface Hero {
   /** 아직 다 자라지 않은 아이. */
   kid?: true;
 }
-/** 농부, 방앗간 안주인, 여관 주인, 보따리장수, 젠타림 대원과 대장, 산적과 두목, 다친 호위병, 귀족의 심부름꾼, 돈 받고 싸우는 용병, 재꾼, 가죽을 두른 황야의 오크. */
-export type Garb = "farmer" | "wife" | "keeper" | "peddler" | "zhent" | "captain" | "bandit" | "chief" | "wounded" | "envoy" | "sellsword" | "digger" | "hide";
+/** 농부, 방앗간 안주인, 여관 주인, 보따리장수, 젠타림 대원과 대장, 산적과 두목, 다친 호위병, 귀족의 심부름꾼, 돈 받고 싸우는 용병, 재꾼, 가죽을 두른 황야의 오크, 대장간의 앞치마, 무대에 올릴 왕의 옷, 바깥일을 모르는 이들의 긴 옷. */
+export type Garb = "farmer" | "wife" | "keeper" | "peddler" | "zhent" | "captain" | "bandit" | "chief" | "wounded" | "envoy" | "sellsword" | "digger" | "hide" | "smith" | "royal" | "scribe";
 
 // ---- 점수 배분: 5판의 27점
 

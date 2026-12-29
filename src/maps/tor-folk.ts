@@ -69,12 +69,14 @@ export function settle(map: GameMap, burnt: boolean): void {
     { id: "earline", x: 158, z: 184, r: 3 }, { id: "bogedge", x: 56, z: 146, r: 6 }, { id: "bogfire", x: 40, z: 172, r: 6 }, { id: "sunken", x: 27.4, z: 164.6, r: 2.2 },
     { id: "howedoor", x: 270, z: 50.6, r: 2.4 }, { id: "howein", x: 270, z: 45, r: 4 }, { id: "coffin", x: 270, z: 41.4, r: 1.8 }, { id: "warpath", x: 262, z: 118, r: 6 },
     { id: "heathwagon", x: 266, z: 110, r: 9 }, { id: "ashland", x: 150, z: 130, r: 40 }, { id: "eggcamp", x: 140.4, z: 104, r: 2.4 }, { id: "egghunt", x: 158, z: 187.4, r: 2.4 }, { id: "emptycamp", x: 152.6, z: 91, r: 8 }, { id: "convoyoff", x: 268, z: 109, r: 10 },
+    { id: "boghole", x: 33.6, z: 162.6, r: 2.4 }, { id: "afterheath", x: 120, z: 140, r: 9 },
   ];
   map.places = [
     { id: "camp", name: "오크의 진", x: FIRE.x, z: FIRE.z, icon: "fight" }, { id: "ring", name: "도전의 돌", x: RING.x, z: RING.z, icon: "stone" }, { id: "pit", name: "오거의 구덩이", x: STAKE.x, z: STAKE.z, icon: "den" },
     { id: "beacon", name: "봉화대", x: BEACON.x, z: BEACON.z, icon: "tower" }, { id: "nest", name: "와이번의 둥지", x: NEST.x, z: NEST.z, icon: "den" }, { id: "ledge", name: "벼랑 끝", x: LEDGE.x, z: LEDGE.z, icon: "grave" },
     { id: "wreck", name: "골짜기의 마차", x: 251, z: 153, icon: "wreck" }, { id: "fold", name: "양치기의 돌집", x: 227.5, z: 187, icon: "house" }, { id: "hunt", name: "사냥패의 야영", x: 165, z: 180, icon: "tent" },
     { id: "bog", name: "늪", x: 50, z: 162, icon: "water" }, { id: "howe", name: "묻힌 왕의 무덤", x: 270, z: 46, icon: "grave" }, { id: "warpath", name: "전쟁길", x: 268, z: 108, icon: "sign" },
+    { id: "boghole", name: "늪의 물구멍", x: 33.6, z: 162.6, icon: "cave" },
   ];
 
   map.exit = { x: 123.6, z: 197 };
@@ -85,6 +87,7 @@ export function settle(map: GameMap, burnt: boolean): void {
     { x: 123.6, z: 200, r: 2.6, to: "wilds", at: { x: 299.4, z: 209, yaw: 0 }, label: "몰이꾼의 길로 떠나기 (트라이보어 길, 하루 반)" },
     { x: 5.4, z: 142.6, r: 2.4, to: "phandalin", at: { x: 169.4, z: 128, yaw: Math.PI / 2 }, label: "판달린으로 떠나기 (하룻길)" },
     { x: 294.6, z: 105.6, r: 2.4, to: "castle", at: { x: 10.6, z: 64, yaw: -Math.PI / 2 }, label: "전쟁길을 따라 떠나기 (크래그모 성, 이틀)" },
+    { x: 33.6, z: 162.6, r: 1.9, to: "mine", at: { x: 170.6, z: 6, yaw: Math.PI / 4 }, if: "boghole", way: true, label: "늪의 물구멍으로 내려가기 (파도 메아리 동굴)" },
   ];
   map.works = {
     moor: {

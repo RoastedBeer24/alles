@@ -1,10 +1,10 @@
 // 크래그모 소굴: 못을 낀 아래층과, 폭포가 떨어지는 턱 위의 위층. 배치는 docs/act1/lair.md.
 // 방과 굴의 모양을 먼저 적고, 바위벽과 바닥의 높이는 거기서 저절로 나온다: 어느 방에도 들지 않는 곳이 바위다.
-// 카메라가 북쪽만 보므로, 방의 남쪽을 막는 바위는 낮게 깎아 안이 들여다보이게 한다.
 
 import { noise2 } from "pixelfx";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap, Lamp } from "../sim/map";
+import { crownOf, RIM } from "./crown";
 import { furnish } from "./lair-places";
 import { people } from "./lair-folk";
 import { Planter } from "./plant";
@@ -13,8 +13,6 @@ import { curve, lengthOf, nearest, signedDist, smooth, type Pt } from "./shape";
 const W = 120, H = 92, WATER = -0.12;
 /** 아래층, 잔치 굴, 위층, 우두머리의 방이 있는 높이. */
 const LOW = 0.14, MID = 1.7, UP = 3.4, TOP = 3.75;
-/** 벽이 바닥에서 솟은 높이와, 남쪽을 막는 바위의 가장자리 높이, 거기서 남쪽으로 갈수록 높아지는 정도. */
-const WALL = 3.1, RIM = 0.55, RAMP = 0.52;
 
 /** 방: 가운데, 반지름, 바닥 높이. tier가 있으면 턱의 그쪽에만 든다. */
 interface Room { x: number; z: number; rx: number; rz: number; y: number; tier?: "up" | "low" }
@@ -105,38 +103,7 @@ export function createLair(): GameMap {
   /** 그 자리의 바닥 높이 (바위 속이면 가장 가까운 방의 것). */
   const ground = (x: number, z: number) => (above.at(x, z) > 0 ? high : low).at(x, z);
 
-  // ---- 바위의 윗면. 북쪽에 바닥이 있으면 거기서 멀어질수록 높아진다
-  const crown = new Field(W, H), C = crown.cols;
-  for (let i = 0; i < C; i++) {
-    let run = 1e3, y = 0;
-    for (let j = 0; j < crown.rows; j++) {
-      const n = j * C + i, x = i * 0.5, z = j * 0.5, g = ground(x, z);
-      if (rock.data[n] <= 0) (run = 0), (y = g), (crown.data[n] = NaN);
-      else (run += 0.5), (crown.data[n] = Math.max(g + RIM, Math.min(g + WALL + 0.35 * noise2(x * 0.3, z * 0.3, 41), y + RIM + RAMP * run)));
-    }
-  }
-  // 바닥 쪽에는 곁에 있는 바위의 높이를 두어 칸 번져 둔다. 벽선에서 읽는 값이 바위 쪽과 같아야 벽이 제 높이로 선다
-  for (let pass = 0; pass < 4; pass++) {
-    const was = crown.data.slice();
-    for (let n = 0; n < was.length; n++) {
-      if (!Number.isNaN(was[n])) continue;
-      let t = 0, k = 0;
-      for (const d of [-1, 1, -C, C, -C - 1, -C + 1, C - 1, C + 1]) if (was[n + d] > -99) (t += was[n + d]), k++;
-      if (k) crown.data[n] = t / k;
-    }
-  }
-  for (let n = 0; n < crown.data.length; n++) if (Number.isNaN(crown.data[n])) crown.data[n] = ground((n % C) * 0.5, Math.floor(n / C) * 0.5) + RIM;
-  // 줄마다 따로 구했으므로 옆으로 고른다
-  const smoothed = F((x, z) => {
-    let t = 0, k = 0;
-    for (let d = -3; d <= 3; d++) {
-      const i = Math.round(x / 0.5) + d, j = Math.round(z / 0.5);
-      if (i < 0 || i >= C) continue;
-      const w = 4 - Math.abs(d);
-      (t += crown.data[j * C + i] * w), (k += w);
-    }
-    return t / k;
-  });
+  const smoothed = crownOf(rock, ground, (x, z) => 0.35 * noise2(x * 0.3, z * 0.3, 41), 3);
 
   // ---- 물: 못과, 위층의 얕은 냇물
   const wet = F((x, z) => -oval(POND, x, z) + 0.7 * noise2(x * 0.3, z * 0.3, 21));

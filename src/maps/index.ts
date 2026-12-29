@@ -7,6 +7,7 @@ import { createCastle } from "./castle";
 import { createForest } from "./forest";
 import { createLair } from "./lair";
 import { createManor } from "./manor";
+import { createMine } from "./mine";
 import { createPhandalin } from "./phandalin";
 import { seat } from "./seat";
 import { createTor } from "./tor";
@@ -21,6 +22,7 @@ const MAPS = {
   castle: { name: "크래그모 성", make: createCastle },
   manor: { name: "트레센다 저택 지하", make: createManor },
   forest: { name: "네버윈터 숲", make: () => createForest(), later: [["bell_tolled", "meadow"], ["village_rooted", "grove"], ["ash_loosed", "drift"]] },
+  mine: { name: "파도 메아리 동굴", make: createMine },
   tor: { name: "와이번 토르 황야", make: () => createTor(), later: [["heath_burnt", "cinder"]] },
   /** 수문을 연 뒤의 같은 땅. 저장에서는 wilds와 한자리를 쓴다. */
   low: { name: "트라이보어 길 외곽", make: () => createWilds(true) },

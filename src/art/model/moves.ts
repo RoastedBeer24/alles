@@ -22,7 +22,7 @@ export function poses(name: string, length: number, loop: AnimDef["loop"], list:
 /** 두 묶음을 합친다. 이름이 같으면 뒤의 것이 이긴다. */
 export const merged = (a: AnimDef[], b: AnimDef[]): AnimDef[] => [...a.filter((q) => !b.some((r) => r.name === q.name)), ...b];
 
-export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver" | "staff"; lie: number; by?: "boss" | "king" | "skeleton" | "orc" | "chief" | "ogre" }): AnimDef[] {
+export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver" | "staff"; lie: number; by?: "boss" | "king" | "skeleton" | "delver" | "raider" | "orc" | "chief" | "ogre" }): AnimDef[] {
   const guard: AnimDef =
     o.weapon === "bow"
       ? poses("guard", 1.2, "loop", [0, 0.6, 1.2].map((t, i) => [t, { armL: [48 + (i % 2) * 4, 0, -8], armR: [30, 0, 8], body: [-4, -14, 0], head: [2, 14, 0], legR: [-12, 0, 0], legL: [12, 0, 0] }]))
@@ -138,7 +138,7 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
     return [guard, sweep, smash, leap, order, stomp, hurt, topple];
   }
 
-  const st = STATS[o.weapon === "bow" ? "archer" : o.weapon === "staff" ? "shaman" : o.by === "skeleton" ? "skeleton" : "goblin"], b = st.blows[0], L = b.len / TICK_HZ, H = b.hit / TICK_HZ;
+  const st = STATS[o.weapon === "bow" ? "archer" : o.weapon === "staff" ? "shaman" : o.by === "skeleton" || o.by === "delver" || o.by === "raider" ? o.by : "goblin"], b = st.blows[0], L = b.len / TICK_HZ, H = b.hit / TICK_HZ;
   const attack =
     o.weapon === "bow"
       ? poses("attack1", L, "hold", [
@@ -236,7 +236,7 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
     return [lean, ready, spell, shove, sidle, cower, hurt, down];
   }
   const REST: Pose[1] = { armR: [38, -8, 8], blade: [8, 18, 0], armL: [22, 0, -14], body: [-6, 12, 0], head: [4, -12, 0], legR: [-14, 0, 0], legL: [16, 0, 0] };
-  const [L2, H2] = T(1), [L3, H3] = T(2), U3 = H3 - st.blows[2].leap!.air / TICK_HZ;
+  const [L2, H2] = T(1), [L3, H3] = T(2), U3 = H3 - (st.blows[2].leap?.air ?? 6) / TICK_HZ;
   // 되베기: 아래로 내려간 칼을 반대로 걷어 올린다. 힘에 끌려 한 바퀴 돌 뻔한다
   const back = poses("attack2", L2, "hold", [
     [0, { armR: [44, 30, 0], blade: [-60, 0, 0], armL: [-26, 0, -30], body: [-24, 20, 0], head: [16, -14, 0], legR: [30, 0, 0], legL: [-24, 0, 0] }],
@@ -257,12 +257,22 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
     [H3 + 0.56, { armR: [60, 0, 60], blade: [0, 0, 0], armL: [70, 0, -50], body: [-30, 8, -6], head: [18, -8, 0], legR: [16, 0, 0], legL: [-14, 0, 0] }],
     [L3, REST],
   ], { tumble: [[0, 0, -0.7, 0], [U3 * 0.9, 0, -2.2, 2], [H3 - 0.08, 0, 1.6, -1], [H3, 0, -2, -2], [H3 + 0.3, 0, -1.6, -1], [L3, 0, -0.7, 0]] });
+  // 내려찍기: 두 손으로 머리 위까지 끌어올려 멈췄다가 온몸을 접으며 찍는다. 날이 박혀 한 번에 뽑히지 않는다
+  const quarry = poses("attack3", L3, "hold", [
+    [0, REST],
+    [H3 * 0.45, { armR: [160, -26, 0], blade: [30, 0, 0], armL: [150, 30, 0], body: [16, -8, 0], head: [-10, 6, 0], legR: [-20, 0, 0], legL: [24, 0, 0] }],
+    [H3 * 0.88, { armR: [186, -26, 0], blade: [44, 0, 0], armL: [176, 28, 0], body: [24, -10, 0], head: [-16, 8, 0], legR: [-24, 0, 0], legL: [30, 0, 0] }],
+    [H3, { armR: [62, -20, 0], blade: [-70, 0, 0], armL: [60, 24, 0], body: [-44, 4, 0], head: [26, 0, 0], legR: [38, 0, 0], legL: [-34, 0, 0] }],
+    [H3 + 0.3, { armR: [54, -20, 0], blade: [-74, 0, 0], armL: [52, 24, 0], body: [-46, 4, 0], head: [30, 0, 0], legR: [38, 0, 0], legL: [-34, 0, 0] }],
+    [H3 + 0.45, { armR: [72, -20, 0], blade: [-60, 0, 0], armL: [70, 24, 0], body: [-34, 0, 0], head: [20, 0, 0], legR: [28, 0, 0], legL: [-26, 0, 0] }],
+    [L3, REST],
+  ]);
   // 칼을 까딱이며 웅크린 채 살금살금 돈다
   const creep = poses("stalk", 0.56, "loop", [0, 0.14, 0.28, 0.42, 0.56].map((t, i) => {
     const s = [1, 0, -1, 0, 1][i];
     return [t, { legR: [s * 32, 0, 6], legL: [-s * 32, 0, -6], body: [-20, 8 + s * 5, 0], head: [16, -8 - s * 5, s * 4], armR: [74 + s * 6, -26, 10], blade: [20 + s * 6, 10, 0], armL: [44 - s * 6, 0, -26] }] as Pose;
   }), { tumble: [[0, 0, -2, 0], [0.14, 0, -0.6, 0], [0.28, 0, -2, 0], [0.42, 0, -0.6, 0], [0.56, 0, -2, 0]] });
-  return [fidget, guard, attack, back, lunge, creep, cower, hurt, down];
+  return [fidget, guard, attack, back, st.blows[2].leap ? lunge : quarry, creep, cower, hurt, down];
 }
 
 /** 주인공만 하는 동작: 활쏘기, 캔트립, 시전, 밀기, 들기와 던지기. */

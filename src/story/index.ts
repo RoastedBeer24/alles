@@ -10,6 +10,10 @@ import { abacus, casks, cellmaren, celltam, coracrate, dam, doranchest, drum, em
 import { benna, bramble, corin, dunya, gav, hester, hodge, honey, jory, lisk, obb, osk, pepper, petra, ulf } from "./manor";
 import { counter, tallis } from "./manor-deep";
 import { celljory, cellpetra, cloakpeg, draftdesk, eastlogs, fambook, famplaque, littleshoe, olddoor, spillway, tombrob } from "./manor-things";
+import { bella, bruno, dill, finch, gaspa, kamil, marcel, odil, renka, ross, tod, yuta } from "./mine";
+import { brina, starfire } from "./mine-forge";
+import { adela, ella, emil, ino, perr } from "./mine-rite";
+import { campswitch, deadbell, deadhelms, deadroster, drainbars, forkswitch, noblewagon, ritemirror, rustscrap, sealfront, starpit, wheelgear, windwest, wizardlectern } from "./mine-things";
 import { asha, barsen, bekk, cedric, dagna, edran, gemma, grun, harlan, hilde, idris, mila, mirna, nan, nils, oda, pol, rik, sten, torv, yeva } from "./phandalin";
 import { roywyn, westra } from "./phandalin-pals";
 import { bell, cedricbox, coalbin, gnomedesk, guardgrave, hatch, notice, payroll, vault } from "./phandalin-things";
@@ -39,5 +43,7 @@ export const SCENES = {
   reshana, mossy, limp, pirn, doret, hask, willa, juno, tolm, reeve, orsa, maud, brann, irsas,
   lastbell, midwifebox, burrowmap, cairn, vinegate, spireroot, voicejars, seedling,
   celljory, cellpetra, famplaque, fambook, tombrob, draftdesk, cloakpeg, spillway, littleshoe, olddoor, eastlogs,
+  emil, ella, adela, ino, perr, gaspa, dill, odil, marcel, finch, ross, yuta, kamil, bruno, renka, bella, tod, brina,
+  campswitch, forkswitch, noblewagon, ritemirror, sealfront, deadroster, deadbell, deadhelms, rustscrap, wheelgear, wizardlectern, windwest, drainbars, starpit, starfire,
 } as const satisfies Record<string, Scene>;
 export type SceneId = keyof typeof SCENES;

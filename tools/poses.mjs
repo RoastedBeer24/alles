@@ -29,7 +29,7 @@ try {
   await page.evaluate(() => window.__game.ready);
   const who = want.length ? want : ["surina", "vistra", "cora", "naivara", "callista", "rowan", "gureum", "roywyn", "westra", "tallis", "reshana", "vola"], name = who.join("-").slice(0, 60);
   await page.evaluate(async (who) => {
-    const g = window.__game, KINDS = ["goblin", "archer", "wolf", "boss", "king", "shaman", "owlbear", "skeleton", "nothic", "horse", "ashen", "blight", "drake", "stag", "orc", "hurler", "chief", "ogre", "wyvern", "rothe", "sheep"];
+    const g = window.__game, KINDS = ["goblin", "archer", "wolf", "boss", "king", "shaman", "owlbear", "skeleton", "nothic", "horse", "ashen", "blight", "drake", "stag", "orc", "hurler", "chief", "ogre", "wyvern", "rothe", "sheep", "delver", "raider", "rust"];
     g.play(); g.peace(); g.go("wilds", 303, 141); g.step(30); await g.whole(); g.set({ post: false });
     const w = g.world;
     const at = (k) => ({ x: 303 + (k - (who.length - 1) / 2) * (who.some((n) => ["wyvern", "ogre"].includes(n)) ? 2.6 : who.some((n) => ["owlbear", "horse", "king", "chief", "rothe"].includes(n)) ? 1.9 : 1.15), z: 138.4 });

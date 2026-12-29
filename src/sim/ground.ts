@@ -1,6 +1,6 @@
 // 바닥 효과: 기름, 불, 물, 얼음, 전기, 독. 둥근 자리들이고, 서로 닿으면 반응한다 (docs/design.md 9장).
 
-import { heightAt, waterDepth } from "./map";
+import { heightAt } from "./map";
 import { SURFACE } from "./rules";
 import { DT, type PatchKind, type PatchState } from "./types";
 import type { DmgType } from "./classes";
@@ -39,7 +39,7 @@ export class Ground {
   }
 
   private put(kind: PatchKind, x: number, z: number, r: number, left: number, by: number, river = false): Patch {
-    const m = this.world.map, p: Patch = { id: this.nextId++, kind, x, z, y: river ? m.waterLevel! : heightAt(m, x, z), r, left, by, fuse: 0, river, then: 0 };
+    const m = this.world.map, p: Patch = { id: this.nextId++, kind, x, z, y: river ? this.world.level! : heightAt(m, x, z), r, left, by, fuse: 0, river, then: 0 };
     this.list.push(p);
     return p;
   }
@@ -50,7 +50,7 @@ export class Ground {
 
   /** 새로 깐다. 이미 있는 것과 바로 반응한다. */
   add(kind: PatchKind, x: number, z: number, r: number, left: number, by: number): void {
-    const wet = waterDepth(this.world.map, x, z) > 0.03;
+    const wet = this.world.depth(x, z) > 0.03;
     if (kind === "fire") {
       this.touch("불", x, z, r, by);
       // 물 위에서는 불이 붙지 않는다
@@ -77,9 +77,14 @@ export class Ground {
     p.left = 0;
   }
 
+  /** 차오른 물이 불을 덮고 기름을 쓸어 간다. */
+  drown(): void {
+    for (const p of this.list) if (p.left > 0 && !p.river && (p.kind === "fire" || p.kind === "oil") && this.world.depth(p.x, p.z) > 0.06 && p.y < this.world.level!) p.kind === "fire" ? this.douse(p, p.by) : (p.left = Math.min(p.left, 40));
+  }
+
   /** 어떤 피해가 이 자리를 휩쓸었다. */
   touch(type: DmgType, x: number, z: number, r: number, by: number): void {
-    const at = { x, z, r }, m = this.world.map;
+    const at = { x, z, r };
     if (type === "불") {
       this.world.works?.heath.light(x, z, r, by);
       for (const p of this.list) {
@@ -100,10 +105,10 @@ export class Ground {
         if (p.kind === "water" || p.kind === "shock") (p.kind = "ice"), (p.left = SURFACE.ice), (p.by = by), this.tell("freeze", p, by), (made = true);
         else if (p.kind === "fire") this.douse(p, by);
       }
-      if (!made && waterDepth(m, x, z) > 0.03) this.tell("freeze", this.put("ice", x, z, Math.max(1.3, r), SURFACE.ice, by, true), by);
+      if (!made && this.world.depth(x, z) > 0.03) this.tell("freeze", this.put("ice", x, z, Math.max(1.3, r), SURFACE.ice, by, true), by);
     } else if (type === "번개") {
       for (const p of this.list) if (p.kind === "water" && near(p, at)) (p.then = Math.max(30, p.left - SURFACE.shocked)), (p.kind = "shock"), (p.left = SURFACE.shocked), (p.by = by), this.tell("electrify", p, by);
-      if (waterDepth(m, x, z) > 0.03) this.tell("electrify", this.put("shock", x, z, Math.max(2.4, r), SURFACE.shocked, by, true), by);
+      if (this.world.depth(x, z) > 0.03) this.tell("electrify", this.put("shock", x, z, Math.max(2.4, r), SURFACE.shocked, by, true), by);
     }
   }
 
@@ -120,10 +125,12 @@ export class Ground {
     p.left = 0;
     this.tell("blast", p, by);
     this.world.fight.flash(p.x, p.z, p.r, [2, 6], by);
+    // 한 굴에 고인 가스는 이어 터진다
+    for (const q of this.list) if (q.kind === "poison" && q.left !== 0 && Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.r + 1) this.blow(q, by);
   }
 
   private inside(p: Patch, x: number, z: number, y: number, pad = 0): boolean {
-    return Math.hypot(p.x - x, p.z - z) < p.r + pad && Math.abs(y - p.y) < 0.6 && (!p.river || waterDepth(this.world.map, x, z) > 0.03);
+    return Math.hypot(p.x - x, p.z - z) < p.r + pad && Math.abs(y - p.y) < 0.6 && (!p.river || this.world.depth(x, z) > 0.03);
   }
 
   /** 밟으면 다치는 자리인가. 적은 제 발로 들어가지 않는다. */

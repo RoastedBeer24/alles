@@ -209,7 +209,7 @@ export class Overlay {
       this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
-      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
+      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
       this.hint.textContent = act.trim() + (over?.e.id === can.to && can.does === "talk" ? `\n${hands}` : "");
       put(this.hint, can.x, can.y + (can.does === "talk" ? this.view.crown(can.to) + 0.36 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
     } else if (over) {
@@ -254,7 +254,7 @@ export class Overlay {
       }
       if (e.id === me || !e.foe) continue;
       seen.add(e.id);
-      const big = isBig(e.kind), p = this.plate(e.id, big), top = e.kind === "wyvern" ? 1.9 : e.kind === "ogre" ? 2.05 : e.kind === "chief" ? 1.62 : e.kind === "orc" || e.kind === "hurler" ? 1.36 : e.kind === "rothe" ? 1.2 : e.kind === "sheep" ? 0.85 : e.kind === "drake" ? 1.72 : e.kind === "stag" ? 1.72 : e.kind === "ashen" ? 1.3 : e.kind === "blight" ? 1 : e.kind === "nothic" ? 1.4 : e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "horse" ? 1.5 : e.kind === "skeleton" ? 1.36 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
+      const big = isBig(e.kind), p = this.plate(e.id, big), top = e.kind === "wyvern" ? 1.9 : e.kind === "ogre" ? 2.05 : e.kind === "chief" ? 1.62 : e.kind === "orc" || e.kind === "hurler" ? 1.36 : e.kind === "rothe" || e.kind === "delver" ? 1.2 : e.kind === "raider" ? 1.5 : e.kind === "rust" ? 1.1 : e.kind === "sheep" ? 0.85 : e.kind === "drake" ? 1.72 : e.kind === "stag" ? 1.72 : e.kind === "ashen" ? 1.3 : e.kind === "blight" ? 1 : e.kind === "nothic" ? 1.4 : e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "horse" ? 1.5 : e.kind === "skeleton" ? 1.36 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);
       fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
       const left = (this.found.get(e.id) ?? 0) - dt;

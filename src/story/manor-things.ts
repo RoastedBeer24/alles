@@ -175,7 +175,7 @@ const BURY: Effect[] = [{ clear: "door_left" }, { flag: "shore_w" }, { flag: "sh
 
 export const olddoor: Scene = {
   title: "옛 광산길의 문",
-  start: [{ if: { flag: "door_buried" }, to: "buried" }, { if: { flag: "door_seen" }, to: "again" }, { to: "open" }],
+  start: [{ if: { flag: "door_buried" }, to: "buried" }, { if: { flag: "olddoor_open" }, to: "ajar" }, { if: { flag: "door_seen" }, to: "again" }, { to: "open" }],
   beats: {
     open: {
       lines: [
@@ -198,7 +198,24 @@ export const olddoor: Scene = {
         { text: "이 문을 어떻게 할지 정한다.", if: { not: "door_left" }, to: "decide" },
         { text: "역시 묻는 게 낫겠다.", if: { flag: "door_left" }, to: "bury" },
         { text: "물러선다." },
+        { text: "손을 대고, 무엇 때문에 왔는지를 말한다.", if: { flag: "door_secret" }, to: "why" },
+        { text: "마법사들의 책에서 읽은 대로, 까닭을 말한다.", if: { flag: "door_text", not: "door_secret" }, to: "why" },
       ],
+    },
+    why: {
+      lines: [
+        n("당신은 손을 대고 말한다. 멋진 말은 아니다. 여기까지 왜 왔는지, 무엇을 보고 싶은지. 그대로."),
+        n("책장을 넘기던 것이 멈춘다. 읽던 자리를 찾은 것처럼."),
+        n("이음매가 없던 돌에 이음매가 생긴다. 빛이 한 바퀴 돌고, 문은 소리 없이 한 뼘 물러난다. 파도 소리가 밀려든다."),
+        t("…저는 밤마다 '열려라'라고만 했어요. 왜 왔는지는, 한 번도.", "sad", { with: "tallis" }),
+        r("기록! 기록해야 돼! '피 아님. 이유임.' 밑줄 두 개!", "laugh", { with: "roywyn" }),
+        ob("난 안 봤다. 난 아무것도 못 봤어. …열렸냐?", "surprise", { here: "obb" }),
+      ],
+      do: [{ flag: "olddoor_open" }, { flag: "door_lit" }, { flag: "door_why" }, { flag: "mine_word" }, { xp: 400 }],
+    },
+    ajar: {
+      lines: [n("문은 한 뼘 열린 채다. 틈으로 젖은 바람이 드나든다. 버팀목 둘이 그 앞의 천장을 받치고 있다.")],
+      opts: [{ text: "그래도 이 길은 묻는 게 낫겠다.", to: "bury" }, { text: "그대로 둔다." }],
     },
     mine: {
       lines: [
@@ -257,9 +274,10 @@ export const olddoor: Scene = {
         r("도면은 있어. 도면은 있으니까. 괜찮아. 안 괜찮아. 해.", "sad", { with: "roywyn" }),
       ],
       do: [{ flag: "door_choice" }],
-      opts: [{ text: "당긴다. 그리고 뛴다.", if: { none: "obb" }, to: "pull" }, { text: "늙은 드워프를 붙잡고, 당기고, 뛴다.", if: { here: "obb" }, to: "drag" }, { text: "밧줄을 푼다.", to: "ask" }],
+      opts: [{ text: "당긴다. 그리고 뛴다.", if: { none: "obb" }, to: "pull" }, { text: "늙은 드워프를 붙잡고, 당기고, 뛴다.", if: { here: "obb" }, to: "drag" }, { text: "밧줄을 푼다.", to: "untie" }],
     },
     pull: { lines: [n("나무가 우는 소리. 돌이 따라 우는 소리.")], do: BURY },
+    untie: { lines: [n("밧줄을 푼다. 버팀목이 한숨을 쉬는 것 같다. 나무도 한숨을 쉰다면.")] },
     drag: { lines: [n("당신은 한 손으로 밧줄을, 한 손으로 늙은 드워프의 허리띠를 잡는다. 나무가 우는 소리. 돌이 따라 우는 소리. 그는 뛰면서 줄곧 증조할아버지께 뭐라고 중얼거린다.")], do: [{ flag: "obb_free" }, { off: "obb" }, ...BURY] },
     leave: { lines: [n("당신은 문을 그대로 둔다. 길은 하나 남았다. 이 길을 아는 사람도 당신 하나는 아니다."), n("돌아서는 등 뒤에서 파도 소리가 조금 커진 것 같다.")], do: [{ flag: "door_left" }, { flag: "door_choice" }, { xp: 150 }] },
     buried: { lines: [n("흙과 돌이 문을 다시 덮었다. 손을 대면 희미하게 따뜻하다. 파도 소리는 이제 들리지 않는다.")] },

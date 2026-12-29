@@ -3,6 +3,7 @@
 // 카르가는 크게 말하고 크게 웃는다. 졌다는 말만 못 한다. 누가할멈은 이야기를 외우듯 말하고, 타르쉬는 다 아는 것을 귀찮은 듯이 말한다. 보는 아이다.
 // 헤다는 물건값을 흥정하듯 사람을 센다. 롤프는 덫 이야기만 한다. 민카는 센 것을 또 센다. 야로는 빚 때문에 왔고, 일제는 거의 말하지 않는다.
 
+import { CALL } from "./mine-callers";
 import { n, voice } from "./say";
 import { WALL } from "./tor";
 import type { Effect, Opt, Scene } from "./types";
@@ -28,6 +29,7 @@ const ORDER: Opt[] = [
 
 export const karga: Scene = {
   start: [
+    { if: { at: "mine" }, to: "mine" },
     { if: { at: "castle", flag: "siege_helped" }, to: "wallwon" }, { if: { at: "castle", flag: "karga_wall" }, to: "wallagain" }, { if: { at: "castle" }, to: "wall" },
     { if: { flag: "duel_foul", not: "horde_word" }, to: "foul" }, { if: { flag: "duel_won", not: "horde_word" }, to: "won" }, { if: { flag: "duel_lost", not: "horde_word" }, to: "lost" },
     { if: { flag: "horde_word" }, to: "after" },
@@ -37,6 +39,7 @@ export const karga: Scene = {
     { if: { flag: "karga_met" }, to: "again" }, { to: "meet" },
   ],
   beats: {
+    ...CALL.karga,
     meet: {
       lines: [
         n("불가에서 가장 큰 오크가 고기를 뜯다 말고 당신을 본다. 왼쪽 어금니가 부러졌고, 부러진 자리에 금을 씌웠다. 아주 새 금이다."),
