@@ -1,5 +1,6 @@
 // 전투의 숫자. D&D 5판의 값을 그대로 쓴다 (docs/design.md 8장).
 
+import type { DmgType, ShotLook } from "./classes";
 import type { Abils } from "./hero";
 import type { Kind, ThingKind } from "./types";
 
@@ -72,8 +73,15 @@ export interface Stat {
   sight: Sight;
   /** 한 공격을 마치고 쉬는 틱: 적어도 이만큼, 거기에 이만큼까지 더. */
   rest?: [number, number];
+  /** 쏘는 것의 모양과 종류. 적지 않으면 화살이다. */
+  bolt?: { look: ShotLook; type: DmgType };
   blows: Blow[];
 }
+
+/** 말도 못 하고 겁도 셈도 없는 짐승. */
+export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear";
+/** 이름을 걸고 버티는 큰 적: 밀거나 묶기 어렵고, 졸개가 그 앞에서는 달아나지 못한다. */
+export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear";
 
 export const STATS: Record<Kind, Stat> = {
   // 플레이어의 숫자는 클래스와 장비가 정한다 (items.ts의 sheetOf). 여기 값은 아무것도 고르지 않은 파이터의 것이다.
@@ -130,6 +138,34 @@ export const STATS: Record<Kind, Stat> = {
       { len: 50, hit: 22, chain: 50, push: 0, use: [1.8, 9], cool: 420, cry: "order" },
     ],
   },
+  // 버그베어 왕. 팔이 길어 멀리서부터 닿는다. 고블린보다 느리지만 한 방이 무겁다
+  king: {
+    name: "버그베어 왕", foe: true, mods: { str: 4, dex: 1, con: 2, wis: 1, cha: 1 }, hp: 58, ac: 16, dex: 1, hit: 5, dice: [1, 10], mod: 3, reach: 1.7, arc: 0.9, ranged: false, pace: 0.86, xp: 450, sight: { range: 8.5, half: deg(75), near: 0.8 }, rest: [20, 34],
+    blows: [
+      { len: 34, hit: 21, chain: 27, push: 0.6, use: [0, 1.45], then: [1, 0.8], trail: "left" },
+      { len: 46, hit: 20, chain: 46, push: 1, dice: [2, 8], trip: true, trail: "chop" },
+      { len: 78, hit: 42, chain: 78, push: 1.3, use: [2.4, 5], cool: 270, leap: { dist: 4.4, air: 15, keep: 0.7 }, ring: 1.5, trail: "slam" },
+      { len: 54, hit: 24, chain: 54, push: 0, use: [2, 10], cool: 480, cry: "order" },
+    ],
+  },
+  // 고블린 주술사. 불덩이를 던지고, 붙으면 지팡이로 밀쳐 낸다
+  shaman: {
+    name: "고블린 주술사", foe: true, mods: { str: -1, dex: 1, wis: 3, cha: 1 }, hp: 18, ac: 12, dex: 1, hit: 5, dice: [1, 10], mod: 1, reach: 8, arc: 0, ranged: true, pace: 0.86, xp: 200, sight: { range: 9, half: deg(60), near: 0.8 }, rest: [22, 34], bolt: { look: "fire", type: "불" },
+    blows: [
+      { len: 44, hit: 30, chain: 44, push: 0.3, use: [0, 7.2], shot: true },
+      { len: 28, hit: 14, chain: 28, push: 1.3, use: [0, 1.05], cool: 110, dice: [1, 6], mod: 0, reach: 1.25, arc: 0.9, away: true, trail: "right" },
+    ],
+  },
+  // 올빼미곰. 앞발로 잇달아 후려치고 부리로 쫀다. 누구의 편도 아니다
+  owlbear: {
+    name: "올빼미곰", foe: true, mods: { str: 5, dex: 1, con: 3, int: -4, wis: 1, cha: -2 }, hp: 54, ac: 13, dex: 1, hit: 6, dice: [1, 10], mod: 4, reach: 1.45, arc: 1, ranged: false, pace: 1.12, xp: 450, sight: { range: 9, half: deg(75), near: 1.6, ears: 1.3 }, rest: [20, 36],
+    blows: [
+      { len: 34, hit: 20, chain: 27, push: 0.7, use: [0, 1.3], then: [1, 0.85], trail: "claw" },
+      { len: 34, hit: 13, chain: 34, push: 0.7, trail: "claw" },
+      { len: 66, hit: 32, chain: 66, push: 0.9, use: [1.8, 4.2], cool: 220, leap: { dist: 3.6, air: 11, keep: 0.8 }, reach: 1.35, arc: 0.9, dice: [2, 6], trip: true, trail: "bite" },
+      { len: 60, hit: 20, chain: 60, push: 0, cry: "howl" },
+    ],
+  },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
@@ -180,7 +216,7 @@ export const POTIONS = 2;
  */
 export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
 /** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
-export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10 };
+export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13 };
 /** 사람(주민, 동료 후보, 적으로 돌아선 인물)의 눈과 귀. 조종하는 캐릭터의 넓은 시야는 화면을 보는 사람을 위한 것이다. */
 const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
 export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
@@ -230,7 +266,7 @@ export const ALLY = { near: 1.6, lost: 14, guard: 3.6, aid: 1.3, aidTicks: 60, r
  * 산 상대는 밀기와 같은 판정으로 붙잡고, 들린 채 every틱마다 버둥거려 빠져나오려 한다.
  */
 export const HOIST = { reach: 1.25, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
-export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185 };
+export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */

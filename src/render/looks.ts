@@ -85,6 +85,7 @@ const GARB: Record<Garb, string[]> = {
   peddler: ["cuffR", "gloveR", "shoeR", "coat", "beret", "pack", "scarf"],
   zhent: ["braceR", "gloveR", "shoeR", "vest", "padR", "hood", "strapR", "coat", "serpent"], captain: ["gauntR", "gloveR", "greaveR", "breast", "tasset", "pauldR", "coat", "collar", "serpent", ...CAPE],
   bandit: ["braceR", "gloveR", "shoeR", "vest", "strapR", "mask", "kilt"], chief: ["braceR", "gloveR", "shoeR", "scales", "padR", "fur", "strapR", "coat"], wounded: ["braceR", "handR", "shoeR", "scales", "strapR", "bandage"],
+  envoy: ["cuffR", "gloveR", "shoeR", "vest", "coat", "collar", "stole", ...CAPE], sellsword: ["braceR", "gloveR", "greaveR", "scales", "padR", "strapR", "kilt", ...SCARF],
 };
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];

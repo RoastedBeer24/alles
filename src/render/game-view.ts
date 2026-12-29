@@ -48,7 +48,7 @@ interface Actor {
 }
 
 /** 맞았을 때 튀는 조각의 색. */
-const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"] };
+const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"] };
 const STONE = ["#8d8f96", "#6a6c74", "#b0b2b8"];
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 

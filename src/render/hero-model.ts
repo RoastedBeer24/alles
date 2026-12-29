@@ -12,6 +12,11 @@ import vistraGltf from "../art/model/vistra.gltf?raw";
 import coraGltf from "../art/model/cora.gltf?raw";
 import naivaraGltf from "../art/model/naivara.gltf?raw";
 import callistaGltf from "../art/model/callista.gltf?raw";
+import rowanGltf from "../art/model/rowan.gltf?raw";
+import gureumGltf from "../art/model/gureum.gltf?raw";
+import kingGltf from "../art/model/king.gltf?raw";
+import shamanGltf from "../art/model/shaman.gltf?raw";
+import owlbearGltf from "../art/model/owlbear.gltf?raw";
 import { type Look, lookKey, lookOf, repaint } from "./looks";
 import { CLASSES } from "../sim/classes";
 import { DEFAULT_HERO } from "../sim/hero";
@@ -30,9 +35,9 @@ const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
 
-const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf };
+const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
-export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf };
+export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf };
 const templates = new Map<string, Promise<Model>>();
 function load(source: string): Promise<Model> {
   let t = templates.get(source);

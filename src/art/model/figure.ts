@@ -39,8 +39,12 @@ export function figure(o: { hip: number; neck: number; skin: Ramp; hair: Ramp; f
         add("head", [x - 0.32, N + low - 0.1, z + 0.08], [x + 0.32, N + low + 0.8, z + 0.8], lock(0.17), [0, 0, a], piv);
       });
     },
-    ears(long: boolean) {
-      if (long) {
+    ears(long: boolean | "round") {
+      if (long === "round") {
+        // 사람의 귀
+        pair("head", [4.9, N + 3.5, -1], [6, N + 6.1, 0.9], skin());
+        pair("head", [5.2, N + 4, -1.12], [5.9, N + 5.5, -0.9], skin(-0.2));
+      } else if (long) {
         bars("head", [4.6, N + 4.1, -0.6], [7.8, N + 5.2, 1], 0.75, 2.1, skin());
         bars("head", [7.2, N + 5, 0.7], [9.8, N + 6.1, 2.1], 0.6, 1.4, skin(0.03));
         bars("head", [9.4, N + 5.9, 1.8], [11.2, N + 6.8, 2.8], 0.45, 0.7, skin(0.08));

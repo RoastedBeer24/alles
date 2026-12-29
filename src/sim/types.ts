@@ -16,7 +16,7 @@ export const DT = 1 / TICK_HZ;
 export type Facing = 0 | 1 | 2 | 3;
 
 /** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
-export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss";
+export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear";
 
 /** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";

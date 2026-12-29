@@ -12,7 +12,7 @@ export interface Person {
   /** 사람 몸을 한 인물의 능력. 고블린은 비워 둔다. */
   hero: Hero | null;
   /** 사람 몸이 아니면 무엇인가. 적지 않으면 고블린이다. */
-  kind?: "wolf" | "boss";
+  kind?: "wolf" | "boss" | "king" | "shaman";
   /** 같은 편이 당하면 함께 나선다. */
   side?: string;
   /** 같은 종류보다 튼튼하면 그 체력. */
@@ -55,6 +55,16 @@ export const PEOPLE: Record<Npc, Person> = {
     cries: { turn: ["어머. 이 곡은 끝이 나쁜데."], join: ["손님, 연주 중에는 앉아 계셔야죠."] },
     hero: { name: "칼리스타", race: "tiefling", cls: "bard", sex: "f", back: "entertainer", role: "passenger", abil: abil(9, 15, 12, 13, 10, 17), looks: firstLooks("tiefling", "f") },
   },
+  rowan: {
+    name: "로완", title: "상단이 나르던 사람", side: "abbey", brave: true,
+    cries: { turn: ["…결국 당신도 나를 묶으러 온 거네.", "가까이 오지 마. 나도 어떻게 될지 몰라!"], join: ["구름한테서 떨어져!", "그만해! 다들 그만하라고!"] },
+    hero: { name: "로완", race: "human", cls: "sorcerer", sex: "f", back: "acolyte", role: "passenger", abil: abil(9, 14, 14, 13, 11, 17), looks: firstLooks("human", "f") },
+  },
+  gureum: {
+    name: "구름", title: "연이도에서 온 수도승", side: "abbey", brave: true,
+    cries: { turn: ["…알겠습니다. 비키지 않겠습니다."], join: ["그 손을 놓으시지요.", "여기까지입니다."] },
+    hero: { name: "구름", race: "human", cls: "monk", sex: "f", back: "hermit", role: "guard", abil: abil(13, 17, 14, 11, 16, 8), looks: firstLooks("human", "f") },
+  },
   tomben: { name: "톰벤", title: "방앗간 주인", side: "mill", brave: false, cries: { flee: ["여보, 뛰어! 뛰라고!"] }, hero: local("톰벤", "human", "m", "monk", "farmer", { hair: "crop", hairColor: 1, beard: "full", eyes: "droop", build: "heavy", main: 14, accent: 4 }) },
   eilda: { name: "에일다", title: "방앗간 안주인", side: "mill", brave: false, cries: { flee: ["사람 살려! 톰벤!"] }, hero: local("에일다", "human", "f", "monk", "wife", { hair: "bob", hairColor: 3, eyes: "keen", eyeColor: 0, mark: "freckles", main: 5, accent: 7 }) },
   doran: { name: "도란", title: "상단의 호위병", side: "caravan", brave: false, cries: { flee: ["또… 또냐…!"] }, hero: local("도란", "human", "m", "fighter", "wounded", { hair: "short", hairColor: 2, eyes: "droop", eyeColor: 3, main: 0, accent: 7 }, abil(15, 12, 14, 9, 11, 10)) },
@@ -76,6 +86,19 @@ export const PEOPLE: Record<Npc, Person> = {
   gurz: { name: "구르즈", title: "크래그모의 우두머리", hero: null, kind: "boss", hp: 46, band: "throne", brave: true, cries: { turn: ["구르즈가 간다! 전부 비켜라!"] } },
   maren: { name: "마렌", title: "상단의 마부", side: "caravan", brave: false, cries: { flee: ["탐! 뛰어!"] }, hero: local("마렌", "human", "f", "monk", "wounded", { hair: "tail", hairColor: 8, eyes: "keen", eyeColor: 2, main: 7, accent: 1 }, abil(12, 13, 13, 11, 14, 10)) },
   tam: { name: "탐", title: "상단의 짐꾼", side: "caravan", brave: false, cries: { flee: ["아줌마아!"] }, hero: local("탐", "halfling", "m", "monk", "wounded", { hair: "crop", hairColor: 3, eyes: "round", eyeColor: 1, mark: "freckles", main: 4, accent: 8 }, abil(11, 14, 12, 10, 11, 12)) },
+  // ---- 크래그모 성
+  urg: { name: "우르그", title: "크래그모 성의 왕", hero: null, kind: "king", side: "king", band: "crown", brave: true, cries: { turn: ["왕 앞에서 칼을 뽑아? 머리부터 내놔라!"] } },
+  valen: { name: "발렌", title: "네버윈터에서 온 심부름꾼", side: "envoy", brave: true, cries: { turn: ["하넬! 돈값을 하시오!"], join: ["증인은 필요 없소. 모두 치우시오."] }, hero: local("발렌", "human", "m", "wizard", "envoy", { hair: "short", bangs: "back", hairColor: 0, eyes: "keen", eyeColor: 9, beard: "goatee", charm: "glasses", main: 10, accent: 6 }, abil(9, 14, 12, 16, 12, 14)) },
+  hanel: { name: "하넬", title: "용병대의 대장", side: "envoy", brave: true, cries: { turn: ["좋아, 몸 좀 풀까."], join: ["일이다! 받은 만큼만 해!"] }, hero: local("하넬", "halfelf", "f", "fighter", "sellsword", { hair: "short", bangs: "swept", hairColor: 6, eyes: "keen", eyeColor: 8, mark: "slash", build: "strong", height: 3, main: 0, accent: 10 }, abil(16, 13, 14, 11, 12, 12)) },
+  kol: { name: "콜", title: "하넬의 용병", side: "envoy", brave: true, hero: local("콜", "dwarf", "m", "fighter", "sellsword", { hair: "bald", hairColor: 5, beard: "braided", main: 0, accent: 10 }, abil(15, 10, 15, 9, 11, 9)) },
+  isra: { name: "이즈라", title: "하넬의 용병", side: "envoy", brave: true, hero: local("이즈라", "human", "f", "ranger", "sellsword", { hair: "tail", hairColor: 2, eyes: "sharp", eyeColor: 1, main: 0, accent: 10 }, abil(11, 16, 12, 10, 13, 10)) },
+  den: { name: "덴", title: "하넬의 용병", side: "envoy", brave: true, hero: local("덴", "human", "m", "fighter", "sellsword", { hair: "crop", hairColor: 3, eyes: "round", main: 0, accent: 10 }, abil(14, 13, 13, 9, 10, 11)) },
+  zra: { name: "즈라", title: "불을 무서워하는 주술사", hero: null, kind: "shaman", side: "chapel", band: "chapel", brave: true, cries: { turn: ["불이 온다! 즈라가 부르는 불이다!"] } },
+  vog: { name: "보그", title: "성문의 초병", hero: null, side: "king", band: "gate", brave: true, cries: { turn: ["침입자! 돌 떨어뜨려라!"] } },
+  tik: { name: "틱", title: "내기에 진 고블린", hero: null, side: "king", band: "yard", brave: false, cries: { flee: ["틱 판돈 두고 간다! 안 건드렸다!"] } },
+  pella: { name: "펠라", title: "잡혀 온 요리사", side: "kitchen", brave: false, cries: { flee: ["국자 내려놔! 뛰어, 오토!"] }, hero: local("펠라", "human", "f", "monk", "wife", { hair: "bun", hairColor: 5, eyes: "droop", eyeColor: 2, build: "heavy", main: 7, accent: 5 }, abil(12, 10, 13, 11, 15, 12)) },
+  otto: { name: "오토", title: "잡혀 온 땜장이", side: "kitchen", brave: false, cries: { flee: ["나는 여기 없었어요!"] }, hero: local("오토", "gnome", "m", "monk", "farmer", { hair: "crop", hairColor: 8, beard: "full", eyes: "round", eyeColor: 3, charm: "glasses", main: 4, accent: 8 }, abil(8, 13, 11, 15, 11, 10)) },
+  adan: { name: "아단", title: "갇힌 용병", side: "adan", brave: true, cries: { turn: ["하, 또 속았군."] }, hero: local("아단", "human", "m", "fighter", "wounded", { hair: "tail", hairColor: 1, eyes: "droop", eyeColor: 5, beard: "goatee", main: 0, accent: 10 }, abil(15, 13, 14, 10, 12, 12)) },
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */
@@ -132,5 +155,23 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
     rise: ["재등장이야. 극적이지?", "고마워. 한 절은 네 몫으로 써 줄게."],
     focus: ["저 손님부터 모실까.", "좋은 선택이야."],
     boss: ["주연 배우가 나왔네."],
+  },
+  rowan: {
+    fight: ["뜨거워. 뜨거워지고 있어. 물러서!", "이번엔 내가 겨눌 거야. 네가 아니라.", "세고, 숨 쉬고, 놓는다."],
+    hurt: ["수도원 훈련보다는 덜 아파!", "괜찮아, 내 피야. 내 거니까 됐어."],
+    down: ["눈 떠! 세고 있을게. 하나, 둘…", "안 돼. 나 때문에 또 누가 눕는 건 싫어."],
+    win: ["…다 껐지? 불씨 남은 거 없지?", "봤어? 원하는 데에만 맞았어."],
+    rise: ["몇까지 셌어? 나는 열둘까지 들었어.", "고마워. 진짜로."],
+    focus: ["응, 저쪽. 똑바로 볼게.", "겨눌 데를 정해 주니까 낫네."],
+    boss: ["큰 거네. 큰 건 잘 맞아."],
+  },
+  gureum: {
+    fight: ["숨이 먼저, 주먹은 나중입니다.", "비키시면 다치지 않습니다.", "물처럼."],
+    hurt: ["…발이 얕았습니다.", "괜찮습니다. 스승님은 더 아프게 때리셨습니다."],
+    down: ["숨을 놓지 마십시오.", "제 목소리를 따라오십시오. 여기입니다."],
+    win: ["더 다친 분은 없습니까.", "멈췄습니다. 이제 손을 펴도 됩니다."],
+    rise: ["…면목 없습니다.", "하늘이 보이기에, 잠깐 쉬었습니다."],
+    focus: ["알겠습니다.", "그쪽으로 흐르지요."],
+    boss: ["큰 나무는 뿌리를 봅니다."],
   },
 };

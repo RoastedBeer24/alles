@@ -5,9 +5,10 @@ import type { ItemId } from "../sim/items";
 import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
 
 /** 말을 걸 수 있는 인물. */
-export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren" | "skab" | "mok" | "gurz" | "maren" | "tam";
+export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren" | "skab" | "mok" | "gurz" | "maren" | "tam"
+  | "urg" | "valen" | "hanel" | "kol" | "isra" | "den" | "zra" | "vog" | "tik" | "pella" | "otto" | "adan";
 /** 일행이 될 수 있는 사람. */
-export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista";
+export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum";
 
 /** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다 (깃발의 목록은 모두 있어야 한다). */
 export interface Cond {

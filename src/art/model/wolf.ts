@@ -100,7 +100,7 @@ const bones: BoneDef[] = [
   { name: "hindL", parent: "tumble", pivot: [-2.6, 10.5, 7.5] },
 ];
 
-const legs = (fr: number, fl: number, hr: number, hl: number) => ({ foreR: [fr, 0, 0], foreL: [fl, 0, 0], hindR: [hr, 0, 0], hindL: [hl, 0, 0] }) as Record<string, [number, number, number]>;
+export const legs = (fr: number, fl: number, hr: number, hl: number) => ({ foreR: [fr, 0, 0], foreL: [fl, 0, 0], hindR: [hr, 0, 0], hindL: [hl, 0, 0] }) as Record<string, [number, number, number]>;
 const idle = poses("idle", 2.4, "loop", [0, 1.2, 2.4].map((t, i) => [t, { ...legs(0, 0, 0, 0), body: [0, 0, 0], head: [i % 2 ? -3 : 0, 0, 0], jaw: [0, 0, 0], tail: [0, i % 2 ? 9 : -9, 0] }]));
 // 걷기는 대각선으로 두 발씩, 달리기는 앞발과 뒷발이 번갈아 몸을 접었다 편다
 const walk = poses("walk", 0.7, "loop", [0, 0.175, 0.35, 0.525, 0.7].map((t, i) => {

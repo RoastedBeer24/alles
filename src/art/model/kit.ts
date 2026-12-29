@@ -1,7 +1,7 @@
 // 새 화풍의 모델(인물과 적)이 함께 쓰는 도구: 색띠와 재질의 색칠, 블록 놓기, 관절과 천을 얹은 동작.
 // 텍스처는 1단위에 2픽셀(ModelDef.density 2)을 전제로 한다.
 
-import type { AnimDef, BoneDef, BoxDef, Key, RGBA, Texel, V3 } from "./types";
+import type { AnimDef, BoneDef, BoxDef, Key, ModelDef, RGBA, Texel, V3 } from "./types";
 
 export const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
 /** 어두운 쪽은 보라로, 밝은 쪽은 노랑이나 하늘로 기우는 색띠. */
@@ -121,6 +121,16 @@ export function visage(half: number, top: number, base: Paint, ink: Record<strin
 export const flesh = (r: RGBA[]) => (lift = 0): Paint => (t) => { const p = on(t); return pick(r, 0.62 + lift + 0.13 * t.ny - 0.05 * t.nz + (p.n === 1 ? 0 : 0.1 * (p.v / p.h - 0.6))); };
 /** from번째부터 놓은 블록의 텍스처를 d배로 촘촘히 한다. */
 export const setDensity = (boxes: BoxDef[], from: number, d: number) => { for (const b of boxes.slice(from)) b.density = d; };
+/** 모델을 통째로 k배로 키운다. */
+export const grow = (m: ModelDef, k: number): ModelDef => {
+  const v = (p: V3) => p.map((q) => q * k) as V3;
+  return {
+    ...m,
+    bones: m.bones.map((b) => ({ ...b, pivot: v(b.pivot) })),
+    boxes: m.boxes.map((b) => ({ ...b, from: v(b.from), to: v(b.to), ...(b.pivot ? { pivot: v(b.pivot) } : {}), density: (b.density ?? m.density ?? 1) / k, paint: (t: Texel) => b.paint({ ...t, x: t.x / k, y: t.y / k, z: t.z / k, box: { ...t.box, from: b.from, to: b.to } }) })),
+    anims: m.anims.map((a) => ({ ...a, tracks: Object.fromEntries(Object.entries(a.tracks).map(([n, r]) => [n, { ...r, ...(r.pos ? { pos: r.pos.map(([t, x, y, z]) => [t, x * k, y * k, z * k] as Key) } : {}) }])) })),
+  };
+};
 /** 이름이 names로 시작하는 동작에서는 bones의 관절을 곧게 편다. */
 export const straight = (names: string[], bones: string[]) => (a: AnimDef): AnimDef => (names.some((n) => a.name.startsWith(n)) ? { ...a, tracks: { ...a.tracks, ...Object.fromEntries(bones.map((b) => [b, { rot: [[0, 0, 0, 0], [a.length, 0, 0, 0]] }])) } } : a);
 

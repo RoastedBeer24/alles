@@ -14,6 +14,8 @@ const C = {
   hood: ramp("#231a3a", "#392b58", "#56447e", "#7a66a6", "#a896cc"),
   rag: ramp("#33262e", "#57424a", "#806560", "#a98a78", "#d0b496"),
   iron: ramp("#2a2c3a", "#4a4e60", "#737a8c", "#a2aab6", "#d2d8dc", "#fbfdfb"),
+  moss: ramp("#1c2a2c", "#2c4640", "#466a56", "#6e9470", "#a8c69a"),
+  bone: ramp("#6a5a50", "#a08c74", "#d2c09c", "#f0e4c4", "#fffaea"),
   wrap: ramp("#6a5a5c", "#978680", "#c2b3a2", "#e4d8c2", "#fbf4e2"),
 };
 const skin = flesh(C.skin), gold = mat(R.gold, { edge: 0.24, grain: 0 });
@@ -41,9 +43,10 @@ const GRIN = [
   "...mttLttttttttttLttm...",
   "....mmmmmmmmmmmmmmmm....",
 ];
-function make(name: string, archer: boolean): ModelDef {
+function make(name: string, as: "blade" | "bow" | "staff"): ModelDef {
+  const archer = as === "bow", shaman = as === "staff";
   const { boxes, add, pair, bar, bars } = sculpt();
-  const cloth = archer ? C.hood : C.red;
+  const cloth = archer ? C.hood : shaman ? C.moss : C.red;
   // 머리: 볼이 넓고 턱이 뾰족하다
   const at = boxes.length, face = visage(5, N + 8, skin(), ink, [[EYE, 4, 7], [EYE, 23, 7, true], ...(archer ? [] : [[GRIN, 8, 22] as [string[], number, number]])]);
   for (const [w, lo, hi, back] of [[5, 2.6, 8, 4], [4.4, 1.6, 2.6, 3.2], [3.3, 0.8, 1.6, 2.4], [2, 0.1, 0.8, 1.4]]) add("head", [-w, N + lo, -4.2], [w, N + hi, back], face);
@@ -87,7 +90,40 @@ function make(name: string, archer: boolean): ModelDef {
   pair("shinR", [0.4, 1.6, -1.4], [3.05, 2.9, 1.4], wrap);
   pair("shinR", [0.3, 0, -2.9], [3.2, 1.4, 1.6], skin(0.04));
   for (const x of [0.8, 1.75, 2.7]) pair("shinR", [x - 0.4, 0, -3.8], [x + 0.4, 0.9, -2.8], (t) => (t.fz < 0.45 ? C.wrap[3] : skin(0.08)(t)));
-  if (!archer) {
+  if (shaman) {
+    // 사슴뿔을 단 짐승 머리뼈를 쓰고, 이끼빛 망토에 깃과 뼈를 주렁주렁 달았다
+    const moss = silk(cloth, { fold: 0.12 }), bone = (lift = 0): Paint => (t) => pick(C.bone, 0.66 + 0.16 * t.ny + lift);
+    add("head", [-4.6, N + 7.2, -4.9], [4.6, N + 10.2, 3.4], bone());
+    add("head", [-3.6, N + 10, -4.2], [3.6, N + 11, 2.6], bone(0.08));
+    bar("head", [0, N + 8.9, -4.4], [0, N + 7.8, -8.6], 4, 2.6, bone(0.04));
+    bar("head", [0, N + 7.8, -8.2], [0, N + 7.3, -10], 2.8, 1.8, bone(-0.04));
+    pair("head", [1.7, N + 8.4, -5.3], [3.7, N + 9.8, -4.6], () => ink.K);
+    pair("head", [0.4, N + 7.5, -10.1], [1, N + 8.1, -9.8], () => ink.K);
+    for (const z of [-9.4, -8.2, -7]) pair("head", [1, N + 6, z], [1.6, N + 7.2, z + 0.6], bone(0.16));
+    bars("head", [3.2, N + 10.4, -0.6], [5.8, N + 14.4, 0.8], 1.1, 1.1, bone(-0.22));
+    bars("head", [5.6, N + 14, 0.7], [5.4, N + 18, -0.6], 0.9, 0.9, bone(-0.1));
+    bars("head", [5.6, N + 13.8, 0.7], [8.6, N + 15.6, 1.8], 0.8, 0.8, bone(-0.1));
+    bars("head", [4.4, N + 12.2, 0], [4, N + 14.6, -2.6], 0.7, 0.7, bone(0.06));
+    add("head", [-5.2, N + 1, 2.6], [5.2, N + 8, 4.6], moss);
+    // 깃을 세운 망토
+    add("body", [-4.2, N - 2, -2.8], [4.2, N + 0.2, 3.1], moss);
+    for (const [x, a] of [[-3.6, 16], [-1.9, 7], [0, 0], [1.9, -7], [3.6, -16]] as const) add("body", [x - 0.7, N - 0.6, 2.8], [x + 0.7, N + 3.4, 3.2], (t) => (t.fy > 0.7 ? C.red[3] : pick(C.wrap, 0.4 + t.fy * 0.5)), [-14, 0, a], [x, N - 0.4, 3]);
+    pair("armR", [3.3, N - 3.2, -1.8], [6.5, N + 0.1, 1.8], silk(cloth, { fold: 0.1, lift: 0.04 }), [0, 0, -8]);
+    add("scarfTail", [-4, HIP - 3, 2.8], [4, N - 0.4, 3.3], moss, [-8, 0, 0], [0, N - 0.6, 3]);
+    for (const [x, l] of [[-3.8, 2.4], [-1.6, 3.4], [0.6, 2.6], [2.6, 3.2]] as const) add("scarfTail", [x, HIP - 3 - l, 2.85], [x + 1.6, HIP - 2.6, 3.25], moss, [-8, 0, 0], [0, N - 0.6, 3]);
+    // 목걸이의 작은 머리뼈와 허리의 약병
+    for (const [x, y] of [[-2.2, 0], [2.2, 0], [-1.2, -0.8], [1.2, -0.8]] as const) add("body", [x - 0.4, N - 3 + y, -3.4], [x + 0.4, N - 1.6 + y, -2.7], bone());
+    add("body", [-0.9, N - 5, -3.6], [0.9, N - 2.9, -2.7], (t) => { const p = on(t); return t.nz < -0.5 && p.v > 0.8 && p.v < 1.5 && Math.abs(Math.abs(p.u - 0.9) - 0.4) < 0.22 ? ink.K : bone(0.06)(t); });
+    for (const [x, c] of [[2.4, "#58c08a"], [3.5, "#d8843c"]] as const) add("body", [x - 0.5, HIP - 1.1, -3.3], [x + 0.5, HIP + 0.4, -2.4], (t) => (t.fy > 0.78 ? R.leather[2] : hex(c)));
+    // 지팡이: 옹이진 나무 끝에 새 머리뼈와 붉은 불씨
+    const wood = mat(R.leather, { lift: 0.02, grain: 0.14 });
+    bar("blade", [X, G, 6.5], [X, G, -7], 1, 1, wood);
+    bar("blade", [X, G, -6.6], [X, G + 0.8, -11], 1.2, 1.2, wood);
+    add("blade", [X - 1.3, G - 0.4, -13.8], [X + 1.3, G + 2.2, -11], bone());
+    bar("blade", [X, G + 0.6, -13.4], [X, G - 0.6, -15.4], 1, 1, bone(0.1));
+    add("blade", [X - 1.45, G + 0.7, -13.2], [X + 1.45, G + 1.5, -12.4], (t) => hex(t.fy > 0.5 ? "#ffd070" : "#ff6a2c"));
+    for (const [x, z, l] of [[-0.9, -10, 3], [0.9, -9.4, 3.8]] as const) add("blade", [X + x - 0.5, G - l, z - 0.15], [X + x + 0.5, G, z + 0.15], (t) => (t.fy < 0.3 ? C.red[3] : C.wrap[2]));
+  } else if (!archer) {
     // 붉은 두건: 이마를 두르고 매듭과 두 가닥이 뒤로 날린다. 정수리에는 삐죽한 머리털
     add("head", [-5.25, N + 6.2, -4.5], [5.25, N + 7.9, 4.3], silk(cloth, { fold: 0.1, trim: 0.35 }));
     add("head", [-5.1, N + 7.7, -4.35], [5.1, N + 9, 4.15], silk(cloth, { fold: 0.12, lift: 0.08 }));
@@ -143,11 +179,11 @@ function make(name: string, archer: boolean): ModelDef {
     { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 10, 0] }, { name: "body", parent: "tumble", pivot: [0, HIP, 0] }, { name: "head", parent: "body", pivot: [0, N, 0] },
     { name: "armR", parent: "body", pivot: [X, N - 1, 0] }, { name: "armL", parent: "body", pivot: [-X, N - 1, 0] }, { name: "foreR", parent: "armR", pivot: [X, HIP + 3, 0.2] }, { name: "foreL", parent: "armL", pivot: [-X, HIP + 3, 0.2] },
     { name: "legR", parent: "tumble", pivot: [1.7, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-1.7, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [1.7, HIP - 3.3, 0] }, { name: "shinL", parent: "legL", pivot: [-1.7, HIP - 3.3, 0] },
-    { name: "scarfTail", parent: archer ? "body" : "head", pivot: archer ? [0, N - 0.6, 3] : [0, N + 7, 4.9] },
+    { name: "scarfTail", parent: archer || shaman ? "body" : "head", pivot: archer || shaman ? [0, N - 0.6, 3] : [0, N + 7, 4.9] },
     archer ? { name: "bow", parent: "foreL", pivot: [-X, G, 0] } : { name: "blade", parent: "foreR", pivot: [X, G, 0] },
   ];
-  let anims = merged(baseMoves, fightMoves({ weapon: archer ? "bow" : "scimitar", lie: 7.6 })).map(flex(bones));
+  let anims = merged(baseMoves, fightMoves({ weapon: archer ? "bow" : shaman ? "staff" : "scimitar", lie: 7.6 })).map(flex(bones));
   if (archer) anims = anims.map(straight(["attack", "guard"], ["foreL"]));
   return { name, bones, boxes, anims, density: 3 };
 }
-export const goblins: ModelDef[] = [make("goblin", false), make("archer", true)];
+export const goblins: ModelDef[] = [make("goblin", "blade"), make("archer", "bow"), make("shaman", "staff")];

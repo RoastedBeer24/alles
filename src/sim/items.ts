@@ -182,6 +182,9 @@ const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food:
   archer: { gold: [1, 6], potion: 0.25, food: 0.35 },
   wolf: { gold: null, potion: 0, food: 1 },
   boss: { gold: [4, 6], potion: 1, food: 1 },
+  king: { gold: [8, 6], potion: 1, food: 1 },
+  shaman: { gold: [2, 6], potion: 1, food: 0.5 },
+  owlbear: { gold: null, potion: 0, food: 1 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
   const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? 1 : 0, items: [...carry] };

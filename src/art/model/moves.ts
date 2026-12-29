@@ -22,7 +22,7 @@ export function poses(name: string, length: number, loop: AnimDef["loop"], list:
 /** 두 묶음을 합친다. 이름이 같으면 뒤의 것이 이긴다. */
 export const merged = (a: AnimDef[], b: AnimDef[]): AnimDef[] => [...a.filter((q) => !b.some((r) => r.name === q.name)), ...b];
 
-export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"; lie: number }): AnimDef[] {
+export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver" | "staff"; lie: number; by?: "boss" | "king" }): AnimDef[] {
   const guard: AnimDef =
     o.weapon === "bow"
       ? poses("guard", 1.2, "loop", [0, 0.6, 1.2].map((t, i) => [t, { armL: [48 + (i % 2) * 4, 0, -8], armR: [30, 0, 8], body: [-4, -14, 0], head: [2, 14, 0], legR: [-12, 0, 0], legL: [12, 0, 0] }]))
@@ -80,7 +80,7 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
 
   if (o.weapon === "cleaver") {
     // 우두머리: 옆으로 크게 휘두르고, 이어서 머리 위로 치켜들어 내려찍는다
-    const [c1, c2] = STATS.boss.blows, L1 = c1.len / TICK_HZ, H1 = c1.hit / TICK_HZ, L2 = c2.len / TICK_HZ, H2 = c2.hit / TICK_HZ;
+    const big = STATS[o.by ?? "boss"].blows, [c1, c2] = big, L1 = c1.len / TICK_HZ, H1 = c1.hit / TICK_HZ, L2 = c2.len / TICK_HZ, H2 = c2.hit / TICK_HZ;
     const sweep = poses("attack1", L1, "hold", [
       [0, { armR: [38, -8, 8], blade: [8, 18, 0], armL: [22, 0, -14], body: [-6, 12, 0], head: [4, -12, 0], legR: [-14, 0, 0], legL: [16, 0, 0] }],
       [H1 * 0.5, { armR: [84, -86, 0], blade: [-60, 0, 0], armL: [50, 0, -30], body: [-2, -40, 0], head: [2, 36, 0], legR: [-18, 0, 0], legL: [20, 0, 0] }],
@@ -98,7 +98,7 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
       [L2, { armR: [38, -8, 8], blade: [8, 18, 0], armL: [22, 0, -14], body: [-6, 12, 0], head: [4, -12, 0], legR: [-14, 0, 0], legL: [16, 0, 0] }],
     ], { tumble: [[0, 0, 0, 0], [H2 * 0.85, 0, 1.2, 1], [H2, 0, -2.6, -2], [L2, 0, -0.7, 0]] });
     // 도약 내려찍기: 깊이 웅크렸다가 칼을 치켜든 채 뛰어올라, 온몸으로 내려찍고 칼을 뽑느라 버둥거린다
-    const [, , c3, c4] = STATS.boss.blows, L3 = c3.len / TICK_HZ, H3 = c3.hit / TICK_HZ, U3 = H3 - c3.leap!.air / TICK_HZ, L4 = c4.len / TICK_HZ, H4 = c4.hit / TICK_HZ;
+    const [, , c3, c4] = big, L3 = c3.len / TICK_HZ, H3 = c3.hit / TICK_HZ, U3 = H3 - c3.leap!.air / TICK_HZ, L4 = c4.len / TICK_HZ, H4 = c4.hit / TICK_HZ;
     const leap = poses("attack3", L3, "hold", [
       [0, { armR: [38, -8, 8], blade: [8, 18, 0], armL: [22, 0, -14], body: [-6, 12, 0], head: [4, -12, 0], legR: [-14, 0, 0], legL: [16, 0, 0] }],
       [U3 * 0.55, { armR: [-44, -10, 14], blade: [-30, 0, 0], armL: [-40, 0, -24], body: [-34, 0, 0], head: [26, 0, 0], legR: [-34, 0, 4], legL: [38, 0, -4] }],
@@ -138,7 +138,7 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
     return [guard, sweep, smash, leap, order, stomp, hurt, topple];
   }
 
-  const st = STATS[o.weapon === "bow" ? "archer" : "goblin"], b = st.blows[0], L = b.len / TICK_HZ, H = b.hit / TICK_HZ;
+  const st = STATS[o.weapon === "bow" ? "archer" : o.weapon === "staff" ? "shaman" : "goblin"], b = st.blows[0], L = b.len / TICK_HZ, H = b.hit / TICK_HZ;
   const attack =
     o.weapon === "bow"
       ? poses("attack1", L, "hold", [
@@ -209,6 +209,31 @@ export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver"
       return [t, { ...REST, legR: [s * 24, 0, 4], legL: [-s * 24, 0, -4], body: [-8, -16 + s * 3, 0], armL: [56, 10, -6], armR: [44, 16, 6] }] as Pose;
     }), { tumble: [[0, 0, -1, 0], [0.15, 0, 0, 0], [0.3, 0, -1, 0], [0.45, 0, 0, 0], [0.6, 0, -1, 0]] });
     return [fidget, guard, attack, shove, quick(2, false), quick(3, false), quick(4, true), sidle, cower, hurt, down];
+  }
+  if (o.weapon === "staff") {
+    // 지팡이는 곧게 세워 든다. 주문은 지팡이를 치켜들고 빈손을 휘돌려 불씨를 모은 뒤 내뻗어 던진다
+    const HOLD: Pose[1] = { armR: [62, 0, 14], blade: [28, 0, 0], armL: [30, 0, -20], body: [-8, 6, 0], head: [6, -6, 0], legR: [-10, 0, 0], legL: [12, 0, 0] };
+    const spell = poses("attack1", L, "hold", [
+      [0, HOLD],
+      [H * 0.4, { armR: [120, 0, 26], blade: [-24, 0, 0], armL: [70, 30, -30], body: [6, 20, 0], head: [-4, -14, 0], legR: [-14, 0, 0], legL: [18, 0, 0] }],
+      [H * 0.65, { armR: [134, 0, 24], blade: [-34, 0, 0], armL: [120, -40, -30], body: [12, 28, 0], head: [-8, -22, 0], legR: [-16, 0, 0], legL: [22, 0, 0] }],
+      [H * 0.88, { armR: [140, 0, 24], blade: [-40, 0, 0], armL: [150, 10, -20], body: [16, 32, 0], head: [-10, -26, 0], legR: [-18, 0, 0], legL: [24, 0, 0] }],
+      [H, { armR: [40, 0, 34], blade: [40, 0, 0], armL: [92, 8, 0], body: [-16, -26, 0], head: [10, 20, 0], legR: [-26, 0, 0], legL: [32, 0, 0] }],
+      [H + 0.2, { armR: [38, 0, 34], blade: [42, 0, 0], armL: [86, 6, 0], body: [-14, -28, 0], head: [8, 22, 0], legR: [-24, 0, 0], legL: [30, 0, 0] }],
+      [L, HOLD],
+    ]);
+    const [Lp, Hp] = T(1);
+    const shove = poses("attack2", Lp, "hold", [
+      [0, HOLD],
+      [Hp * 0.7, { armR: [70, -60, 10], blade: [10, 0, 60], armL: [70, 20, -10], body: [6, 36, 0], head: [0, -28, 0], legR: [16, 0, 0], legL: [-18, 0, 0] }],
+      [Hp, { armR: [92, 20, 0], blade: [0, 0, 78], armL: [92, -10, 0], body: [-20, -10, 0], head: [10, 8, 0], legR: [-26, 0, 0], legL: [34, 0, 0] }],
+      [Hp * 1.5, { armR: [86, 34, 0], blade: [0, 0, 78], armL: [84, -10, 0], body: [-16, -20, 0], head: [8, 16, 0], legR: [-22, 0, 0], legL: [28, 0, 0] }],
+      [Lp, HOLD],
+    ]);
+    const lean = poses("idle", 2.8, "loop", [0, 1.4, 2.8].map((t, i) => [t, { armR: [58 + (i % 2) * 3, 0, 14], blade: [32 - (i % 2) * 3, 0, 0], armL: [8, 0, -8], body: [-10 - (i % 2) * 2, 0, 0], head: [8, (i % 2) * 14 - 7, 0] }]));
+    const ready = poses("guard", 1.2, "loop", [0, 0.6, 1.2].map((t, i) => [t, { ...HOLD, armL: [34 + (i % 2) * 8, 0, -24] }]));
+    const sidle = poses("stalk", 0.6, "loop", [0, 0.15, 0.3, 0.45, 0.6].map((t, i) => { const s = [1, 0, -1, 0, 1][i]; return [t, { ...HOLD, legR: [s * 24, 0, 4], legL: [-s * 24, 0, -4] }] as Pose; }));
+    return [lean, ready, spell, shove, sidle, cower, hurt, down];
   }
   const REST: Pose[1] = { armR: [38, -8, 8], blade: [8, 18, 0], armL: [22, 0, -14], body: [-6, 12, 0], head: [4, -12, 0], legR: [-14, 0, 0], legL: [16, 0, 0] };
   const [L2, H2] = T(1), [L3, H3] = T(2), U3 = H3 - st.blows[2].leap!.air / TICK_HZ;
