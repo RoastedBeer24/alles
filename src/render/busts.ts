@@ -81,7 +81,7 @@ class Slot {
     if (key !== this.key && (this.show <= 0 || !this.model?.ready)) {
       this.key = key;
       this.model?.dispose();
-      this.model = b && new ActorModel(b.e.kind, new THREE.Color(), new THREE.Color(), (b.e.who && PERSONAL[b.e.who]) ?? null);
+      this.model = b && new ActorModel(b.e.kind, new THREE.Color(), new THREE.Color(), (b.e.who && PERSONAL[b.e.who]) ?? null, b.e.level);
       if (this.model) this.model.lined = false;
       this.head = this.show = 0;
       this.light = b?.lit ? 1 : 0.5;

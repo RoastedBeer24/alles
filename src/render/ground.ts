@@ -6,7 +6,7 @@ import { heightAt, type GameMap } from "../sim/map";
 import type { DropState, PatchKind, PatchState } from "../sim/types";
 import { sheet } from "./marks";
 
-const LOOK: Record<PatchKind, number> = { oil: 0, fire: 1, water: 2, ice: 3, shock: 4, poison: 5, ember: 6 };
+const LOOK: Record<PatchKind, number> = { oil: 0, fire: 1, water: 2, ice: 3, shock: 4, poison: 5, ember: 6, spirit: 7, moon: 8, swarm: 9, hunger: 10, guardian: 11 };
 const VERT = /* glsl */ `
 varying vec2 vP;
 void main() {
@@ -62,8 +62,34 @@ void main() {
     float s = noise(p * 4.0 + vec2(0.0, uT * 0.7));
     c = s > 0.7 ? vec3(0.76, 0.9, 0.3) : mix(vec3(0.2, 0.32, 0.12), vec3(0.36, 0.5, 0.16), step(0.5, n));
     a = 0.7;
+  } else if (uKind >= 7) {
+    // 주문의 자리: 바닥이 비치는 빛의 무늬. 돌고, 일렁이고, 기어 다닌다
+    float ang = atan(p.y, p.x), R = uR * uShow, ring = smoothstep(0.16, 0.0, abs(l - R * 0.86));
+    if (uKind == 7) {
+      float rune = step(0.5, fract((ang + uT * 0.6) * 1.91)) * smoothstep(0.1, 0.0, abs(l - R * 0.66));
+      c = mix(vec3(0.42, 0.6, 1.0), vec3(0.94, 0.98, 1.0), max(ring, rune));
+      a = max(0.16, 0.85 * max(ring, rune));
+    } else if (uKind == 8) {
+      float s = noise(p * 2.6 + vec2(uT * 0.2, -uT * 0.14));
+      c = mix(vec3(0.5, 0.62, 0.94), vec3(0.96, 0.98, 1.0), step(0.62, s) + ring);
+      a = 0.34 + 0.3 * step(0.62, s) + 0.3 * ring;
+    } else if (uKind == 9) {
+      // 벌레: 작은 점들이 저마다 다른 쪽으로 긴다
+      vec2 q = p * 5.0, id = floor(q + vec2(sin(uT * 2.0 + p.y * 3.0), cos(uT * 1.7 + p.x * 3.0)) * 0.7);
+      float on = step(0.52, hash(id + floor(uT * 3.0)));
+      c = on > 0.5 ? mix(vec3(0.1, 0.09, 0.04), vec3(0.46, 0.46, 0.16), hash(id + 5.0)) : vec3(0.26, 0.24, 0.1);
+      a = on > 0.5 ? 0.92 : 0.3;
+    } else if (uKind == 10) {
+      float s = noise(p * 2.4 + vec2(cos(ang + uT * 0.5), sin(ang - uT * 0.4)) * 1.4), star = step(0.985, hash(floor(p * 9.0) + floor(uT * 0.7)));
+      c = star > 0.5 ? vec3(0.86, 0.78, 1.0) : mix(vec3(0.02, 0.01, 0.05), vec3(0.24, 0.12, 0.42), step(0.6, s));
+      a = 0.9;
+    } else {
+      float arm = smoothstep(0.7, 1.0, sin(ang * 5.0 - uT * 3.0)) * step(0.45, l / R);
+      c = mix(vec3(1.0, 0.8, 0.36), vec3(1.0, 0.98, 0.84), max(arm, ring));
+      a = 0.03 + 0.68 * max(arm, ring);
+    }
   } else discard;
-  gl_FragColor = vec4(pow(c, vec3(2.2)) * (uKind == 1 ? 1.5 : 1.0), a);
+  gl_FragColor = vec4(pow(c, vec3(2.2)) * (uKind == 1 ? 1.5 : uKind == 7 || uKind == 8 || uKind == 11 ? 1.35 : 1.0), a);
   #include <colorspace_fragment>
 }`;
 
@@ -77,12 +103,15 @@ interface Laid {
 }
 const FLAMES = 240;
 const FIRE = ["#fff3a6", "#ffc23d", "#ff8a2a", "#e8501d", "#8a1f17"].map((c) => new THREE.Color(c));
+const GHOST = ["#eaf4ff", "#8cb8ff", "#5a86e0", "#fff4c8", "#ffd060"].map((c) => new THREE.Color(c));
 
 export class GroundLayer {
   readonly group = new THREE.Group();
   private laid = new Map<number, Laid>();
   private time = { value: 0 };
   private flames: THREE.InstancedMesh;
+  /** 자리를 지키는 빛나는 무기와 도는 수호령. */
+  private spirits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.86 }), 64);
   private lights = [0, 1].map(() => new THREE.PointLight("#ff9a4a", 0, 9, 1.6));
   private o = new THREE.Object3D();
   private drops = new Map<number, THREE.Object3D>();
@@ -97,7 +126,10 @@ export class GroundLayer {
     this.flames.frustumCulled = false;
     this.flames.count = 0;
     for (let i = 0; i < FLAMES; i++) this.flames.setColorAt(i, FIRE[0]);
-    this.group.add(this.flames, ...this.lights);
+    this.spirits.frustumCulled = false;
+    this.spirits.count = 0;
+    this.spirits.setColorAt(0, FIRE[0]);
+    this.group.add(this.flames, this.spirits, ...this.lights);
   }
 
   private lay(s: PatchState): Laid {
@@ -105,7 +137,8 @@ export class GroundLayer {
     // 모닥불의 불씨는 모닥불 그림이 대신한다
     if (s.kind === "ember") return it;
     const wl = this.map.waterLevel, river = wl !== null && Math.abs(s.y - wl) < 1e-6, R = s.r * 1.3;
-    const g = sheet(R, R, R, river ? 1 : Math.ceil(R * 5), 0, (dx, dz) => (river ? 0.03 : heightAt(this.map, s.x + dx, s.z + dz) - s.y + 0.035));
+    const walks = s.kind === "guardian";
+    const g = sheet(R, R, R, river || walks ? 1 : Math.ceil(R * 5), 0, (dx, dz) => (walks ? 0.12 : river ? 0.03 : heightAt(this.map, s.x + dx, s.z + dz) - s.y + 0.035));
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uT: this.time, uR: r, uShow: show, uSeed: { value: (s.id % 17) * 1.7 }, uKind: kind }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     it.mesh = new THREE.Mesh(g, mat);
     it.mesh.position.set(s.x, s.y, s.z);
@@ -123,7 +156,9 @@ export class GroundLayer {
       else {
         old.s = s;
         old.kind.value = LOOK[s.kind];
-        old.r.value = Math.min(s.r, old.r.value > s.r ? s.r : s.r);
+        old.r.value = s.r;
+        // 수호령은 시전자를 따라다닌다
+        if (old.mesh && s.kind === "guardian") old.mesh.position.set(s.x, s.y, s.z);
         old.gone = false;
       }
     }
@@ -149,7 +184,16 @@ export class GroundLayer {
 
   update(dt: number, near: { x: number; z: number }): void {
     this.time.value += dt;
-    let n = 0;
+    let n = 0, m = 0;
+    const block = (x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, tilt: number, tint: THREE.Color) => {
+      if (m >= 64) return;
+      this.o.position.set(x, y, z);
+      this.o.scale.set(w, h, d);
+      this.o.rotation.set(0, yaw, tilt);
+      this.o.updateMatrix();
+      this.spirits.setMatrixAt(m, this.o.matrix);
+      this.spirits.setColorAt(m++, tint);
+    };
     const T = this.time.value, fires: PatchState[] = [];
     for (const [id, p] of this.laid) {
       const fade = p.gone ? 0 : p.s.left >= 0 && p.s.left < 1 ? p.s.left : 1;
@@ -163,6 +207,19 @@ export class GroundLayer {
         this.laid.delete(id);
         continue;
       }
+      if (p.s.kind === "spirit" && !p.gone) {
+        // 45틱마다 한 번 내리치는 박자에 맞춘다: 들었다가 떨어진다
+        const t = (T / 1.5 + id * 0.37) % 1, y = p.s.y + 0.75 + (t < 0.7 ? t * 0.7 : (1 - t) * 1.6), yaw = T * 0.9 + id;
+        block(p.s.x, y + 0.42, p.s.z, 0.13, 0.9, 0.05, yaw, 0, GHOST[0]);
+        block(p.s.x, y - 0.06, p.s.z, 0.44, 0.09, 0.09, yaw, 0, GHOST[1]);
+        block(p.s.x, y - 0.24, p.s.z, 0.08, 0.28, 0.08, yaw, 0, GHOST[2]);
+      } else if (p.s.kind === "guardian" && !p.gone)
+        for (let i = 0; i < 5; i++) {
+          const a = T * 1.5 + (i * Math.PI * 2) / 5, r = p.s.r * 0.72, x = p.s.x + Math.cos(a) * r, z = p.s.z + Math.sin(a) * r, y = p.s.y + 0.7 + Math.sin(T * 3 + i * 2) * 0.12;
+          block(x, y, z, 0.2, 0.26, 0.2, -a, 0, GHOST[3]);
+          block(x - Math.cos(a - 1.57) * -0.02, y - 0.26, z, 0.13, 0.26, 0.13, -a, 0.2, GHOST[4]);
+          for (const k of [-1, 1]) block(x + Math.sin(a) * 0.17 * k, y + 0.02, z - Math.cos(a) * 0.17 * k, 0.05, 0.18, 0.24, -a, k * 0.5, GHOST[4]);
+        }
       if (p.s.kind !== "fire") continue;
       fires.push(p.s);
       // 불꽃 조각: 저마다 제 주기로 솟았다가 작아지며 사라진다
@@ -173,12 +230,15 @@ export class GroundLayer {
         const y = p.s.y > heightAt(this.map, x, z) ? p.s.y : heightAt(this.map, x, z), size = (0.05 + 0.1 * h(5)) * (1 - t * 0.85) * (0.4 + 0.6 * p.show.value);
         this.o.position.set(x + Math.sin(T * 5 + i) * 0.03, y + 0.04 + t * (0.35 + 0.45 * h(6)), z);
         this.o.scale.set(size, size * 1.7, size);
-        this.o.rotation.y = i;
+        this.o.rotation.set(0, i, 0);
         this.o.updateMatrix();
         this.flames.setMatrixAt(n, this.o.matrix);
         this.flames.setColorAt(n++, FIRE[Math.min(4, Math.floor(t * 4 + h(7) * 1.2))]);
       }
     }
+    this.spirits.count = m;
+    this.spirits.instanceMatrix.needsUpdate = true;
+    this.spirits.instanceColor!.needsUpdate = true;
     this.flames.count = n;
     this.flames.instanceMatrix.needsUpdate = true;
     this.flames.instanceColor!.needsUpdate = true;

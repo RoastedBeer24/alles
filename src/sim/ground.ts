@@ -138,7 +138,7 @@ export class Ground {
 
   /** 걸음이 느려지는 정도. */
   drag(e: Ent): number {
-    if (!e.grounded || !this.list.length) return 1;
+    if (!e.grounded || !this.list.length || e.sheet.perks.sure) return 1;
     let k = 1;
     for (const p of this.list) if ((p.kind === "oil" || p.kind === "ice") && this.inside(p, e.x, e.z, e.y)) k = Math.min(k, p.kind === "oil" ? SURFACE.oilSlow : SURFACE.iceSlow);
     return k;
@@ -166,7 +166,7 @@ export class Ground {
         if (!this.inside(p, e.x, e.z, e.y)) continue;
         if (HOT.includes(p.kind)) {
           if (w.tick >= e.sting && !e.safe && !proof(e, p.kind)) f.scald(e, p.kind as "fire", p.by);
-        } else if ((p.kind === "ice" || p.kind === "oil") && e.speed > 4 && w.tick >= e.slipAt && e.roll <= 0) f.slip(e);
+        } else if ((p.kind === "ice" || p.kind === "oil") && e.speed > 4 && w.tick >= e.slipAt && e.roll <= 0 && !e.sheet.perks.sure) f.slip(e);
       }
     }
   }

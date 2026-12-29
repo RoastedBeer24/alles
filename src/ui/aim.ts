@@ -1,7 +1,7 @@
 // 겨누기: 기술, 밀기, 들기 · 던지기 키를 누르고 있으면 닿을 자리와 지정될 상대가 보이고, 떼면 나간다. 짧게 누르면 곧바로 나간다.
 
 import { aimNote, type AimPlan, type HandPlan, instant, planAim, planGrab, planShove, planToss, weighOf } from "../sim/aim";
-import { SKILLS, type SkillId } from "../sim/classes";
+import { costOf, SKILLS, type SkillId } from "../sim/classes";
 import type { GameMap } from "../sim/map";
 import { FALL_UNIT, HOIST, liftOf, massOf, STATS, tossDice } from "../sim/rules";
 import type { Action, EntityState, ThingKind, ThingState } from "../sim/types";
@@ -88,7 +88,7 @@ export class Aim {
     if (hand) return this.paint(...(act === "shove" ? this.shoving(me, planShove(me, at.x, at.z, all, things, map), all, things) : me.hold ? this.tossing(me, planToss(me, at.x, at.z, all, settings.opt.friendly), things) : this.grabbing(me, planGrab(me, at.x, at.z, all, things), all, things)), mouse);
     const d = SKILLS[id!], art = me.arts.find((a) => a.id === id)!, plan = planAim(me, id!, at.x, at.z, { x: move.mx, z: move.mz }, all, settings.opt.friendly);
     const pals = plan.on.filter((q) => q.friend && !q.good).length;
-    const bad = art.wait > 0.05 ? `${art.wait.toFixed(1)}초 뒤` : art.left === 0 ? "더는 쓸 수 없다" : d.cost === "slot" && me.slots[0] <= 0 ? "주문 슬롯이 없다" : d.cost === "ki" && me.ki[0] <= 0 ? "기가 없다" : plan.lost ? "겨눈 상대가 없다" : pals ? "아군이 범위 안에 있다" : "";
+    const bad = art.wait > 0.05 ? `${art.wait.toFixed(1)}초 뒤` : art.left === 0 ? "더는 쓸 수 없다" : d.cost === "slot" && me.slots[0] < costOf(art.id) ? "주문 슬롯이 모자라다" : d.cost === "ki" && me.ki[0] < costOf(art.id) ? "기가 모자라다" : plan.lost ? "겨눈 상대가 없다" : pals ? "아군이 범위 안에 있다" : "";
     this.paint(plan, d.name, aimNote(me, id!), bad, d.tint, mouse);
   }
 

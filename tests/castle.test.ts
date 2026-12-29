@@ -171,7 +171,7 @@ describe("성의 장치", () => {
     run(w, 10);
     w.teleport(bear.id, 54, 72);
     const yard = band(w, "yard").length;
-    run(w, 600);
+    run(w, 1200);
     expect(band(w, "yard").length).toBeLessThan(yard);
     expect(p.hp).toBe(p.maxHp);
   });

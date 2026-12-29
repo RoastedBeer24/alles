@@ -319,9 +319,11 @@ describe("동료", () => {
       g.run(1800, () => g.foes().every((e) => e.hp <= 0) && g.me().mode === "adventure");
       if (g.foes().some((e) => e.hp > 0)) continue;
       won++;
-      expect(s.xp).toBe(g.me().xp);
-      expect(v.xp).toBe(g.me().xp);
+      // 동료는 제 레벨(2)로 들어와, 플레이어가 따라올 때까지 기다린다
       expect(g.me().xp).toBe(100);
+      expect([s.xp, v.xp]).toEqual([300, 300]);
+      g.w.fight.award(250);
+      expect([g.me().xp, s.xp, v.xp]).toEqual([350, 350, 350]);
     }
     expect(won).toBeGreaterThanOrEqual(5);
   });

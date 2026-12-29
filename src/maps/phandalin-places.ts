@@ -132,6 +132,8 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   put("signpost", 38.8, 118);
   put("signpost", 146.8, 116.2);
   put("signpost", 78, 54.6);
+  // 북쪽 숲길의 어귀: 나섰다가 돌아오지 못한 사람들
+  put("grave", 165, 53, 0.1); put("grave", 167.2, 53.4, -0.14); put("spoil", 169.6, 53.8, 0.4, 1); put("bones", 171.8, 52, 0.7);
   put("hay", 60, 129, 0.3); put("hay", 61.2, 129.6, 0.8); put("hay", 66.8, 122, 0.2);
   put("crate", 101.6, 79.4, 0.2); put("barrel", 117.8, 75.6); put("log", 116.9, 73.2, 0.3);
   put("barrel", 169.6, 49.2); put("barrel", 170.2, 48.6); put("crate", 150.6, 48.8, 0.3);

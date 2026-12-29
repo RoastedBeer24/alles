@@ -9,6 +9,7 @@ import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { tidyLooks } from "./appearance";
 import { usesOf } from "./cast";
+import { type Grow, growInto, perksOf, rawOf, readGrow } from "./growth";
 import { isChart } from "./chart";
 import { lineOf } from "../story/quests";
 import { CLASSES, type SkillId, SKILLS } from "./classes";
@@ -16,7 +17,7 @@ import { ABILS, BACKS, type Hero, RACES, ROLES } from "./hero";
 import { canUse, type Gear, gearFor, type ItemId, ITEMS, levelFor, type Loot, type SlotName } from "./items";
 import { packLog, type SavedLog, unpackLog } from "./log";
 import { newBot, type Order } from "./party";
-import { CAMP, STATS, TALK } from "./rules";
+import { CAMP, foeHp, STATS, TALK } from "./rules";
 import { FIRST, isMap, mapNow, mapOf, type MapId } from "../maps";
 import type { Gate } from "./map";
 import type { Kind } from "./types";
@@ -26,6 +27,8 @@ export interface SavedHero {
   /** 등장인물이면 누구인가. 만든 캐릭터면 null이고 hero가 있다. */
   who: Npc | null;
   hero: Hero | null;
+  /** 레벨이 오르며 고른 길과 단련. hero는 고르기 전의 모습이다. */
+  grow?: Grow;
   x: number;
   z: number;
   yaw: number;
@@ -46,6 +49,8 @@ export interface SavedFoe {
   /** 돌아선 인물이면 누구이고, 경험치가 얼마인가. */
   who?: Npc;
   xp?: number;
+  /** 사람이 아닌 적의 레벨. */
+  lv?: number;
   group: number;
   x: number;
   z: number;
@@ -111,7 +116,7 @@ export function restful(w: World): boolean {
 
 /** 캐릭터 하나를 적는다. */
 export const packHero = (e: Ent): SavedHero => ({
-  who: e.who, hero: e.who ? null : e.hero, x: e.x, z: e.z, yaw: e.yaw, xp: e.xp, hp: Math.max(1, e.hp), gear: { ...e.gear! }, slots: e.slots, ki: e.ki, uses: { ...e.uses }, endure: e.endure, rests: e.rests, sneak: e.sneak,
+  who: e.who, hero: e.who ? null : rawOf(e.hero!), ...(e.hero!.grow ? { grow: { path: e.hero!.grow.path, boons: [...e.hero!.grow.boons] } } : {}), x: e.x, z: e.z, yaw: e.yaw, xp: e.xp, hp: Math.max(1, e.hp), gear: { ...e.gear! }, slots: e.slots, ki: e.ki, uses: { ...e.uses }, endure: e.endure, rests: e.rests, sneak: e.sneak,
 });
 
 /** 지금 맵에 남은 것을 적는다. */
@@ -165,6 +170,7 @@ export function unpackHero(w: World, c: SavedHero, look?: Pick<Hero, "name" | "l
   e.gear = { ...c.gear };
   // 레벨을 다시 밟아 올라가면 최대 체력과 숫자가 저절로 맞는다
   w.fight.gain(e, c.xp, true);
+  if (c.grow) w.fight.shape(e, c.grow);
   w.fight.dress(e);
   e.hp = Math.min(c.hp, e.maxHp);
   e.slots = Math.min(c.slots, e.sheet.slots);
@@ -254,12 +260,12 @@ export const isKey = (v: unknown): v is string => typeof v === "string" && /^[a-
 function tidySaved(v: unknown): SavedHero | null {
   const c = obj(v), who = typeof c.who === "string" && Object.hasOwn(PEOPLE, c.who) && PEOPLE[c.who as Npc].hero ? (c.who as Npc) : null, hero = who ? PEOPLE[who].hero! : tidyHero(c.hero);
   if (!hero) return null;
-  const xp = whole(c.xp, 0, 1e6), uses: SavedHero["uses"] = {};
+  const xp = whole(c.xp, 0, 1e6), uses: SavedHero["uses"] = {}, grow = readGrow(c.grow), perks = perksOf(growInto(hero, grow ?? { path: null, boons: [] }, levelFor(xp)), levelFor(xp));
   for (const [k, n] of Object.entries(obj(c.uses))) {
-    const most = Object.hasOwn(SKILLS, k) ? usesOf(k as SkillId, levelFor(xp)) : 0;
+    const most = Object.hasOwn(SKILLS, k) ? usesOf(k as SkillId, levelFor(xp), perks.uses) : 0;
     if (most > 0) uses[k as SkillId] = whole(n, 0, most);
   }
-  return { who, hero: who ? null : hero, x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
+  return { who, hero: who ? null : hero, ...(grow ? { grow } : {}), x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
 }
 
 const rows = (v: unknown) => list(v).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n)));
@@ -274,7 +280,7 @@ function tidySite(v: unknown): SavedSite {
     const who = typeof f.who === "string" && Object.hasOwn(PEOPLE, f.who) ? (f.who as Npc) : null;
     // 사람은 누구인지 알아야 다시 세울 수 있다
     if (!STATS[kind].foe && !(who && PEOPLE[who].hero)) continue;
-    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : STATS[kind].hp), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils), ...(typeof f.band === "string" && /^[a-z]{1,12}$/.test(f.band) ? { band: f.band } : {}), ...(f.tame === true ? { tame: true as const } : {}) });
+    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), ...(f.lv === undefined ? {} : { lv: whole(f.lv, 1, 20) }), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : foeHp(kind, whole(f.lv, 1, 20))), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils), ...(typeof f.band === "string" && /^[a-z]{1,12}$/.test(f.band) ? { band: f.band } : {}), ...(f.tame === true ? { tame: true as const } : {}) });
   }
   const heads: SavedSite["folk"] = {};
   for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);

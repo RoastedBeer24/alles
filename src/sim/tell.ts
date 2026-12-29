@@ -6,7 +6,7 @@ import { TELLS, type TellLine } from "../story/tells";
 import type { Cond } from "../story/types";
 import { CLASSES } from "./classes";
 import { BACKS, type Hero, RACES, ROLES } from "./hero";
-import { skillBonus } from "./items";
+import { floorOf, skillBonus } from "./items";
 import { inBounds, waterDepth } from "./map";
 import { TELL } from "./rules";
 import type { SceneId } from "../story";
@@ -104,7 +104,7 @@ export class Tells {
     if (!t.check || !t.found) return;
     const c = t.check;
     for (const e of this.band(p)) {
-      const sum = w.fight.d20(e) + skillBonus(e.hero!, c.skill);
+      const sum = floorOf(e, c.skill, w.fight.d20(e)) + skillBonus(e.hero!, c.skill, e.level);
       if (sum < c.dc) continue;
       this.speak(p, id, "+", t.found, e.who && e !== p ? `${PEOPLE[e.who].name} · ${c.skill}` : c.skill);
       // 두 사람이 따로 알아채도 얻는 것은 한 번이다

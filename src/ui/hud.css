@@ -1474,3 +1474,275 @@ kbd {
     opacity: 0;
   }
 }
+
+/* 성장 */
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 0 2px 6px;
+  background: #ffc860;
+  transform: rotate(45deg);
+}
+.dock > .owed {
+  align-self: center;
+  margin-bottom: 4px;
+  padding: 3px 14px;
+  pointer-events: auto;
+  color: #ffe0a0;
+  background: rgba(40, 28, 12, 0.86);
+  border: 1px solid #c89a40;
+  animation: owed 2.4s ease-in-out infinite;
+}
+@keyframes owed {
+  50% {
+    border-color: #ffe0a0;
+    background: rgba(74, 52, 18, 0.9);
+  }
+}
+.arts.many .slot {
+  width: 54px;
+}
+/* 이름이 길면 두 줄로 */
+.arts .slot .name {
+  height: 24px;
+  display: grid;
+  align-content: center;
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+}
+/* 슬롯이나 기를 얼마나 쓰는가 */
+.slot .toll {
+  position: absolute;
+  top: 16px;
+  right: 6px;
+  display: grid;
+  gap: 3px;
+}
+.slot .toll i {
+  width: 5px;
+  height: 5px;
+  background: #7fb8ff;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 1px #0c1020;
+}
+.slot .toll.breath i {
+  background: #ffd98a;
+}
+.bag .grow {
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  padding: 14px 8px 14px 16px;
+}
+.bag .grow h4 {
+  margin: 0 0 8px;
+}
+.bag .picking {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #c89a40;
+  background: rgba(200, 154, 64, 0.07);
+}
+.bag .grow .ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.bag .grow .way {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: auto;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.bag .way strong {
+  display: block;
+  font-size: 15px;
+  color: var(--gold);
+}
+.bag .way strong em {
+  margin-left: 8px;
+  font-size: 11px;
+  font-style: normal;
+  color: #a8e07a;
+}
+.bag .way ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bag .way li {
+  position: relative;
+  margin-top: 5px;
+  padding-left: 24px;
+  line-height: 1.4;
+}
+.bag .way li i {
+  position: absolute;
+  left: 0;
+  font-style: normal;
+  color: var(--dim);
+}
+.bag .way li b {
+  margin-right: 6px;
+}
+.bag .way li span,
+.bag .grow .note {
+  color: var(--dim);
+}
+.bag .grow .note {
+  margin: 0 0 8px;
+}
+.bag .abils {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.bag .abils button {
+  display: grid;
+  justify-items: center;
+  height: auto;
+  padding: 6px 0;
+}
+.bag .abils b {
+  font-size: 18px;
+  line-height: 1.2;
+}
+.bag .abils .main {
+  border-color: #9a7c40;
+}
+.bag .abils button.on {
+  border-color: #ffd070;
+  background: rgba(255, 208, 112, 0.16);
+}
+.bag .abils button:disabled {
+  opacity: 0.4;
+}
+.bag .grow .tip {
+  display: block;
+  margin: 6px 0 10px;
+  color: #a8e07a;
+}
+.bag .feats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+}
+.bag .grow .feat {
+  display: block;
+  height: auto;
+  padding: 7px 10px;
+  text-align: left;
+  white-space: normal;
+}
+.bag .feat.best {
+  border-color: #7aa858;
+}
+.bag .feat .note {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.bag .chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.bag .grow .picking .foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 0;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+}
+.bag .grow .again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--dim);
+}
+.bag .ladder {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bag .ladder li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bag .ladder .lv {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.bag .ladder .now {
+  background: linear-gradient(90deg, rgba(200, 154, 64, 0.16), transparent);
+}
+.bag .ladder .later {
+  opacity: 0.52;
+}
+.bag .got {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 24px;
+}
+.bag .got b {
+  margin-right: 8px;
+}
+.bag .got .note {
+  margin: 0;
+}
+.bag .got.way b {
+  color: #b8d0ff;
+}
+.bag .got.boon b {
+  color: #a8e07a;
+}
+.bag .got.open b {
+  color: #ffc860;
+}
+.bag .got.plain b {
+  font-weight: 400;
+  color: var(--dim);
+}
+.bag .skill .sum {
+  display: block;
+  color: #d8c890;
+}
+@container bag (max-width: 819px) {
+  .bag .grow .ways {
+    grid-template-columns: 1fr;
+  }
+}
+/* 적의 이름과 레벨 */
+.rank {
+  translate: -50% -100%;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e8dcc0;
+  text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 4px #000;
+}
+.rank.weak {
+  color: #a8a8a0;
+}
+.rank.hard {
+  color: #ffa850;
+}
+.rank.deadly {
+  color: #ff6a58;
+}

@@ -164,7 +164,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 올빼미곰. 앞발로 잇달아 후려치고 부리로 쫀다. 누구의 편도 아니다
   owlbear: {
-    name: "올빼미곰", foe: true, mods: { str: 5, dex: 1, con: 3, int: -4, wis: 1, cha: -2 }, hp: 76, ac: 13, dex: 1, hit: 6, dice: [1, 10], mod: 4, reach: 1.45, arc: 1, ranged: false, pace: 1.12, xp: 450, sight: { range: 9, half: deg(75), near: 1.6, ears: 1.3 }, rest: [20, 36],
+    name: "올빼미곰", foe: true, mods: { str: 5, dex: 1, con: 3, int: -4, wis: 1, cha: -2 }, hp: 150, ac: 14, dex: 1, hit: 6, dice: [1, 10], mod: 4, reach: 1.45, arc: 1, ranged: false, pace: 1.12, xp: 450, sight: { range: 9, half: deg(75), near: 1.6, ears: 1.3 }, rest: [12, 26],
     blows: [
       { len: 34, hit: 20, chain: 27, push: 0.7, use: [0, 1.3], then: [1, 0.85], trail: "claw" },
       { len: 34, hit: 13, chain: 34, push: 0.7, trail: "claw" },
@@ -215,7 +215,7 @@ export const STATS: Record<Kind, Stat> = {
   },
   // 어린 녹룡. 물고 할퀴고, 독을 뿜고, 날아올라 덮치고, 둘러싸이면 꼬리로 휩쓴다. 반쯤 다치면 날아가 버린다 (works.ts의 용)
   drake: {
-    name: "어린 녹룡", foe: true, mods: { str: 4, dex: 1, con: 3, int: 3, wis: 1, cha: 2 }, steady: true, hp: 380, ac: 17, dex: 1, hit: 7, dice: [2, 8], mod: 4, reach: 1.9, arc: 0.7, ranged: false, pace: 1.1, xp: 900, sight: { range: 12, half: deg(80), near: 2.4, ears: 1.6 }, rest: [6, 14],
+    name: "어린 녹룡", foe: true, mods: { str: 4, dex: 1, con: 3, int: 3, wis: 1, cha: 2 }, steady: true, hp: 820, ac: 17, dex: 1, hit: 7, dice: [2, 8], mod: 4, reach: 1.9, arc: 0.7, ranged: false, pace: 1.1, xp: 900, sight: { range: 12, half: deg(80), near: 2.4, ears: 1.6 }, rest: [6, 14],
     blows: [
       { len: 40, hit: 23, chain: 31, push: 0.6, use: [0, 1.8], then: [1, 0.6], trail: "bite" },
       { len: 38, hit: 17, chain: 38, push: 0.9, dice: [1, 10], trail: "claw" },
@@ -236,6 +236,29 @@ export const STATS: Record<Kind, Stat> = {
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
+// ---- 적의 레벨. 지역마다 정해져 있고, 일행의 레벨을 따라 오르내리지 않는다
+
+/** 종류마다 STATS에 적힌 숫자가 몇 레벨의 것인가. */
+export const BASE_LEVEL: Record<Kind, number> = { player: 1, goblin: 1, archer: 1, wolf: 1, boss: 3, king: 5, shaman: 4, owlbear: 5, skeleton: 2, nothic: 4, horse: 2, ashen: 2, blight: 2, drake: 8, stag: 2 };
+/** 바탕보다 몇 레벨 위인가. */
+export const stepsOf = (kind: Kind, level: number): number => Math.max(0, level - BASE_LEVEL[kind]);
+export const foeHp = (kind: Kind, level: number): number => Math.round(STATS[kind].hp * (1 + 0.6 * stepsOf(kind, level)));
+export const foeXp = (kind: Kind, level: number): number => Math.round((STATS[kind].xp * (1 + 0.7 * stepsOf(kind, level))) / 10) * 10;
+/** 한 번 휘청인 뒤 버티는 시간(틱). 큰 적은 오래, 노련한 적은 레벨만큼. 낮은 레벨의 적은 맞을 때마다 휘청인다. */
+export const poiseOf = (kind: Kind, level: number): number => (isBig(kind) ? 90 : level >= 4 ? 12 + 6 * (level - 3) : 0);
+/** 사람을 쓰러뜨렸을 때의 경험치 (1레벨부터). */
+const HERO_XP = [50, 100, 200, 300, 450, 700, 900, 1100, 1300, 1500, 1800, 2100];
+export const heroXp = (level: number): number => HERO_XP[Math.max(0, Math.min(HERO_XP.length, level) - 1)];
+/** 레벨이 오르면 부르는 이름도 달라진다. */
+const TITLES: Partial<Record<Kind, [number, string][]>> = {
+  goblin: [[2, "크래그모 싸움꾼"], [4, "크래그모 칼잡이"], [5, "크래그모 근위"]], archer: [[2, "크래그모 활잡이"], [5, "크래그모 저격수"]], wolf: [[2, "굶주린 늑대"], [4, "전쟁 늑대"]],
+  shaman: [[5, "크래그모 주술사"]], skeleton: [[4, "오래된 뼈"]], ashen: [[4, "굳은 재"]], blight: [[4, "가시 덤불 마물"]],
+};
+export const foeName = (kind: Kind, level: number): string => TITLES[kind]?.filter(([l]) => level >= l).at(-1)?.[1] ?? STATS[kind].name;
+/** 나보다 얼마나 센가: 만만함, 맞설 만함, 위험, 매우 위험. */
+export type Threat = "weak" | "even" | "hard" | "deadly";
+export const threatOf = (foe: number, mine: number): Threat => (foe >= mine + 3 ? "deadly" : foe >= mine + 2 ? "hard" : foe <= mine - 3 ? "weak" : "even");
+
 export type Quality = "graze" | "hit" | "crit";
 export function qualityOf(die: number, bonus: number, ac: number, crit = 20): Quality {
   return die >= crit ? "crit" : die + bonus >= ac ? "hit" : "graze";

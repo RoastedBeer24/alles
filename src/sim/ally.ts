@@ -1,7 +1,7 @@
 // 조종하지 않는 동료의 머리. 사람처럼 조작(input)과 행동을 넣을 뿐, 규칙은 조종하는 캐릭터와 똑같다.
 // 어느 클래스든 맡을 수 있게, 기술은 이름이 아니라 모양(form)을 보고 고른다.
 
-import { SKILLS, type SkillId } from "./classes";
+import { costOf, formOf, SKILLS, type SkillId } from "./classes";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
 import type { Bot, Order } from "./party";
@@ -217,7 +217,7 @@ export class Allies {
 
   /** 돌보는 사람은 손이 닿는 데 다친 일행을 둔다. 다가가야 하면 true. */
   private tend(e: Ent, side: Side, foes: Ent[]): boolean {
-    const can = this.fight.cast.arts(e).map(({ id, left }) => ({ s: SKILLS[id], left })).filter(({ s, left }) => s.form.kind === "heal" && left !== 0 && (s.cost !== "slot" || e.slots > 0));
+    const can = this.fight.cast.arts(e).map(({ id, left }) => ({ s: SKILLS[id], left, n: costOf(id) })).filter(({ s, left, n }) => s.form.kind === "heal" && left !== 0 && (s.cost !== "slot" || e.slots >= n));
     if (!can.length || foes.some((f) => gap(f, e) < 1.6 && !f.stunned)) return false;
     const far = Math.max(1.2, ...can.map(({ s }) => (s.form.kind === "heal" ? s.form.range : 0)));
     const hurt = side.mates.filter((q) => q !== e && q.hp > 0 && q.hp < q.maxHp * 0.55 && gap(q, e) > far * 0.9 && gap(q, e) < 12).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
@@ -284,8 +284,11 @@ export class Allies {
     if (b.think > 25) return false;
     const low = side.thrift ? 0.35 : 0.5;
     for (const { id, wait, left } of this.fight.cast.arts(e)) {
-      const s = SKILLS[id], f = s.form;
-      if (f.kind !== "heal" || wait > 0 || left === 0 || (s.cost === "slot" && e.slots <= 0)) continue;
+      const s = SKILLS[id], f = formOf(id, e.level), n = costOf(id);
+      if (f.kind !== "heal" || wait > 0 || left === 0 || (s.cost === "slot" && e.slots < n)) continue;
+      // 모두를 고치는 말은 둘 넘게 다쳤을 때, 큰 치유는 크게 다쳤을 때 쓴다
+      if (f.party && side.mates.filter((q) => q.hp < q.maxHp * 0.6 && q.saves[1] < 3 && gap(q, e) < f.range).length < 2) continue;
+      if (n > 2 && !side.mates.some((q) => q.hp < q.maxHp * 0.3 && q.saves[1] < 3 && gap(q, e) < f.range)) continue;
       const hurt = side.mates.filter((q) => (q.hp > 0 || !e.mind) && (q === e || f.range > 0) && gap(q, e) <= Math.max(0.1, f.range) && q.saves[1] < 3 && q.hp / q.maxHp < (s.cost === "slot" ? low : 0.5)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
       if (!hurt) continue;
       e.input.ax = hurt.x;
@@ -301,7 +304,7 @@ export class Allies {
   /** 지금 쓸 만한 기술이 있으면 쓴다. */
   private skill(e: Ent, side: Side, foes: Ent[], t: Ent, d: number, see: boolean): boolean {
     const { lead: L, thrift } = side, tough = foes.length >= 3 || foes.some((f) => isBig(f.kind)) || L.hp < L.maxHp / 2;
-    const mates = side.harms ? side.mates.filter((q) => q !== e && q.hp > 0) : [];
+    const mates = side.harms && !e.sheet.perks.sculpt ? side.mates.filter((q) => q !== e && q.hp > 0) : [];
     const crowd = (x: number, z: number, r: number) => foes.filter((f) => Math.hypot(f.x - x, f.z - z) < r).length;
     const free = (x: number, z: number, r: number) => mates.every((q) => Math.hypot(q.x - x, q.z - z) > r + 0.5);
     const dx = (t.x - e.x) / (d || 1), dz = (t.z - e.z) / (d || 1);
@@ -316,23 +319,35 @@ export class Allies {
       (e.input.ax = at?.x ?? t.x), (e.input.az = at?.z ?? t.z);
     };
     for (const { id, wait, left } of this.fight.cast.arts(e)) {
-      const s = SKILLS[id], f = s.form, slot = s.cost === "slot";
-      if (wait > 0 || left === 0 || (slot && e.slots <= (thrift ? (tough ? 0 : 99) : 0)) || (s.cost === "ki" && e.ki <= 0)) continue;
+      const s = SKILLS[id], f = formOf(id, e.level), slot = s.cost === "slot", n = costOf(id);
+      if (wait > 0 || left === 0 || (slot && (e.slots < n || (thrift && !tough))) || (s.cost === "ki" && e.ki < n)) continue;
       // 아끼는 동안에는 치유할 몫으로 하나를 남긴다
-      if (slot && thrift && e.slots <= 1 && e.sheet.skills.concat(e.sheet.bonus ?? []).some((q) => SKILLS[q].form.kind === "heal" && SKILLS[q].cost === "slot")) continue;
+      if (slot && thrift && e.slots <= n && e.sheet.skills.concat(e.sheet.bonus ?? []).some((q) => SKILLS[q].form.kind === "heal" && SKILLS[q].cost === "slot")) continue;
       if (typeof s.cost === "number" && s.cost > 0 && !tough && thrift) continue;
       if (s.focus && e.focus) continue;
+      // 높은 주문일수록 먼저 꺼낸다. 값어치는 드는 슬롯만큼 오른다
+      const up = slot ? (n - 1) * 0.7 : 0;
       switch (f.kind) {
-        case "strike": if (d < e.sheet.reach && (!f.wide || crowd(e.x, e.z, e.sheet.reach + 0.2) >= 2 || !tough)) bid(id, f.wide ? 5 : 4); break;
+        case "strike": if (d < e.sheet.reach && (!f.wide || crowd(e.x, e.z, e.sheet.reach + 0.2) >= 2 || !tough) && !(f.buff && t.buffs.has(f.buff[0])) && !(f.trip && t.prone > 0)) bid(id, f.wide ? 5 : f.buff || f.trip ? 5.5 : 4); break;
         case "surge": if (tough && d < 2 && e.surgeReady) bid(id, 7); break;
-        case "bolt": if (see && d < 8 && (!f.burst || free(t.x, t.z, f.burst.r))) bid(id, slot ? 6 : 3); break;
+        case "bolt": if (see && d < 8 && (!f.burst || free(t.x, t.z, f.burst.r))) bid(id, slot ? 6 + up : 3); break;
         case "burst":
           if (!see || d > f.range) break;
-          if (f.one) bid(id, slot ? 6 : 3);
-          else if (free(t.x, t.z, f.r) && crowd(t.x, t.z, f.r) >= 2) bid(id, 8);
+          if (f.one) (!f.buff || !t.buffs.has(f.buff[0])) && bid(id, slot || s.cost ? 6 + up : 3);
+          else if (free(t.x, t.z, f.r) && crowd(t.x, t.z, f.r) >= (foes.length < 3 && tough && n < 4 && f.dice ? 1 : 2)) bid(id, 8 + up);
           break;
-        case "cone": if (foes.filter((q) => dead(q, f.arc, f.r)).length >= (tough ? 2 : 1) && d < f.r && !mates.some((q) => dead(q, f.arc + 0.25, f.r))) bid(id, 9); break;
-        case "ring": if (crowd(e.x, e.z, f.r) >= 2 && free(e.x, e.z, f.r)) bid(id, 8); break;
+        case "cone": if (foes.filter((q) => dead(q, f.arc, f.r)).length >= (tough ? 2 : 1) && d < f.r && !mates.some((q) => dead(q, f.arc + 0.25, f.r))) bid(id, 9 + up); break;
+        case "line": {
+          const on = (q: { x: number; z: number }, pad: number) => { const k = (q.x - e.x) * dx + (q.z - e.z) * dz; return k > 0 && k < f.r && Math.abs((q.x - e.x) * dz - (q.z - e.z) * dx) < f.w + pad; };
+          if (see && d < f.r && !mates.some((q) => on(q, 0.4)) && (foes.filter((q) => on(q, 0.1)).length >= 2 || foes.length < 3)) bid(id, 8 + up);
+          break;
+        }
+        case "zone": {
+          const at = f.range ? t : e;
+          if ((f.range ? see && d < f.range : d < f.r) && !this.fight.cast.zones.some((q) => q.by === e.id && q.skill === id) && (crowd(at.x, at.z, f.r) >= 2 || foes.length < 3)) bid(id, 7 + up);
+          break;
+        }
+        case "ring": if (crowd(e.x, e.z, f.r) >= 2 && (f.buff?.[0] === "fear" || free(e.x, e.z, f.r))) bid(id, 8); break;
         case "buff":
           if (f.foe) see && d < (f.range ?? 8) && !t.buffs.has(f.buff) && bid(id, 5);
           else if (f.party) !e.buffs.has(f.buff) && bid(id, 7);

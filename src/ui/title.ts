@@ -1,5 +1,6 @@
 // 메인 화면과 캐릭터 만들기. 뒤에는 야영지의 장면이 그대로 흐르고, 만드는 캐릭터가 그 안에 서 있다.
 
+import { GAINS, PATH_LEVEL, PATHS, pathsOf } from "../sim/growth";
 import { mapName } from "../maps";
 import { glyph } from "../art/icons";
 import { BANGS, BEARDS, BROWS, BUILDS, CHARMS, DYES, EYE_COLORS, EYES, firstLooks, HAIR_COLORS, HAIRS, HEIGHTS, HORN_COLORS, HORNS, type Looks, MARKS, SCALE_COLORS } from "../sim/appearance";
@@ -567,12 +568,24 @@ export class Title {
       }));
     const about = el("div", "about");
     about.append(el("b", "", c.name), el("p", "", c.note), el("p", "gold", `잘 견디는 내성: ${c.saves.map((a) => ABIL_NAME[a]).join(", ")}`));
-    box.append(g, about, el("h4", "", "배우는 기술"));
+    box.append(g, about, el("h4", "", "처음부터 아는 기술"));
     for (const id of [...c.skills, c.bonus]) {
-      const r = this.skill(id, id === c.bonus), l = SKILLS[id].level;
-      if (l) r.append(el("em", "", `${l}레벨`));
-      box.append(r);
+      box.append(this.skill(id, id === c.bonus));
     }
+    box.append(el("h4", "", `${PATH_LEVEL}레벨에 고르는 길`));
+    for (const id of pathsOf(d.cls)) {
+      const p = el("div", "about");
+      p.append(el("b", "", PATHS[id].name), el("p", "", PATHS[id].note));
+      box.append(p);
+    }
+    box.append(el("h4", "", "레벨이 오르며 얻는 것"));
+    for (const [l, gains] of Object.entries(GAINS[d.cls]))
+      for (const g of gains) {
+        const r = g.learn ? this.skill(g.learn, false) : el("div", "art"), t = el("span", "t");
+        if (!g.learn) t.append(el("b", "", g.name), el("small", "", g.note)), r.append(glyph("star", "#d8c890", 2), t);
+        r.append(el("em", "", `${l}레벨`));
+        box.append(r);
+      }
   }
 
   private pasts(box: HTMLElement): void {

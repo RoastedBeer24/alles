@@ -218,6 +218,7 @@ function start(): void {
   };
   menu.solids = { get: () => view.showSolids, set: (on) => (view.showSolids = on) };
   hud.onMenu = () => menu.toggle();
+  hud.onGrow = () => bag.grow(session.playerId);
   settings.watch(() => {
     const o = settings.opt;
     sound.level = o.muted ? 0 : o.volume;
@@ -428,7 +429,7 @@ function start(): void {
     overlay.update(dt, session.playerId);
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
     if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, me, view.shown());
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc)), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

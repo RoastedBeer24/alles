@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
 import { heightAt, houseAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
-import { SKILLS } from "../sim/classes";
+import { formOf, SKILLS } from "../sim/classes";
 import { sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
 import { eyeOf, isBig, lockOf, STATS, THROW } from "../sim/rules";
@@ -86,6 +86,10 @@ const SKY = {
 };
 /** 굴속에서 빛이 드는 쪽. 거의 바로 위다. */
 const ABOVE = new THREE.Vector3(-3, 16, 6);
+
+/** 크게 터지는 주문이 둘레를 비추는 세기. */
+const BIG: Record<string, number> = { "explosions/big-explosion": 1.8, "holy/holy-pillar": 1.6, "lightning/lightning-strike": 1.4, "shadow/dark-explosion": 0.5 };
+const BEAM_BOLT = ["#16265e", "#2a4ab8", "#4a86f0", "#7cc0ff", "#b4e4ff", "#e0f8ff", "#ffffff"], BEAM_SUN = ["#5e3410", "#a86418", "#e89a28", "#ffc848", "#ffe488", "#fff6cc", "#ffffff"];
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -286,7 +290,7 @@ export class GameView {
         a.prev = a.curr;
         a.curr = e;
       } else {
-        const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol, (e.who && PERSONAL[e.who]) ?? null);
+        const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol, (e.who && PERSONAL[e.who]) ?? null, e.level);
         this.scene.add(sprite.mesh);
         this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, tucked: false, glint: null, cone: this.sightCone(e) });
       }
@@ -413,9 +417,11 @@ export class GameView {
     }
   }
 
-  /** 화면에서 (dx, dz) 쪽을 가리키는 각도. */
-  private slant(dx: number, dz: number): number {
-    return Math.atan2(-dz * Math.sin(PITCH), dx);
+  /** 손에서 그쪽 땅 위로 뻗는 방향. 가는 길에 솟은 땅이 있으면 그만큼 들어 준다. */
+  private toward(from: { x: number; y: number; z: number }, ux: number, uz: number, r: number): { x: number; y: number; z: number } {
+    let up = -9;
+    for (let i = 1; i <= r; i++) up = Math.max(up, (heightAt(this.map, from.x + ux * i, from.z + uz * i) - from.y - 0.35 * (1 - i / r)) / i);
+    return { x: ux, y: Math.max(-0.35, Math.min(0.35, up)), z: uz };
   }
 
   /** 기술, 밀기, 던지기, 바닥 효과가 남기는 그림. 그린 것이 있으면 true. */
@@ -423,17 +429,40 @@ export class GameView {
     const seed = ev.tick;
     switch (ev.kind) {
       case "art": {
-        const d = SKILLS[ev.id], f = d.form, l = Math.hypot(ev.ax - ev.x, ev.az - ev.z) || 1;
+        const d = SKILLS[ev.id], f = formOf(ev.id, this.actors.get(ev.by)?.curr.level ?? 1), l = Math.hypot(ev.ax - ev.x, ev.az - ev.z) || 1;
         this.marks.cut(ev.x, ev.y + 0.8, ev.z + 0.35, 0, 0.9, 0.9, ["#ffffff", d.tint], true);
         if (f.kind === "burst") {
           if (f.fx === "nature/vine-whip") this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { seed });
-          else if (f.fx) this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { glow: 1, seed, lift: f.fx === "impacts/hit-flash" ? 0.5 : 0 });
+          else if (ev.id === "volley")
+            for (let i = 0; i < 9; i++) {
+              const a = i * 2.4, r = f.r * Math.sqrt(i / 9), x = ev.ax + Math.cos(a) * r, z = ev.az + Math.sin(a) * r;
+              this.marks.cut(x, ev.ay + 0.7, z, 1.75, 1.2, 0.5, ["#ffffff", d.tint], true);
+              this.fx.spawn("alles/dust", x, ev.ay, z, { seed: seed + i });
+            }
+          else if (f.fx) this.fx.spawn(f.fx, ev.ax, ev.ay, ev.az, { glow: BIG[f.fx] ?? 1, seed, lift: f.fx === "impacts/hit-flash" || f.fx === "impacts/crit-hit" ? 0.5 : 0, ...(f.fx === "lightning/thunderclap" ? { with: { reach: f.r * 32 } } : {}) });
+          if (ev.id === "disintegrate") {
+            for (let i = 1; i < 14; i++) this.debris.burst(ev.x + ((ev.ax - ev.x) * i) / 14, ev.y + 0.8, ev.z + ((ev.az - ev.z) * i) / 14, 0, 0, 3, 0.5, ["#d8ffd0", "#80f090", "#38a050"]);
+            this.debris.burst(ev.ax, ev.ay + 0.6, ev.az, 0, 0, 34, 2.2, ["#d8ffd0", "#80f090", "#6a746a"]);
+          }
+          if (f.dice && f.r > 1.8) (this.jolt = Math.max(this.jolt, 0.16)), (this.punch = Math.max(this.punch, 0.7));
           this.site.nature.shake(ev.ax, ev.az, f.r + 1.5, 0.05);
         } else if (f.kind === "cone") {
-          this.fx.spawn(f.fx, ev.x + ((ev.ax - ev.x) / l) * 0.35, ev.y, ev.z + ((ev.az - ev.z) / l) * 0.35, { lift: 0.55, zBias: 0.2, angle: this.slant(ev.ax - ev.x, ev.az - ev.z), life: 0.85, glow: 1, with: { speed: 70 * f.r, spread: f.arc * 0.55 } });
+          this.fx.spawn(f.fx, ev.x + ((ev.ax - ev.x) / l) * 0.35, ev.y, ev.z + ((ev.az - ev.z) / l) * 0.35, { lift: 0.55, dir: this.toward(ev, (ev.ax - ev.x) / l, (ev.az - ev.z) / l, f.r), life: 0.85, glow: 1, with: f.fx === "ice/frost-breath" ? { spread: f.arc * 0.55, power: 1.5 } : { speed: 70 * f.r, spread: f.arc * 0.55 } });
           this.jolt = Math.max(this.jolt, 0.05);
+        } else if (f.kind === "line") {
+          // 앞으로 곧게 뻗는 빛
+          const sun = f.type === "광휘", ux = (ev.ax - ev.x) / l, uz = (ev.az - ev.z) / l;
+          const reach = (f.r - 0.4) * 32;
+          this.fx.spawn(f.fx, ev.x + ux * 0.4, ev.y, ev.z + uz * 0.4, { lift: 0.7, dir: this.toward(ev, ux, uz, f.r), glow: 1.4, seed, with: { palette: sun ? BEAM_SUN : BEAM_BOLT, bolt: !sun, reach, seed: seed % 97 } });
+          for (let i = 1; i < f.r; i++) {
+            this.debris.burst(ev.x + ux * i, ev.y + 0.7, ev.z + uz * i, 0, 0, 4, 1.8, sun ? ["#ffffff", "#ffe890", "#ffc040"] : ["#ffffff", "#a0e0ff", "#5a90ff"]);
+          }
+          this.jolt = Math.max(this.jolt, 0.16);
+          this.punch = Math.max(this.punch, 0.6);
+        } else if (f.kind === "zone") {
+          this.fx.spawn(f.look === "guardian" || f.look === "spirit" ? "holy/blessing" : f.look === "hunger" ? "shadow/shadow-tendrils" : f.look === "swarm" ? "nature/spore-burst" : "holy/smite", ev.ax, ev.ay, ev.az, { glow: 0.8, seed, life: 1.4 });
         } else if (f.kind === "ring") {
-          this.fx.spawn(f.fx, ev.x, ev.y, ev.z, { glow: 0.8, seed, ...(f.fx === "lightning/thunderclap" ? { with: { reach: f.r * 32 } } : {}) });
+          this.fx.spawn(f.fx, ev.x, ev.y, ev.z, { glow: 0.8, seed, ...(f.fx === "holy/sunburst" ? { lift: 0.8, life: 0.9 } : {}), ...(f.fx === "impacts/ground-slam" ? { with: { reach: f.r * 30 } } : {}), ...(f.fx === "lightning/thunderclap" ? { with: { reach: f.r * 32 } } : {}) });
           this.site.nature.shake(ev.x, ev.z, f.r + 2, 0.09);
           if (f.push) (this.jolt = Math.max(this.jolt, 0.14)), (this.punch = Math.max(this.punch, 0.6));
         } else if (f.kind === "dash") {
@@ -443,7 +472,7 @@ export class GameView {
         return true;
       }
       case "buff": {
-        const fx = { rage: "status/rage", reckless: "status/rage", bless: "holy/blessing", inspire: "holy/blessing", faith: "holy/blessing", smite: "holy/blessing", shield: "impacts/shield-block", mark: "shadow/hex-sigil", held: "nature/root-snare" }[ev.id as string];
+        const fx = { rage: "status/rage", reckless: "status/rage", bless: "holy/blessing", inspire: "holy/blessing", faith: "holy/blessing", smite: "holy/blessing", shield: "impacts/shield-block", mark: "shadow/hex-sigil", held: "nature/root-snare", haste: "holy/blessing", crusade: "holy/blessing", weapon: "holy/blessing", ward: "holy/divine-shield", fear: "status/cursed", vow: "shadow/hex-sigil" }[ev.id as string];
         if (fx) this.fx.spawn(fx, ev.x, ev.y, ev.z, { glow: 0.4, seed, life: fx === "shadow/hex-sigil" ? 1.6 : 1.4 });
         return true;
       }
@@ -529,6 +558,14 @@ export class GameView {
       case "slip":
         this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
         return true;
+      case "puff":
+        this.fx.spawn("nature/spore-burst", ev.x, ev.y, ev.z, { seed, life: 1.2 });
+        return true;
+      case "grown": {
+        const a = this.actors.get(ev.by);
+        if (a) this.fx.spawn("holy/blessing", a.x, a.y, a.z, { seed, glow: 0.8, life: 1.6 }), a.sprite.flash(0.4);
+        return true;
+      }
       case "endure":
         this.fx.spawn("status/rage", ev.x, ev.y, ev.z, { seed, glow: 0.6 });
         this.punch = 1;

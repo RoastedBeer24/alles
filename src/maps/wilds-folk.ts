@@ -24,6 +24,9 @@ export function settle(map: GameMap, low: boolean): void {
     // 물레방아가 멎자 곡식을 받으러 온 넷
     ...band(5, "raid", 262, 186, [["goblin", 251, 193.4], ["goblin", 252.6, 195], ["archer", 249.4, 195.2], ["goblin", 254, 193.2]]).map((f) => ({ ...f, when: { flag: "sluice_open", not: "mill_ally" } })),
   ];
+  // 무리마다의 레벨. 일행을 따라 오르지 않는다
+  const lv: Record<string, number> = { post: 2, wolves: 2, gate: 3, raid: 3 };
+  for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     at("surina", 52.6, 174.2, 53, 178, { sits: true, hurt: true }),
     at("nib", 80, 153, 79, 158, { hurt: true }),

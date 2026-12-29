@@ -230,6 +230,8 @@ export interface GameMap {
   spawn: { x: number; z: number };
   /** 적이 서 있는 자리. 같은 group끼리 한꺼번에 싸움에 뛰어든다. yaw는 보는 각도. */
   foes?: { kind: Kind; x: number; z: number; yaw: number; group: number;
+    /** 레벨. 지역마다 정해져 있다 (rules.ts의 BASE_LEVEL보다 높으면 그만큼 세다). */
+    lv?: number;
     /** 쓰러뜨리면 나오는 장비. */
     carry?: ItemId[];
     /** 숨어서 기다린다. 찾아내거나 덤벼들 때까지 보이지 않는다. */

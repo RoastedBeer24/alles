@@ -2,13 +2,16 @@
 // 창의 크기는 담긴 것과 무관하다 (window.ts). 칸마다 따로 넘겨 보고, 고른 것이 바뀌어도 다른 칸은 움직이지 않는다.
 
 import { glyph, icon, type IconName } from "../art/icons";
-import { BUFFS, CLASSES, SKILLS } from "../sim/classes";
+import { aimNote } from "../sim/aim";
+import { BUFFS, CLASSES, costOf, SKILLS } from "../sim/classes";
+import { PATHS } from "../sim/growth";
 import { ABIL_NAME, ABILS, BACKS, modOf, RACES, ROLES } from "../sim/hero";
 import { FOOD_IDS, type FoodId, FOODS } from "../sim/food";
 import { canUse, ITEMS, type ItemId, LEVEL_XP, type Sheet, sheetOf, type SlotName } from "../sim/items";
 import { STAMINA } from "../sim/rules";
 import type { Action, EntityState } from "../sim/types";
 import { btn, el, signed } from "./dom";
+import { GrowPage, pending } from "./grow";
 import { type Act, settings, TOUCH } from "./settings";
 import { Frame } from "./window";
 
@@ -16,7 +19,7 @@ const SLOT_NAME: Record<SlotName, string> = { weapon: "무기", armor: "갑옷",
 const WEIGHT = ["천", "가벼운 갑옷", "중간 갑옷", "무거운 갑옷"], SKILL = { simple: "단순 무기", light: "가벼운 무기", martial: "군용 무기" };
 type Pick = ItemId | "potion" | "flask" | "gold" | FoodId;
 const isFood = (id: string): id is FoodId => Object.hasOwn(FOODS, id);
-type Tab = "가방" | "기술" | "인물";
+type Tab = "가방" | "기술" | "성장" | "인물";
 type Filter = "전체" | SlotName | "소모품";
 const KINDS: [Exclude<Filter, "전체">, string][] = [["weapon", "무기"], ["armor", "갑옷"], ["charm", "장신구"], ["소모품", "소모품"]];
 
@@ -56,6 +59,7 @@ export class Bag {
   open = false;
   /** 가방을 보여 주는 사람. 없으면 조종하는 캐릭터. */
   private whose = 0;
+  private growth = new GrowPage((a) => this.act(a), () => (this.key = ""));
 
   constructor(private act: (a: Action) => void) {
     this.root.setAttribute("role", "dialog");
@@ -73,25 +77,34 @@ export class Bag {
   toggle(on = !this.open): void {
     this.open = on;
     this.key = "";
+    if (!on) this.growth.forget();
     this.root.classList.toggle("on", on);
     document.body.classList.toggle("bagged", on);
   }
 
-  /** party는 조종하는 캐릭터를 포함한 일행. */
-  update(self: EntityState, party: EntityState[] = [self]): void {
+  /** 고를 성장이 있는 사람의 성장을 바로 연다. */
+  grow(who: number): void {
+    this.whose = who;
+    this.tab = "성장";
+    this.toggle(true);
+  }
+
+  /** party는 조종하는 캐릭터를 포함한 일행. camp면 고른 성장을 바꿀 수 있다. */
+  update(self: EntityState, party: EntityState[] = [self], camp = false): void {
     const me = party.find((e) => e.id === this.whose) ?? self;
     if (!this.open || !me.gear || !me.hero) return;
     const calm = me.mode !== "combat";
-    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.bonusWait > 0, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => e.id)]);
+    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.bonusWait > 0, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => [e.id, pending(e.hero, e.level)]), camp]);
     if (key === this.key) return;
     // 다시 그려도 누르고 있던 단추에 초점이 남게 한다
     const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
     this.key = key;
     const was = new Map([...this.body.querySelectorAll<HTMLElement>("[data-s]")].map((e) => [e.dataset.s, e.scrollTop]));
     const tabs = el("div", "tabs"), purse = el("span", "purse");
-    for (const t of ["가방", "기술", "인물"] as Tab[]) {
+    for (const t of ["가방", "기술", "성장", "인물"] as Tab[]) {
       const b = btn(t === this.tab ? "on" : "", t, () => (this.tab = t));
       b.dataset.f = `tab-${t}`;
+      if (t === "성장" && pending(me.hero, me.level)) b.append(el("i", "dot"));
       tabs.append(b);
     }
     purse.append(icon("gold", 1), el("b", "", String(me.gold)));
@@ -99,7 +112,7 @@ export class Bag {
     this.who = me.id;
     this.head.replaceChildren(tabs, purse, btn("close", TOUCH ? "닫기" : "닫기 Esc", () => this.toggle(false)));
     this.body.className = `body ${this.tab === "가방" ? "three" : "two"}`;
-    this.body.replaceChildren(this.person(me, party), ...(this.tab === "가방" ? this.items(me, calm) : [this.tab === "기술" ? this.skills(me) : this.story(me)]));
+    this.body.replaceChildren(this.person(me, party), ...(this.tab === "가방" ? this.items(me, calm) : [this.tab === "기술" ? this.skills(me) : this.tab === "성장" ? this.growth.draw(me, calm, camp) : this.story(me)]));
     for (const e of this.body.querySelectorAll<HTMLElement>("[data-s]")) e.scrollTop = was.get(e.dataset.s) ?? 0;
     if (at) this.root.querySelector<HTMLElement>(`[data-f="${at}"]`)?.focus({ preventScroll: true });
   }
@@ -114,10 +127,11 @@ export class Bag {
       for (const e of [...party].sort((a, b) => Number(!!a.who) - Number(!!b.who) || a.id - b.id)) {
         const b = btn(e.id === me.id ? "on" : "", e.hero?.name ?? "", () => ((this.whose = e.id), (this.pick = null)));
         b.dataset.f = `mate-${e.id}`;
+        if (pending(e.hero, e.level)) b.append(el("i", "dot"));
         mates.append(b);
       }
     if (party.length > 1) box.append(mates);
-    who.append(el("b", "", h.name), el("span", "", `${RACES[h.race].name} ${CLASSES[h.cls].name} · 레벨 ${me.level}`));
+    who.append(el("b", "", h.name), el("span", "", `${RACES[h.race].name} ${CLASSES[h.cls].name}${h.grow?.path ? ` · ${PATHS[h.grow.path].name}` : ""} · 레벨 ${me.level}`));
     box.append(who);
     const s = sheetOf(me.kind, me.level, me.gear, me.hero), next = LEVEL_XP[me.level], from = LEVEL_XP[me.level - 1];
     const worn = el("div", "worn");
@@ -144,7 +158,7 @@ export class Bag {
     const list: [string, string][] = [["체력", `${me.hp} / ${me.maxHp}`], ["방어도", String(s.ac)], ["명중", signed(s.hit)], ["피해", `${s.dice[0]}d${s.dice[1]}${s.mod ? signed(s.mod) : ""}`], ["치명타", s.crit < 20 ? `${s.crit}~20` : "20"]];
     if (s.slots || s.magic.mod) list.push(["주문 난이도", String(s.magic.dc)]);
     for (const [k, v] of list) nums.append(el("dt", "", k), el("dd", "", v));
-    box.append(worn, el("small", "xpt", next ? `경험치 ${me.xp} / ${next}` : `경험치 ${me.xp} · 지금의 최고 레벨`), xp, abil, nums);
+    box.append(worn, el("small", "xpt", next ? `경험치 ${me.xp} / ${next}` : `경험치 ${me.xp} · 가장 높은 레벨`), xp, abil, nums);
     return box;
   }
 
@@ -246,25 +260,20 @@ export class Bag {
   }
 
   private skills(me: EntityState): HTMLElement {
-    const box = el("section", "skills"), c = CLASSES[me.hero!.cls];
+    const box = el("section", "skills");
     box.dataset.s = "skills";
-    if (me.slots[1]) box.append(el("p", "pool", `주문 슬롯 ${me.slots[0]} / ${me.slots[1]} · 휴식하면 ${me.hero!.cls === "warlock" ? "모두" : "절반이"} 돌아온다`));
+    if (me.slots[1]) box.append(el("p", "pool", `주문 슬롯 ${me.slots[0]} / ${me.slots[1]} · 휴식하면 ${me.hero!.cls === "warlock" || sheetOf(me.kind, me.level, me.gear, me.hero).perks.renew ? "모두" : "절반이"} 돌아온다`));
     if (me.ki[1]) box.append(el("p", "pool", `기 ${me.ki[0]} / ${me.ki[1]} · 휴식하면 모두 돌아온다`));
     me.arts.forEach((a, i) => {
       const d = SKILLS[a.id], last = i === me.arts.length - 1, r = el("div", "skill"), pic = el("div", "cell"), t = el("div", "t"), tags = el("small", "");
       pic.append(glyph(d.glyph, d.tint, 3));
-      tags.textContent = [last ? "보조 행동" : "", d.cost === "slot" ? "슬롯 1" : d.cost === "ki" ? "기 1" : a.left >= 0 ? `${a.left}번 남음` : "", d.cool ? `다시 쓰기 ${d.cool / 30}초` : "", d.focus ? "집중" : ""].filter(Boolean).join(" · ");
+      tags.textContent = [last ? "보조 행동" : "", d.cost === "slot" ? `슬롯 ${costOf(a.id)}` : d.cost === "ki" ? `기 ${costOf(a.id)}` : a.left >= 0 ? `${a.left}번 남음` : "", d.cool ? `다시 쓰기 ${d.cool / 30}초` : "", d.focus ? "집중" : ""].filter(Boolean).join(" · ");
+      const sum = aimNote(me, a.id);
       t.append(el("b", "", d.name), tags, el("span", "note", d.note));
+      if (sum) t.append(el("span", "sum", sum));
       r.append(pic, t, el("kbd", "", settings.short(settings.key(last ? "bonus" : (`skill${i + 1}` as Act)))));
       box.append(r);
     });
-    const gains = Object.entries(c.gains);
-    if (gains.length) box.append(el("h4", "", "레벨에 따라 얻는 것"));
-    for (const [l, g] of gains) {
-      const r = el("div", `gain${+l <= me.level ? "" : " later"}`);
-      r.append(el("b", "", `${l}레벨 · ${g.name}`), el("span", "note", g.note));
-      box.append(r);
-    }
     return box;
   }
 

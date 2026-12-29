@@ -130,6 +130,8 @@ export function raise(map: GameMap, plant: Planter, mood: Mood): void {
   put("menhir", 233.4, 91.4, 0.6, 1);
 
   // ---- 어귀: 재 묻은 이정표와 버리고 간 짐수레
+  // 골짜기 어귀의 뼈
+  put("bones", 167.4, 126.4, 0.5); put("bones", 169.2, 123.4, 2.1);
   put("signpost", 114.4, 154.6); put("wagon", 104.4, 149.6, 0.4); put("crate", 106.6, 151, 0.4); put("sack", 103, 152); put("barrelDown", 107, 147.8, 0.6);
   put("signpost", 12.4, 102.6); put("deadtree", 9.6, 94.4);
 }

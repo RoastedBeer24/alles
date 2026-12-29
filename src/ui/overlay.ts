@@ -2,7 +2,7 @@
 
 import type { GameView } from "../render/game-view";
 import { BUFFS } from "../sim/classes";
-import { isBig, SHOVE, STAMINA, STATS } from "../sim/rules";
+import { foeName, isBig, SHOVE, STAMINA, threatOf } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { settings, TOUCH } from "./settings";
@@ -24,6 +24,8 @@ interface Plate {
   sign: HTMLElement;
   /** 걸린 나쁜 효과. */
   state: HTMLElement;
+  /** 이름과 레벨. */
+  name: HTMLElement;
 }
 const POP_LIFE = 0.95;
 const WORD = { graze: "스침 ", hit: "", crit: "치명타 " };
@@ -139,20 +141,16 @@ export class Overlay {
     else if (ev.kind === "fallDamage") this.pop("mine", `낙하 ${ev.dmg}`, "", ev.x, ev.y + 0.5, ev.z);
   }
 
-  private plate(id: number, boss: string): Plate {
+  private plate(id: number, boss: boolean): Plate {
     let p = this.plates.get(id);
     if (!p) {
-      p = { bar: document.createElement("div"), fill: document.createElement("i"), lag: document.createElement("em"), sign: document.createElement("div"), state: document.createElement("b") };
+      p = { bar: document.createElement("div"), fill: document.createElement("i"), lag: document.createElement("em"), sign: document.createElement("div"), state: document.createElement("b"), name: document.createElement("div") };
       p.bar.className = "hpbar";
       p.bar.append(p.lag, p.fill, p.state);
-      if (boss) {
-        const name = document.createElement("span");
-        name.textContent = boss;
-        p.bar.classList.add("boss");
-        p.bar.append(name);
-      }
+      p.name.className = "rank";
+      if (boss) p.bar.classList.add("boss");
       p.sign.className = "sign";
-      this.root.append(p.bar, p.sign);
+      this.root.append(p.bar, p.sign, p.name);
       this.plates.set(id, p);
     }
     return p;
@@ -161,7 +159,7 @@ export class Overlay {
   /** 새로 시작할 때 떠 있던 것을 모두 거둔다. */
   clear(): void {
     for (const p of this.pops) p.el.remove();
-    for (const p of this.plates.values()) p.bar.remove(), p.sign.remove();
+    for (const p of this.plates.values()) p.bar.remove(), p.sign.remove(), p.name.remove();
     for (const q of this.spoils.values()) q.remove();
     for (const b of this.barks.values()) b.el.remove();
     for (const t of this.tags.values()) t.remove();
@@ -256,7 +254,7 @@ export class Overlay {
       }
       if (e.id === me || !e.foe) continue;
       seen.add(e.id);
-      const big = isBig(e.kind), p = this.plate(e.id, big ? (e.who ? PEOPLE[e.who].name : STATS[e.kind].name) : ""), top = e.kind === "drake" ? 1.72 : e.kind === "stag" ? 1.72 : e.kind === "ashen" ? 1.3 : e.kind === "blight" ? 1 : e.kind === "nothic" ? 1.4 : e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "horse" ? 1.5 : e.kind === "skeleton" ? 1.36 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
+      const big = isBig(e.kind), p = this.plate(e.id, big), top = e.kind === "drake" ? 1.72 : e.kind === "stag" ? 1.72 : e.kind === "ashen" ? 1.3 : e.kind === "blight" ? 1 : e.kind === "nothic" ? 1.4 : e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "horse" ? 1.5 : e.kind === "skeleton" ? 1.36 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);
       fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
       const left = (this.found.get(e.id) ?? 0) - dt;
@@ -267,6 +265,14 @@ export class Overlay {
         if (p.state.textContent !== bad) p.state.textContent = bad;
         p.fill.style.width = p.lag.style.width = `${(100 * e.hp) / e.maxHp}%`;
       } else p.bar.style.display = "none";
+      // 이름과 레벨. 나보다 센 것은 싸우기 전부터 색으로 알린다. 만만한 것은 커서로 가리켰을 때만 적는다
+      const danger = threatOf(e.level, self?.e.level ?? 1), aim = this.view.aimAt, on = !!aim && Math.hypot(x - aim.x, z - aim.z) < 0.7;
+      if (e.hp > 0 && visible && far({ x, z }) < 14 && (on || fighting || danger === "hard" || danger === "deadly")) {
+        const name = on || big || danger === "deadly" ? (e.who ? (e.npc || big ? PEOPLE[e.who].name : "") : foeName(e.kind, e.level)) : "", text = `${name}${name ? " " : ""}${danger === "deadly" ? "☠ " : ""}${e.level}`;
+        if (p.name.textContent !== text) p.name.textContent = text;
+        p.name.className = `rank ${danger}`;
+        put(p.name, x, y + top, z, 0, fighting ? -15 : -4);
+      } else p.name.style.display = "none";
       // 낌새를 챈 적은 보이지 않아도 물음표가 뜬다. 어디선가 이쪽을 보고 있다는 경고다.
       const sign = e.hp <= 0 || (fighting && !visible) ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
       p.sign.textContent = sign;

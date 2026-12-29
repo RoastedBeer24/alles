@@ -3,6 +3,7 @@
 // 글은 빠질 수 있다. 손님이 어디까지 받았는지(ack)를 늘 알려 오므로, 그 뒤로 달라진 것과 일어난 일을 모두 담아 보내면
 // 몇 장이 빠져도 다음 한 장으로 따라잡는다. 다시 보내 달라고 하거나 순서를 맞출 일이 없다.
 
+import { readGrow } from "../sim/growth";
 import { type FoodId, FOODS } from "../sim/food";
 import { seat, unseat } from "../sim/guests";
 import { ITEMS, type ItemId } from "../sim/items";
@@ -14,7 +15,7 @@ import type { HostSession } from "./session";
 import { type Opener, OPENERS, type Wire } from "./wire";
 
 /** 규칙이나 형식이 바뀌면 올린다. 다른 판끼리는 잇지 않는다. */
-export const VERSION = 6;
+export const VERSION = 7;
 export type No = "full" | "old" | "closed" | "same";
 /** 이만큼 조용하면 손을 놓은 것으로 보고, 더 지나면 떠난 것으로 본다 (틱). */
 const HUSH = TICK_HZ / 2, GONE = TICK_HZ * 12;
@@ -53,6 +54,10 @@ export function tidyAction(v: unknown): Action | null {
   if (a.kind === "table") return { kind: "table", auto: a.auto === true };
   if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number };
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };
+  if (a.kind === "grow") {
+    const g = readGrow(a);
+    return g && { kind: "grow", ...g, ...(int(a.who) ? { who: a.who as number } : {}) };
+  }
   if (a.kind === "command" && ORDERS.includes(a.order as string)) return { kind: "command", order: a.order } as Action;
   if (a.kind === "thrift") return { kind: "thrift", on: !!a.on };
   if (a.kind === "control") return int(a.to) ? { kind: "control", to: a.to as number } : { kind: "control", back: a.back === true };

@@ -2,10 +2,11 @@
 
 import { FOOD_IDS, FOODS, foodText } from "../sim/food";
 import { glyph, icon, type IconName } from "../art/icons";
-import { BUFFS, CLASSES, SKILLS } from "../sim/classes";
-import { ITEMS, levelHp, LEVEL_XP, sheetOf } from "../sim/items";
+import { BUFFS, costOf, SKILLS } from "../sim/classes";
+import { ITEMS, LEVEL_XP, maxHpOf, sheetOf } from "../sim/items";
 import { SAVE_ROLL_TICKS, STAMINA } from "../sim/rules";
 import { el } from "./dom";
+import { news, pending } from "./grow";
 import { type Act, settings, TOUCH } from "./settings";
 import { DT, type EntityState, type SimEvent } from "../sim/types";
 
@@ -78,6 +79,9 @@ export class Hud {
   /** 쉬는 동안 어두워지는 화면. */
   private night = el("div", "night");
   onMenu: () => void = () => {};
+  onGrow: () => void = () => {};
+  /** 고를 성장이 남아 있다. 누르면 가방의 성장이 열린다. */
+  private owed = el("button", "owed");
   /** 남의 판에 들어와 있다. */
   guest = false;
   /** 소식이 끊긴 동안의 알림. */
@@ -116,7 +120,10 @@ export class Hud {
     this.wait.append(el("i", ""));
     this.fallen.append(this.verdict, this.die, this.wait);
     const dock = el("div", "dock");
-    dock.append(this.eye, this.buffs, this.life, this.pool, this.bar);
+    this.owed.type = "button";
+    this.owed.style.display = "none";
+    this.owed.addEventListener("click", () => (this.owed.blur(), this.onGrow()));
+    dock.append(this.eye, this.owed, this.buffs, this.life, this.pool, this.bar);
     root.append(this.veil, this.night, this.ouch, title, this.stats, this.help, this.link, dock, this.finds, this.toast, this.fallen);
   }
 
@@ -133,16 +140,22 @@ export class Hud {
     const key = me.arts.map((a) => a.id).join();
     if (key !== this.artKey) {
       this.artKey = key;
+      this.arts.classList.toggle("many", me.arts.length > 7);
       this.arts.replaceChildren();
       this.artSlots = me.arts.map((a, i) => {
         const d = SKILLS[a.id], last = i === me.arts.length - 1, s = this.slot(this.arts, last ? "bonus" : (`skill${i + 1}` as Act), d.name, glyph(d.glyph, d.tint));
         if (last) s.root.classList.add("extra");
+        if (d.cost === "slot" || d.cost === "ki") {
+          const toll = el("span", d.cost === "ki" ? "toll breath" : "toll");
+          for (let n = 0; n < costOf(a.id); n++) toll.append(el("i"));
+          s.root.append(toll);
+        }
         return s;
       });
       this.names();
     }
     me.arts.forEach((a, i) => {
-      const s = this.artSlots[i], d = SKILLS[a.id], none = (d.cost === "slot" && me.slots[0] <= 0) || (d.cost === "ki" && me.ki[0] <= 0) || a.left === 0;
+      const s = this.artSlots[i], d = SKILLS[a.id], none = (d.cost === "slot" && me.slots[0] < costOf(a.id)) || (d.cost === "ki" && me.ki[0] < costOf(a.id)) || a.left === 0;
       s.shade.style.height = `${Math.min(1, a.wait / Math.max(1, d.cool / 30, i === me.arts.length - 1 ? 6 : 1)) * 100}%`;
       s.count.textContent = a.wait > 0.05 ? a.wait.toFixed(a.wait < 1 ? 1 : 0) : a.left > 0 ? String(a.left) : "";
       s.root.classList.toggle("empty", none);
@@ -153,6 +166,7 @@ export class Hud {
       this.poolKey = pool;
       const pips = (name: string, [n, max]: [number, number], cls: string) => {
         const r = el("span", `pips ${cls}`, `${name} `);
+        r.title = `${n} / ${max}`;
         for (let i = 0; i < max; i++) r.append(el("i", i < n ? "on" : ""));
         return r;
       };
@@ -189,7 +203,7 @@ export class Hud {
     this.stats.style.display = o.fps ? "" : "none";
     this.help.replaceChildren(
       // 처음 움직이는 데 필요한 것만. 나머지는 설정의 조작에 모두 있다
-      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], [k("attack"), "공격"], [k("parry"), "받아치기 · 맞기 직전에"], [`${k("skill1")} ~ ${k("skill5")} · ${k("bonus")}`, "기술 · 누르고 있으면 겨누기"], [k("interact"), "말 걸기 · 줍기 · 길게 누르면 행동 휠"], [k("bag"), "가방"], [`${k("map")} · ${k("quests")}`, "지도 · 임무 기록"], ["Esc", "설정 · 나머지 조작"]].map(([key, v]) => {
+      ...[[`${k("up")} ${k("left")} ${k("down")} ${k("right")}`, "이동"], [k("run"), `달리기${o.tapRoll ? " · 짧게 누르면 구르기" : ""}`], [k("attack"), "공격"], [k("parry"), "받아치기 · 맞기 직전에"], [`${k("skill1")} ~ · ${k("bonus")}`, "기술 · 누르고 있으면 겨누기"], [k("interact"), "말 걸기 · 줍기 · 길게 누르면 행동 휠"], [k("bag"), "가방"], [`${k("map")} · ${k("quests")}`, "지도 · 임무 기록"], ["Esc", "설정 · 나머지 조작"]].map(([key, v]) => {
         const row = el("div", "row");
         row.append(el("kbd", "", key), el("span", "", v));
         return row;
@@ -252,6 +266,9 @@ export class Hud {
     this.lifeText.textContent = `${me.hp} / ${me.maxHp}`;
     const s = sheetOf(me.kind, me.level, me.gear, me.hero), next = LEVEL_XP[me.level];
     this.info.textContent = `레벨 ${me.level} · 방어도 ${s.ac} · 경험치 ${me.xp}${next ? ` / ${next}` : ""} · 짧은 휴식 ${me.rests}`;
+    const owed = pending(me.hero, me.level);
+    this.owed.style.display = owed ? "" : "none";
+    if (owed) this.owed.textContent = `성장을 고를 수 있다${owed > 1 ? ` (${owed})` : ""}`;
     this.root.classList.toggle("hurt", me.hp < me.maxHp);
     this.skills(me);
     this.slots.flask.count.textContent = String(me.flasks);
@@ -368,7 +385,7 @@ export class Hud {
       if (ev.won) this.say("승리", `경험치 +${ev.xp}`, "good", 3);
       else if (!this.down) this.say("적이 물러났다", "더는 쫓아오지 않는다", "", 2.4);
     } else if (ev.kind === "level") {
-      const h = this.hero, g = h && CLASSES[h.cls].gains[ev.level], show = () => this.say(`레벨 ${ev.level}`, `최대 체력 +${h ? levelHp(h) : 0}${g ? ` · ${g.name}` : ""}`, "good", 3.6);
+      const h = this.hero, got = h ? news(h, ev.level) : [], show = () => this.say(`레벨 ${ev.level}`, [`최대 체력 +${h ? maxHpOf(h, ev.level) - maxHpOf(h, ev.level - 1) : 0}`, ...got].join(" · "), "good", got.length > 1 ? 4.4 : 3.6);
       // 승리 알림을 덮지 않고 이어서 띄운다
       if (this.toastFor > 0) (this.later = show), (this.toastFor = Math.min(this.toastFor, 1.8));
       else show();

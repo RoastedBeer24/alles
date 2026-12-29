@@ -1,7 +1,8 @@
 // 시뮬레이션이 주고받는 데이터. 나중에 네트워크로 그대로 보낼 수 있게 평범한 객체만 쓴다.
 
 import type { FoodId, Pantry } from "./food";
-import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
+import type { Boon, PathId } from "./growth";
+import type { BuffId, DmgType, ShotLook, SkillId, ZoneLook } from "./classes";
 import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
 import type { Good, ShopId } from "./trade";
@@ -72,6 +73,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** 가방에 든 장비로 바꾼다. 모험 상태에서만 된다. */
   /** who는 갈아입을 동료의 id. 없으면 자신이다. */
   | { kind: "equip"; item: ItemId; who?: number }
+  /** 성장에서 고른 길과 단련 전부. who는 동료의 id. */
+  | { kind: "grow"; path: PathId | null; boons: Boon[]; who?: number }
   /** 대화: n이 음수면 다음으로, 아니면 그 번호를 고른다. */
   /** 가게에서 하나를 사거나, 가방의 장비를 판다. */
   | { kind: "buy"; shop: ShopId; item: Good }
@@ -281,7 +284,7 @@ export interface ThingState {
   /** 맵에 박혀 있던 것이면 몇 번째 소품이었나. 아니면 -1. */
   from: number;
 }
-export type PatchKind = "oil" | "fire" | "water" | "ice" | "shock" | "poison" | "ember";
+export type PatchKind = "oil" | "fire" | "water" | "ice" | "shock" | "poison" | "ember" | ZoneLook;
 /** 바닥에 깔린 것. */
 export interface PatchState {
   id: number;
@@ -410,6 +413,8 @@ export type SimEvent =
   | { kind: "react"; tick: number; by: number; what: "ignite" | "douse" | "freeze" | "melt" | "electrify" | "spill" | "blast"; x: number; y: number; z: number; r: number }
   | { kind: "slip"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
   /** 하프오크의 불굴. */
+  | { kind: "puff"; tick: number; by: number; x: number; y: number; z: number }
+  | { kind: "grown"; tick: number; by: number }
   | { kind: "endure"; tick: number; by: number; x: number; y: number; z: number }
   | { kind: "reset"; tick: number; by: number }
   /** 대화를 열거나 닫았다. cutoff는 싸움이 끼어들어 끊긴 것. */

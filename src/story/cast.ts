@@ -1,6 +1,7 @@
 // 등장인물. 이름은 모두 가칭이다 (docs/design.md 4장).
 
 import { firstLooks, type Looks } from "../sim/appearance";
+import type { Boon, PathId } from "../sim/growth";
 import type { ClassId } from "../sim/classes";
 import type { Abils, Garb, Hero, RaceId } from "../sim/hero";
 import type { Npc, Pal } from "./types";
@@ -21,6 +22,8 @@ export interface Person {
   band?: string;
   /** 덫이나 사슬에 묶여 밀거나 들 수 없다. */
   stuck?: true;
+  /** 동료 후보가 레벨이 오르며 고르는 길과 단련의 차례 (growth.ts). */
+  grow?: { path: PathId; boons?: Boon[] };
   /** 칼을 뽑아 들 사람인가. 아니면 싸움을 보고 달아난다. */
   brave: boolean;
   /** 돌아설 때, 편을 들 때, 달아날 때 외치는 말. */
@@ -33,37 +36,37 @@ const local = (name: string, race: RaceId, sex: "f" | "m", cls: ClassId, garb: G
 
 export const PEOPLE: Record<Npc, Person> = {
   surina: {
-    name: "수리나", title: "상단의 호위대장", side: "caravan", brave: true,
+    name: "수리나", title: "상단의 호위대장", side: "caravan", grow: { path: "battlemaster", boons: ["str+str", "sentinel", "str+con"] }, brave: true,
     cries: { turn: ["…그쪽이었습니까.", "검을 뽑은 건 그쪽입니다. 물러서지 않겠습니다."], join: ["거기서 멈추십시오!", "이 사람에게서 떨어지십시오!"] },
     hero: { name: "수리나", race: "dragonborn", cls: "fighter", sex: "f", back: "soldier", role: "guard", abil: { str: 17, dex: 12, con: 15, int: 10, wis: 12, cha: 10 }, looks: firstLooks("dragonborn", "f") },
   },
   vistra: {
-    name: "비스트라", title: "티모라의 사제", side: "temple", brave: true,
+    name: "비스트라", title: "티모라의 사제", side: "temple", grow: { path: "life", boons: ["wis+wis", "healer", "caster"] }, brave: true,
     cries: { turn: ["진심이야? …좋아. 판을 깬 건 너야.", "여신님, 이번엔 제가 던질게요!"], join: ["야! 그만두지 못해!", "다친 사람한테 무슨 짓이야!"] },
     hero: { name: "비스트라", race: "dwarf", cls: "cleric", sex: "f", back: "acolyte", role: "passenger", abil: { str: 14, dex: 10, con: 15, int: 8, wis: 16, cha: 13 }, looks: firstLooks("dwarf", "f") },
   },
   cora: {
-    name: "코라", title: "짐칸의 밀항자", brave: false,
+    name: "코라", title: "짐칸의 밀항자", grow: { path: "assassin", boons: ["dex+dex", "skulker", "lucky", "mobile"] }, brave: false,
     cries: { turn: ["잠깐, 잠깐! 말로 하자니까!"], flee: ["난 못 봤어! 아무것도 못 봤다고!"] },
     hero: { name: "코라", race: "halfling", cls: "rogue", sex: "f", back: "criminal", role: "passenger", abil: abil(8, 17, 13, 13, 11, 15), looks: firstLooks("halfling", "f") },
   },
   naivara: {
-    name: "나이바라", title: "숲길잡이", brave: true,
+    name: "나이바라", title: "숲길잡이", grow: { path: "hunter", boons: ["dex+dex", "sharp", "dex+wis"] }, brave: true,
     cries: { turn: ["…그 화살은 되돌려 주지."], join: ["거기까지다. 활을 겨누고 있다."] },
     hero: { name: "나이바라", race: "elf", cls: "ranger", sex: "f", back: "outlander", role: "guard", abil: abil(12, 17, 13, 11, 15, 8), looks: firstLooks("elf", "f") },
   },
   callista: {
-    name: "칼리스타", title: "떠돌이 악사", side: "inn", brave: true,
+    name: "칼리스타", title: "떠돌이 악사", side: "inn", grow: { path: "lore", boons: ["cha+cha", "silver", "caster"] }, brave: true,
     cries: { turn: ["어머. 이 곡은 끝이 나쁜데."], join: ["손님, 연주 중에는 앉아 계셔야죠."] },
     hero: { name: "칼리스타", race: "tiefling", cls: "bard", sex: "f", back: "entertainer", role: "passenger", abil: abil(9, 15, 12, 13, 10, 17), looks: firstLooks("tiefling", "f") },
   },
   rowan: {
-    name: "로완", title: "상단이 나르던 사람", side: "abbey", brave: true,
+    name: "로완", title: "상단이 나르던 사람", side: "abbey", grow: { path: "wild", boons: ["cha+cha", "adept", "caster"] }, brave: true,
     cries: { turn: ["…결국 당신도 나를 묶으러 온 거네.", "가까이 오지 마. 나도 어떻게 될지 몰라!"], join: ["구름한테서 떨어져!", "그만해! 다들 그만하라고!"] },
     hero: { name: "로완", race: "human", cls: "sorcerer", sex: "f", back: "acolyte", role: "passenger", abil: abil(9, 14, 14, 13, 11, 17), looks: firstLooks("human", "f") },
   },
   gureum: {
-    name: "구름", title: "연이도에서 온 수도승", side: "abbey", brave: true,
+    name: "구름", title: "연이도에서 온 수도승", side: "abbey", grow: { path: "openhand", boons: ["dex+dex", "wis+wis", "steady"] }, brave: true,
     cries: { turn: ["…알겠습니다. 비키지 않겠습니다."], join: ["그 손을 놓으시지요.", "여기까지입니다."] },
     hero: { name: "구름", race: "human", cls: "monk", sex: "f", back: "hermit", role: "guard", abil: abil(13, 17, 14, 11, 16, 8), looks: firstLooks("human", "f") },
   },
@@ -103,12 +106,12 @@ export const PEOPLE: Record<Npc, Person> = {
   adan: { name: "아단", title: "갇힌 용병", side: "adan", brave: true, cries: { turn: ["하, 또 속았군."] }, hero: local("아단", "human", "m", "fighter", "wounded", { hair: "tail", hairColor: 1, eyes: "droop", eyeColor: 5, beard: "goatee", main: 0, accent: 10 }, abil(15, 13, 14, 10, 12, 12)) },
   // ---- 판달린
   roywyn: {
-    name: "로이윈", title: "방값이 밀린 마법사", side: "town", brave: true,
+    name: "로이윈", title: "방값이 밀린 마법사", side: "town", grow: { path: "evoker", boons: ["int+int", "adept", "caster"] }, brave: true,
     cries: { turn: ["잠깐, 계산이 틀렸는데? …아, 너희가 틀린 거구나."], join: ["그 사람은 안 돼! 아직 물어볼 게 남았단 말이야!"] },
     hero: { name: "로이윈", race: "gnome", cls: "wizard", sex: "f", back: "sage", role: "passenger", abil: abil(8, 14, 13, 17, 12, 11), looks: firstLooks("gnome", "f") },
   },
   westra: {
-    name: "웨스트라", title: "묘지를 지키는 기사", side: "grave", brave: true,
+    name: "웨스트라", title: "묘지를 지키는 기사", side: "grave", grow: { path: "vengeance", boons: ["str+str", "cha+cha", "steady"] }, brave: true,
     cries: { turn: ["무덤 앞이다. 짧게 끝내지."], join: ["검을 거둬라. 두 번 말하지 않는다."] },
     hero: { name: "웨스트라", race: "halfelf", cls: "paladin", sex: "f", back: "soldier", role: "guard", abil: abil(17, 10, 14, 9, 12, 15), looks: firstLooks("halfelf", "f") },
   },
@@ -136,7 +139,7 @@ export const PEOPLE: Record<Npc, Person> = {
   rik: { name: "릭", title: "수금하러 다니는 붉은 망토", side: "cloak", band: "square", brave: true, cries: { turn: ["나, 나 혼자 아니거든?"] }, hero: local("릭", "human", "m", "rogue", "bandit", { hair: "mane", bangs: "wild", hairColor: 6, eyes: "round", eyeColor: 0, mark: "freckles", main: 7, accent: 7 }, abil(11, 15, 12, 9, 9, 12)) },
   // ---- 트레센다 저택 지하
   tallis: {
-    name: "탈리스", title: "틈에 사는 드로우", brave: true,
+    name: "탈리스", title: "틈에 사는 드로우", grow: { path: "oldone", boons: ["cha+cha", "skulker", "caster"] }, brave: true,
     cries: { turn: ["…등불을 끄지 않는 사람이었네요.", "그분이 보고 계세요. 미안해요."], join: ["그만하세요. 소리가 너무 밝아요."] },
     hero: { name: "탈리스", race: "drow", cls: "warlock", sex: "f", back: "hermit", role: "passenger", abil: abil(8, 14, 14, 12, 12, 17), looks: firstLooks("drow", "f") },
   },
@@ -158,7 +161,7 @@ export const PEOPLE: Record<Npc, Person> = {
   honey: { name: "꿀", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
   // ---- 네버윈터 숲과 선더트리
   reshana: {
-    name: "레샤나", title: "숲지기", side: "warden", brave: true,
+    name: "레샤나", title: "숲지기", side: "warden", grow: { path: "land", boons: ["wis+wis", "caster", "tough"] }, brave: true,
     cries: { turn: ["이끼. 물러서지 마.", "숲은 두 번 묻지 않아."], join: ["그 손, 거기서 멈춰.", "내 숲에서 피를 내지 마."] },
     hero: { name: "레샤나", race: "halfelf", cls: "druid", sex: "f", back: "hermit", role: "guard", abil: abil(10, 14, 14, 11, 17, 9), looks: firstLooks("halfelf", "f") },
   },
@@ -175,6 +178,16 @@ export const PEOPLE: Record<Npc, Person> = {
   maud: { name: "모드", title: "재가 된 빵집 안주인", hero: null, kind: "ashen", side: "maud", brave: false, cries: {} },
   brann: { name: "브란", title: "재가 된 여관 주인", hero: null, kind: "ashen", side: "brann", brave: false, cries: {} },
   pirn: { name: "피른", title: "돌아가지 못한 사냥꾼", side: "warden", hp: 28, brave: true, cries: { turn: ["아샤한테는… 말하지 마."], join: ["이봐! 그만둬!"] }, hero: local("피른", "human", "m", "ranger", "wounded", { hair: "tail", bangs: "wild", hairColor: 3, eyes: "droop", eyeColor: 4, beard: "goatee", mark: "scar", main: 4, accent: 14 }, abil(13, 16, 13, 10, 14, 11)) },
+};
+
+/** 인물마다의 레벨. 지역처럼 정해져 있어서, 일행이 자라도 따라 오르지 않는다. 적지 않은 사람은 1이다. 일행이 되면 그때부터는 일행과 함께 자란다. */
+export const GRADE: Partial<Record<Npc, number>> = {
+  surina: 2, vistra: 2, cora: 2, naivara: 3, callista: 3, westra: 5, roywyn: 4, tallis: 5, reshana: 6, rowan: 5, gureum: 6,
+  brum: 3, rask: 4, sela: 2, gort: 3, dorrin: 2, morgan: 3, pike: 2, wren: 2, grik: 2, greyjaw: 3, skab: 2, mok: 3, gurz: 4,
+  barsen: 2, dagna: 3, yeva: 4, edran: 5, grun: 2, asha: 2, cedric: 5, mirna: 4, bekk: 3, idris: 4, torv: 3, nils: 2, pol: 2, gemma: 2, rik: 3, oda: 3, sten: 3,
+  hester: 5, gav: 5, corin: 3, benna: 3, ulf: 4, dunya: 4, hodge: 5, lisk: 4, petra: 2, counter: 5,
+  doret: 4, hask: 3, tolm: 3, reeve: 3, pirn: 5, mossy: 5, limp: 3, orsa: 4, maud: 4, brann: 4,
+  valen: 6, hanel: 7, kol: 5, isra: 5, den: 5, adan: 5, vog: 5, tik: 4, zra: 6, urg: 7,
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */

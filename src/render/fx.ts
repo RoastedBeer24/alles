@@ -29,6 +29,19 @@ import * as iceShatter from "pixelfx/fx/ice/ice-shatter";
 import * as zapHit from "pixelfx/fx/lightning/zap-hit";
 import * as bluntHit from "pixelfx/fx/impacts/blunt-hit";
 import * as critHit from "pixelfx/fx/impacts/crit-hit";
+import * as sunburst from "pixelfx/fx/holy/sunburst";
+import * as holyPillar from "pixelfx/fx/holy/holy-pillar";
+import * as icicleFall from "pixelfx/fx/ice/icicle-fall";
+import * as frostBreath from "pixelfx/fx/ice/frost-breath";
+import * as circleCast from "pixelfx/fx/arcane/magic-circle-cast";
+import * as bigExplosion from "pixelfx/fx/explosions/big-explosion";
+import * as fireRing from "pixelfx/fx/fire/fire-ring";
+import * as darkExplosion from "pixelfx/fx/shadow/dark-explosion";
+import * as groundSlam from "pixelfx/fx/impacts/ground-slam";
+import * as sporeBurst from "pixelfx/fx/nature/spore-burst";
+import * as divineShield from "pixelfx/fx/holy/divine-shield";
+import * as cursed from "pixelfx/fx/status/cursed";
+import * as beam from "../art/fx/beam";
 import * as dustPuff from "../art/fx/dust-puff";
 import * as flame from "../art/fx/flame";
 import * as leafBurst from "../art/fx/leaf-burst";
@@ -39,6 +52,7 @@ const REGISTRY: Record<string, FxModule> = {
   "fire/campfire": campfire,
   "impacts/crit-hit": critHit,
   "alles/leaves": leafBurst as unknown as FxModule,
+  "alles/beam": beam as unknown as FxModule,
   "alles/dust": dustPuff as unknown as FxModule,
   "alles/dust-big": { ...dustPuff, meta: { ...dustPuff.meta, options: { seed: 1, power: 2 } } } as unknown as FxModule,
   "alles/flame": flame as unknown as FxModule,
@@ -68,6 +82,18 @@ const REGISTRY: Record<string, FxModule> = {
   "ice/ice-shatter": iceShatter,
   "lightning/zap-hit": zapHit,
   "impacts/blunt-hit": bluntHit,
+  "holy/sunburst": sunburst,
+  "holy/holy-pillar": holyPillar,
+  "ice/icicle-fall": icicleFall,
+  "ice/frost-breath": frostBreath,
+  "arcane/magic-circle-cast": circleCast,
+  "explosions/big-explosion": bigExplosion,
+  "fire/fire-ring": fireRing,
+  "shadow/dark-explosion": darkExplosion,
+  "impacts/ground-slam": groundSlam,
+  "nature/spore-burst": sporeBurst,
+  "holy/divine-shield": divineShield,
+  "status/cursed": cursed,
 };
 export const hasFx = (name: string) => name in REGISTRY;
 
@@ -143,8 +169,8 @@ export interface SpawnOpts {
   seed?: number;
   /** 되풀이되는 이펙트를 이만큼만 보여 주고 거둔다 (초). */
   life?: number;
-  /** 화면에서 향하는 각도. 옆을 보고 그려진 이펙트(숨결)를 돌린다. */
-  angle?: number;
+  /** 게임 속에서 향하는 쪽. 옆을 보고 그려진 그림을 그 방향으로 눕히므로 비탈이나 카메라 쪽으로 쏘아도 땅에 묻히지 않는다. */
+  dir?: { x: number; y: number; z: number };
   /** 거두지 않고 계속 되풀이한다 (모닥불). */
   stay?: boolean;
   /** 그 이펙트만의 값. */
@@ -184,17 +210,18 @@ export class FxLayer {
       transparent: true,
       premultipliedAlpha: true,
       depthWrite: false,
-      side: o.angle === undefined ? THREE.FrontSide : THREE.DoubleSide,
+      side: !o.dir ? THREE.FrontSide : THREE.DoubleSide,
     });
     const g = foldedPlane(w, h, ox, oy, !o.lift);
     const mesh = new THREE.Mesh(g, mat);
     mesh.position.set(Math.round(x / PX) * PX, y + (o.lift ?? 0), z + (o.zBias ?? 0.02));
     mesh.renderOrder = 2;
-    if (o.angle !== undefined) {
-      // 왼쪽을 향하면 뒤집어 위아래가 거꾸로 서지 않게 한다
-      const left = Math.cos(o.angle) < 0;
-      mesh.rotation.set(-PITCH, 0, left ? o.angle + Math.PI : o.angle);
-      if (left) mesh.scale.x = -1;
+    if (o.dir) {
+      // 그림의 가로는 쏘는 쪽으로, 넓은 면은 되도록 카메라를 보게
+      const X = new THREE.Vector3(o.dir.x, o.dir.y, o.dir.z).normalize(), eye = new THREE.Vector3(0, Math.sin(PITCH), Math.cos(PITCH));
+      const Z = eye.addScaledVector(X, -eye.dot(X)).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
+      mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+      if (o.dir.x < 0) mesh.scale.y = -1;
     }
     this.group.add(mesh);
 

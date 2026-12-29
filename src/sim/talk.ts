@@ -5,7 +5,7 @@ import { SCENES, type SceneId } from "../story";
 import { PEOPLE } from "../story/cast";
 import type { Beat, Cond, Effect, Npc, Opt, Quip } from "../story/types";
 import type { SkillName } from "./hero";
-import { type ItemId, skillBonus } from "./items";
+import { type ItemId, floorOf, skillBonus } from "./items";
 import { stamp } from "./log";
 import { newBot } from "./party";
 import { CAMP, HEED, SNEAK, TALK } from "./rules";
@@ -55,7 +55,7 @@ export class Talks {
     const h = p.hero!, party = this.world.party, f = new Set(party.flags);
     if (this.world.map.camp) f.add("camp");
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
-      && (!c.at || c.at === this.world.map.id) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
+      && (!c.at || c.at === this.world.map.id) && (!c.under || p.level < c.under) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
 
   /** 곁에 서 있는 일행 who. */
@@ -229,7 +229,7 @@ export class Talks {
 
   private toss(p: Ent, no: number, opt: Opt): void {
     const c = opt.check!, f = this.world.fight, again = !!p.talk!.roll?.again;
-    const dice = this.meets(p, c.adv) && c.adv ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = Math.max(...dice), bonus = skillBonus(p.hero!, c.skill), ok = die === 20 || (die !== 1 && die + bonus >= c.dc);
+    const dice = this.meets(p, c.adv) && c.adv ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = floorOf(p, c.skill, Math.max(...dice)), bonus = skillBonus(p.hero!, c.skill, p.level), ok = die === 20 || (die !== 1 && die + bonus >= c.dc);
     p.talk!.roll = { no, opt, react: this.react(p, opt, ok, die), skill: c.skill, dice, die, bonus, dc: c.dc, ok, tick: this.world.tick, again };
     this.world.events.push({ kind: "check", tick: this.world.tick, by: p.id, die, ok: p.talk!.roll.ok });
   }
@@ -241,7 +241,7 @@ export class Talks {
     for (const e of list) {
       if ("flag" in e) party.flags.add(e.flag), w.works.cue(p.id);
       else if ("clear" in e) party.flags.delete(e.clear);
-      else if ("xp" in e) for (const q of party.all()) w.fight.gain(q, e.xp);
+      else if ("xp" in e) w.fight.award(e.xp);
       else if ("wear" in e) { for (const q of party.all()) if (q.hp > 0) q.hp = Math.max(1, q.hp - Math.round(q.maxHp * e.wear)); }
       else if ("potion" in e) (p.potions = Math.max(0, p.potions + e.potion)), e.potion > 0 && spoil({ potions: e.potion });
       else if ("gold" in e) (p.gold = Math.max(0, p.gold + e.gold)), e.gold > 0 && spoil({ gold: e.gold });
@@ -394,7 +394,7 @@ export class Talks {
   state(p: Ent): TalkState | null {
     const t = p.talk;
     if (!t) return null;
-    const last = t.at >= t.lines.length - 1, r = t.roll, bonus = (n: SkillName) => skillBonus(p.hero!, n);
+    const last = t.at >= t.lines.length - 1, r = t.roll, bonus = (n: SkillName) => skillBonus(p.hero!, n, p.level);
     // 서툰 기술은 난이도를 가늠하지 못하고, 눈치가 없으면 싸움이 날 것을 모른다
     const seen = (n: SkillName, dc: number) => (bonus(n) >= TALK.sense ? dc : 0), wary = bonus("통찰") >= TALK.sense;
     return {

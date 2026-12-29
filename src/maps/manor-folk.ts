@@ -13,6 +13,9 @@ export function cellar(map: GameMap): void {
 
   // 납골당을 지키는 뼈. 제단을 보고 앉아 있으므로 등 뒤로 지나갈 수 있다
   map.foes = band(0, "crypt", 28.4, 52, [["skeleton", 20, 45], ["skeleton", 31.4, 46], ["skeleton", 36.6, 44.6], ["skeleton", 25.4, 42.6], ["skeleton", 15.6, 48.6]]);
+  // 무리마다의 레벨. 일행을 따라 오르지 않는다
+  const lv: Record<string, number> = { crypt: 5 };
+  for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     // ---- 위층
     at("corin", 36, 18, 44, 18.6),

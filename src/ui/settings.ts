@@ -2,7 +2,7 @@
 
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
-  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "bonus" | "shove" | "grab" | "flask" | "potion" | "draw"
+  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8" | "skill9" | "skill10" | "bonus" | "shove" | "grab" | "flask" | "potion" | "draw"
   | "order" | "swap" | "swapBack" | "interact" | "bag" | "map" | "quests" | "log" | "rest" | "camp" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
@@ -22,6 +22,11 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   skill3: { name: "기술 3", key: "Digit3", group: "전투" },
   skill4: { name: "기술 4", key: "Digit4", group: "전투" },
   skill5: { name: "기술 5", key: "Digit5", group: "전투" },
+  skill6: { name: "기술 6", key: "Digit6", group: "전투" },
+  skill7: { name: "기술 7", key: "Digit7", group: "전투" },
+  skill8: { name: "기술 8", key: "Digit8", group: "전투" },
+  skill9: { name: "기술 9", key: "Digit9", group: "전투" },
+  skill10: { name: "기술 10", key: "Digit0", group: "전투" },
   bonus: { name: "보조 기술", key: "KeyE", group: "전투" },
   shove: { name: "밀기", key: "KeyV", group: "전투" },
   grab: { name: "들기 · 던지기", key: "KeyG", group: "전투" },

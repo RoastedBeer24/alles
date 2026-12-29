@@ -40,6 +40,8 @@ export interface Cond {
   room?: boolean;
   /** 지금 있는 맵. */
   at?: MapId;
+  /** 이 레벨에 아직 못 미친다. 앞이 버겁다는 것을 미리 알릴 때 쓴다. */
+  under?: number;
 }
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
 export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";

@@ -29,6 +29,9 @@ export function settle(map: GameMap, mood: Mood): void {
       ...band(4, "vale", 172, 130, [["blight", 180.2, 130.4, { hide: true }], ["blight", 178.2, 137, { hide: true }]]),
     ]),
   ];
+  // 무리마다의 레벨. 일행을 따라 오르지 않는다
+  const lv: Record<string, number> = { square: 4, lane: 4, mill: 4, vale: 6 };
+  for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     // ---- 숲지기의 것들
     at("reshana", THUNDER.x - 8.6, THUNDER.z + 5.4, 122, 101),

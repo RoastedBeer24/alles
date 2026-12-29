@@ -22,10 +22,10 @@ export class Portraits {
 
   /** e의 얼굴. mood는 표정. 모델을 아직 읽는 중이면 null. */
   get(e: EntityState, mood = "calm"): HTMLCanvasElement | null {
-    const key = `${mood}/${e.who}/${e.kind}${e.kind === "player" ? lookKey(e.hero, e.gear) : ""}`, old = this.made.get(key);
+    const key = `${mood}/${e.who}/${e.kind}/${e.level > 3 && e.kind !== "player"}${e.kind === "player" ? lookKey(e.hero, e.gear) : ""}`, old = this.made.get(key);
     if (old) return old;
     let m = this.waiting.get(key);
-    if (!m) this.waiting.set(key, (m = new ActorModel(e.kind, new THREE.Color(), new THREE.Color(), (e.who && PERSONAL[e.who]) ?? null)));
+    if (!m) this.waiting.set(key, (m = new ActorModel(e.kind, new THREE.Color(), new THREE.Color(), (e.who && PERSONAL[e.who]) ?? null, e.level)));
     m.mood = mood;
     if (!m.ready) return null;
     const pose: EntityState = { ...e, x: 0, y: 0, z: 0, yaw: Math.PI + 0.42, hp: 1, act: "none", mode: "adventure", hold: null, sneak: false, speed: 0, front: 0, stunned: false, still: false, surge: 0 };

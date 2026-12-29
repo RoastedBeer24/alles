@@ -27,6 +27,9 @@ export function people(map: GameMap): void {
   ];
   // 말이 통하는 무리는 먼저 덤비지 않는다. 초병은 허락 없이 지나가면 덤빈다 (works.post)
   for (const f of map.foes) if (f.band === "abacus" || f.band === "guard" || f.band === "throne") f.tame = true;
+  // 무리마다의 레벨. 일행을 따라 오르지 않는다
+  const lv: Record<string, number> = { guard: 2, kennel: 2, patrol: 2, ledge: 3, feast: 3, cooks: 3, jail: 2, abacus: 3, throne: 4 };
+  for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     at("skab", 76.8, 81.8, 76.4, 90),
     at("mok", 23.6, 24.6, 22, 30),

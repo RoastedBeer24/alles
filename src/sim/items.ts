@@ -4,7 +4,8 @@ import { countOf, type Pantry, rollFood } from "./food";
 import type { Dice } from "./rng";
 import { type ClassId, CLASSES, SKILLS, type DmgType, type ShotLook, type SkillId } from "./classes";
 import { type Abil, ABILS, type Abils, BACKS, DEFAULT_HERO, type Hero, modOf, SKILL_ABIL, type SkillName } from "./hero";
-import { isBeast, STATS } from "./rules";
+import { NO_PERKS, type Perks, perksOf, skillsOf } from "./growth";
+import { isBeast, STATS, stepsOf } from "./rules";
 import type { Kind } from "./types";
 
 export type ItemId =
@@ -93,15 +94,17 @@ export function canUse(h: Hero, id: ItemId): boolean {
   return w.skill === "simple" || c.weapons === "martial" || c.weapons === w.skill;
 }
 
-/** 이 경험치에 닿으면 레벨이 오른다 (5판의 표). 1막의 상한은 5지만, 지금 규칙을 갖춘 것은 3까지다. */
-export const LEVEL_XP = [0, 300, 900];
+/** 이 경험치에 닿으면 레벨이 오른다 (5판의 표). 막이나 지역마다의 상한은 없고, 가장 높은 레벨이 12다. */
+export const LEVEL_XP = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000];
+/** 숙련 보너스. 네 레벨마다 하나씩 오른다. */
+export const profOf = (level: number): number => 2 + Math.floor((level - 1) / 4);
 export const levelFor = (xp: number): number => LEVEL_XP.filter((n) => xp >= n).length;
-/** 레벨이 오를 때 느는 체력: 히트 다이스의 고정값에 건강 보정. */
+/** 레벨이 오를 때 느는 체력: 히트 다이스의 고정값에 건강 보정. 강인함 같은 특성은 따로 더한다. */
 export const levelHp = (h: Hero): number => Math.max(1, CLASSES[h.cls].die / 2 + 1 + modOf(h.abil.con)) + (h.race === "dwarf" ? 1 : 0);
 export const LEVEL_HP = levelHp(DEFAULT_HERO);
 /** 1레벨에는 히트 다이스가 작은 클래스도 이만큼은 받는다. 처음에 혼자 싸워야 하기 때문이다. */
 const FIRST_HP = 10;
-export const maxHpOf = (h: Hero, level: number): number => Math.max(FIRST_HP, CLASSES[h.cls].die) + modOf(h.abil.con) + (h.race === "dwarf" ? 1 : 0) + (level - 1) * levelHp(h);
+export const maxHpOf = (h: Hero, level: number): number => Math.max(FIRST_HP, CLASSES[h.cls].die) + modOf(h.abil.con) + (h.race === "dwarf" ? 1 : 0) + perksOf(h, level).hp * level + (level - 1) * levelHp(h);
 /** 행동 연쇄: 이어지는 시간(틱)과 빠르기. */
 export const SURGE = { ticks: 150, rate: 1.35 };
 
@@ -110,9 +113,14 @@ export const CLASS_SKILLS: Record<ClassId, SkillName[]> = {
   fighter: ["위협"], barbarian: ["운동", "위협"], rogue: ["은신", "지각", "손재주", "기만"], ranger: ["은신", "지각", "생존", "조련"], paladin: ["운동", "설득"], cleric: ["통찰", "의학", "종교"],
   druid: ["지각", "조련", "자연"], bard: ["설득", "기만", "공연"], monk: ["운동", "통찰"], wizard: ["비전", "조사", "역사"], sorcerer: ["설득", "위협"], warlock: ["기만", "위협"],
 };
-/** 판정에 더하는 값: 능력치 보정에, 익혔으면 숙련 보너스 2. */
-export const skillBonus = (h: Hero, n: SkillName): number => modOf(h.abil[SKILL_ABIL[n]]) + (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls].includes(n) ? 2 : 0);
-const SKILL_LEVEL: Partial<Record<SkillId, number>> = Object.fromEntries(Object.entries(SKILLS).map(([k, v]) => [k, v.level ?? 1]));
+const TALKY: SkillName[] = ["설득", "기만", "위협", "공연"], WITTY: SkillName[] = ["통찰", "조사", "지각", "비전", "역사", "자연", "종교"];
+/** 숙련으로 더하는 값: 익혔으면 숙련 보너스, 전문가면 그 두 배. */
+const trained = (h: Hero, n: SkillName, level: number, k: Perks): number => (knows(h, n) ? profOf(level) * (k.expert.includes(n) ? 2 : 1) : k.jack) + (TALKY.includes(n) ? k.face : WITTY.includes(n) ? k.wit : 0);
+export const knows = (h: Hero, n: SkillName): boolean => BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls].includes(n);
+/** 확실한 재주: 숙련한 판정에서 10보다 낮은 눈은 10으로 친다. */
+export const floorOf = (e: { hero: Hero | null; level: number }, n: SkillName, die: number): number => (e.hero && perksOf(e.hero, e.level).reliable && knows(e.hero, n) ? Math.max(10, die) : die);
+/** 판정에 더하는 값: 능력치 보정에 숙련과 특성. */
+export const skillBonus = (h: Hero, n: SkillName, level = 1): number => modOf(h.abil[SKILL_ABIL[n]]) + trained(h, n, level, perksOf(h, level)) + (n === "운동" ? perksOf(h, level).brawn : n === "은신" ? perksOf(h, level).stealth : n === "지각" ? perksOf(h, level).seek : 0);
 /** 레벨과 장비를 모두 셈한 싸움의 숫자. */
 export interface Sheet {
   ac: number;
@@ -144,16 +152,18 @@ export interface Sheet {
   sneakDice: number;
   skills: SkillId[];
   bonus: SkillId | null;
+  /** 특성의 숫자 (growth.ts). */
+  perks: Perks;
 }
 const zero = (): Abils => Object.fromEntries(ABILS.map((a) => [a, 0])) as Abils;
 export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | null = kind === "player" ? DEFAULT_HERO : null): Sheet {
   const s = STATS[kind], w = gear?.weapon ? ITEMS[gear.weapon].weapon! : null, armor = gear?.armor ? ITEMS[gear.armor] : null;
   if (!h) {
-    const mods = { ...zero(), ...s.mods };
-    return { ac: s.ac, hit: s.hit, mod: s.mod, dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: s.bolt?.type ?? "물리", shot: s.bolt ? { style: "focus", look: s.bolt.look } : null, mods, saves: mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null };
+    const mods = { ...zero(), ...s.mods }, up = stepsOf(kind, level);
+    return { ac: s.ac + Math.floor(up / 3), hit: s.hit + Math.ceil(up / 2), mod: s.mod + Math.round(up * 0.75), dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: s.bolt?.type ?? "물리", shot: s.bolt ? { style: "focus", look: s.bolt.look } : null, mods, saves: up ? (Object.fromEntries(ABILS.map((a) => [a, mods[a] + Math.floor(up / 2)])) as Abils) : mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null, perks: NO_PERKS };
   }
-  const c = CLASSES[h.cls], prof = 2, mods = Object.fromEntries(ABILS.map((a) => [a, modOf(h.abil[a])])) as Abils, dex = mods.dex;
-  const knows = (n: SkillName) => (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls].includes(n) ? prof : 0);
+  const c = CLASSES[h.cls], prof = profOf(level), k = perksOf(h, level), mods = Object.fromEntries(ABILS.map((a) => [a, modOf(h.abil[a])])) as Abils, dex = mods.dex;
+  const know = (n: SkillName) => trained(h, n, level, k);
   const spell = c.cast ? mods[c.cast] : 0;
   // 무기에 쓰는 능력치. 드루이드는 지팡이에 지혜를 싣는다 (떡갈나무 몽둥이).
   const by: Abil = w?.shot?.style === "bow" ? "dex" : w?.shot ? c.cast! : w?.model === "staff" && h.cls === "druid" ? "wis" : w?.finesse && dex > mods.str ? "dex" : "str";
@@ -162,25 +172,27 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | 
   const worn = armor ? armor.ac! + [dex, dex, Math.min(2, dex), 0][armor.weight!] : bare;
   // 장신구가 보태는 것과 잘 벼린 날
   const boost = (gear?.charm && ITEMS[gear.charm].boost) || {}, plus = (gear?.weapon && ITEMS[gear.weapon].plus) || 0;
-  const list = c.skills.filter((k) => (SKILL_LEVEL[k] ?? 1) <= level);
+  // 무기의 주사위: 캔트립은 레벨을 따라 늘고, 맨손은 단련을 따라 커진다. 10면 이상은 큰 무기다
+  const own = w?.dice ?? s.dice, dice: [number, number] = focus ? [own[0] + k.cantrip, own[1]] : w?.model === "fist" ? [own[0], own[1] + k.fists] : own;
+  const more = k.dmg + (w?.shot?.style === "bow" ? k.sharp : !w?.shot && own[1] >= 10 ? k.great : 0), magic = (boost.magic ?? 0) + k.magic;
   return {
-    ac: worn + (h.cls === "paladin" && level >= 2 ? 1 : 0) + (boost.ac ?? 0),
-    hit: prof + mods[by] + (h.cls === "ranger" && level >= 2 && w?.shot ? 2 : 0) + plus + (focus ? (boost.magic ?? 0) : 0),
+    ac: worn + k.ac + (boost.ac ?? 0),
+    hit: prof + mods[by] + k.hit + (w?.shot?.style === "bow" ? k.bow : 0) + plus + (focus ? magic : 0),
     // 캔트립에는 보정이 붙지 않는다. 워락은 2레벨부터 붙는다.
-    mod: (focus ? (h.cls === "warlock" && level >= 2 ? spell : 0) : mods[by]) + plus,
-    dice: w?.dice ?? s.dice, reach: w?.reach ?? s.reach, rate: w?.rate ?? 1, tire: w?.tire ?? 1,
-    crit: h.cls === "fighter" && level >= 3 ? 19 : 20,
+    mod: (focus ? (h.cls === "warlock" && level >= 2 ? spell : 0) : mods[by]) + plus + more,
+    dice, reach: w?.reach ?? s.reach, rate: w?.rate ?? 1, tire: (w?.tire ?? 1) * Math.max(0.5, 1 - k.ease),
+    crit: 20 - k.crit,
     rollEase: (gear?.charm && ITEMS[gear.charm].rollEase) || 0,
     type: w?.shot?.type ?? "물리", shot: w?.shot ? { style: w.shot.style, look: w.shot.look } : null,
-    mods, saves: Object.fromEntries(ABILS.map((a) => [a, mods[a] + (c.saves.includes(a) ? prof : 0) + (boost.saves ?? 0)])) as Abils,
-    magic: { hit: prof + spell + (boost.magic ?? 0), dc: 8 + prof + spell + (boost.magic ?? 0), mod: spell },
-    brawn: mods.str + knows("운동"),
-    stealth: dex + knows("은신") + (h.race === "drow" ? 2 : h.race === "gnome" || h.race === "halfelf" ? 1 : 0) + (boost.stealth ?? 0),
-    seek: mods.wis + knows("지각") + (h.race === "elf" ? 2 : h.race === "halfelf" ? 1 : 0),
-    pace: h.cls === "monk" && level >= 2 ? 1.15 : 1,
-    die: c.die, slots: c.slots?.[level - 1] ?? 0, ki: c.ki?.[level - 1] ?? 0,
-    sneakDice: h.cls === "rogue" ? (level >= 3 ? 2 : 1) : 0,
-    skills: h.race === "dragonborn" ? [...list, "breath"] : list, bonus: c.bonus,
+    mods, saves: Object.fromEntries(ABILS.map((a) => [a, mods[a] + (c.saves.includes(a) ? prof : 0) + (boost.saves ?? 0) + k.saves])) as Abils,
+    magic: { hit: prof + spell + magic, dc: 8 + prof + spell + magic, mod: spell },
+    brawn: mods.str + know("운동") + k.brawn,
+    stealth: dex + know("은신") + k.stealth + (h.race === "drow" ? 2 : h.race === "gnome" || h.race === "halfelf" ? 1 : 0) + (boost.stealth ?? 0),
+    seek: mods.wis + know("지각") + k.seek + (h.race === "elf" ? 2 : h.race === "halfelf" ? 1 : 0),
+    pace: 1 + k.pace,
+    die: c.die, slots: c.slots ? c.slots[level - 1] + k.slots : 0, ki: c.ki ? c.ki[level - 1] + k.ki : 0,
+    sneakDice: k.sneak,
+    skills: skillsOf(h, level), bonus: c.bonus, perks: k,
   };
 }
 

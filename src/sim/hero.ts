@@ -3,6 +3,7 @@
 
 import { firstLooks, type Looks } from "./appearance";
 import type { ClassId } from "./classes";
+import type { Grow } from "./growth";
 import type { Dice } from "./rng";
 
 export type Abil = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -83,6 +84,8 @@ export interface Hero {
   role: RoleId;
   /** 종족 보너스까지 더한 능력치. */
   abil: Abils;
+  /** 레벨이 오르며 고른 길과 단련 (growth.ts). abil에는 이미 더해져 있다. 게임 안에서만 붙고, 만든 캐릭터의 목록에는 없다. */
+  grow?: Grow;
   /** 외형 (appearance.ts). 화면에만 쓰인다. */
   looks: Looks;
   /** 클래스의 차림 대신 입는 옷 (맵에 사는 사람들만). 화면에만 쓰인다. */

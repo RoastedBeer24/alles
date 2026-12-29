@@ -13,7 +13,7 @@ import { Trade } from "./trade";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
 import type { Save, SavedSite } from "./save";
-import { PEOPLE } from "../story/cast";
+import { GRADE, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { Chart } from "./chart";
 import { Manners } from "./manners";
@@ -228,6 +228,7 @@ export class World {
       e.who = f.who;
       e.npc = f.who;
       if (PEOPLE[f.who].hp) e.hp = e.maxHp = PEOPLE[f.who].hp!;
+      this.fight?.grade(e, GRADE[f.who]);
       if (hero && e.gear) (e.gear = this.party.worn(f.who, e.gear)), this.fight?.dress(e);
       if (f.sits) e.resting = 1;
       if (f.hurt) hero ? (e.hp = Math.ceil(e.maxHp / 2)) : ((e.hp = 3), (e.stunned = true), (e.pace = 0.6));
@@ -292,6 +293,10 @@ export class World {
     if (a.kind === "table") return this.camp.lay(a.auto);
     if (e.abed) return void (e.abed = false);
     if (a.kind === "lie") return this.camp.lie(e, true);
+    if (a.kind === "grow") {
+      const t = a.who === undefined ? e : this.ents.get(a.who);
+      return void (t && (t === e || t.bot?.leader === id) && this.fight.grow(t, { path: a.path, boons: a.boons }));
+    }
     if (a.kind === "buy") return this.trade.buy(e, a.shop, a.item);
     if (a.kind === "sell") return this.trade.sell(e, a.shop, a.item);
     if (a.kind === "draw") return this.fight.draw(e);
@@ -625,7 +630,7 @@ export class World {
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
           if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
-          sp *= e.sheet.pace * this.ground.drag(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
+          sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * this.ground.drag(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
           if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
           if (e.grounded && this.wet(e) > WADE_DEPTH) sp *= WADE_SLOW;
@@ -808,6 +813,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20 }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20 }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
   }
 }

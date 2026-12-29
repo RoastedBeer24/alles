@@ -4,7 +4,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import archerGltf from "../art/model/archer.gltf?raw";
 import bossGltf from "../art/model/boss.gltf?raw";
+import archerVetGltf from "../art/model/archer-vet.gltf?raw";
 import goblinGltf from "../art/model/goblin.gltf?raw";
+import goblinVetGltf from "../art/model/goblin-vet.gltf?raw";
 import heroGltf from "../art/model/hero.gltf?raw";
 import wolfGltf from "../art/model/wolf.gltf?raw";
 import surinaGltf from "../art/model/surina.gltf?raw";
@@ -48,6 +50,8 @@ const TAN_PITCH = Math.tan(PITCH);
 const PACE = { walk: 2.2, run: 4.2 };
 
 const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf };
+/** 레벨이 이만큼 되는 고블린은 투구와 쇠판을 갖춘 모습이다. 멀리서도 어느 쪽인지 보여야 한다. */
+const VETERAN = { level: 4, source: { goblin: goblinVetGltf, archer: archerVetGltf } as Partial<Record<Kind, string>> };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
 export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf, roywyn: roywynGltf, westra: westraGltf, tallis: tallisGltf, reshana: reshanaGltf };
 const templates = new Map<string, Promise<Model>>();
@@ -79,7 +83,7 @@ function merge(m: Model): Model {
 }
 
 /** 캐릭터 모델을 다 읽으면 끝난다. */
-export const heroReady = (): Promise<unknown> => Promise.all([openHero(), ...[...Object.values(SOURCE), ...Object.values(PERSONAL)].map(load)]);
+export const heroReady = (): Promise<unknown> => Promise.all([openHero(), ...[...Object.values(SOURCE), ...Object.values(VETERAN.source), ...Object.values(PERSONAL)].map(load)]);
 
 /** 수면 아래를 물빛에 잠기게 하는 셰이더 조각을 재질에 끼운다. */
 function sink(mat: THREE.Material, show: { value: number }, water: { value: number }, waterColor: THREE.Color, foamColor: THREE.Color): void {
@@ -175,10 +179,10 @@ export class ActorModel {
   private shiver = 0;
 
   /** own은 그 인물만의 모델(gltf). 주면 외형 갈아입히기를 하지 않는다. */
-  constructor(readonly kind: Kind, private waterColor: THREE.Color, private foamColor: THREE.Color, private own: string | null = null) {
+  constructor(readonly kind: Kind, private waterColor: THREE.Color, private foamColor: THREE.Color, private own: string | null = null, level = 1) {
     this.pivot.rotation.y = this.yaw;
     this.mesh.add(this.pivot);
-    void Promise.all([load(own ?? SOURCE[kind]), kind === "player" ? openHero() : null]).then(([t, closet]) => {
+    void Promise.all([load(own ?? (level >= VETERAN.level ? VETERAN.source[kind] : undefined) ?? SOURCE[kind]), kind === "player" ? openHero() : null]).then(([t, closet]) => {
       if (this.gone) return;
       this.closet = closet;
       this.line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(this.id) });

@@ -12,12 +12,13 @@ import { mapOf, MAP_IDS } from "../src/maps/index";
 import { apply, diff, flatten, unflatten } from "../src/net/codec";
 import { CLASSES } from "../src/sim/classes";
 import { FOOD_IDS } from "../src/sim/food";
+import { FEATS, PATHS } from "../src/sim/growth";
 import { BACKS, DEFAULT_HERO, type Hero, RACES } from "../src/sim/hero";
 import { ITEMS } from "../src/sim/items";
 import { heightAt, inBounds } from "../src/sim/map";
 import { camped, moved, restful, restore, type Save, saveOf, tidySave } from "../src/sim/save";
 import { SHOPS } from "../src/sim/trade";
-import type { Action } from "../src/sim/types";
+import type { Action, Snapshot } from "../src/sim/types";
 import { World } from "../src/sim/world";
 
 type MapId = (typeof MAP_IDS)[number];
@@ -39,7 +40,7 @@ export function play(id: MapId, seed: number, ticks: number): { found: string[];
   const cls = pick(Object.keys(CLASSES)) as Hero["cls"];
   let w = new World(mapOf(id), seed), goal: Spot | null = null, base: ReturnType<typeof flatten> | null = null, rows: Rows = null, talks = 0, saves = 0, trips = 0;
   let me = w.addPlayer({ ...DEFAULT_HERO, cls, race: pick(Object.keys(RACES)) as Hero["race"], back: pick(Object.keys(BACKS)) as Hero["back"] });
-  w.fight.gain(w.ents.get(me)!, pick([0, 300, 900]), true);
+  w.fight.gain(w.ents.get(me)!, pick([0, 300, 900, 6500, 23000, 85000]), true);
   Object.assign(w.party.purse, { gold: 200, flasks: 5, potions: 5 });
   const held = new Map<number, number>();
   const enter = (next: World, as: number) => ((w = next), (me = as), (rows = base = null), (goal = null), held.clear());
@@ -48,7 +49,8 @@ export function play(id: MapId, seed: number, ticks: number): { found: string[];
   const deeds = (): Action =>
     pick([
       ...["jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "interact", "interact", "interact", "shove", "grab", "grab", "flask", "bonus", "lie", "wake"].map((kind) => ({ kind })),
-      { kind: "skill", n: Math.floor(rnd() * 6) }, { kind: "skill", n: Math.floor(rnd() * 6) }, { kind: "equip", item: pick(Object.keys(ITEMS)) },
+      { kind: "skill", n: Math.floor(rnd() * 6) }, { kind: "skill", n: Math.floor(rnd() * 11) }, { kind: "skill", n: Math.floor(rnd() * 11) },
+      { kind: "grow", path: pick(Object.keys(PATHS)), boons: [pick(Object.keys(FEATS)), "con+con", pick(Object.keys(FEATS))] }, { kind: "equip", item: pick(Object.keys(ITEMS)) },
       { kind: "buy", shop: pick(Object.keys(SHOPS)), item: pick([...Object.keys(ITEMS), ...FOOD_IDS, "potion", "flask"]) }, { kind: "sell", shop: pick(Object.keys(SHOPS)), item: pick(Object.keys(ITEMS)) },
       { kind: "command", order: pick(["free", "focus", "guard", "hold"]) }, { kind: "table", auto: rnd() < 0.5 }, { kind: "meal", food: pick(FOOD_IDS), n: 1 }, { kind: "thrift", on: rnd() < 0.5 },
     ]) as unknown as Action;
@@ -116,7 +118,7 @@ export function play(id: MapId, seed: number, ticks: number): { found: string[];
       const f = flatten(s);
       rows = apply(JSON.parse(diff(f, base)), rows);
       base = f;
-      if (t % 200 === 0 && JSON.stringify(unflatten(rows!, s.events)) !== JSON.stringify(unflatten(apply(JSON.parse(diff(f, null)), null)!, s.events))) say("손님의 화면이 다르다", `${t}틱`);
+      if (t % 200 === 0 && told(unflatten(rows!, s.events)) !== told(unflatten(apply(JSON.parse(diff(f, null)), null)!, s.events))) say("손님의 화면이 다르다", `${t}틱`);
     }
     if (t % 10 === 0) look(t);
     if (t % 900 === 899 && restful(w)) keep();
@@ -130,6 +132,9 @@ export function play(id: MapId, seed: number, ticks: number): { found: string[];
   }
   return { found, note: `${cls}, ${t}틱, 말 ${talks}, 저장 ${saves}, 옮김 ${trips}, 표시 ${w.party.flags.size}` };
 }
+
+/** 바닥에 깔린 것은 차례에 뜻이 없다. 손님에게는 나중에 생긴 것이 뒤에 붙는다. */
+const told = (s: Snapshot): string => JSON.stringify({ ...s, patches: [...s.patches].sort((a, b) => a.id - b.id) });
 
 const args = process.argv.slice(2);
 if (process.argv[1]?.endsWith("fuzz.ts")) {

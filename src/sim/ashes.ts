@@ -4,7 +4,7 @@
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { houseAt } from "./map";
-import { MANNERS, STATS } from "./rules";
+import { foeXp, MANNERS, STATS } from "./rules";
 import { yawOf, type Ent, type World } from "./world";
 import type { Group } from "./fight";
 
@@ -132,7 +132,7 @@ export class Ashes {
     const g = e.mind!.group, lone = g.state !== "fight" && !g.foes.some((q) => q !== e && q.hp > 0);
     w.events.push({ kind: "splash", tick: w.tick, by: e.id, x: e.x, y: e.y, z: e.z });
     w.fight.harm(lone ? null : by, e, e.hp, "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: 0, dz: 1, push: 0 });
-    if (lone && !own) for (const p of w.fight.players()) w.fight.gain(p, STATS.ashen.xp);
+    if (lone && !own) w.fight.award(foeXp("ashen", e.level));
   }
 
   // ---- 용

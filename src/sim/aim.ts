@@ -2,7 +2,8 @@
 
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
-import { type Form, SKILLS, type SkillId } from "./classes";
+import { type Form, formOf, SKILLS, type SkillId } from "./classes";
+import { perksOf } from "./growth";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
 import { type GameMap, heightAt, inBounds, solidTop } from "./map";
@@ -46,21 +47,23 @@ export const PICK = { foe: 1.8, friend: 1.4 };
 /** 누르고 있어도 겨눌 것이 없는 기술. 누르는 순간 나간다. */
 export const instant = (id: SkillId): boolean => {
   const f = SKILLS[id].form;
-  return f.kind === "surge" || (f.kind === "heal" && !f.range) || (f.kind === "buff" && !f.range && !f.party);
+  return f.kind === "surge" || (f.kind === "heal" && !f.range) || (f.kind === "zone" && !f.range) || (f.kind === "buff" && !f.range && !f.party);
 };
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function planAim(me: EntityState, id: SkillId, ax: number, az: number, move: { x: number; z: number }, all: EntityState[], friendly: boolean): AimPlan {
-  const f: Form = SKILLS[id].form, foes = all.filter((e) => (e.foe ? e.seenBy.includes(me.id) : e.npc && me.bare) && !e.lifted && e.hp > 0), pals = all.filter((e) => !e.foe && !e.npc && e.saves[1] < 3);
+  const f: Form = formOf(id, me.level), foes = all.filter((e) => (e.foe ? e.seenBy.includes(me.id) : e.npc && me.bare) && !e.lifted && e.hp > 0), pals = all.filter((e) => !e.foe && !e.npc && e.saves[1] < 3);
   const out: AimPlan = { shapes: [], on: [], lost: false };
   let dx = ax - me.x, dz = az - me.z, l = Math.hypot(dx, dz);
   if (l < 0.05) (dx = -Math.sin(me.yaw)), (dz = -Math.cos(me.yaw)), (l = 1);
   const ux = dx / l, uz = dz / l, yaw = Math.atan2(-ux, -uz);
   const ring = (r: number, faint = false, x = me.x, z = me.z) => out.shapes.push({ kind: "circle", x, z, r, yaw: 0, arc: 4, faint });
+  // 주문 조형: 제 폭발은 일행을 비켜 간다
+  const spare = !!me.hero && perksOf(me.hero, me.level).sculpt > 0;
   const hurt = (test: (e: EntityState) => boolean, self = false) => {
     for (const e of foes) if (test(e)) out.on.push({ id: e.id, friend: false, good: false });
-    if (friendly) for (const e of pals) if (e.hp > 0 && (self || e.id !== me.id) && test(e)) out.on.push({ id: e.id, friend: true, good: false });
+    if (friendly && !spare) for (const e of pals) if (e.hp > 0 && (self || e.id !== me.id) && test(e)) out.on.push({ id: e.id, friend: true, good: false });
   };
   const one = (list: EntityState[], range: number, near: number) => {
     let best: EntityState | null = null;
@@ -119,12 +122,29 @@ export function planAim(me: EntityState, id: SkillId, ax: number, az: number, mo
       out.shapes.push({ kind: "cone", x: me.x, z: me.z, r: f.r, yaw, arc: f.arc });
       hurt((e) => { const d = gap(e, me); return d < f.r + 0.15 && (d < 0.3 || ((e.x - me.x) * ux + (e.z - me.z) * uz) / d > Math.cos(f.arc)); });
       break;
+    case "line":
+      for (const k of [-1, 1]) out.shapes.push({ kind: "line", x: me.x + uz * f.w * k, z: me.z - ux * f.w * k, r: f.r, yaw, arc: 0 });
+      hurt((e) => { const k = (e.x - me.x) * ux + (e.z - me.z) * uz; return k > 0 && k < f.r && Math.abs((e.x - me.x) * uz - (e.z - me.z) * ux) < f.w + 0.15; });
+      break;
+    case "zone": {
+      // 자리를 지키는 주문은 적만 다친다
+      const k = f.range ? Math.min(1, f.range / l) : 0, x = me.x + dx * k, z = me.z + dz * k;
+      if (f.range) ring(f.range, true);
+      ring(f.r, false, x, z);
+      for (const e of foes) if (Math.hypot(e.x - x, e.z - z) < f.r + 0.15) out.on.push({ id: e.id, friend: false, good: false });
+      break;
+    }
     case "ring":
       ring(f.r);
-      hurt((e) => gap(e, me) < f.r + 0.15);
+      f.buff?.[0] === "fear" ? foes.forEach((e) => gap(e, me) < f.r + 0.15 && out.on.push({ id: e.id, friend: false, good: false })) : hurt((e) => gap(e, me) < f.r + 0.15);
       break;
     case "heal": {
       ring(f.range, true);
+      if (f.party) {
+        for (const e of pals) if (e.hp < e.maxHp && gap(e, me) < f.range) out.on.push({ id: e.id, friend: true, good: true });
+        out.lost = !out.on.length;
+        break;
+      }
       const t = one(pals.filter((e) => e.id !== me.id && e.hp < e.maxHp), f.range, PICK.friend) ?? (me.hp < me.maxHp ? me : null);
       if (t) out.on.push({ id: t.id, friend: true, good: true });
       else out.lost = true;
@@ -162,12 +182,12 @@ export function planAim(me: EntityState, id: SkillId, ax: number, az: number, mo
 
 /** 겨누는 동안 커서 곁에 적는 설명. */
 export function aimNote(me: EntityState, id: SkillId): string {
-  const f = SKILLS[id].form, s = sheetOf(me.kind, me.level, me.gear, me.hero), save = { str: "근력", dex: "민첩", con: "건강", int: "지능", wis: "지혜", cha: "매력" };
+  const f = formOf(id, me.level), s = sheetOf(me.kind, me.level, me.gear, me.hero), save = { str: "근력", dex: "민첩", con: "건강", int: "지능", wis: "지혜", cha: "매력" };
   const dice = (d: [number, number] | null, plus = 0) => (d ? `${d[0]}d${d[1]}${plus ? `+${plus}` : ""}` : "");
   switch (f.kind) {
     case "bolt": return `${f.n > 1 ? `${f.n}발 · ` : ""}${dice(f.dice, f.plus === "mod" ? (f.type === "물리" && f.look !== "frost" ? s.mods.dex : s.magic.mod) : (f.plus ?? 0))} ${f.type}${f.sure ? " · 반드시 맞는다" : ""}`;
-    case "burst": case "cone": case "ring": return [f.dice && `${dice(f.dice)} ${f.type}`, `${save[f.save]} 내성 ${s.magic.dc}`].filter(Boolean).join(" · ");
-    case "heal": return f.pool ? "남은 만큼 회복" : `${dice(f.dice, f.plus === "level" ? me.level : s.magic.mod)} 회복`;
+    case "burst": case "cone": case "ring": case "line": case "zone": return [f.dice && `${dice(f.dice)} ${f.type}${f.kind === "zone" ? ` · ${f.ticks / 30}초` : ""}`, `${save[f.save]} 내성 ${s.magic.dc}`].filter(Boolean).join(" · ");
+    case "heal": return f.pool ? "남은 만큼 회복" : `${f.party ? "모두 " : ""}${f.plus === "level3" ? me.level * 3 : dice(f.dice, (f.plus === "level" ? me.level : s.magic.mod) + s.perks.heal)} 회복`;
     case "strike": return `${f.n > 1 ? `${f.n}번 · ` : ""}${dice(s.dice, s.mod)}${f.extra ? ` +${dice(f.extra)}` : ""}`;
     case "dash": return `${f.dist}칸`;
     default: return "";
