@@ -5,7 +5,7 @@ import { SKILLS, type SkillId } from "./classes";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
 import type { Bot, Order } from "./party";
-import { ALLY, STAMINA, STATS } from "./rules";
+import { ALLY, isBig, STAMINA, STATS } from "./rules";
 import { yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -297,7 +297,7 @@ export class Allies {
 
   /** 지금 쓸 만한 기술이 있으면 쓴다. */
   private skill(e: Ent, side: Side, foes: Ent[], t: Ent, d: number, see: boolean): boolean {
-    const { lead: L, thrift } = side, tough = foes.length >= 3 || foes.some((f) => f.kind === "boss") || L.hp < L.maxHp / 2;
+    const { lead: L, thrift } = side, tough = foes.length >= 3 || foes.some((f) => isBig(f.kind)) || L.hp < L.maxHp / 2;
     const mates = side.harms ? side.mates.filter((q) => q !== e && q.hp > 0) : [];
     const crowd = (x: number, z: number, r: number) => foes.filter((f) => Math.hypot(f.x - x, f.z - z) < r).length;
     const free = (x: number, z: number, r: number) => mates.every((q) => Math.hypot(q.x - x, q.z - z) > r + 0.5);

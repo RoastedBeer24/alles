@@ -1,6 +1,7 @@
-// 맵에 딸린 장치: 경보를 울리는 북, 터지면 아래를 휩쓰는 둑, 취해 잠드는 잔치, 묶인 짐승.
+// 맵에 딸린 장치: 경보를 울리는 북, 터지면 아래를 휩쓰는 둑, 취해 잠드는 잔치, 묶인 짐승, 매단 돌과 투석기, 사이가 틀어진 두 패.
 // 자리와 이름은 맵이 적고(GameMap.works), 여기서는 그것이 언제 어떻게 움직이는지만 정한다.
 
+import { PEOPLE } from "../story/cast";
 import { STATS } from "./rules";
 import { heightAt } from "./map";
 import type { Thing } from "./things";
@@ -15,6 +16,8 @@ const BEAT = { every: 24, times: 3, reach: 1.5 };
 export const FLOOD = { ticks: 210, fall: 16, pace: 0.34, dice: [2, 6] as [number, number], push: 2.6 };
 /** 잠든 고블린이 깨는 거리: 싸우는 소리, 뛰는 소리. */
 const WAKE = { fight: 6, run: 2.2 };
+/** 매단 돌과 투석기의 돌: 피해와 민첩 내성, 초병이 밧줄을 끊기까지, 날아가는 데 걸리는 틱. */
+export const STONES = { dice: [3, 8] as [number, number], dc: 13, cut: 45, fly: 50 };
 
 export class Works {
   /** 물살이 남은 틱. */
@@ -56,8 +59,30 @@ export class Works {
     if ([...set].sort().join() !== this.set.join()) this.set = [...set].sort();
   }
 
+  /** 이 무리가 어느 패인가. 사이가 틀어지지 않았거나 상관없는 무리면 -1. */
+  team(band: string | undefined): number {
+    return this.fraying && band ? this.data!.feud!.teams.findIndex((t) => t.includes(band)) : -1;
+  }
+  /** 두 패가 싸우는 중이다. */
+  get fraying(): boolean {
+    const f = this.data?.feud, flags = this.world.party.flags;
+    return !!f && flags.has(f.flag) && !f.over.some((o) => flags.has(o));
+  }
+  /** 저희끼리 싸울 수 있는 무리가 이 맵에 있다. */
+  get torn(): boolean {
+    return this.fraying || (!!this.data?.wild && this.world.party.flags.has(`${this.data.wild}_out`));
+  }
+  /** 대화나 살피기가 깃발을 세웠다. 장치를 움직인 사람을 적어 둔다. */
+  cue(by: number): void {
+    this.by = by;
+  }
+
   reset(): void {
     this.fresh = true;
+    this.rope = 0;
+    this.flying = [];
+    this.shotAt.clear();
+    if (this.data?.feud) for (const f of [this.data.feud.flag, ...this.data.feud.over]) this.world.party.flags.delete(f);
     this.leg.clear();
     this.flood = this.beats = this.wait = this.drunk = 0;
     const d = this.data;
@@ -69,8 +94,15 @@ export class Works {
     if (this.fresh || w.tick % 5 === 0) this.swap();
     if (!d) return void (this.fresh = false);
     if (this.fresh || w.tick % 5 === 0) for (const t of [...w.things.all.values()]) if (t.flag && flags.has(t.flag) && !t.open) w.things.give(t, this.fresh);
+    if (d.rocks) this.net();
+    if (d.shots) this.volley();
     this.fresh = false;
     if (this.flood > 0) this.sweep();
+    if (w.tick % 10 === 0) {
+      if (d.wild && flags.has(`${d.wild}_out`)) for (const g of w.fight.groups) if (g.band === d.wild) g.tame = false;
+      if (this.fraying) this.feud();
+      if (d.wild && flags.has(`${d.wild}_out`)) this.savage(d.wild);
+    }
     if (this.leg.size && w.tick % 10 === 0) this.flock();
     if (d.nap && w.tick % 10 === 0) this.nap();
     if (d.post && w.tick % 10 === 0 && w.fight.players().some((p) => p.hp > 0 && p.z < d.post!.z)) for (const g of w.fight.groups) if (g.band === d.post.band) g.tame = false;
@@ -119,19 +151,103 @@ export class Works {
     }
   }
 
+  private path(g: Group): [number, number][] {
+    return (this.fraying && this.data!.feud!.calls[g.band!]) || this.data!.drum?.calls[g.band!] || [];
+  }
+
   /** 불려 가는 무리가 지금 향하는 길목. */
   private leg = new Map<Group, number>();
   private send(g: Group, i: number): void {
-    const [x, z] = this.data!.drum!.calls[g.band!][i];
+    const [x, z] = this.path(g)[i];
     this.world.fight.summon(g, { x, z, y: this.world.floor(x, z) });
   }
   /** 길목에 닿으면 다음 길목으로 보낸다. 먼 길은 한 번에 찾지 못한다. */
   private flock(): void {
     for (const [g, i] of [...this.leg]) {
-      const alive = g.foes.filter((e) => e.hp > 0), path = this.data!.drum!.calls[g.band!], [x, z] = path[i];
+      const alive = g.foes.filter((e) => e.hp > 0), path = this.path(g), [x, z] = path[i];
       if (!alive.length || g.state === "fight" || !this.world.fight.groups.includes(g)) this.leg.delete(g);
       else if (alive.some((e) => gap(e, { x, z }) < 3.6)) i + 1 < path.length ? (this.leg.set(g, i + 1), this.send(g, i + 1)) : this.leg.delete(g);
     }
+  }
+
+  // ---- 두 패의 싸움
+
+  private marched = new Set<Group>();
+  /** 저마다 제 패로 나서서 만나는 자리로 간다. 한 패가 모두 쓰러지면 끝난다. */
+  private feud(): void {
+    const w = this.world, f = this.data!.feud!, flags = w.party.flags;
+    for (const e of [...w.ents.values()]) {
+      const band = e.npc && !e.away && !e.talk ? PEOPLE[e.npc].band : undefined;
+      if (band && this.team(band) >= 0) w.fight.enlist(e, w.fight.bandOf(band));
+    }
+    const left = [0, 0];
+    for (const g of w.fight.groups) {
+      const side = this.team(g.band), path = f.calls[g.band!], alive = g.foes.filter((e) => e.hp > 0);
+      if (side < 0 || !path || !alive.length) continue;
+      left[side]++;
+      if (g.state !== "fight" && !this.leg.has(g) && !this.marched.has(g)) this.marched.add(g), this.leg.set(g, 0), this.send(g, 0);
+    }
+    if (left[0] && left[1]) return;
+    // 살아남은 쪽은 싸움을 거두고, 나섰던 인물은 다시 말 상대가 된다
+    flags.add(f.over[left[0] ? 0 : 1]);
+    this.marched.clear();
+    this.leg.clear();
+  }
+
+  /** 풀려난 짐승이 덤벼들면, 곁에 있던 사람들도 무기를 든다. */
+  private savage(band: string): void {
+    const w = this.world, g = w.fight.groups.find((q) => q.band === band && q.foes.some((e) => e.hp > 0));
+    if (!g) return;
+    for (const e of [...w.ents.values()]) {
+      const own = e.npc && !e.away && !e.talk ? PEOPLE[e.npc].band : undefined;
+      if (!own || !g.foes.some((q) => q.hp > 0 && gap(q, e) < 7 && w.fight.sees(q, e))) continue;
+      const h = w.fight.bandOf(own);
+      w.fight.enlist(e, h);
+      w.fight.clash(g, h);
+    }
+  }
+
+  // ---- 떨어지는 돌
+
+  private rope = 0;
+  private dropped = true;
+  /** 정문 위에 매단 돌: 깃발이 서면 떨어지고, 싸우는 초병은 밑에 온 일행에게 떨어뜨린다. */
+  private net(): void {
+    const w = this.world, r = this.data!.rocks!, flags = w.party.flags, down = flags.has(r.flag);
+    if (down) {
+      if (!this.dropped && !this.fresh) this.boulder(r.x, r.z, r.r, this.rope >= STONES.cut ? null : (w.ents.get(this.by) ?? null));
+      this.dropped = true;
+      return void (this.rope = 0);
+    }
+    this.dropped = false;
+    const g = w.fight.groups.find((q) => q.band === r.band && q.state === "fight"), under = !!g && w.fight.players().some((p) => p.hp > 0 && gap(p, r) < r.r), e = g?.foes.find((q) => q.hp > 0 && !q.stunned && !q.lifted && q.prone <= 0);
+    if (!under || !e) return void (this.rope = Math.max(0, this.rope - 1));
+    if (++this.rope === 1) this.bark(e, "밧줄 끊어! 돌 떨어뜨려라!");
+    if (this.rope >= STONES.cut) flags.add(r.flag);
+  }
+
+  private flying: { x: number; z: number; r: number; left: number }[] = [];
+  private shotAt = new Set<string>();
+  /** 투석기: 쏜 돌은 조금 뒤에 떨어진다. */
+  private volley(): void {
+    const w = this.world;
+    for (const s of this.data!.shots!) {
+      if (!w.party.flags.has(s.flag) || this.shotAt.has(s.flag)) continue;
+      this.shotAt.add(s.flag);
+      if (!this.fresh) this.flying.push({ x: s.x, z: s.z, r: s.r, left: STONES.fly });
+    }
+    for (const s of this.flying) if (--s.left === 0) this.boulder(s.x, s.z, s.r, null);
+    this.flying = this.flying.filter((s) => s.left > 0);
+  }
+
+  /** 큰 돌이 떨어져 둘레의 모두를 친다. 누구 짓인지 모르면 by가 없다. */
+  private boulder(x: number, z: number, r: number, by: Ent | null): void {
+    const w = this.world, y = w.floor(x, z);
+    w.events.push({ kind: "boulder", tick: w.tick, by: by?.id ?? 0, x, y, z, r });
+    // 말 상대인 사람은 다치기만 하고 쓰러지지는 않는다
+    for (const e of w.ents.values()) if (e.npc && e.hp > 0 && gap(e, { x, z }) < r && !(by && w.fight.hostile(by, e))) e.hp = Math.max(1, Math.ceil(e.hp - w.fight.dice.roll(...STONES.dice)));
+    w.fight.blast(by?.id ?? 0, x, z, r, STONES.dice, "물리", { save: "dex", dc: STONES.dc, push: 1.4 });
+    w.fight.alarm({ x, y, z }, 16);
   }
 
   // ---- 둑

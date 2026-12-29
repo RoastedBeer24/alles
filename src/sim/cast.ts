@@ -4,7 +4,7 @@ import { needPush, pickShove } from "./aim";
 import { type BuffId, type DmgType, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { heightAt } from "./map";
-import { heft, massOf, ROUND_TICKS, SHOVE, THROW, TRIP } from "./rules";
+import { heft, isBig, massOf, ROUND_TICKS, SHOVE, THROW, TRIP } from "./rules";
 import type { SimEvent } from "./types";
 import type { Fight } from "./fight";
 import { yawOf, type Ent, type World } from "./world";
@@ -142,7 +142,7 @@ export class Cast {
     let best: Ent | null = null, near = 1.8;
     for (const e of this.world.ents.values()) {
       const d = Math.hypot(e.x - x, e.z - z);
-      if (!this.fight.hostile(p, e) || e.hp <= 0 || (e.mind && !e.seenBy.includes(p.id)) || gap(e, p) > range || d > near || !this.fight.sees(p, e)) continue;
+      if (!this.fight.hostile(p, e) || e.hp <= 0 || (e.mind && !p.mind && !e.seenBy.includes(p.id)) || gap(e, p) > range || d > near || !this.fight.sees(p, e)) continue;
       (best = e), (near = d);
     }
     return best;
@@ -152,7 +152,7 @@ export class Cast {
     let best: Ent | null = null, near = 1.4;
     for (const e of this.world.ents.values()) {
       const d = Math.hypot(e.x - x, e.z - z);
-      if (!e.mind !== !p.mind || e.npc || e === p || (p.mind && e.hp <= 0) || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
+      if (!e.mind !== !p.mind || (p.mind && e.mind!.group !== p.mind.group) || e.npc || e === p || (p.mind && e.hp <= 0) || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
       (best = e), (near = d);
     }
     return best;
@@ -244,14 +244,14 @@ export class Cast {
   /** 효과를 건다. focus면 시전자가 집중을 놓을 때 함께 풀린다. */
   put(by: Ent, t: Ent, id: BuffId, ticks: number, focus: SkillId | null = null): void {
     // 우두머리는 오래 붙들리지 않는다
-    if (t.kind === "boss" && (id === "held" || id === "daze")) ticks = Math.ceil(ticks / 2);
+    if (isBig(t.kind) && (id === "held" || id === "daze")) ticks = Math.ceil(ticks / 2);
     t.buffs.set(id, { left: ticks, by: by.id });
     if (id === "held" || id === "daze") (t.swing = null), (t.aim = null);
     if (focus) {
       if (by.focus && by.focus.id !== focus) this.drop(by);
       (by.focus ??= { id: focus, buff: id, on: [] }).on.push(t.id);
     }
-    if (t.mind && by !== t && !by.mind && t.mind.group.state !== "fight") this.fight.engage(t.mind.group, by, t.mind.group.state === "calm");
+    if (t.mind && by !== t) this.fight.drawIn(t.mind.group, by);
     this.say({ kind: "buff", tick: this.world.tick, by: by.id, to: t.id, id, x: t.x, y: t.y, z: t.z });
   }
 
@@ -319,8 +319,8 @@ export class Cast {
     if (best.npc) f.provoke(best, p);
     const t = best, unaware = !!t.mind && (t.mind.group.state !== "fight" || t.stunned);
     if (t.mind?.hidden) f.reveal(t, p);
-    const die = f.d20(p, unaware ? 1 : 0), bonus = p.sheet.brawn + this.aid(p), dc = 10 + Math.max(t.sheet.mods.str, t.sheet.mods.dex) + (t.kind === "boss" ? SHOVE.brace : 0), ok = die + bonus >= dc && t.fly <= 0;
-    if (t.mind && t.mind.group.state !== "fight") f.engage(t.mind.group, p, t.mind.group.state === "calm");
+    const die = f.d20(p, unaware ? 1 : 0), bonus = p.sheet.brawn + this.aid(p), dc = 10 + Math.max(t.sheet.mods.str, t.sheet.mods.dex) + (isBig(t.kind) ? SHOVE.brace : 0), ok = die + bonus >= dc && t.fly <= 0;
+    if (t.mind) f.drawIn(t.mind.group, p);
     this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die, bonus, dc, ok, x: t.x, y: t.y + 0.55, z: t.z });
     p.stop = 2;
     this.send(t, fx, fz, ok ? SHOVE.dist : SHOVE.fail, ok, p.id);
@@ -328,7 +328,7 @@ export class Cast {
 
   /** 상대를 dist만큼 밀어 보낸다. high면 발이 떠서 턱 너머로도 간다. */
   send(t: Ent, dx: number, dz: number, dist: number, high: boolean, by = 0): void {
-    if ((t.kind === "boss" && t.fly > 0) || t.lifted) return;
+    if ((isBig(t.kind) && t.fly > 0) || t.lifted) return;
     dist *= heft(this.fight.weigh(t));
     if (dist < 0.6 || !high) return void ((t.kx += dx * dist * 0.3), (t.kz += dz * dist * 0.3));
     this.fight.rouse(t);

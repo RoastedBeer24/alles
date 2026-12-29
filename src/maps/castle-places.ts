@@ -86,7 +86,7 @@ export function raise(map: GameMap, plant: Planter): void {
     if (r.round) continue;
     const gap = (side: string, at: number) => r.doors.some((d) => d.side === side && Math.abs(d.at - at) < (d.w ?? 2.4) / 2);
     run("rwall", [[r.x1, r.z0], [r.x0, r.z0]], (_, x, z) => (gap("n", x) ? -1 : roll(x, z, 303) < 0.72 ? 0 : 1));
-    run("rwall", [[r.x0, r.z1], [r.x1, r.z1]], (_, x, z) => (gap("s", x) ? -1 : roll(x, z, 304) < 0.62 ? 2 : 3));
+    run("rwall", [[r.x0, r.z1], [r.x1, r.z1]], (_, x, z) => (gap("s", x) ? -1 : roll(x, z, 304) < 0.62 || (r.x0 === 30 && r.z1 === 70) ? 2 : 3));
     run("rwall", [[r.x0, r.z0], [r.x0, r.z1]], (_, x, z) => (gap("w", z) ? -1 : z < r.z0 + 5 ? 1 : 2));
     run("rwall", [[r.x1, r.z1], [r.x1, r.z0]], (_, x, z) => (gap("e", z) ? -1 : z < r.z0 + 5 ? 1 : 2));
   }
@@ -151,6 +151,9 @@ export function raise(map: GameMap, plant: Planter): void {
   put("crate", 44.6, 58.4, 0.2);
   put("barrel", 45.2, 60);
   put("sack", 32, 63);
+  // 문설주와 벽 사이로 새지 않게 벽을 한 겹 덧댄다
+  put("rwall", 47.03, 61.65, Math.PI / 2, 0);
+  put("rwall", 47.03, 66.3, Math.PI / 2, 1);
   // 막사의 문은 밖에서 빗장을 지를 수 있다
   gatepost(put("door", 47, 64, Math.PI / 2, 1), "", "barracks_shut");
   gatepost(put("door", 47, 64, Math.PI / 2, 0), "barracks_shut");
@@ -232,7 +235,7 @@ export function raise(map: GameMap, plant: Planter): void {
   put("table", 108, 24, 0.5);
   torch(113.6, 29.6);
   ring(25, 74, 4.9, 0, 0.23);
-  device("door", 29.9, 74, "bear_out", Math.PI / 2);
+  device("door", 29.9, 74, "beast_out", Math.PI / 2);
   put("bones", 23.4, 72, 0.3);
   put("bones", 26.6, 76.2, 2);
   put("hay", 22.6, 75.4, 0.8);

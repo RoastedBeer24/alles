@@ -1,7 +1,8 @@
 // 모든 장면. 이름은 지난 대화와 저장에 적히므로 바꾸지 않는다.
 
 import { nib, surina, vistra, wake } from "./ambush";
-import { dream, firewatch, pockets, stakes, tally, verse, whistle } from "./camp";
+import { candle, dream, firewatch, pockets, stakes, tally, tea, verse, whistle } from "./camp";
+import { adan, altar, barrackbar, beastden, catapult, den, envoychest, gureum, hanel, isra, kingcoffer, kol, otto, pella, rockrope, rowan, stewpot, tik, towerdoor, towerwall, urg, valen, vog, winch, zra } from "./castle";
 import { abacus, casks, cellmaren, celltam, coracrate, dam, doranchest, drum, emptycage, gurz, letter, maren, mok, skab, tam, wolfpen } from "./lair";
 import type { Scene } from "./types";
 import { boat, callista, cora, naivara } from "./wilds-pals";
@@ -14,6 +15,9 @@ export const SCENES = {
   grik, greyjaw, tomben, eilda, doran, brum, fibs, dorrin, rask, sela, gort, morgan, pike, wren,
   sluice, coffer, stones, tomb, offering, ledger, nest, sunk, stake,
   pockets, whistle, verse,
+  vog, rockrope, tik, barrackbar, winch, beastden, catapult, urg, kingcoffer, pella, otto, stewpot,
+  adan, valen, hanel, kol, isra, den, envoychest, zra, altar, towerdoor, towerwall, rowan, gureum,
+  candle, tea,
   skab, mok, gurz, maren, tam, drum, wolfpen, cellmaren, celltam, emptycage, casks, dam, abacus, letter, coracrate, doranchest,
 } as const satisfies Record<string, Scene>;
 export type SceneId = keyof typeof SCENES;

@@ -137,6 +137,16 @@ export interface MapWorks {
   nap?: { band: string; flag: string; near: number; ticks: number };
   /** 경보가 울리면 사나워지는 묶인 짐승의 무리. */
   kennel?: string;
+  /** 가둬 둔 짐승의 무리. `<이름>_out` 깃발이 서면 풀려나 아무에게나 덤빈다. */
+  wild?: string;
+  /** 서로 손님으로 대하기로 한 무리들. 하나를 치면 모두와의 약속이 깨진다. */
+  guests?: string[];
+  /** 사이가 틀어지면(flag) 서로 싸우는 두 패. calls는 싸우러 나서는 길, over는 끝났을 때 서는 깃발(앞의 패가 이겼는지, 뒤의 패가 이겼는지). */
+  feud?: { flag: string; teams: [string[], string[]]; calls: Record<string, [number, number][]>; over: [string, string] };
+  /** 매단 돌무더기: 깃발이 서면 떨어진다. band의 무리는 싸울 때 밑에 온 일행에게 떨어뜨린다. */
+  rocks?: { flag: string; band: string; x: number; z: number; r: number };
+  /** 투석기에서 날아간 돌이 떨어지는 자리. */
+  shots?: { flag: string; x: number; z: number; r: number }[];
 }
 export interface Cave {
   /** 바위 속으로 들어간 거리. 방과 굴 안은 음수. */

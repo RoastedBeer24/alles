@@ -7,13 +7,13 @@ import type { Beat, Line, Pal, Scene } from "./types";
 const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista");
 
 /** 일행에서 보내고 다시 부르는 말. 사람마다 말투만 다르다. */
-const partings = (who: Pal, name: string, said: Record<"ask" | "stay" | "waits" | "back", Line[]>): Record<"dismiss" | "stay" | "waits" | "rejoin", Beat> => ({
+export const partings = (who: Pal, name: string, said: Record<"ask" | "stay" | "waits" | "back", Line[]>): Record<"dismiss" | "stay" | "waits" | "rejoin", Beat> => ({
   dismiss: { lines: said.ask, opts: [{ text: "그럼 부탁해요.", do: [{ part: true }] }, { text: "아니, 역시 같이 가요.", to: "stay" }] },
   stay: { lines: said.stay },
   waits: { lines: said.waits, opts: [{ text: "다시 같이 가요.", if: { room: true }, to: "rejoin" }, { text: "일행이 꽉 찼어요. 자리가 나면 부를게요.", if: { room: false } }, { text: "조금만 더 있어 줘요." }] },
   rejoin: { lines: [...said.back, n(`${name} 다시 일행이 되었다.`)], do: [{ flag: `${who}_in` }, { join: true }] },
 });
-const PART = [
+export const PART = [
   { text: "야영지에서 기다려 줘요.", if: { not: "camp" }, to: "dismiss" },
   { text: "당분간 여기 남아 줘요.", if: { flag: "camp" }, to: "dismiss" },
   { text: "아무것도 아니에요. 갑시다." },

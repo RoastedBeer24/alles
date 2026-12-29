@@ -377,4 +377,110 @@ export const TELLS: Record<string, Tell> = {
     do: [{ flag: "saw_dwarfwall" }, { xp: 50 }],
     win: [{ flag: "wall_blood" }, { xp: 50 }],
   },
+
+  // ---- 크래그모 성
+  castleroad: {
+    lines: [
+      { text: "사흘. 언덕이 낮아지고 숲이 마르고, 까마귀가 늘었다. 넷째 날 저녁, 나무들 위로 이가 빠진 성벽이 나타난다." },
+      { text: "마차 자국이 하나 앞서 갔다. 무거운 것을 싣고 가서, 싣고 돌아오지 않았다.", if: { role: ["scout"] } },
+    ],
+    do: [{ flag: "castle_found" }],
+  },
+  castleview: {
+    lines: [
+      { text: "성은 둘로 갈라져 있다. 언제인가 땅이 벌어지며 마당 한가운데를 삼켰고, 아무도 그것을 메우지 못했다. 양쪽에서 불빛이 따로 샌다." },
+      { text: "문은 남쪽에 하나. 서쪽 성벽은 허물어졌고, 동쪽으로는 물소리가 난다." },
+      { text: "성벽의 돌은 엘프가 고르고 사람이 쌓았다. 백 년을 버틸 솜씨다. 천 년은 아니었다.", if: { race: ["elf", "halfelf", "drow"] } },
+      { text: "지키기 좋은 성이었다. 한쪽 편이 양쪽을 다 가졌을 때는.", if: { back: ["soldier"] } },
+    ],
+  },
+  voghail: { hail: "vog" },
+  rockrope: { look: "밧줄 살피기", scene: "rockrope", if: { not: ["rocks_fell", "rope_tied"] } },
+  gureumhail: { hail: "gureum" },
+  westfall: {
+    lines: [{ text: "성벽이 안쪽으로 무너져 돌비탈이 되었다. 넘을 수 있다. 다만 여기의 돌들은 아직 다 굴러 내려온 것이 아니다." }],
+    check: { skill: "지각", dc: 12 },
+    found: [{ text: "돌 사이로 틈의 바닥까지 늘어진 밧줄이 보인다. 누군가 여기로 오르내렸다. 한 번은 아니다." }],
+    win: [{ flag: "rope_hint" }, { xp: 25 }],
+  },
+  castleyard: {
+    lines: [
+      { text: "모닥불, 천막, 빨랫줄에 널린 갑옷. 싸움을 기다리는 군대가 아니라 저녁을 기다리는 살림이다." },
+      { text: "빨랫줄에 상단의 식탁보가 걸려 있다. 당신이 개어 넣은 것이다. 접힌 자국까지 그대로다.", if: { role: ["porter", "clerk"] } },
+    ],
+  },
+  wager: { hail: "tik", if: { flag: "pact_yard" } },
+  barrackbar: { look: "막사의 문 살피기", scene: "barrackbar" },
+  winch: { look: "도르래 살피기", scene: "winch" },
+  riftview: {
+    lines: [
+      { text: "땅이 여기서 끝난다. 틈의 바닥에서 물 흐르는 소리가 올라온다. 건너편의 불빛은 돌을 던지면 닿을 만큼 가깝고, 그래서 더 멀다." },
+      { text: "갈라진 모서리가 녹아서 매끈하다. 지진이 아니다. 아주 오래전, 누군가의 주문이 빗나간 자리다.", if: { cls: ["wizard", "sorcerer", "warlock"] } },
+    ],
+    do: [{ flag: "saw_rift" }],
+  },
+  wolfyard: {
+    if: { not: "beat_kennel" },
+    lines: [{ text: "뼈다귀가 크기순으로 놓여 있다. 이 우리의 주인은 정리하는 버릇이 있다. 주인은 늑대 쪽이다." }],
+    check: { skill: "조련", dc: 12 },
+    found: [{ text: "사슬이 이미 끊겨 있다. 묶여 있는 척하고 있을 뿐이다. 눈을 마주치지 않고 돌아 나가면 따라오지 않을 것이다." }],
+    win: [{ xp: 25 }],
+  },
+  beastden: { look: "탑의 문 살피기", scene: "beastden", if: { not: ["beast_out", "beat_beast"] } },
+  catapult: { look: "투석기 살피기", scene: "catapult" },
+  kinghall: {
+    lines: [
+      { text: "지붕 없는 홀. 별이 천장이고, 화톳불이 시종이다. 누군가 바닥을 쓸어 두었다. 가운데만." },
+      { text: "의자가 놓인 방향, 깃발의 높이, 서 있어야 할 자리. 누군가 궁정을 말로만 전해 듣고 지었다. 크게 틀리지는 않았다.", if: { back: ["noble"] } },
+    ],
+  },
+  kinghail: { hail: "urg", if: { flag: "pact_crown" } },
+  kingcoffer: { look: "궤짝 살피기", scene: "kingcoffer" },
+  kitchen: { lines: [{ text: "빵 굽는 냄새. 이 성에서 처음으로 맡는 사람의 냄새다. 안에서 누군가 고블린의 말로 욕을 하고, 사람의 말로 노래한다." }] },
+  stewpot: { look: "솥 살피기", scene: "stewpot" },
+  toppled: {
+    lines: [
+      { text: "동쪽 탑이 통째로 넘어져 틈 위에 걸쳐 있다. 둥근 벽이 길이 되었다. 한 사람씩이라면 건널 만하다." },
+      { text: "건너편에서 보면 그저 무너진 돌 더미일 것이다. 저쪽 사람들이 사흘째 다리만 쳐다보는 까닭이다.", if: { cls: ["rogue", "ranger", "monk"] } },
+    ],
+    do: [{ flag: "saw_rift" }],
+  },
+  riftfloor: {
+    lines: [
+      { text: "틈의 바닥. 하늘이 좁은 띠가 되었다. 성이 갈라질 때 떨어진 것들이 아직 여기 있다. 촛대, 신발, 반쪽짜리 계단." },
+      { text: "머리 위에서 두 무리의 발소리가 따로 들린다. 아래를 보는 발소리는 없다.", if: { cls: ["rogue", "monk", "ranger"] } },
+    ],
+    do: [{ flag: "saw_rift" }],
+  },
+  jail: { lines: [{ text: "감옥이 틈의 벽에 매달려 있다. 벽 한 면이 떨어져 나가, 갇힌 사람은 성에서 가장 좋은 경치를 본다. 휘파람 소리가 난다. 곡조는 유쾌하다." }] },
+  ladder: { lines: [{ text: "쇠사다리가 북쪽 벽을 따라 오른다. 발판마다 국물 자국이 말라붙었다. 밥은 매일 이 길로 내려온다." }], do: [{ flag: "ladder_hint" }] },
+  northcourt: {
+    lines: [
+      { text: "이쪽은 조용하다. 불은 작고, 짐은 벌써 꾸려져 있다. 떠날 준비를 사흘 전에 마친 사람들의 야영이다." },
+      { text: "바람에 향냄새가 섞인다. 구르즈가 말한 그 냄새다.", if: { flag: "gurz_met" } },
+    ],
+  },
+  guestroom: { hail: "valen", if: { not: ["feud", "rowan_in"] } },
+  envoychest: { look: "가죽 가방 살피기", scene: "envoychest" },
+  chapel: { hail: "zra" },
+  altar: { look: "제단 살피기", scene: "altar" },
+  towerfoot: {
+    if: { not: ["rowan_in", "rowan_camp", "rowan_given", "rowan_dead"] },
+    lines: [
+      { text: "탑의 돌에 손을 대 본다. 따뜻하다. 해는 진 지 오래다." },
+      { text: "당신의 피가 아는 온기다. 저 안에 불이 있다. 켜진 불이 아니라, 켜지지 않으려고 애쓰는 불이.", if: { cls: ["sorcerer"] } },
+    ],
+    do: [{ flag: "warm_tower" }],
+  },
+  towerdoor: { look: "탑의 문 살피기", scene: "towerdoor", if: { not: ["rowan_in", "rowan_camp", "rowan_given"] } },
+  towerwall: { look: "바깥벽 살피기", scene: "towerwall", if: { not: ["rowan_in", "rowan_camp", "rowan_given", "tower_rope"] } },
+  tallies: {
+    look: "벽의 금 살피기",
+    lines: [
+      { text: "벽에 줄이 그어져 있다. 다섯씩 묶었다. 상자에서 보낸 밤은 짧은 줄, 굴에서 보낸 밤은 굽은 줄, 여기의 밤은 곧은 줄이다." },
+      { text: "줄 옆에 작은 글씨가 있다. '아직 나다.' 날마다 새로 썼다." },
+    ],
+    do: [{ flag: "saw_tallies" }, { xp: 25 }],
+  },
+  stopthem: { hail: "valen", if: { flag: "rowan_in" } },
 };

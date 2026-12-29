@@ -222,7 +222,7 @@ export class Talks {
     const w = this.world, party = w.party, to = w.ents.get(p.talk?.to ?? 0);
     const spoil = (o: { gold?: number; potions?: number; food?: number; items?: ItemId[] }) => w.events.push({ kind: "loot", tick: w.tick, by: p.id, gold: o.gold ?? 0, potions: o.potions ?? 0, flasks: 0, food: o.food ?? 0, items: o.items ?? [], spare: [], x: p.x, y: p.y, z: p.z });
     for (const e of list) {
-      if ("flag" in e) party.flags.add(e.flag);
+      if ("flag" in e) party.flags.add(e.flag), w.works.cue(p.id);
       else if ("clear" in e) party.flags.delete(e.clear);
       else if ("xp" in e) for (const q of party.all()) w.fight.gain(q, e.xp);
       else if ("potion" in e) (p.potions = Math.max(0, p.potions + e.potion)), e.potion > 0 && spoil({ potions: e.potion });

@@ -99,6 +99,38 @@ export class Nav {
     for (const f of this.fields.values()) this.wipe(f, -1);
   }
 
+  private warmed = new Set<number>();
+  private oven: { block: number; at: number } | null = null;
+  /** 한 틱에 조금씩, 사람 둘레의 땅부터 미리 재 둔다. 처음 가는 길을 찾을 때 한꺼번에 몰려 멈칫하지 않게 한다. 결과는 달라지지 않는다. 다 쟀으면 true. */
+  warm(near: { x: number; z: number }[], hard = 14, all = 260): boolean {
+    if (!near.length) return true;
+    const bw = Math.ceil(this.w / BLOCK), bh = Math.ceil(this.h / BLOCK);
+    if (!this.oven) {
+      let best = -1, score = 1e9;
+      for (let k = 0; k < bw * bh; k++) {
+        if (this.warmed.has(k)) continue;
+        const x = ((k % bw) + 0.5) * BLOCK * STEP, z = (Math.floor(k / bw) + 0.5) * BLOCK * STEP, d = Math.min(...near.map((p) => Math.hypot(p.x - x, p.z - z)));
+        if (d < score) (score = d), (best = k);
+      }
+      if (best < 0) return true;
+      this.oven = { block: best, at: 0 };
+      this.warmed.add(best);
+    }
+    const o = this.oven, i0 = (o.block % bw) * BLOCK, j0 = Math.floor(o.block / bw) * BLOCK;
+    for (; o.at < BLOCK * BLOCK && hard > 0 && all > 0; o.at++, all--) {
+      const i = i0 + (o.at % BLOCK), j = j0 + Math.floor(o.at / BLOCK), c = j * this.w + i;
+      if (i >= this.w || j >= this.h || !this.stand(c) || !this.bumpy[c]) continue;
+      hard--;
+      for (let k = 0; k < NEAR.length; k++) {
+        const n = this.beside(c, NEAR[k][0], NEAR[k][1]);
+        if (n >= 0) this.edge(n, c, BACK[k]);
+      }
+      if (!this.flat[c]) this.into(c);
+    }
+    if (o.at >= BLOCK * BLOCK) this.oven = null;
+    return false;
+  }
+
   /** 그 점에 설 수 있는가. 처음 보는 자리면 둘레를 훑는다. */
   private stand(c: number): boolean {
     if (this.ok[c] === UNSEEN) {

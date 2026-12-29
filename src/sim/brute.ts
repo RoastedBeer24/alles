@@ -5,7 +5,7 @@
 import { SHOUTS } from "../story/cast";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
-import { CALL, FEAR, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
+import { CALL, FEAR, isBeast, isBig, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
 import { turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -26,7 +26,7 @@ export class Brutes {
 
   private shout(e: Ent, why: keyof typeof SHOUTS): void {
     const lines = SHOUTS[why];
-    if (e.kind !== "wolf" && !e.hero) this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
+    if (!isBeast(e.kind) && !e.hero) this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
   }
 
   /** 고함을 질러 가까운 다른 무리를 부른다. */
@@ -59,11 +59,14 @@ export class Brutes {
       }
     }
     if ((w.tick + e.id) % 3) return;
-    if (f.truce(g) || m.doze) return void (e.wary = 0);
+    // 제 패의 싸움에 나섰던 인물은 돌아와 다시 말 상대가 된다
+    if (e.who && g.state === "calm" && !w.party.flags.has(`${e.who}_foe`) && !w.works.fraying) return f.pacify(e);
+    const prey = m.doze ? [] : f.prey(g);
+    if (!prey.length) return void (e.wary = 0);
     const eye = f.senses.eye(e);
     let gain = -0.04;
     e.sightK = 1;
-    for (const p of f.players()) {
+    for (const p of prey) {
       const d = gap(e, p);
       if (p.hp <= 0 || d > eye.range) continue;
       const ok = p.sneak && f.veiled(g, p), k = !p.sneak ? 1 : ok ? SNEAK.sight : SNEAK.fail;
@@ -73,7 +76,7 @@ export class Brutes {
       // 가까울수록 빨리 알아챈다
       gain = Math.max(gain, (seen ? 0.09 + 0.22 * (1 - d / eye.range) : 0.12) * (ok ? SNEAK.gain : 1));
       if (e.wary > 0.35) e.yaw = turnTo(e.yaw, yawOf(p.x - e.x, p.z - e.z), TURN.free * 3);
-      if (e.wary + gain >= 1) return f.engage(g, p, false);
+      if (e.wary + gain >= 1) return p.mind ? f.clash(g, p.mind.group) : f.engage(g, p, false);
       if (e.wary > 0.5) m.hint = { x: p.x, z: p.z, y: p.y };
     }
     // 놓친 기척은 하나만 보러 간다
@@ -124,7 +127,7 @@ export class Brutes {
     if (e.kind === "wolf") return k * 1.5 - (p.prone > 0 ? 2 : 0) - (ps.every((q) => q === p || q.hp <= 0 || gap(q, p) > 3) ? 1.5 : 0);
     // 활잡이는 갑옷이 얇은 사람을 고른다
     if (e.kind === "archer") return (p.sheet.ac - 12) * 0.45 + k * 0.5;
-    if (e.kind === "boss") return k < 0.35 ? -1 : 0;
+    if (isBig(e.kind)) return k < 0.35 ? -1 : 0;
     // 고블린은 이미 여럿이 붙은 사람보다 비어 있는 사람에게 간다
     return k * 0.8 + e.mind!.group.foes.filter((q) => q !== e && q.hp > 0 && q.kind === "goblin" && q.mind!.foe === p.id).length * 0.8;
   }
@@ -134,7 +137,7 @@ export class Brutes {
   /** 다치거나 홀로 남으면 겁을 먹는다. 한 싸움에 한 번 굴리고, 우두머리가 보고 있으면 버틴다. */
   private scared(g: Group, e: Ent, alive: Ent[]): boolean {
     const m = e.mind!;
-    if (m.feared || (e.kind !== "goblin" && e.kind !== "archer") || alive.some((q) => q.kind === "boss")) return false;
+    if (m.feared || (e.kind !== "goblin" && e.kind !== "archer") || alive.some((q) => isBig(q.kind))) return false;
     if (e.hp > e.maxHp * FEAR.hp && !(alive.length === 1 && g.foes.length >= 3)) return false;
     m.feared = true;
     if (this.fight.dice.d(20) > FEAR.dc) return false;
@@ -153,7 +156,7 @@ export class Brutes {
   }
 
   private helps(q: Group): boolean {
-    return q.state === "calm" && !this.fight.truce(q) && q.foes.some((f) => f.hp > 0 && !f.hero && f.kind !== "wolf");
+    return q.state === "calm" && !this.fight.truce(q) && q.foes.some((f) => f.hp > 0 && !f.hero && !isBeast(f.kind));
   }
 
   /** 겁먹은 동안. 도망치다 다른 무리에 닿으면 함께 되돌아오고, 막다른 데서는 돌아서서 싸운다. */
@@ -259,7 +262,7 @@ export class Brutes {
   private close(e: Ent, t: Goal, d: number, run: boolean, alive: Ent[], face: () => void): void {
     const m = e.mind!, w = this.world;
     if (m.barred > w.tick && m.barFrom === t.id) return this.lurk(e, t, face);
-    if (e.kind !== "wolf" && d > 1.3 && d < 6) {
+    if (!isBeast(e.kind) && d > 1.3 && d < 6) {
       const side = this.gapSide(e, t, alive);
       if (side) {
         const a = Math.atan2(e.z - t.z, e.x - t.x) + side * 0.75, r = Math.max(1, d * 0.62), x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r, y = w.floor(x, z);

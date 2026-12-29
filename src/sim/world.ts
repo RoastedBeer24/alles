@@ -562,7 +562,7 @@ export class World {
   private doze(): void {
     const ps = this.party.all();
     for (const e of this.ents.values())
-      e.asleep = (!!e.mind || !!e.npc) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || this.fight.idle(e)) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
+      e.asleep = (!!e.mind || !!e.npc) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
   }
 
   step(): void {

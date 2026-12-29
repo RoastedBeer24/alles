@@ -287,6 +287,7 @@ export class Sound {
       case "art": return this.at(VOICE[SKILLS[ev.id].glyph] ?? "arcane", ev, ear), true;
       case "harm": return ev.dmg > 0 && this.at(ev.to === me ? "hurt" : "hit", ev, ear), true;
       case "shove": case "grab": case "toss": case "knock": case "explode": return this.at(ev.kind, ev, ear), true;
+      case "boulder": return this.at("slam", ev, ear), this.at("shatter", ev, ear), true;
       case "wrest": return this.at(ev.ok ? "grab" : "dodge", ev, ear), true;
       case "raised": return this.at("rested", ev, ear), true;
       case "join": return this.at("join", null, ear), true;
@@ -321,12 +322,12 @@ export class Sound {
     if (this.craft(ev, me, ear)) return;
     if (ev.kind === "swing") {
       const k = kindOf(ev.by);
-      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "boss" && ev.blow === 2 ? "slam" : k === "archer" && ev.blow !== 1 ? "" : k === "boss" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "owlbear" ? (ev.blow === 2 ? "slam" : "claw") : (k === "boss" || k === "king") && ev.blow === 2 ? "slam" : (k === "archer" && ev.blow !== 1) || (k === "shaman" && ev.blow === 0) ? "" : k === "boss" || k === "king" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
     }
     else if (ev.kind === "hit") {
       this.at(ev.to === me && ev.quality !== "graze" ? "hurt" : ev.quality === "hit" ? (ev.blow === 2 ? "hit-heavy" : "hit") : ev.quality, ev, ear);
       const k = kindOf(ev.to);
-      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" || k === "boss" ? `${k}-` : "") + (ev.kill ? "die" : "yelp"), ev, ear);
+      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" ? "wolf-" : k === "boss" || k === "king" || k === "owlbear" ? "boss-" : "") + (ev.kill ? "die" : "yelp"), ev, ear);
     } else if (ev.kind === "loose" || ev.kind === "thunk" || ev.kind === "dodge" || ev.kind === "roll" || ev.kind === "heal") this.at(ev.kind, ev, ear);
     else if (ev.kind === "trip") this.at("drop", ev, ear);
     else if (ev.kind === "shield") this.at("graze", ev, ear);

@@ -134,7 +134,7 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | 
   const s = STATS[kind], w = gear?.weapon ? ITEMS[gear.weapon].weapon! : null, armor = gear?.armor ? ITEMS[gear.armor] : null;
   if (!h) {
     const mods = { ...zero(), ...s.mods };
-    return { ac: s.ac, hit: s.hit, mod: s.mod, dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: "물리", shot: null, mods, saves: mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null };
+    return { ac: s.ac, hit: s.hit, mod: s.mod, dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: s.bolt?.type ?? "물리", shot: s.bolt ? { style: "focus", look: s.bolt.look } : null, mods, saves: mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null };
   }
   const c = CLASSES[h.cls], prof = 2, mods = Object.fromEntries(ABILS.map((a) => [a, modOf(h.abil[a])])) as Abils, dex = mods.dex;
   const knows = (n: SkillName) => (BACKS[h.back].skills.includes(n) || CLASS_SKILLS[h.cls].includes(n) ? prof : 0);

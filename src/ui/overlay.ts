@@ -2,7 +2,7 @@
 
 import type { GameView } from "../render/game-view";
 import { BUFFS } from "../sim/classes";
-import { STAMINA, STATS } from "../sim/rules";
+import { isBig, STAMINA, STATS } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { settings, TOUCH } from "./settings";
@@ -138,7 +138,7 @@ export class Overlay {
     else if (ev.kind === "fallDamage") this.pop("mine", `낙하 ${ev.dmg}`, "", ev.x, ev.y + 0.5, ev.z);
   }
 
-  private plate(id: number, boss: boolean): Plate {
+  private plate(id: number, boss: string): Plate {
     let p = this.plates.get(id);
     if (!p) {
       p = { bar: document.createElement("div"), fill: document.createElement("i"), lag: document.createElement("em"), sign: document.createElement("div"), state: document.createElement("b") };
@@ -146,7 +146,7 @@ export class Overlay {
       p.bar.append(p.lag, p.fill, p.state);
       if (boss) {
         const name = document.createElement("span");
-        name.textContent = STATS.boss.name;
+        name.textContent = boss;
         p.bar.classList.add("boss");
         p.bar.append(name);
       }
@@ -247,7 +247,7 @@ export class Overlay {
       }
       if (e.id === me || !e.foe) continue;
       seen.add(e.id);
-      const p = this.plate(e.id, e.kind === "boss"), top = e.kind === "boss" ? 1.45 : e.kind === "wolf" ? 0.92 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
+      const big = isBig(e.kind), p = this.plate(e.id, big ? (e.who ? PEOPLE[e.who].name : STATS[e.kind].name) : ""), top = e.kind === "king" ? 1.5 : e.kind === "owlbear" ? 1.62 : big ? 1.45 : e.kind === "wolf" ? 0.92 : e.kind === "shaman" ? 1.3 : 1.06, fighting = e.mode === "combat" && e.hp > 0;
       if (fighting && !this.wasFighting.has(e.id)) this.found.set(e.id, 1.1);
       fighting ? this.wasFighting.add(e.id) : this.wasFighting.delete(e.id);
       const left = (this.found.get(e.id) ?? 0) - dt;
@@ -263,7 +263,7 @@ export class Overlay {
       p.sign.textContent = sign;
       p.sign.classList.toggle("found", sign === "!");
       if (sign) {
-        put(p.sign, x, y + top + 0.14, z, 0, e.kind === "boss" ? -38 : -24);
+        put(p.sign, x, y + top + 0.14, z, 0, big ? -38 : -24);
         p.sign.style.opacity = sign === "?" ? String(0.35 + 0.65 * e.wary) : "1";
       } else p.sign.style.display = "none";
     }

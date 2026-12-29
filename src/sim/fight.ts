@@ -19,7 +19,7 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isBig, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -325,7 +325,7 @@ export class Fight {
     this.spawnFoes();
   }
 
-  private spawnFoes(): void {
+  spawnFoes(): void {
     const byId = new Map<number, Group>();
     for (const f of this.world.map.foes ?? []) {
       if (f.when) continue;
@@ -448,7 +448,96 @@ export class Fight {
   /** a가 b를 다치게 할 수 있는가. 아직 어느 편도 아닌 인물은 무기를 뽑아 든 사람만 칠 수 있다. */
   hostile(a: Ent | null, b: Ent): boolean {
     if (b.npc) return !!a && a !== b && this.bare(a);
-    return !!a && !a.npc && !a.mind !== !b.mind;
+    if (!a || a.npc) return false;
+    if (a.mind && b.mind) return this.rivals(a.mind.group, b.mind.group);
+    // 저희끼리 싸우는 무리는 건드리지 않은 일행을 치지 않고, 다른 싸움에 든 일행의 칼도 비켜 간다
+    if (a.mind) return !b.mind && !this.truce(a.mind.group);
+    return !!b.mind && !(b.mind.group.state === "fight" && this.truce(b.mind.group) && this.inFight(a));
+  }
+
+  /** 저희끼리도 싸우는 두 무리인가: 풀려난 짐승과 모두, 사이가 틀어진 두 패. */
+  rivals(g: Group, h: Group): boolean {
+    if (g === h) return false;
+    const wild = this.world.map.works?.wild;
+    if (wild && (g.band === wild) !== (h.band === wild)) return this.world.party.flags.has(`${wild}_out`);
+    const a = this.world.works.team(g.band), b = this.world.works.team(h.band);
+    return a >= 0 && b >= 0 && a !== b;
+  }
+
+  /** 이 무리가 덤빌 만한 상대: 휴전하지 않은 일행과, 다른 패. */
+  prey(g: Group): Ent[] {
+    const out = this.truce(g) ? [] : this.players();
+    if (this.world.works.torn) for (const h of this.groups) if (this.rivals(g, h)) out.push(...h.foes.filter((e) => e.hp > 0 && !e.mind!.hidden));
+    return out;
+  }
+
+  /** 두 무리가 맞붙는다. */
+  clash(g: Group, h: Group): void {
+    for (const [a, b] of [[g, h], [h, g]]) {
+      if (a.state !== "fight") {
+        a.state = "fight";
+        a.lost = 0;
+        a.call = -1;
+        for (const e of a.foes) if (e.hp > 0) (e.wary = 1), (e.stunned = false), (e.resting = 0), (e.mind!.pry = null), (e.mind!.delay = 4 + this.dice.d(16)), (e.mind!.wait = this.dice.d(20));
+      }
+      for (const e of b.foes) if (e.hp > 0) a.with.add(e.id);
+    }
+  }
+
+  /** by가 무리 g의 누군가를 건드렸다. */
+  drawIn(g: Group, by: Ent | null): void {
+    if (!by) return;
+    if (by.mind) return void (this.rivals(by.mind.group, g) && !g.with.has(by.id) && this.clash(by.mind.group, g));
+    if (g.state !== "fight") return this.engage(g, by, g.state === "calm");
+    if (g.with.has(by.id) || !this.truce(g)) return;
+    this.break(g);
+    g.with.add(by.id);
+  }
+
+  /** 휴전은 칼을 뽑는 순간 끝난다. 손님으로 들인 성이면 어디서나 끝난다. */
+  private break(g: Group): void {
+    const flags = this.world.party.flags, guests = this.world.map.works?.guests ?? [];
+    g.tame = false;
+    if (!g.band) return;
+    if (flags.has(`pact_${g.band}`) && guests.includes(g.band)) for (const b of guests) flags.delete(`pact_${b}`);
+    flags.delete(`pact_${g.band}`);
+    for (const e of g.foes) if (e.who && e.hp > 0) flags.add(`${e.who}_foe`);
+  }
+
+  /** 어느 편도 아니던 인물이 제 패의 싸움에 나선다. 일행의 적이 되는 것은 아니다. */
+  enlist(e: Ent, g: Group): void {
+    for (const q of this.players()) if (q.talk?.to === e.id) this.world.talks.cut(q);
+    e.npc = null;
+    e.stunned = false;
+    e.away = e.resting = 0;
+    this.temper(e);
+    this.arm(e, g);
+  }
+
+  /** 싸움이 끝난 인물이 다시 말 상대가 된다. */
+  pacify(e: Ent): void {
+    const g = e.mind!.group;
+    g.foes = g.foes.filter((q) => q !== e);
+    if (!g.foes.length) this.groups = this.groups.filter((q) => q !== g);
+    e.mind = null;
+    e.npc = e.who;
+    e.wary = 0;
+    e.seenBy = [];
+  }
+
+  /** 이름 붙은 무리. 없으면 새로 만든다. */
+  bandOf(band: string): Group {
+    let g = this.groups.find((q) => q.band === band);
+    if (!g) (g = this.newGroup()), (g.band = band), (g.tame = true);
+    return g;
+  }
+
+  /** 싸움에 나선 인물은 일행과 비슷한 솜씨다. */
+  private temper(e: Ent): void {
+    if (!e.hero) return;
+    const k = e.hp / e.maxHp;
+    this.gain(e, Math.max(0, Math.max(0, ...this.players().map((q) => q.xp)) - e.xp), true);
+    e.hp = Math.max(1, Math.round(e.maxHp * k));
   }
 
   /** 싸움에서 제 편인 사람들. */
@@ -465,7 +554,7 @@ export class Fight {
   /** 말하던 상대가 소리를 질러 덤빈다. 가까운 무리가 살아 있으면 함께 온다. */
   turn(e: Ent, p: Ent): void {
     const own = PEOPLE[e.who!].band, near = e.hero ? null : this.groups.filter((g) => g.foes.some((q) => q.hp > 0 && gap(q, e) < 17) && (!own || g.band === own)).sort((a, b) => Math.min(...a.foes.map((q) => gap(q, e))) - Math.min(...b.foes.map((q) => gap(q, e))))[0];
-    this.against(e, near ?? this.newGroup());
+    this.against(e, near ?? this.gang(e));
     this.rally(e, p);
     const g = e.mind!.group;
     if (g.state === "fight") g.with.add(p.id);
@@ -474,24 +563,28 @@ export class Fight {
 
   /** 가만히 있던 사람을 쳤다. 곧바로 적이 되고, 본 사람들은 저마다 편을 정한다. */
   provoke(e: Ent, p: Ent): void {
-    this.against(e, this.newGroup());
+    this.against(e, this.gang(e));
     this.rally(e, p);
     this.engage(e.mind!.group, p, true);
   }
 
+  /** 이 인물이 새로 꾸리는 무리. 패거리가 있는 사람이면 그 이름을 쓴다. */
+  private gang(e: Ent): Group {
+    const g = this.newGroup(), p = PEOPLE[e.who!];
+    if (p.hero && p.band) g.band = p.band;
+    return g;
+  }
+
   /** 인물이 적으로 돌아선다. 말 상대가 되던 것도, 앉아 쉬던 것도 그만둔다. */
   private against(e: Ent, g: Group): void {
-    const party = this.world.party, k = e.hp / e.maxHp;
+    const party = this.world.party;
     for (const q of this.players()) if (q.talk?.to === e.id) this.world.talks.cut(q);
     party.part(e);
     party.flags.add(`${e.who}_foe`);
     e.npc = null;
     e.stunned = false;
     e.away = e.resting = 0;
-    if (e.hero) {
-      this.gain(e, Math.max(0, Math.max(...this.players().map((q) => q.xp)) - e.xp), true);
-      e.hp = Math.max(1, Math.round(e.maxHp * k));
-    }
+    this.temper(e);
     this.arm(e, g);
   }
 
@@ -863,7 +956,7 @@ export class Fight {
     const by = this.world.ents.get(id) ?? null, l = Math.hypot(vx, vz) || 1, kg = this.weigh(t), o = { die: 0, bonus: 0, dc: 0, ok: false, dx: vx / l, dz: vz / l }, str = Math.max(0, by?.sheet.mods.str ?? 0);
     if (hit && (this.world.party.friendly || !by || this.hostile(by, hit))) {
       this.harm(by, hit, this.dice.roll(...(kg > 150 ? HOIST.huge : kg > 70 ? HOIST.heavy : HOIST.dice)) + str, "물리", { ...o, push: Math.max(0.3, Math.min(1.6, (0.8 * kg) / this.weigh(hit))) });
-      if (hit.hp > 0 && hit.kind !== "boss") this.cast.topple(hit);
+      if (hit.hp > 0 && !isBig(hit.kind)) this.cast.topple(hit);
     }
     if (t.hp <= 0) return;
     this.harm(by, t, this.dice.roll(1 + Math.max(0, Math.floor(drop / FALL_UNIT)), 6) + str, "물리", { ...o, push: 0 });
@@ -1005,9 +1098,10 @@ export class Fight {
 
   /** 틱의 앞부분: 누가 무엇을 하려는지 정한다. */
   think(): void {
+    if (this.groups.length && this.nav.warm(this.players())) this.rubble.warm(this.players());
     for (const p of this.players()) if (p.bot) this.allies.think(p);
     for (const p of this.players()) this.think1(p);
-    for (const g of this.groups) this.thinkGroup(g);
+    for (const g of [...this.groups]) this.thinkGroup(g);
     for (const e of this.world.ents.values()) {
       if (e.stop > 0 || e.asleep) continue;
       if (e.hurt > 0) e.hurt--;
@@ -1086,9 +1180,9 @@ export class Fight {
     if (b.shot) return this.shoot(e, s);
     if (b.ring) {
       // 둘레의 상대를 모두 맞힌다. 가운데에서 바깥으로 밀어낸다.
-      for (const t of this.players()) {
+      for (const t of [...w.ents.values()]) {
         const d = gap(e, t);
-        if (t.hp > 0 && d < b.ring && Math.abs(t.y - e.y) < SWING_TALL) this.strike(e, t, d > 0.05 ? (t.x - e.x) / d : s.dx, d > 0.05 ? (t.z - e.z) / d : s.dz, s.n, false);
+        if (t.hp > 0 && this.hostile(e, t) && d < b.ring && Math.abs(t.y - e.y) < SWING_TALL) this.strike(e, t, d > 0.05 ? (t.x - e.x) / d : s.dx, d > 0.05 ? (t.z - e.z) / d : s.dz, s.n, false);
       }
       for (const t of [...w.things.all.values()]) {
         const d = gap(e, t) || 1;
@@ -1234,7 +1328,7 @@ export class Fight {
     if (t.buffs.get("mark")?.by === a.id) full += roll([1, 6]);
     if (adv && s.sneakDice && h.type === "물리") full += roll([s.sneakDice, 6]);
     if (t.mind?.hidden) this.reveal(t, a);
-    if (g && g.state !== "fight" && !a.mind) this.engage(g, a, g.state === "calm");
+    if (g) this.drawIn(g, a);
     const dmg = this.wound(t, quality === "graze" || braced ? Math.max(1, Math.floor(full / 2)) : full, h.type);
     // push만큼 밀려나도록 처음 속도를 정한다 (틱마다 0.7배로 줄어든다)
     const kill = t.hp <= 0, far = quality !== "graze" && h.push >= 1.5, k = (far ? 0 : h.push) * 0.3 * (quality === "graze" ? 0.4 : quality === "crit" ? 1.6 : 1) * (kill ? 2.2 : 1);
@@ -1246,7 +1340,7 @@ export class Fight {
     if (t.mind) {
       // 제대로 맞으면 하던 공격이 끊긴다. 스치면 버틴다.
       // 이미 뛰어오른 우두머리는 멈추지 않는다
-      const flying = t.kind === "boss" && t.fly > 0;
+      const flying = isBig(t.kind) && t.fly > 0;
       if (quality !== "graze" && !flying) (t.swing = null), (t.aim = null), (t.fly = 0), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
     } else {
       t.mercy = MERCY_TICKS;
@@ -1279,7 +1373,8 @@ export class Fight {
 
   /** 아군 오폭을 껐으면 일행의 광역 피해는 다른 일행을 비켜 간다. */
   private spared(by: Ent | null, t: Ent): boolean {
-    return !!by && by !== t && !by.mind === !t.mind && (!!by.mind || !this.world.party.friendly);
+    if (!by || by === t || this.hostile(by, t)) return false;
+    return !!by.mind || !!t.mind || !this.world.party.friendly;
   }
 
   /** 명중 굴림 없이 주는 피해: 주문, 폭발, 바닥 효과, 던진 물건. by가 null이면 임자가 없다. */
@@ -1292,7 +1387,7 @@ export class Fight {
     }
     const g = t.mind?.group;
     if (t.mind?.hidden) this.reveal(t, by?.mind ? null : by);
-    if (g && g.state !== "fight" && by && !by.mind) this.engage(g, by, g.state === "calm");
+    if (g) this.drawIn(g, by);
     if (dmg > 0) dmg = this.wound(t, dmg, type);
     const kill = t.hp <= 0;
     if (t.bot && !kill && t.hp <= t.maxHp / 2 && t.hp + dmg > t.maxHp / 2) this.world.party.bark("hurt", false, t);
@@ -1375,7 +1470,7 @@ export class Fight {
     w.events.push({ kind: "smack", tick: w.tick, by: e.id, x: (e.x + q.x) / 2, y: e.y, z: (e.z + q.z) / 2 });
     if (e.hp > 0) this.harm(by, e, this.dice.d(4), "물리", { ...o, push: 0 });
     if (by && this.hostile(by, q)) this.harm(by, q, this.dice.d(4), "물리", { ...o, push: 0 });
-    if (q.hp > 0 && q.kind !== "boss" && !q.npc) (q.kx += (dx * 0.3 * a) / (a + b)), (q.kz += (dz * 0.3 * a) / (a + b));
+    if (q.hp > 0 && !isBig(q.kind) && !q.npc) (q.kx += (dx * 0.3 * a) / (a + b)), (q.kz += (dz * 0.3 * a) / (a + b));
   }
 
   /** 화염병이 깨졌다. */
@@ -1424,7 +1519,7 @@ export class Fight {
   }
 
   private fell(t: Ent): void {
-    if (t.kind === "boss") {
+    if (t.kind === "boss" || t.kind === "king") {
       // 우두머리를 잃은 졸개들은 잠시 얼어붙는다
       const rest = t.mind!.group.foes.filter((q) => q !== t && q.hp > 0);
       for (const q of rest) (q.swing = null), (q.aim = null), (q.fly = 0), (q.rushing = 0), (q.stunned = true), (q.mind!.delay = ROUT_TICKS + this.dice.d(20));
@@ -1477,7 +1572,7 @@ export class Fight {
   private ahead(e: Ent, dx: number, dz: number, half: number): Ent | null {
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (!this.hostile(e, t) || t.hp <= 0 || (t.mind && !t.seenBy.includes(e.id))) continue;
+      if (!this.hostile(e, t) || t.hp <= 0 || (t.mind && !e.mind && !t.seenBy.includes(e.id))) continue;
       const d = gap(e, t), a = d > 0.05 ? Math.acos(Math.max(-1, Math.min(1, ((t.x - e.x) * dx + (t.z - e.z) * dz) / d))) : 0;
       if (d > 11 || a > half || d + a * 8 > score) continue;
       (score = d + a * 8), (best = t);
@@ -1513,7 +1608,7 @@ export class Fight {
         s.z += s.dz / 2;
         for (const t of w.ents.values()) {
           // 한 대상을 노리는 것은 제 편을 지나친다
-          if ((t.npc ? !by || !this.hostile(by, t) : !t.mind === !s.foe) || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
+          if ((by || t.npc ? !this.hostile(by ?? null, t) : !t.mind === !s.foe) || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
           // 구르는 사람은 빗나가고 화살은 계속 날아간다
           if (t.safe) continue;
           s.left = 0;
@@ -1649,16 +1744,14 @@ export class Fight {
   /** 싸움터의 소리나 북소리가 r칸까지 퍼진다. 들은 무리는 그 자리를 보러 온다. */
   alarm(at: Spot, r: number, from: Group | null = null): void {
     for (const g of this.groups) {
-      if (g === from || g.state !== "calm" || this.truce(g) || !g.foes.some((e) => e.hp > 0 && !e.hero && e.kind !== "wolf" && gap(e, at) < r)) continue;
+      if (g === from || g.state !== "calm" || this.truce(g) || !g.foes.some((e) => e.hp > 0 && !e.hero && !isBeast(e.kind) && gap(e, at) < r)) continue;
       this.summon(g, at);
     }
   }
 
   /** 싸움이 시작된다. 우선권 주사위를 굴린다. */
   engage(g: Group, p: Ent, surprise: boolean): void {
-    // 휴전은 칼을 뽑는 순간 끝난다
-    g.tame = false;
-    if (g.band) this.world.party.flags.delete(`pact_${g.band}`);
+    this.break(g);
     // 이 무리와 한패인 인물도 나선다
     if (g.band) for (const e of [...this.world.ents.values()]) if (e.npc && !e.away && PEOPLE[e.npc].band === g.band) this.against(e, g);
     // 자다가 맞닥뜨리면 기습이다
@@ -1670,7 +1763,7 @@ export class Fight {
     g.with.add(p.id);
     this.rouse(p);
     const lead = this.world.party.lead(p);
-    if (this.players().some((q) => q.bot)) this.world.party.bark(g.foes.some((e) => e.kind === "boss") ? "boss" : "fight", true);
+    if (this.players().some((q) => q.bot)) this.world.party.bark(g.foes.some((e) => isBig(e.kind) && e.hp > 0) ? "boss" : "fight", true);
     for (const e of g.foes) {
       if (e.hp <= 0) continue;
       e.wary = 1;
@@ -1679,17 +1772,19 @@ export class Fight {
       e.stunned = surprise;
     }
     // 눈을 뜬 채 맞닥뜨린 늑대 하나가 울부짖는다
-    const wolf = surprise ? undefined : g.foes.find((e) => e.kind === "wolf" && e.hp > 0 && !e.swing);
-    if (wolf) this.strikeAt(wolf, p.x - wolf.x, p.z - wolf.z, 2);
+    const wolf = surprise ? undefined : g.foes.find((e) => isBeast(e.kind) && e.hp > 0 && !e.swing);
+    if (wolf) this.strikeAt(wolf, p.x - wolf.x, p.z - wolf.z, STATS[wolf.kind].blows.findIndex((b) => b.cry === "howl"));
     this.world.events.push({ kind: "initiative", tick: this.world.tick, by: lead.id, you, foe, surprise, first, ambush });
   }
 
   private finish(g: Group, won: boolean): void {
     // 경험치는 나누지 않고 일행 모두가 똑같이 받는다. 따로 다니던 사람도 뒤처지지 않는다
-    const party = this.world.party, heads = new Set([...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p).map((p) => party.lead(p).id));
+    const party = this.world.party, heads = new Set([...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p && !p.mind).map((p) => party.lead(p).id));
     const ps = this.players().filter((p) => heads.has(party.lead(p).id));
     const xp = won ? g.foes.reduce((n, e) => n + (e.hero ? 50 * e.level : STATS[e.kind].xp), 0) : 0;
     g.state = won ? "calm" : "back";
+    // 다른 패와 싸우다 멀리 나온 무리는 그 자리에 머문다
+    if ([...g.with].some((id) => this.world.ents.get(id)?.mind)) for (const e of g.foes) if (gap(e, { x: e.mind!.homeX, z: e.mind!.homeZ }) > 14) (e.mind!.homeX = e.x), (e.mind!.homeZ = e.z), (e.mind!.homeYaw = e.yaw);
     g.with.clear();
     g.known.clear();
     g.call = 0;
@@ -1698,7 +1793,7 @@ export class Fight {
       party.flags.add("won");
       if (g.band) party.flags.add(`beat_${g.band}`);
       if (g.foes.some((e) => e.kind === "boss" && !e.who)) party.flags.add("won_boss");
-      party.bark("win");
+      if (ps.length) party.bark("win");
     }
     for (const p of ps) {
       p.surgeReady = true;
@@ -1721,20 +1816,21 @@ export class Fight {
     if (!alive.length) return this.finish(g, true);
 
     // 가까이 온 일행은 싸움에 든다
-    const ps = this.players().filter((p) => p.hp > 0);
-    for (const p of ps) if (!g.with.has(p.id) && !p.sneak && (alive.some((e) => gap(e, p) < JOIN && this.sees(e, p)) || (p.bot && !p.bot.stay && g.with.has(p.bot.leader) && gap(p, this.world.party.lead(p)) < ALLY.lost))) g.with.add(p.id);
+    const calm = this.truce(g), torn = w.works.torn ? this.prey(g).filter((e) => e.mind) : [], ps = [...(calm ? [] : this.players().filter((p) => p.hp > 0)), ...torn];
+    for (const p of torn) if (!g.with.has(p.id) && alive.some((e) => gap(e, p) < JOIN && this.sees(e, p))) this.clash(g, p.mind!.group);
+    for (const p of ps) if (!p.mind && !g.with.has(p.id) && !p.sneak && (alive.some((e) => gap(e, p) < JOIN && this.sees(e, p)) || (p.bot && !p.bot.stay && g.with.has(p.bot.leader) && gap(p, this.world.party.lead(p)) < ALLY.lost))) g.with.add(p.id);
     const inIt = ps.filter((p) => g.with.has(p.id));
     if (!inIt.length) return this.finish(g, false);
     // 따돌렸는지: 아무도 가까이서 보지 못한 채로 시간이 흐르면 포기한다
     if (w.tick % 5 === 0) {
-      const held = alive.some((e) => inIt.some((p) => gap(e, p) < LOSE && this.sees(e, p))) && alive.some((e) => Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH);
+      const held = inIt.some((p) => p.mind) || alive.some((e) => inIt.some((p) => gap(e, p) < LOSE && this.sees(e, p))) && alive.some((e) => Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH);
       g.lost = held ? 0 : g.lost + 5;
       if (g.lost > LOSE_TICKS) return this.finish(g, false);
     }
     // 보거나 들은 것만 안다. 한 사람이 알아채면 무리가 함께 안다
     if (w.tick % 4 === 0) for (const p of inIt) if (alive.some((e) => !e.stunned && this.senses.aware(e, p))) g.known.set(p.id, { x: p.x, y: p.y, z: p.z, tick: w.tick });
     if (g.call > 0 && w.tick >= g.call) {
-      const e = alive.find((q) => !q.hero && q.kind !== "wolf" && q.hurt <= 0 && !q.stunned && q.prone <= 0 && !q.lifted);
+      const e = alive.find((q) => !q.hero && !isBeast(q.kind) && q.hurt <= 0 && !q.stunned && q.prone <= 0 && !q.lifted);
       g.call = 0;
       if (e) this.brutes.call(e, g);
     }

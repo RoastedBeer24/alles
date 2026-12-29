@@ -7,7 +7,7 @@ import { PROP_RADIUS } from "../sim/world";
 import { SKILLS } from "../sim/classes";
 import { sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
-import { eyeOf, lockOf, STATS, THROW } from "../sim/rules";
+import { eyeOf, isBig, lockOf, STATS, THROW } from "../sim/rules";
 import type { DmgType } from "../sim/classes";
 import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
@@ -318,7 +318,7 @@ export class GameView {
           this.punch = Math.max(this.punch, 0.5);
         } else if (!b.shot) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, b.trail === "left" ? 1 : b.trail === "right" ? 0 : ev.blow, reach, a.curr.foe, b.trail ? b.trail === "chop" : ev.blow === 2);
         // 내려치기는 빗나가도 땅을 울린다
-        if ((!st.foe && ev.blow === 2) || (a.curr.kind === "boss" && b.trail === "chop")) {
+        if ((!st.foe && ev.blow === 2) || (isBig(a.curr.kind) && b.trail === "chop")) {
           this.fx.spawn("alles/dust-big", ev.x + fx * 0.9, ev.y, ev.z + fz * 0.9, { seed: ev.tick });
           this.jolt = Math.max(this.jolt, 0.04);
         }
@@ -455,6 +455,12 @@ export class GameView {
         this.fx.spawn("alles/dust", ev.x, ev.y, ev.z + 0.4, { seed });
         this.jolt = Math.max(this.jolt, 0.05);
         return true;
+      case "boulder":
+        for (const [dx, dz] of [[0, 0], [1, 0.4], [-0.9, 0.6], [0.2, -0.9]]) this.fx.spawn("alles/dust-big", ev.x + dx * ev.r * 0.6, ev.y, ev.z + dz * ev.r * 0.6, { seed: seed + dx * 7 });
+        this.debris.burst(ev.x, ev.y + 0.4, ev.z, 0, 0, 34, 4.6, STONE);
+        this.jolt = Math.max(this.jolt, 0.24);
+        this.punch = 1;
+        return true;
       case "flood":
         this.site.cave?.surge();
         this.jolt = Math.max(this.jolt, 0.22);
@@ -586,7 +592,7 @@ export class GameView {
           const lock = lockOf(b) / b.len;
           if (p.actT < lock && c.actT >= lock && a.glint !== c) {
             a.glint = c;
-            this.marks.cut(x - Math.sin(c.yaw) * (b.shot ? 0.4 : -0.1), y + (b.shot ? 0.6 : c.kind === "boss" ? 1.4 : c.kind === "wolf" ? 0.75 : 1.05), z - Math.cos(c.yaw) * (b.shot ? 0.4 : -0.1) + 0.2, 0, 0.75, 0.75, ["#ffffff", "#ffb070"], true);
+            this.marks.cut(x - Math.sin(c.yaw) * (b.shot ? 0.4 : -0.1), y + (b.shot ? 0.6 : isBig(c.kind) ? 1.4 : c.kind === "wolf" ? 0.75 : 1.05), z - Math.cos(c.yaw) * (b.shot ? 0.4 : -0.1) + 0.2, 0, 0.75, 0.75, ["#ffffff", "#ffb070"], true);
           }
         } else this.marks.endDanger(id);
       }

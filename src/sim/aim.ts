@@ -4,7 +4,7 @@ import { type Form, SKILLS, type SkillId } from "./classes";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
 import { type GameMap, heightAt, inBounds, solidTop } from "./map";
-import { FALL_UNIT, fixed, heft, HOIST, liftOf, massOf, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
+import { FALL_UNIT, fixed, heft, HOIST, isBig, liftOf, massOf, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
 import type { EntityState, Kind, ThingKind, ThingState } from "./types";
 
 export interface AimShape {
@@ -275,7 +275,7 @@ export function planShove(me: EntityState, ax: number, az: number, all: EntitySt
   let far = SHOVE.dist * (body ? heft(weighOf(body)) : 0);
   if (body) {
     out.body = body.id;
-    out.odds = contest(me, body, body.kind === "boss" ? SHOVE.brace : 0);
+    out.odds = contest(me, body, isBig(body.kind) ? SHOVE.brace : 0);
     out.on.push({ id: body.id, friend: !body.foe && !body.npc, good: false });
   } else if (thing) {
     out.thing = thing.id;

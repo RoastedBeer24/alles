@@ -371,6 +371,8 @@ export type SimEvent =
   | { kind: "grab" | "toss" | "putDown"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number }
   | { kind: "knock"; tick: number; by: number; what: ThingKind; x: number; y: number; z: number; dx: number; dz: number }
   /** 북이 울린다. 둑이 터졌다. */
+  /** 큰 돌이 떨어졌다. */
+  | { kind: "boulder"; tick: number; by: number; x: number; y: number; z: number; r: number }
   | { kind: "drum" | "flood"; tick: number; by: number; x: number; y: number; z: number }
   /** 물건이 물에 빠졌다. */
   | { kind: "splash"; tick: number; by: number; x: number; y: number; z: number }

@@ -3,7 +3,7 @@
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum");
 
 /** 첫날 밤의 꿈: 따뜻하던 상자. */
 export const dream: Scene = {
@@ -200,8 +200,51 @@ export const verse: Scene = {
   },
 };
 
+export const candle: Scene = {
+  title: "켜지지 않은 초",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("로완이 불에서 가장 먼 자리에 앉아 있다. 무릎 앞에 초 하나와 물 한 통을 나란히 놓았다."),
+        ro("자려고 연습하는 중이야. 이상하지. 눕는 것까지는 되는데."),
+        ro("꿈에서 누가 자꾸 불러. 이름은 아닌데, 나를 부르는 거야. 대답하면 켜져.", "sad"),
+      ],
+      opts: [
+        { text: "제가 깨어 있을게요. 켜지면 끌게요.", to: "watch" },
+        { text: "대답하지 말고, 되물어 보면요?", to: "ask" },
+        { text: "켜지면 켜지는 거죠. 다들 추웠는데.", to: "warm" },
+      ],
+    },
+    watch: { lines: [ro("…안 졸 수 있어? 진짜로?", "surprise"), n("그녀는 눕는다. 초는 한 번도 켜지지 않는다. 새벽녘에 먼저 존 것은 당신이다. 눈을 뜨니 담요가 덮여 있다.")], do: [{ flag: "rowan_night" }, { flag: "rowan_trust" }] },
+    ask: { lines: [n("그녀는 그 생각은 해 본 적이 없다는 얼굴을 한다."), ro("'누구세요'라고? …예의 바르네. 해 볼게.", "smile"), n("한밤중에 초가 한 번 켜졌다가, 스스로 꺼진다. 망설이는 것처럼.")], do: [{ flag: "rowan_night" }, { flag: "rowan_asked" }] },
+    warm: { lines: [ro("하!", "laugh"), n("처음 듣는 웃음소리다. 야영지의 불이 한 뼘 높아지고, 아무도 다치지 않는다."), ro("방금 그거, 나 안 무서웠어. 적어 둬야지.", "smile")], do: [{ flag: "rowan_night" }] },
+  },
+};
+
+export const tea: Scene = {
+  title: "찻물이 끓는 동안",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("구름이 찻잔을 셋 꺼내 놓는다. 하나는 제 앞에, 하나는 당신 앞에, 하나는 빈자리 앞에."),
+        gu("스승님 자리입니다. 돌아가신 지 네 해입니다. 차는 제가 마십니다. 아까우니까요.", "smile"),
+      ],
+      opts: [
+        { text: "어떤 분이셨습니까?", to: "master" },
+        { text: "말없이 차를 마신다.", to: "sip" },
+        { text: "로완도 부를까요?", if: { here: "rowan" }, to: "call" },
+      ],
+    },
+    master: { lines: [gu("도둑을 붙잡으면 저녁을 먹이셨습니다. 다음 날 그 도둑이 다시 오면, 이번에는 설거지를 시키셨지요."), gu("마지막 말씀은 '네가 문을 열어라'였습니다. 무슨 문인지는 말씀하지 않으셨습니다.", "sad")], do: [{ flag: "gureum_night" }] },
+    sip: { lines: [n("차는 쓰고, 나중에 달다. 두 사람은 물이 다 식을 때까지 아무 말도 하지 않는다. 그녀는 그것을 아주 좋은 대화였다고 기억할 것이다.")], do: [{ flag: "gureum_night" }] },
+    call: { lines: [ro("나 안 자는 거 어떻게 알았어?", "surprise"), gu("숨소리가 거짓말을 못하니까."), n("구름이 반말을 하는 것을 처음 듣는다. 로완의 앞에서만 그런 모양이다.")], do: [{ flag: "gureum_night" }] },
+  },
+};
+
 /** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
-export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea"; who?: Npc; dark?: boolean; if?: Cond }[] = [
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },
   { scene: "stakes", who: "vistra" },
@@ -209,6 +252,8 @@ export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pock
   { scene: "pockets", who: "cora" },
   { scene: "whistle", who: "naivara" },
   { scene: "verse", who: "callista" },
+  { scene: "candle", who: "rowan" },
+  { scene: "tea", who: "gureum" },
 ];
 
 /** 아무 일도 없는 밤. */
