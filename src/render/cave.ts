@@ -2,7 +2,7 @@
 // 불빛은 스무 개가 넘지만 카메라 가까운 몇 개만 켠다. 멀어지면 스러지고, 다음 것이 천천히 켜진다.
 
 import * as THREE from "three";
-import { heightAt, type GameMap, type Lamp } from "../sim/map";
+import { heightAt, houseAt, type GameMap, type Lamp } from "../sim/map";
 import { GHOST_LAYER } from "./ghosts";
 import { WATER } from "./terrain";
 
@@ -24,7 +24,12 @@ export class CaveLayer {
   /** 폭포가 불어난 정도 (0..1). */
   private swell = { value: 0 };
 
+  /** 집 안의 불빛은 그 집에 들어가 있을 때만 켠다. */
+  home = -1;
+  private homes = new Map<Lamp, number>();
+
   constructor(private map: GameMap) {
+    for (const l of map.lamps ?? []) this.homes.set(l, houseAt(map, l.x, l.z));
     for (let i = 0; i < LIT; i++) {
       const light = new THREE.PointLight(0xffffff, 0, 10, 1.7);
       light.layers.enable(GHOST_LAYER);
@@ -112,7 +117,7 @@ export class CaveLayer {
     this.swell.value += (Math.max(this.full ? 0.4 : 0, Math.min(1, this.gush / 2)) - this.swell.value) * Math.min(1, dt * 3);
     // 화면은 북쪽으로 더 멀리 보인다
     const far = (l: Lamp) => Math.hypot(l.x - x, (l.z - z + 3) * (l.z < z ? 0.85 : 1.2)) - l.r * 0.3;
-    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].sort((a, b) => far(a) - far(b)).slice(0, LIT);
+    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].filter((l) => (this.homes.get(l) ?? -1) < 0 || this.homes.get(l) === this.home).sort((a, b) => far(a) - far(b)).slice(0, LIT);
     for (const p of this.pool) {
       const keep = p.lamp && want.includes(p.lamp);
       p.k = Math.max(0, Math.min(1, p.k + (keep ? dt : -dt) * 2.5));

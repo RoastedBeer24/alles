@@ -83,10 +83,17 @@ export interface FxSpot {
   glow?: number;
 }
 
+/** 들어갈 수 있는 집: 바깥벽까지의 네모. 안에 있는 사람의 화면에서는 지붕이 걷힌다. */
+export interface House { name: string; x0: number; z0: number; x1: number; z1: number }
+/** (x, z)가 몇 번째 집 안인가. 밖이면 -1. */
+export const houseAt = (m: GameMap, x: number, z: number): number => m.houses?.findIndex((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) ?? -1;
+
 /** 깐 바닥: 널, 낡은 붉은 융단을 깐 돌, 무늬 타일, 판석. */
 export interface Floor { x0: number; z0: number; x1: number; z1: number; floor: "wood" | "red" | "tile" | "stone"; round?: boolean;
   /** 깨져 나간 정도 (0..1). */
-  worn?: number }
+  worn?: number;
+  /** 사람이 사는 집의 바닥이라 깨진 데가 없다. */
+  neat?: boolean }
 
 /** 다른 맵으로 나가는 자리. */
 export interface Gate {
@@ -180,6 +187,7 @@ export interface GameMap {
   /** 수면의 높이. 바닥이 이보다 낮은 곳에 물이 찬다. 물이 없는 맵은 null. */
   waterLevel: number | null;
   props: PropInst[];
+  houses?: House[];
   spawn: { x: number; z: number };
   /** 적이 서 있는 자리. 같은 group끼리 한꺼번에 싸움에 뛰어든다. yaw는 보는 각도. */
   foes?: { kind: Kind; x: number; z: number; yaw: number; group: number;
@@ -205,7 +213,7 @@ export interface GameMap {
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */
-  sky?: "night" | "cave" | "eve";
+  sky?: "night" | "cave" | "eve" | "late";
   /** 밖에 켜 둔 불빛. 굴속이면 cave.lamps에 적는다. */
   lamps?: Lamp[];
   /** 굴속이다. 하늘이 없고, 바위(rock이 양수인 곳)는 천장까지 막혀 있다. */

@@ -103,11 +103,11 @@ export function paintGround(map: Soil, box: Box): Pix {
     const r = rooms.find((q) => (q.round ? Math.hypot(x - (q.x0 + q.x1) / 2, z - (q.z0 + q.z1) / 2) < (q.x1 - q.x0) / 2 : x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1));
     if (!r) return null;
     const edge = r.round ? (r.x1 - r.x0) / 2 - Math.hypot(x - (r.x0 + r.x1) / 2, z - (r.z0 + r.z1) / 2) : Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z);
-    if (r.worn ? pa * 0.7 + cm * 0.5 + r.worn > 0.95 + Math.min(1.2, edge) * 0.2 : pa > 0.44 + Math.min(1, edge) * 0.16 && cm > 0.42) return null;
+    if (!r.neat && (r.worn ? pa * 0.7 + cm * 0.5 + r.worn > 0.95 + Math.min(1.2, edge) * 0.2 : pa > 0.44 + Math.min(1, edge) * 0.16 && cm > 0.42)) return null;
     const grit = (rand(px, py, 1) - 0.5) * 0.08;
     if (r.floor === "wood") {
       const row = Math.floor(py / 7), off = Math.floor(rand(row, 211) * 60), i = Math.floor((px + off) / 60), fy = py - row * 7, fx = (px + off) - i * 60;
-      if (rand(row, i, 212) < 0.05) return [M.Dirt, 0.2 + grit]; // 빠진 널
+      if (!r.neat && rand(row, i, 212) < 0.05) return [M.Dirt, 0.2 + grit]; // 빠진 널
       return [M.Wood, 0.4 + (rand(row, i, 213) - 0.5) * 0.16 + noise2(px * 0.05, row * 3.7, 214) * 0.07 - (fy === 6 ? 0.2 : 0) - (fx === 0 ? 0.18 : 0) + (fy === 0 ? 0.05 : 0) - ((fx === 3 || fx === 57) && (fy === 1 || fy === 4) ? 0.14 : 0) + grit];
     }
     // 융단: 문에서 왕좌까지 가운데를 지난다
@@ -116,8 +116,8 @@ export function paintGround(map: Soil, box: Box): Pix {
       if (d < 0 && worn < 0.5) return d > -0.16 ? [M.Red, 0.92 + grit] : d > -0.24 ? [M.Red, 0.1] : [M.Red, 0.42 + pa * 0.16 + (((px + py) & 3) === 0 ? 0.07 : 0) + grit];
     }
     const big = r.floor === "tile" ? 18 : 26, row = Math.floor(py / big), off = r.floor === "tile" ? 0 : (row & 1) * 13, i = Math.floor((px + off) / big), fx = px + off - i * big, fy = py - row * big, seam = fx === 0 || fy === 0, chip = rand(i, row, 221);
-    if (seam) return chip < 0.4 ? [M.Moss, 0.3 + grit] : [M.Rock, 0.16 + grit];
-    if (chip < 0.05) return [M.Dirt, 0.3 + grit];
+    if (seam) return chip < 0.4 && !r.neat ? [M.Moss, 0.3 + grit] : [M.Rock, 0.16 + grit];
+    if (chip < 0.05 && !r.neat) return [M.Dirt, 0.3 + grit];
     const base = r.floor === "tile" ? ((i + row) & 1 ? 0.62 : 0.4) : 0.48;
     return [M.Rock, base + (chip - 0.5) * 0.12 + (fx === 1 || fy === 1 ? 0.07 : 0) - (fx === big - 1 || fy === big - 1 ? 0.07 : 0) - (chip > 0.8 && Math.abs(fx - fy * (chip - 0.4) * 2) < 1 ? 0.2 : 0) + noise2(px * 0.12, py * 0.12, 222) * 0.05 + grit];
   };

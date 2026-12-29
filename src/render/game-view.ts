@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
-import { heightAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
+import { heightAt, houseAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import { SKILLS } from "../sim/classes";
 import { sheetOf } from "../sim/items";
@@ -20,7 +20,7 @@ import { Portraits } from "./portrait";
 import type { Mood } from "../story/types";
 import type { AimPlan } from "../sim/aim";
 import { GroundLayer } from "./ground";
-import { LooseModels } from "./prop-models";
+import { LooseModels, PEEK } from "./prop-models";
 import { Site } from "./site";
 import { Marks } from "./marks";
 import { SHAKE_RATE, windTime } from "./wind";
@@ -75,6 +75,8 @@ const SKY = {
   /** 굴속: 빛은 불에서만 온다. 위에서 드는 희미한 빛은 발밑의 그림자와 벽의 굴곡을 알아볼 만큼만 준다. */
   /** 땅거미: 해는 산 너머로 넘어가고, 불을 켠 자리가 또렷하다. */
   eve: { far: "#121830", air: "#7f8cd8", earth: "#30263c", fill: 1.85, sun: "#ff9f78", key: 2 },
+  /** 늦은 오후: 볕은 낮고 노랗고, 창마다 불이 들어오기 시작한다. */
+  late: { far: "#3a3a52", air: "#a3a6da", earth: "#54424a", fill: 2.15, sun: "#ffbe86", key: 3.1 },
   cave: { far: "#05060b", air: "#6a78b8", earth: "#2a2030", fill: 1.3, sun: "#8a98d0", key: 0.7 },
 };
 /** 굴속에서 빛이 드는 쪽. 거의 바로 위다. */
@@ -561,10 +563,17 @@ export class GameView {
     let fx = 0, fy = 0, fz = 0, found = false;
     const sneaking = this.actors.get(focusId)?.curr.sneak;
     const fighting = this.actors.get(focusId)?.curr.mode === "combat";
+    // 보는 사람이 집 안에 있으면 그 집의 지붕을 걷는다
+    const eyes = this.actors.get(focusId)?.curr, home = eyes ? houseAt(this.map, eyes.x, eyes.z) : -1;
+    this.site.models.enter(home, dt);
+    if (this.site.cave) this.site.cave.home = home;
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
       const wl = this.map.waterLevel, inWater = wl !== null && y < wl + 0.1 && waterDepth(this.map, x, z) > 0.02;
-      const seen = (a.seen = !a.curr.foe || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
+      let seen = (a.seen = !a.curr.foe || a.curr.npc || a.curr.hp <= 0 || a.curr.seenBy.includes(focusId));
+      // 지붕이 덮인 집 안의 사람은 보이지도 비치지도 않는다
+      const roof = a.curr.foe || a.curr.npc ? houseAt(this.map, a.curr.x, a.curr.z) : -1, under = roof >= 0 && roof !== home;
+      if (under && a.curr.z < this.map.houses![roof].z1 - PEEK && !(fighting && a.curr.foe)) a.seen = seen = false;
       a.cone.visible = this.showSolids && a.curr.hp > 0;
       a.cone.position.set(x, y + 0.3, z);
       a.cone.rotation.y = a.curr.yaw;
@@ -572,7 +581,7 @@ export class GameView {
       if (a.sprite instanceof ActorModel) a.sprite.mood = st0 && id === focusId ? (st0.mood ?? null) : this.speaking?.id === id ? this.speaking.mood : null;
       a.sprite.update(dt, x, y, z, pose, inWater ? wl : null,
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
-        !a.curr.foe || (fighting && a.curr.hp > 0), seen);
+        (!a.curr.foe && !under) || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
       const st = STATS[a.curr.kind];
       // 숨어 다닐 때는 보이는 적과 사람마다 시야가 바닥에 깔린다

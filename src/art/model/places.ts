@@ -35,19 +35,19 @@ export const stones = (l: number, seed: number, h = 8, w = 14, ramp = C.rock, mo
   return tone(ramp, gap ? l - 0.24 : l + (rand(seed, row, i) - 0.5) * 0.2 + (lit ? 0.07 : 0) + noise2(a * 0.3, y * 0.3, seed) * 0.06);
 };
 /** 회반죽 벽과 나무 뼈대. */
-const timber = (w: number, h: number, seed: number, bay: number): Paint => (t) => {
+export const timber = (w: number, h: number, seed: number, bay: number): Paint => (t) => {
   const a = side(t), half = w / 2, u = wrap(a + half, bay), y = t.y;
   const beam = u < 4 || half - Math.abs(a) < 4 || h - y < 4 || Math.abs(y - h * 0.5) < 2.5 || y < 4;
   const brace = Math.abs(u - bay / 2 - (y - h * 0.25) * 0.5) < 2 && y < h * 0.5 && Math.floor((a + half) / bay) % 2 === 0;
   if (beam || brace) return tone(C.wood, 0.3 + noise2(a * 0.3, y * 0.3, seed) * 0.08);
   return tone(C.cloth, 0.66 + noise2(a * 0.08, y * 0.08, seed) * 0.14 - (h - y < 9 ? 0.12 : 0) - (rand(Math.floor(a), Math.floor(y), seed) > 0.97 ? 0.12 : 0));
 };
-const thatch = (seed: number, ramp = C.wood): Paint => (t) => {
+export const thatch = (seed: number, ramp = C.wood): Paint => (t) => {
   // 이엉: 단마다 끝이 들쭉날쭉하다
   const s = t.fy > 0.99 || t.fy < 0.01 ? t.fz * 100 : t.fy * 40, row = Math.floor((s + rand(seed, Math.floor(t.x / 2)) * 4) / 15), f = wrap(s + rand(seed, Math.floor(t.x / 2)) * 4, 15);
   return tone(ramp, 0.62 + (rand(seed, Math.floor(t.x / 1.5), row) - 0.5) * 0.26 - (f > 13 ? 0.24 : 0) + noise2(t.x * 0.05, s * 0.05, seed) * 0.12);
 };
-const shingle = (seed: number, ramp: number[], l = 0.5): Paint => (t) => {
+export const shingle = (seed: number, ramp: number[], l = 0.5): Paint => (t) => {
   const s = t.fz * 160, row = Math.floor(s / 9), a = t.x + (row % 2) * 4.5, i = Math.floor(a / 9), f = wrap(s, 9);
   if (noise2(t.x * 0.06, s * 0.06, seed + 3) > 0.5) return tone(C.moss, 0.42 + rand(i, row, seed) * 0.2);
   return tone(ramp, l + (rand(i, row, seed) - 0.5) * 0.2 - (wrap(a, 9) < 1 || f > 7.6 ? 0.2 : 0) + (f < 2 ? 0.08 : 0));

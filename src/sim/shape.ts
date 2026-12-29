@@ -21,6 +21,8 @@ export interface Shape {
   give?: number;
   /** 납작한 그림이다. 위에 선 몸은 그림보다 앞에 그려야 한다. */
   flat?: boolean;
+  /** 집처럼 큰 모양은 상자를 한 칸짜리 통에 나눠 담아, 그 자리에 걸린 것만 잰다. */
+  bins?: Map<number, Box[]>;
 }
 
 /** 이보다 높이 떠 있는 부분은 머리 위로 지나간다 (나무의 수관). */
@@ -40,16 +42,31 @@ export function makeShape(boxes: Box[], opt: Omit<Shape, "boxes" | "reach"> = {}
     }
     return true;
   });
-  return { boxes: low, reach, ...opt };
+  return { boxes: low, reach, ...(low.length > 12 && reach > 3 ? { bins: binned(low) } : {}), ...opt };
+}
+const binKey = (x: number, z: number) => (Math.floor(z) + 512) * 1024 + Math.floor(x) + 512;
+function binned(boxes: Box[]): Map<number, Box[]> {
+  const out = new Map<number, Box[]>();
+  for (const b of boxes) {
+    const { m, c, h } = b, ex = Math.abs(m[0]) * h[0] + Math.abs(m[3]) * h[1] + Math.abs(m[6]) * h[2] + 1e-6, ez = Math.abs(m[2]) * h[0] + Math.abs(m[5]) * h[1] + Math.abs(m[8]) * h[2] + 1e-6;
+    for (let z = Math.floor(c[2] - ez); z <= Math.floor(c[2] + ez); z++)
+      for (let x = Math.floor(c[0] - ex); x <= Math.floor(c[0] + ex); x++) {
+        const k = binKey(x, z), l = out.get(k);
+        if (l) l.push(b);
+        else out.set(k, [b]);
+      }
+  }
+  return out;
 }
 
 /** 똑바로 선 상자: 반폭 hx, hz와 윗면 높이. */
 export const uprightBox = (hx: number, top: number, hz: number): Box => ({ m: [1, 0, 0, 0, 1, 0, 0, 0, 1], c: [0, (top - 0.1) / 2, 0], h: [hx, (top + 0.1) / 2, hz] });
 
+const NONE: Box[] = [];
 /** 모양의 (x, z)에서 위로 그은 선이 지나는 가장 높은 곳. 아무것도 없으면 -1e9. */
 export function shapeTop(s: Shape, x: number, z: number): number {
   let top = -1e9;
-  for (const { m, c, h } of s.boxes) {
+  for (const { m, c, h } of s.bins ? (s.bins.get(binKey(x, z)) ?? NONE) : s.boxes) {
     const dx = x - c[0], dz = z - c[2];
     let lo = -1e9, hi = 1e9;
     for (let k = 0; k < 3 && lo <= hi; k++) {

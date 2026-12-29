@@ -7,6 +7,7 @@ import { castle } from "../art/model/castle";
 import { nature } from "../art/model/nature";
 import { places } from "../art/model/places";
 import { props } from "../art/model/props";
+import { HOMES, town } from "../art/model/town";
 import type { ModelDef, V3 } from "../art/model/types";
 import type { Place, Solid } from "../sim/map";
 import { makeShape, uprightBox, type Box, type Shape } from "../sim/shape";
@@ -33,6 +34,8 @@ interface Kind {
   tall?: boolean;
   give?: number;
   soft?: boolean;
+  /** 머리 위에만 있어 부딪히지 않는다. */
+  air?: boolean;
 }
 
 export const MODELS: Record<string, Kind> = {
@@ -54,6 +57,15 @@ export const MODELS: Record<string, Kind> = {
   // 크래그모 성 (src/art/model/castle.ts)
   ...Object.fromEntries(["turret", "gatearch", "rocknet", "winch", "ironbars", "catapult", "altar", "banner", "brazier", "oven", "bridge-down", "bridge-up"].map((n) => [n, { models: [n], tall: true }])),
   ...Object.fromEntries(["deck", "ladder", "bed"].map((n) => [n, { models: [n] }])),
+  // 판달린의 집과 살림 (src/art/model/town.ts). 변형은 HOMES의 순서다
+  shell: { models: HOMES.map((h) => `shell-${h.name}`), tall: true },
+  lid: { models: HOMES.map((h) => `lid-${h.name}`), air: true },
+  counter: { models: ["counter-0", "counter-1"] },
+  shelf: { models: ["shelf-0", "shelf-1", "shelf-2"], tall: true },
+  flag: { models: ["flag-0", "flag-1"], tall: true },
+  stall: { models: ["stall-0", "stall-1"], tall: true },
+  ...Object.fromEntries(["rack", "forge", "fortune", "notice", "bell", "culvert"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["desk", "stool", "anvil", "pew", "dice", "stilt", "hatch", "chest"].map((n) => [n, { models: [n] }])),
   cwall: { models: [0, 1, 2, 3, 4, 5].map((k) => `cwall-${k}`), tall: true },
   rwall: { models: [0, 1, 2, 3].map((k) => `rwall-${k}`), tall: true },
   toppled: { models: ["toppled-0", "toppled-1"] },
@@ -109,8 +121,8 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
   return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
-const DEFS = new Map([...props, ...places, ...castle, ...nature].map((d) => [d.name, d]));
-const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
+const DEFS = new Map([...props, ...places, ...castle, ...town, ...nature].map((d) => [d.name, d]));
+const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.air ? [] : k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
 /** 자루는 납작한 그림이라 모델이 없다. */
 const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });
 
@@ -134,5 +146,5 @@ export function placeFor(kind: string, variant: number, x: number, z: number, fl
 export function solidFor(kind: string, variant: number, x: number, z: number, place?: Place): Solid | undefined {
   if (kind === "sack") return { x, z: z - 0.15, yaw: 0, scale: 1, shape: SACK };
   const list = SHAPES[kind];
-  return list && place ? { ...place, shape: list[variant % list.length] } : undefined;
+  return list?.length && place ? { ...place, shape: list[variant % list.length] } : undefined;
 }

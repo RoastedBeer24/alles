@@ -21,7 +21,7 @@ export class Planter {
     if (place && turn !== undefined) place.yaw = turn;
     if (place && y !== undefined) place.y = y;
     const body = solid ? solidFor(kind, variant, x, z, place) : undefined;
-    if (turn !== undefined && body && body.shape.reach > 0.6) this.placed.push(body);
+    if (turn !== undefined && body && body.shape.reach > 0.6 && kind !== "shell") this.placed.push(body);
     const p: PropInst = { kind, x, z, variant, flip, place, solid: body, loose: solid && LOOSE.includes(kind) };
     m.props.push(p);
     return p;

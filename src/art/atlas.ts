@@ -2,8 +2,9 @@
 // 맵을 고치면 지도도 저절로 바뀐다. 넓은 맵은 한 번에 그리면 화면이 멎으므로 조금씩 나누어 그린다.
 
 import { at, noise2 } from "pixelfx";
-import { type Floor, type GameMap, inRock, type PropInst, touches } from "../sim/map";
+import { type Floor, type GameMap, houseAt, inRock, type PropInst, touches } from "../sim/map";
 import { shapeTop } from "../sim/shape";
+import { HOMES } from "./model/town";
 import { C } from "./palette";
 import { makePix, type Pix } from "./pix";
 
@@ -17,8 +18,10 @@ const TREES: Record<string, { ramp: number[]; r: number }> = { broadleaf: { ramp
 const ROOFS: Record<string, number[]> = { inn: C.autumn, mill: C.autumn, cabin: C.bark, barn: C.autumn, tomb: C.rock, tent: C.cloth, cave: C.rock, "cave-low": C.rock };
 const STONE = ["rock", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem", "turret", "gatearch", "cwall", "rwall", "heap", "pillar", "altar", "oven", "toppled"];
 /** 지도에 그릴 만큼 크지 않거나, 옮겨 다니는 것. */
-const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow", "brazier", "banner", "ladder", "bridge-up", "bridge-down"];
+const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow", "brazier", "banner", "ladder", "bridge-up", "bridge-down", "lid", "stilt", "flag", "barrier"];
 const FLOOR = ["bridge", "pier", "hangbridge", "deck", "toppled"];
+/** 들어갈 수 있는 집의 지붕 빛깔 (HOMES의 이름). */
+const TOWN: Record<string, number[]> = { inn: C.autumn, hall: C.autumn, shrine: C.pine, exchange: C.rock, smith: C.rock, tavern: C.bark, farm: C.cloth, "cot-0": C.cloth };
 /** 깐 바닥의 빛깔. */
 const LAID: Record<Floor["floor"], [ramp: number[], tone: number]> = { wood: [C.bark, 0.62], red: [C.autumn, 0.34], tile: [C.rock, 0.66], stone: [C.rock, 0.56] };
 
@@ -67,7 +70,7 @@ export class Atlas {
       yield;
     }
     // 집과 돌과 다리를 놓고, 나무는 남쪽 것이 앞에 오게 그 위에 덮는다
-    const things = m.props.filter((p) => !TREES[p.kind] && !SKIP.includes(p.kind) && (!p.if || p.kind === "deck") && !p.flag), trees = m.props.filter((p) => TREES[p.kind]).sort((a, b) => a.z - b.z);
+    const things = m.props.filter((p) => !TREES[p.kind] && !SKIP.includes(p.kind) && (!p.if || p.kind === "deck") && !p.flag && (p.kind === "shell" || houseAt(m, p.x, p.z) < 0)), trees = m.props.filter((p) => TREES[p.kind]).sort((a, b) => a.z - b.z);
     for (const p of things) this.thing(p), yield;
     for (const [i, p] of trees.entries()) {
       this.tree(p);
@@ -118,7 +121,7 @@ export class Atlas {
   private thing(p: PropInst): void {
     const place = p.solid ?? p.place, shape = p.solid?.shape;
     if (!place || !shape) return;
-    const s = this.scale, r = shape.reach * place.scale + 0.3, c = Math.cos(place.yaw), n = Math.sin(place.yaw), roof = ROOFS[p.kind];
+    const s = this.scale, r = shape.reach * place.scale + 0.3, c = Math.cos(place.yaw), n = Math.sin(place.yaw), roof = p.kind === "shell" ? (TOWN[HOMES[p.variant].name] ?? C.bark) : ROOFS[p.kind];
     const stone = STONE.includes(p.kind), ramp = roof ?? (stone ? C.rock : p.kind === "wheat" || p.kind === "hay" ? C.gold : C.wood);
     // 지붕은 벽이 두른 네모를 덮는다
     let bx = 0, bz = 0;

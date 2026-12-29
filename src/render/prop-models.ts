@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MODELS } from "../maps/solids";
-import { heightAt, type GameMap } from "../sim/map";
+import { heightAt, houseAt, type GameMap } from "../sim/map";
 import type { ThingState } from "../sim/types";
 import type { Frame } from "./near";
 import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR } from "./models";
@@ -50,10 +50,11 @@ const JOINED = ["cwall", "rwall", "deck", "toppled"], joined: Record<string, num
 
 const baked = new Map<string, Promise<Baked>>();
 /** 소품 하나를 세운다. 눕히는 것은 안쪽에서 눕혀 두므로, 바깥은 자리와 각도만 움직이면 된다. */
-async function make(kind: string, variant: number): Promise<{ holder: THREE.Group; body: THREE.MeshLambertMaterial }> {
+async function make(kind: string, variant: number, id = 0): Promise<{ holder: THREE.Group; body: THREE.MeshLambertMaterial }> {
   const list = GLTF[kind], gltf = list[variant % list.length], lie = MODELS[kind]?.lie;
   if (!baked.has(gltf)) baked.set(gltf, bake(gltf));
-  const b = await baked.get(gltf)!, id = JOINED.includes(kind) ? (joined[kind] ??= nextId()) : nextId();
+  const b = await baked.get(gltf)!;
+  id ||= JOINED.includes(kind) ? (joined[kind] ??= nextId()) : nextId();
   const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
   body.onBeforeCompile = (sh) => (sh.vertexShader = evenLight(sh.vertexShader, EVEN_LIGHT));
   // 외곽선도 텍스처의 뚫린 자리(타서 구멍 난 포장)는 비운다. 색은 텍스처를 따르지 않는다.
@@ -72,6 +73,40 @@ async function make(kind: string, variant: number): Promise<{ holder: THREE.Grou
   holder.add(mesh);
   return { holder, body };
 }
+
+/** 걷히는 지붕. 사라져도 그림자는 남아 집 안은 어둑하다. */
+class Lid {
+  /** 보이는 정도 (0..1). */
+  private k = { value: 1 };
+  private shade: THREE.Mesh;
+  private mesh: THREE.Mesh;
+
+  constructor(readonly house: number, holder: THREE.Group) {
+    const mesh = (this.mesh = holder.children[0] as THREE.Mesh);
+    this.shade = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    this.shade.customDepthMaterial = mesh.customDepthMaterial;
+    this.shade.castShadow = true;
+    this.shade.visible = false;
+    holder.add(this.shade);
+    for (const m of [mesh, mesh.children[0] as THREE.Mesh]) {
+      const mat = m.material as THREE.Material, old = mat.onBeforeCompile;
+      mat.onBeforeCompile = (sh, r) => {
+        old(sh, r);
+        sh.uniforms.uShow = this.k;
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uShow;").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uShow < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453) >= uShow) discard;");
+      };
+      mat.customProgramCacheKey = () => (m === mesh ? "lid" : "lid-line");
+    }
+  }
+
+  update(dt: number, open: boolean): void {
+    this.k.value = Math.max(0, Math.min(1, this.k.value + (open ? -dt : dt) * 4));
+    this.mesh.visible = this.k.value > 0;
+    this.shade.visible = !this.mesh.visible;
+  }
+}
+/** 문으로 들여다보이는 깊이 (칸). 이보다 안쪽은 지붕이 덮인 동안 그리지 않는다. */
+export const PEEK = 2.6;
 
 const inFrame = (f: Frame, p: { x: number; z: number }, pad: number) => p.x > f.x0 - pad && p.x < f.x1 + pad && p.z > f.z0 - pad && p.z < f.z1 + pad;
 
@@ -94,8 +129,13 @@ export class PropModels {
   private frame: Frame | null = null;
   private wheels: THREE.Object3D[] = [];
   private gone: ReadonlySet<number> = new Set();
+  private lids: Lid[] = [];
+  /** 지붕이 걷힌 집. 없으면 -1. */
+  private open = -1;
 
-  constructor(map: GameMap) {
+  constructor(private map: GameMap) {
+    // 한 집의 벽과 지붕은 번호를 함께 써서 사이에 외곽선이 서지 않는다
+    const ids = map.houses?.map(() => nextId()) ?? [];
     const jobs: Promise<unknown>[] = [];
     map.props.forEach((p, i) => {
       const at = p.place;
@@ -107,14 +147,17 @@ export class PropModels {
         return;
       }
       jobs.push(
-        make(p.kind, p.variant).then(({ holder }) => {
+        make(p.kind, p.variant, p.kind === "shell" || p.kind === "lid" ? ids[houseAt(map, at.x, at.z)] : 0).then(({ holder }) => {
+          const home = houseAt(map, at.x, at.z), part = p.kind === "shell" || p.kind === "lid";
+          if (p.kind === "lid") this.lids.push(new Lid(home, holder));
+          else if (home >= 0 && !part && at.z < map.houses![home].z1 - PEEK) holder.userData.home = home;
           holder.position.set(at.x, at.y ?? heightAt(map, at.x, at.z), at.z);
-          holder.userData.pad = p.solid?.shape.reach ?? 0;
+          holder.userData.pad = part ? 12 : (p.solid?.shape.reach ?? 0);
           holder.rotation.y = at.yaw;
           holder.updateMatrixWorld(true);
           holder.traverse((o) => (o.matrixAutoUpdate = false));
           holder.userData.n = i;
-          holder.visible = !this.gone.has(i) && (!this.frame || inFrame(this.frame, at, holder.userData.pad));
+          holder.visible = !this.frame || this.seen(holder, this.frame);
           if (p.kind === "millwheel" && !map.dry) this.wheels.push(axle(holder));
           this.group.add(holder);
         }),
@@ -138,7 +181,19 @@ export class PropModels {
   /** 카메라 둘레의 것만 그린다. */
   show(f: Frame): void {
     this.frame = f;
-    for (const h of this.group.children) h.visible = !this.gone.has(h.userData.n) && inFrame(f, h.position, h.userData.pad);
+    for (const h of this.group.children) h.visible = this.seen(h, f);
+  }
+  private seen(h: THREE.Object3D, f: Frame): boolean {
+    const home = h.userData.home as number | undefined;
+    return !this.gone.has(h.userData.n) && (home === undefined || home === this.open) && inFrame(f, h.position, h.userData.pad);
+  }
+
+  /** 보는 사람이 있는 집의 지붕을 걷는다. */
+  enter(house: number, dt: number): void {
+    for (const l of this.lids) l.update(dt, l.house === house);
+    if (house === this.open) return;
+    this.open = house;
+    if (this.frame) this.show(this.frame);
   }
 }
 

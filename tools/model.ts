@@ -29,11 +29,12 @@ import { surina } from "../src/art/model/surina";
 import { vistra } from "../src/art/model/vistra";
 import { places } from "../src/art/model/places";
 import { props } from "../src/art/model/props";
+import { town } from "../src/art/model/town";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BB_DIR = process.env.BLOCKBENCH_DIR ?? join(ROOT, ".cache/blockbench");
 const BB_TAG = "v5.2.4";
-const MODELS: Record<string, ModelDef> = { hero, surina, vistra, cora, naivara, callista, rowan, gureum, wolf, boss, king, owlbear, ...Object.fromEntries([...goblins, ...props, ...places, ...castle, ...nature].map((m) => [m.name, m])) };
+const MODELS: Record<string, ModelDef> = { hero, surina, vistra, cora, naivara, callista, rowan, gureum, wolf, boss, king, owlbear, ...Object.fromEntries([...goblins, ...props, ...places, ...castle, ...town, ...nature].map((m) => [m.name, m])) };
 /** 내보낼 때의 축척: Blockbench 32단위가 게임의 한 칸. */
 const EXPORT_SCALE = 32;
 
