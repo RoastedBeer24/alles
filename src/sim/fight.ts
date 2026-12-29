@@ -1,9 +1,10 @@
 // 전투: 공격 판정, 적의 눈과 머리, 모험 상태와 전투 상태의 전환 (docs/design.md 7, 8장).
 // 몸을 옮기는 일은 world.ts가 한다. 여기서는 적의 조작을 대신 넣고, 맞은 결과를 계산한다.
 
+import { canHoist, needFor, pickBody, tossFar, tossOf, weighOf } from "./aim";
 import { type Bolt, type Buff, Cast, type Focus, type Task } from "./cast";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
-import { type Abil, DEFAULT_HERO, type Hero, RACES, ROLES } from "./hero";
+import { type Abil, DEFAULT_HERO, type Hero, ROLES } from "./hero";
 import { canUse, gearFor, ITEMS, levelFor, levelHp, LOOT_REACH, maxHpOf, type Gear, type ItemId, type Loot, rollCrate, rollLoot, sheetOf, type Sheet, SPARE_GOLD, SURGE } from "./items";
 import { heightAt } from "./map";
 import { Nav } from "./nav";
@@ -18,7 +19,7 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -53,6 +54,8 @@ interface Swing {
   part: number;
   /** 이어서 또 휘두르려고 눌러 두었다. */
   more: boolean;
+  /** 사람이 아니라 이 물건을 노린다. */
+  thing?: number;
 }
 
 export interface Spot {
@@ -290,9 +293,6 @@ export interface Harm {
   push: number;
 }
 
-/** 던질 수 있는 가장 먼 거리. 화면의 미리 보기도 이것을 쓴다. */
-export const tossFar = (str: number, light: boolean) => THROW.far + Math.max(0, str) * THROW.plus + (light ? 1.5 : 0);
-
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** 활은 3번, 캔트립은 4번 동작을 쓴다. */
@@ -305,6 +305,8 @@ export class Fight {
   private shots: Shot[] = [];
   private nextShot = 1;
   readonly nav: Nav;
+  /** 부술 수 있는 물건을 없는 것으로 치고 찾는 길. 상자로 막은 길을 부수고 지나갈지 가늠할 때 쓴다. */
+  readonly rubble: Nav;
   readonly senses: Senses;
   private allies: Allies;
   private brutes: Brutes;
@@ -313,6 +315,7 @@ export class Fight {
     this.dice = new Dice(seed);
     this.cast = new Cast(world, this);
     this.nav = new Nav(world);
+    this.rubble = new Nav({ map: world.map, floor: (x, z) => world.floor(x, z, true), clear: (x, z, y) => world.clear(x, z, y, true), rough: (x, z) => world.rough(x, z) });
     this.senses = new Senses(world);
     const legs = new Legs(world, this);
     this.allies = new Allies(world, this, legs);
@@ -719,15 +722,7 @@ export class Fight {
   prompt(p: Ent, grabs = false): Prompt | null {
     if (p.hold || p.hp <= 0 || p.lifted || p.talk || p.task || p.abed) return null;
     const fight = p.mode === "combat", w = this.world, ax = p.input.ax ?? p.x, az = p.input.az ?? p.z;
-    const pick = (list: Iterable<Ent>, reach: number, ok: (e: Ent) => boolean): Ent | null => {
-      let best: Ent | null = null, score = 1e9;
-      for (const e of list) {
-        if (e === p || e.lifted || gap(e, p) > reach || Math.abs(e.y - p.y) > 1 || !ok(e)) continue;
-        const s = gap(e, p) + Math.hypot(e.x - ax, e.z - az) * 0.3;
-        if (s < score) (score = s), (best = e);
-      }
-      return best;
-    };
+    const pick = (list: Ent[], reach: number, ok: (e: Ent) => boolean) => pickBody(p, ax, az, reach, list.filter((e) => e !== p && !e.lifted && ok(e)));
     const at = (does: Prompt["does"], e: { id: number; x: number; y: number; z: number }): Prompt => ({ does, to: e.id, x: e.x, y: e.y, z: e.z }), all = [...w.ents.values()];
     if (!grabs) {
       const down = pick(all, ALLY.aid, (e) => !e.mind && !e.npc && e.hp <= 0 && e.saves[1] < 3);
@@ -748,15 +743,12 @@ export class Fight {
         }
       }
     }
-    /** 들기에 모자란 근력. */
     const need = (heavy: number) => {
-      const str = p.hero?.abil.str ?? 10, raging = p.buffs.has("rage");
-      let n = str;
-      while (liftOf(n, raging) < heavy) n++;
-      return n > str ? { need: n } : {};
+      const n = needFor(p.hero, p.buffs.has("rage"), heavy);
+      return n ? { need: n } : {};
     };
     // 물건과 몸 가운데 커서에 가까운 것을 든다. 산 상대는 싸울 때만, 일행의 몸은 쓰러졌을 때만
-    const thing = w.things.near(p.x, p.z, p.y, THROW.reach, ax, az), body = pick(all, HOIST.reach, (e) => !e.npc && (e.hp <= 0 ? grabs || !!e.mind : !!e.mind && (fight || grabs) && e.seenBy.includes(p.id)));
+    const thing = w.things.near(p.x, p.z, p.y, THROW.reach, ax, az), body = pick(all, HOIST.reach, (e) => canHoist(e, p.id) && (grabs || !!e.mind) && (grabs || fight || e.hp <= 0));
     const far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
     if (thing && (!body || far(thing) <= far(body))) return { ...at("grab", thing), ...need(MASS[thing.kind]) };
     if (body) return { ...at("hoist", body), ...need(this.weigh(body)) };
@@ -798,8 +790,7 @@ export class Fight {
 
   /** 몸의 무게. 키가 작은 종족은 가볍고, 무거운 갑옷은 무겁다. */
   weigh(e: Ent): number {
-    const k = e.hero ? RACES[e.hero.race].size ** 2 : 1, armor = e.gear?.armor ? ITEMS[e.gear.armor].weight! : 0;
-    return Math.round(WEIGHT[e.kind] * k + armor * 12);
+    return weighOf(e);
   }
 
   /** 물건의 무게. 들린 몸이면 그 사람의 무게다. */
@@ -810,9 +801,8 @@ export class Fight {
 
   /** 지금 든 것을 던질 수 있는 거리. 몸은 무거울수록 가까이 떨어진다. */
   tossFar(e: Ent): number {
-    const t = this.world.things.held(e), body = t && this.world.ents.get(t.ent), far = tossFar(e.sheet.mods.str, t?.kind === "flask");
-    if (!t || t.kind === "flask") return far;
-    return Math.max(1.6, far * (1.1 - (body ? 0.75 : 0.5) * Math.min(1, this.load(t) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))));
+    const t = this.world.things.held(e);
+    return t ? tossOf(e, e.sheet.mods.str, e.buffs.has("rage"), t.kind, this.load(t)) : tossFar(e.sheet.mods.str, false);
   }
 
   /** 산 상대를 붙잡아 든다. 이기지 못하면 보조 행동만 쓴다. */
@@ -1021,8 +1011,12 @@ export class Fight {
     s.t++;
     // 적은 닿기 조금 전까지 상대를 따라 겨눈다. 몸을 돌리는 빠르기에 한계가 있어서, 옆으로 빠르게 비키면 따라오지 못한다.
     if (e.mind && s.t < lockOf(b)) {
-      const t = this.targetOf(e);
-      if (t && !this.slipped(t)) {
+      const t = this.targetOf(e), box = s.thing && this.world.things.all.get(s.thing);
+      if (box) {
+        (s.dx = box.x - e.x), (s.dz = box.z - e.z);
+        const l = Math.hypot(s.dx, s.dz) || 1;
+        (s.dx /= l), (s.dz /= l), (e.yaw = yawOf(s.dx, s.dz));
+      } else if (t && !this.slipped(t)) {
         const d = gap(e, t) || 1, l = Math.hypot(t.input.mx, t.input.mz) || 1, lead = b.shot ? ((d / ARROW_SPEED) * 0.5 * Math.min(t.speed, 3.2)) / l : 0;
         e.yaw = turnTo(e.yaw, yawOf(t.x + t.input.mx * lead - e.x, t.z + t.input.mz * lead - e.z), b.shot ? TURN.ranged : TURN.melee);
         s.dx = -Math.sin(e.yaw);
@@ -1068,19 +1062,40 @@ export class Fight {
         const d = gap(e, t);
         if (t.hp > 0 && d < b.ring && Math.abs(t.y - e.y) < SWING_TALL) this.strike(e, t, d > 0.05 ? (t.x - e.x) / d : s.dx, d > 0.05 ? (t.z - e.z) / d : s.dz, s.n, false);
       }
+      for (const t of [...w.things.all.values()]) {
+        const d = gap(e, t) || 1;
+        if (t.state !== "rest" || d > b.ring + 0.3 || Math.abs(t.y - e.y) > SWING_TALL) continue;
+        w.things.hurt(t, this.dice.roll(...e.sheet.dice) + e.sheet.mod, e.id, (t.x - e.x) / d, (t.z - e.z) / d);
+        if (w.things.all.has(t.id)) w.things.heave(t, (t.x - e.x) / d, (t.z - e.z) / d, b.push, e.id);
+      }
       return;
     }
     const t = this.reached(e, s);
     if (t) this.strike(e, t, s.dx, s.dz, s.n, false);
-    else if (!e.mind || e.hero) this.chop(e, s.dx, s.dz);
+    else this.chop(e, s.dx, s.dz, b.reach ?? e.sheet.reach, b.dice ?? e.sheet.dice, b.mod ?? e.sheet.mod);
   }
 
   /** 아무도 닿지 않았으면 앞의 물건을 친다. */
-  private chop(e: Ent, dx: number, dz: number): void {
-    const x = e.x + dx * e.sheet.reach * 0.6, z = e.z + dz * e.sheet.reach * 0.6, t = this.world.things.near(x, z, e.y, e.sheet.reach * 0.55, x, z);
+  private chop(e: Ent, dx: number, dz: number, reach = e.sheet.reach, dice = e.sheet.dice, mod = e.sheet.mod): void {
+    const x = e.x + dx * reach * 0.6, z = e.z + dz * reach * 0.6, t = this.world.things.near(x, z, e.y, Math.max(0.6, reach * 0.55), x, z);
     if (!t) return;
     e.stop = 2;
-    this.world.things.hurt(t, this.dice.roll(...e.sheet.dice) + e.sheet.mod, e.id, dx, dz);
+    this.world.things.hurt(t, this.dice.roll(...dice) + mod, e.id, dx, dz);
+  }
+
+  /** 앞을 막은 물건을 부순다. 적은 붙어서 쓰는 공격을 고르고, 사람은 겨누고 휘두른다. */
+  smash(e: Ent, t: Thing): void {
+    if (e.swing || e.task || !e.grounded) return;
+    e.eyes = true;
+    e.yaw = turnTo(e.yaw, yawOf(t.x - e.x, t.z - e.z), TURN.free);
+    if (Math.abs(turnGap(e.yaw, yawOf(t.x - e.x, t.z - e.z))) > 0.4) return;
+    if (e.hero) return void ((e.input.ax = t.x), (e.input.az = t.z), (e.input.attack = e.stamina > 14));
+    if (e.mind!.wait > 0) return;
+    const st = STATS[e.kind], n = st.blows.findIndex((b) => !b.shot && !b.cry && !b.leap && b.use && b.use[0] < 0.5);
+    if (n < 0) return;
+    this.strikeAt(e, t.x - e.x, t.z - e.z, n);
+    e.swing!.thing = t.id;
+    e.mind!.wait = st.blows[n].len + 6 + this.dice.d(10);
   }
 
   /** 무기 기술: 앞의 하나, 또는 모두를 때린다. */

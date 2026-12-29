@@ -211,9 +211,9 @@ export const CAMP = { food: 4, start: 4, near: 14, crew: 4, fall: 45, quiet: 75,
 export const FALL_UNIT = 2;
 /**
  * 밀기: d20 + 근력(운동)을 10 + 상대의 근력과 민첩 가운데 높은 쪽과 견준다. 보조 행동이라 한 라운드에 한 번이다.
- * dist만큼 밀려나고, 못 이기면 fail만큼만 비틀거린다. 턱 너머로도 밀린다. 우두머리는 brace만큼 더 버틴다.
+ * wide는 겨눈 쪽에서 벗어나도 되는 폭(코사인)이다. dist만큼 밀려나고, 못 이기면 fail만큼만 비틀거린다. 턱 너머로도 밀린다. 우두머리는 brace만큼 더 버틴다.
  */
-export const SHOVE = { reach: 1.35, dist: 2.3, fail: 0.35, air: 8, len: 16, hit: 6, daze: 26, brace: 2, slide: 1.9 };
+export const SHOVE = { reach: 1.35, wide: 0.35, dist: 2.3, fail: 0.35, air: 8, len: 16, hit: 6, daze: 26, brace: 2, slide: 1.9 };
 /** 던지기: 드는 거리, 가장 먼 거리(근력 보정마다 plus칸 더), 빠르기(초당 칸), 둘레까지 맞는 반지름, 피해. */
 export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1, dice: [2, 4] as [number, number], len: 14, hit: 6, slow: 0.7 };
 /** 바닥 효과가 다시 작용하는 간격(틱)과 피해. */

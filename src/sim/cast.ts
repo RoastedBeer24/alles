@@ -1,5 +1,6 @@
 // 기술과 주문, 몸에 걸리는 효과 (docs/design.md 8장). 기술마다의 숫자는 classes.ts에 있고, 여기서는 모양(form)대로 벌인다.
 
+import { pickShove } from "./aim";
 import { type BuffId, type DmgType, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { heightAt } from "./map";
@@ -303,16 +304,7 @@ export class Cast {
   }
 
   private shove(p: Ent, ax: number, az: number): void {
-    const w = this.world, f = this.fight, l = Math.hypot(ax - p.x, az - p.z), fx = l > 0.1 ? (ax - p.x) / l : -Math.sin(p.yaw), fz = l > 0.1 ? (az - p.z) / l : -Math.cos(p.yaw);
-    /** 겨눈 쪽에 가까울수록 작다. 닿지 않으면 큰 수. */
-    const score = (q: { x: number; y: number; z: number }, reach: number) => {
-      const d = gap(p, q), c = d > 0.05 ? ((q.x - p.x) * fx + (q.z - p.z) * fz) / d : 1;
-      return d > reach || Math.abs(q.y - p.y) > 1 || (c < 0.35 && d > 0.5) ? 1e9 : d + (1 - c) * 1.4;
-    };
-    let best: Ent | null = null, near = 1e8;
-    for (const e of w.ents.values()) if (e !== p && (!e.npc || f.hostile(p, e)) && !e.lifted && e.hp > 0 && score(e, SHOVE.reach) < near) (best = e), (near = score(e, SHOVE.reach));
-    let thing = null, close = near;
-    for (const t of w.things.all.values()) if (t.state === "rest" && score(t, SHOVE.reach) < close) (thing = t), (close = score(t, SHOVE.reach));
+    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = pickShove(p, ax, az, [...w.ents.values()].filter((e) => e !== p && (!e.npc || f.hostile(p, e)) && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
     if (thing) {
       p.bonus = ROUND_TICKS / 6;

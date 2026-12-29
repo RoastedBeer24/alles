@@ -88,8 +88,8 @@ export class Brutes {
   }
 
   /** 길을 찾아 걷는다. 갈 길이 없으면 false. 상자나 통에 막히면 걷어찬다. */
-  walk(e: Ent, x: number, z: number, y: number, run: boolean, key: number): boolean {
-    const way = this.legs.go(e, x, z, y, run, key, key);
+  walk(e: Ent, x: number, z: number, y: number, run: boolean, key: number, breach = false): boolean {
+    const way = breach ? this.legs.charge(e, x, z, y, run, key, key) : this.legs.go(e, x, z, y, run, key, key);
     if (!way) return false;
     if (e.jam < 24 || e.jam % 24) return true;
     const th = this.world.things, t = th.near(e.x + way.dx * 0.5, e.z + way.dz * 0.5, e.y, 0.8, e.x, e.z);
@@ -268,7 +268,7 @@ export class Brutes {
         }
       }
     }
-    if (this.walk(e, t.x, t.z, t.y, run, t.id)) return;
+    if (this.walk(e, t.x, t.z, t.y, run, t.id, true)) return;
     m.barred = w.tick + 25;
     m.barFrom = t.id;
     m.spot = null;
@@ -312,7 +312,7 @@ export class Brutes {
       if (see) return false;
     }
     if (m.barred > w.tick) return false;
-    if (this.walk(e, t.x, t.z, t.y, d > 9, t.id)) return true;
+    if (this.walk(e, t.x, t.z, t.y, d > 9, t.id, true)) return true;
     m.barred = w.tick + 25;
     return false;
   }

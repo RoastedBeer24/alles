@@ -1,6 +1,7 @@
 // 밀고 들고 던지고 부술 수 있는 물건: 상자, 통, 기름통, 물통, 화염병.
 // 가만히 있을 때는 다른 소품과 똑같이 부딪히는 블록이고, 움직이는 동안에는 블록에서 빠져 스스로 날아간다.
 
+import { pickThing } from "./aim";
 import { heightAt, inBounds, type PropInst } from "./map";
 import { heft, HOIST, liftOf, MASS, PARRY, PHYS, THROW } from "./rules";
 import type { Shape } from "./shape";
@@ -153,13 +154,7 @@ export class Things {
 
   /** (x, z)에서 far 안의, (ax, az)에 가까운 놓인 물건. */
   near(x: number, z: number, y: number, far: number, ax = x, az = z): Thing | null {
-    let best: Thing | null = null, score = 1e9;
-    for (const t of this.all.values()) {
-      if (t.state !== "rest" || Math.hypot(t.x - x, t.z - z) > far || Math.abs(t.y - y) > 1.1) continue;
-      const s = Math.hypot(t.x - ax, t.z - az);
-      if (s < score) (score = s), (best = t);
-    }
-    return best;
+    return pickThing({ x, y, z }, ax, az, far, [...this.all.values()].filter((t) => t.state === "rest"));
   }
 
   // ---- 몸 들기: 들린 몸은 손에 든 물건 하나에 매달려 함께 움직인다

@@ -325,7 +325,7 @@ function start(): void {
   keys.onUp = (act) => {
     if (act === "interact") wheel.release();
     else if (act === "order") command.release();
-    else if (act.startsWith("skill") || act === "bonus") aim.release(act);
+    else if (act.startsWith("skill") || act === "bonus" || act === "shove" || act === "grab") aim.release(act);
   };
   keys.onAct = (act) => {
     sound.wake();
@@ -340,8 +340,8 @@ function start(): void {
     else if (act === "interact") wheel.press(mouse.x, mouse.y);
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
     else if (act === "swap") session.sendAction({ kind: "control" });
-    else if (act.startsWith("skill") || act === "bonus") aim.press(act);
-    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "shove" || act === "grab" || act === "flask" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
+    else if (act.startsWith("skill") || act === "bonus" || act === "shove" || act === "grab") aim.press(act);
+    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "flask" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
   };
   keys.onOther = (code) => {
     sound.wake();
@@ -372,7 +372,7 @@ function start(): void {
     else if (session === home) keeper.update(dt, home);
     if (me && !title.open) {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
-      aim.update(me, foes, spot, forced ?? cmd, mouse);
+      aim.update(me, { all: foes, things: view.things, map: session.map }, spot, forced ?? cmd, mouse);
     }
     if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));

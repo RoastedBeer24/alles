@@ -10,6 +10,8 @@ import { RUN_SPEED, type Ent, type World } from "./world";
 const TURNS = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
 /** 활과 주문을 쏘기 좋은 거리. */
 const NOCK = { min: 3.4, best: 5.4, max: 7 };
+/** 돌아가는 길이 이만큼 더 멀면 막은 물건을 부순다 (칸). */
+const DETOUR = 6;
 /** 이만큼 앞의 사람을 비켜 간다. */
 const AHEAD = 1.3;
 
@@ -26,6 +28,26 @@ export class Legs {
     }
     this.toward(e, way.dx, way.dz, run, past);
     return way;
+  }
+
+  /** 싸울 때의 걸음. 상자나 통이 길을 막아 갈 수 없거나 한참 돌아야 하면, 곧장 가며 부순다. */
+  charge(e: Ent, x: number, z: number, y: number, run: boolean, key: number, past = 0): Way | null {
+    const f = this.fight, w = this.world, way = f.nav.way(key, e.x, e.z, e.y, x, z, y), crow = Math.hypot(x - e.x, z - e.z);
+    if ((way && way.left < crow + DETOUR) || !w.things.all.size) return this.go(e, x, z, y, run, key, past);
+    const cut = f.rubble.way(key, e.x, e.z, e.y, x, z, y);
+    if (!cut || (way && way.left < cut.left + DETOUR)) return this.go(e, x, z, y, run, key, past);
+    let box = null, near = 1.15;
+    for (const t of w.things.all.values()) {
+      const d = Math.hypot(t.x - e.x, t.z - e.z);
+      if (t.state === "rest" && d < near && Math.abs(t.y - e.y) < 0.9 && ((t.x - e.x) * cut.dx + (t.z - e.z) * cut.dz) / (d || 1) > 0.5) (box = t), (near = d);
+    }
+    if (box) return f.smash(e, box), cut;
+    if (cut.leap) {
+      w.leap(e, cut.leap.x, cut.leap.z, cut.leap.low);
+      if (!e.grounded) return cut;
+    }
+    this.toward(e, cut.dx, cut.dz, run, past);
+    return cut;
   }
 
   /** (dx, dz) 쪽으로 걷되, 사람과 불길은 비켜 간다. */

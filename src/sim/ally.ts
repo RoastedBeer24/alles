@@ -167,7 +167,7 @@ export class Allies {
           // 쏠 자리를 찾아간다. 없으면 길을 따라 다가간다
           if (w.tick >= b.spotTil) (b.spotTil = w.tick + 26 + (e.id % 5)), (b.spot = this.legs.perch(e, t, side.mates, foes));
           if (b.spot && this.walk(e, b.spot.x, b.spot.z, b.spot.y, true, -e.id)) return;
-          if (this.walk(e, t.x, t.z, t.y, true, t.id)) return;
+          if (this.legs.charge(e, t.x, t.z, t.y, true, t.id, t.id)) return;
           return this.hide(e, b, t);
         }
         if (near && b.rest > 0) {
@@ -199,7 +199,7 @@ export class Allies {
         if (gap(e, { x, z }) > 0.4 && Math.abs(y - t.y) < 0.6 && w.clear(x, z, y) && this.walk(e, x, z, y, run, -e.id)) return;
       }
     }
-    if (this.walk(e, t.x, t.z, t.y, run, t.id)) return;
+    if (this.legs.charge(e, t.x, t.z, t.y, run, t.id, t.id)) return;
     // 닿을 길이 없다. 다른 적을 고르게 하고, 그동안 화살이 닿지 않는 데로 물러난다
     b.foeTil = 0;
     this.hide(e, b, t);

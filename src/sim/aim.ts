@@ -1,8 +1,11 @@
 // 기술이 닿을 자리와 맞을 상대를 미리 셈한다. 화면의 조준 표시가 쓴다. 규칙은 cast.ts와 같다.
 
 import { type Form, SKILLS, type SkillId } from "./classes";
-import { sheetOf } from "./items";
-import type { EntityState } from "./types";
+import { type Hero, RACES } from "./hero";
+import { type Gear, ITEMS, sheetOf } from "./items";
+import { type GameMap, heightAt, inBounds, solidTop } from "./map";
+import { FALL_UNIT, heft, HOIST, liftOf, MASS, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
+import type { EntityState, Kind, ThingKind, ThingState } from "./types";
 
 export interface AimShape {
   kind: "circle" | "cone" | "line";
@@ -14,6 +17,8 @@ export interface AimShape {
   arc: number;
   /** 닿을 수 있는 거리를 알리는 테두리만 그린다. */
   faint?: boolean;
+  /** 따로 칠할 색. 없으면 조준의 색이다. */
+  tint?: string;
 }
 export interface AimPlan {
   shapes: AimShape[];
@@ -21,6 +26,18 @@ export interface AimPlan {
   on: { id: number; friend: boolean; good: boolean }[];
   /** 겨눌 상대가 있어야 하는데 없다. */
   lost: boolean;
+}
+/** 밀기와 들기의 조준. */
+export interface HandPlan extends AimPlan {
+  /** 지금 지정된 것. 사람이면 body, 물건이면 thing. */
+  body: number;
+  thing: number;
+  /** 이길 확률 (0..1). 굴리지 않으면 1. */
+  odds: number;
+  /** 밀려나 멈출 자리. 턱에서 떨어지면 drop만큼 낮다. */
+  end: { x: number; z: number; drop: number } | null;
+  /** 들기에 모자란 근력. */
+  need: number;
 }
 /** 커서에서 이만큼 안에 있는 상대를 고른다. */
 export const PICK = { foe: 1.8, friend: 1.4 };
@@ -153,4 +170,148 @@ export function aimNote(me: EntityState, id: SkillId): string {
     case "dash": return `${f.dist}칸`;
     default: return "";
   }
+}
+
+// ---- 밀기와 들기: 고르는 규칙은 cast.ts와 fight.ts도 여기 것을 쓴다
+
+type At = { x: number; y: number; z: number };
+
+/** 겨눈 쪽의 가까운 사람이나 물건. 물건이 더 가까우면 물건을 민다. */
+export function pickShove<E extends At, T extends At>(me: At & { yaw: number }, ax: number, az: number, bodies: Iterable<E>, things: Iterable<T>): { body: E | null; thing: T | null; fx: number; fz: number } {
+  const l = Math.hypot(ax - me.x, az - me.z), fx = l > 0.1 ? (ax - me.x) / l : -Math.sin(me.yaw), fz = l > 0.1 ? (az - me.z) / l : -Math.cos(me.yaw);
+  const score = (q: At) => {
+    const d = gap(me, q), c = d > 0.05 ? ((q.x - me.x) * fx + (q.z - me.z) * fz) / d : 1;
+    return d > SHOVE.reach || Math.abs(q.y - me.y) > 1 || (c < SHOVE.wide && d > 0.5) ? 1e9 : d + (1 - c) * 1.4;
+  };
+  let body: E | null = null, thing: T | null = null, near = 1e8;
+  for (const e of bodies) if (score(e) < near) (body = e), (near = score(e));
+  for (const t of things) if (score(t) < near) (thing = t), (near = score(t));
+  return { body: thing ? null : body, thing, fx, fz };
+}
+
+/** 가까우면서 커서에도 가까운 몸. */
+export function pickBody<E extends At>(me: At, ax: number, az: number, reach: number, bodies: Iterable<E>): E | null {
+  let best: E | null = null, score = 1e9;
+  for (const e of bodies) {
+    if (gap(e, me) > reach || Math.abs(e.y - me.y) > 1) continue;
+    const s = gap(e, me) + Math.hypot(e.x - ax, e.z - az) * 0.3;
+    if (s < score) (score = s), (best = e);
+  }
+  return best;
+}
+
+/** 손이 닿는, 커서에 가장 가까운 물건. */
+export function pickThing<T extends At>(me: At, ax: number, az: number, reach: number, things: Iterable<T>): T | null {
+  let best: T | null = null, score = 1e9;
+  for (const t of things) {
+    const s = Math.hypot(t.x - ax, t.z - az);
+    if (gap(t, me) <= reach && Math.abs(t.y - me.y) <= 1.1 && s < score) (score = s), (best = t);
+  }
+  return best;
+}
+
+/** 몸의 무게. 키가 작은 종족은 가볍고, 무거운 갑옷은 무겁다. */
+export function weighOf(e: { kind: Kind; hero: Hero | null; gear: Gear | null }): number {
+  const k = e.hero ? RACES[e.hero.race].size ** 2 : 1, armor = e.gear?.armor ? ITEMS[e.gear.armor].weight! : 0;
+  return Math.round(WEIGHT[e.kind] * k + armor * 12);
+}
+
+/** 들기에 모자란 근력. 들 수 있으면 0. */
+export function needFor(hero: Hero | null, raging: boolean, heavy: number): number {
+  const str = hero?.abil.str ?? 10;
+  let n = str;
+  while (liftOf(n, raging) < heavy) n++;
+  return n > str ? n : 0;
+}
+
+/** 던질 수 있는 가장 먼 거리. */
+export const tossFar = (str: number, light: boolean) => THROW.far + Math.max(0, str) * THROW.plus + (light ? 1.5 : 0);
+/** 무게가 load인 것을 던질 수 있는 거리. 몸은 무거울수록 가까이 떨어진다. */
+export function tossOf(e: { hero: Hero | null }, str: number, raging: boolean, kind: ThingKind, load: number): number {
+  const far = tossFar(str, kind === "flask");
+  return kind === "flask" ? far : Math.max(1.6, far * (1.1 - (kind === "body" ? 0.75 : 0.5) * Math.min(1, load / liftOf(e.hero?.abil.str ?? 10, raging))));
+}
+
+const sheet = (e: EntityState) => sheetOf(e.kind, e.level, e.gear, e.hero);
+const raging = (e: EntityState) => e.buffs.some((b) => b.id === "rage");
+/** d20에 bonus를 더해 dc를 넘을 확률. adv면 두 번 굴린다. */
+const chance = (dc: number, bonus: number, adv: boolean): number => {
+  const p = Math.max(0, Math.min(1, (21 - (dc - bonus)) / 20));
+  return adv ? 1 - (1 - p) ** 2 : p;
+};
+/** 밀거나 붙잡을 때 이길 확률. 싸움에 들지 않았거나 굳어 있는 상대는 방심하고 있다. */
+const contest = (me: EntityState, t: EntityState, brace = 0) => chance(10 + Math.max(sheet(t).mods.str, sheet(t).mods.dex) + brace, sheet(me).brawn, t.foe && (t.mode !== "combat" || t.stunned));
+
+/** (dx, dz)로 far만큼 밀리면 어디서 멈추는가. 벽과 물건 앞에서 멈추고, 턱 너머로는 떨어진다. */
+function slideTo(m: GameMap, things: ThingState[], from: { x: number; z: number; id: number }, dx: number, dz: number, far: number): { x: number; z: number; drop: number } {
+  const top = heightAt(m, from.x, from.z), solid = m.props.filter((p) => p.solid && !p.loose && !p.solid.shape.soft && Math.hypot(p.solid.x - from.x, p.solid.z - from.z) < far + p.solid.shape.reach * p.solid.scale + 0.5);
+  let x = from.x, z = from.z;
+  for (let d = 0; d < far; d += 0.1) {
+    const nx = x + dx * 0.1, nz = z + dz * 0.1, ex = nx + dx * 0.25, ez = nz + dz * 0.25;
+    if (!inBounds(m, ex, ez) || heightAt(m, ex, ez) - Math.max(heightAt(m, x, z), top) > 0.45) break;
+    if (solid.some((p) => solidTop(p.solid!, ex, ez) > 0.3) || things.some((t) => t.id !== from.id && !t.by && t.kind !== "flask" && Math.hypot(t.x - nx, t.z - nz) < 0.5)) break;
+    (x = nx), (z = nz);
+  }
+  return { x, z, drop: Math.max(0, top - Math.max(heightAt(m, x, z), (m.waterLevel ?? -99) - 0.6)) };
+}
+
+const TINT = { mark: "#ffe08a", bad: "#ff7a5a", way: "#a8dcf4" };
+const mark = (q: { x: number; z: number }, tint = TINT.mark, r = 0.42): AimShape => ({ kind: "circle", x: q.x, z: q.z, r, yaw: 0, arc: 4, tint });
+const blank = (): HandPlan => ({ shapes: [], on: [], lost: false, body: 0, thing: 0, odds: 1, end: null, need: 0 });
+
+/** 밀기: 손이 닿는 부채꼴, 밀릴 상대, 밀려나 멈출 자리. */
+export function planShove(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[], m: GameMap): HandPlan {
+  const out = blank(), bodies = all.filter((e) => e.id !== me.id && (e.foe ? e.seenBy.includes(me.id) : !e.npc || me.bare) && !e.lifted && e.hp > 0);
+  const { body, thing, fx, fz } = pickShove(me, ax, az, bodies, things.filter((t) => !t.by && t.kind !== "flask")), yaw = Math.atan2(-fx, -fz);
+  out.shapes.push({ kind: "cone", x: me.x, z: me.z, r: SHOVE.reach, yaw, arc: Math.acos(SHOVE.wide) });
+  const t = body ?? thing;
+  if (!t) return (out.lost = true), out;
+  let far = SHOVE.dist * (body ? heft(weighOf(body)) : 0);
+  if (body) {
+    out.body = body.id;
+    out.odds = contest(me, body, body.kind === "boss" ? SHOVE.brace : 0);
+    out.on.push({ id: body.id, friend: !body.foe && !body.npc, good: false });
+  } else if (thing) {
+    out.thing = thing.id;
+    out.shapes.push(mark(thing, TINT.mark, 0.66));
+    // 누운 통은 굴러서 훨씬 멀리 간다
+    far = SHOVE.slide * heft(MASS[thing.kind] * 2) * (thing.kind === "barrelDown" ? PHYS.grip / PHYS.roll : 1);
+  }
+  out.end = slideTo(m, things, t, fx, fz, far);
+  const l = Math.hypot(out.end.x - t.x, out.end.z - t.z), tint = out.end.drop >= FALL_UNIT ? TINT.bad : TINT.way;
+  if (l > 0.5) out.shapes.push({ kind: "line", x: t.x, z: t.z, r: l, yaw, arc: 0, tint });
+  out.shapes.push(mark(out.end, tint, 0.34));
+  return out;
+}
+
+/** 빈손의 들기: 손이 닿는 둘레와, 들릴 것. */
+export function planGrab(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[]): HandPlan {
+  const out = blank(), far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
+  out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: THROW.reach, yaw: 0, arc: 4 });
+  const thing = pickThing(me, ax, az, THROW.reach, things.filter((t) => !t.by && t.kind !== "flask")), body = pickBody(me, ax, az, HOIST.reach, all.filter((e) => e.id !== me.id && !e.lifted && canHoist(e, me.id)));
+  const t = thing && (!body || far(thing) <= far(body)) ? thing : body;
+  if (!t) return (out.lost = true), out;
+  const load = t === thing ? MASS[thing.kind] : weighOf(body!);
+  out.need = needFor(me.hero, raging(me), load);
+  if (t === thing) out.thing = t.id;
+  else (out.body = t.id), (out.odds = body!.hp > 0 ? contest(me, body!) : 1);
+  out.shapes.push(mark(t, out.need ? TINT.bad : TINT.mark, t === thing ? 0.66 : 0.42));
+  // 들고 나면 던질 수 있는 거리
+  if (!out.need) out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: tossOf(me, sheet(me).mods.str, raging(me), t === thing ? thing.kind : "body", load), yaw: 0, arc: 4, faint: true });
+  return out;
+}
+
+/** 들 수 있는 몸인가: 쓰러진 사람이거나, 보이는 적이다. */
+export const canHoist = (e: { npc: unknown; hp: number; foe?: unknown; mind?: unknown; seenBy: number[] }, by: number): boolean => !e.npc && (e.hp <= 0 || (!!(e.foe ?? e.mind) && e.seenBy.includes(by)));
+
+/** 든 것을 던지기: 던질 수 있는 거리와, 떨어질 자리에서 맞을 상대. 날아가는 곡선은 화면이 따로 그린다. */
+export function planToss(me: EntityState, ax: number, az: number, all: EntityState[], friendly: boolean): HandPlan {
+  const out = blank(), l = Math.hypot(ax - me.x, az - me.z) || 1, k = Math.min(1, me.toss / l), x = me.x + (ax - me.x) * k, z = me.z + (az - me.z) * k, r = me.hold === "body" ? 0.6 : me.hold === "flask" ? 1.2 : THROW.splash;
+  out.end = { x, z, drop: 0 };
+  out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: me.toss, yaw: 0, arc: 4, faint: true });
+  for (const e of all) {
+    if (e.id === me.id || e.lifted || e.hp <= 0 || Math.hypot(e.x - x, e.z - z) > r) continue;
+    if (e.foe ? e.seenBy.includes(me.id) : e.npc ? me.bare : friendly) out.on.push({ id: e.id, friend: !e.foe && !e.npc, good: false });
+  }
+  return out;
 }

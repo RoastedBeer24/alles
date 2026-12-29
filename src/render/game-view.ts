@@ -477,7 +477,7 @@ export class GameView {
     return false;
   }
 
-  private things: ThingState[] = [];
+  things: ThingState[] = [];
 
   /** 메인 화면과 캐릭터 만들기의 카메라. 조종하는 캐릭터를 이렇게 세워 보여 준다. */
   stage: { yaw: number; armed: boolean; zoom: number; shift: number; lift: number; near?: boolean; mood?: Mood | null } | null = null;
@@ -676,7 +676,7 @@ export class GameView {
       const a = this.actors.get(id);
       return a ? [{ kind: "circle" as const, x: a.x, z: a.z, r: 0.42, yaw: 0, arc: 4, tint: good ? "#a8e07a" : friend ? "#ff5a3a" : "#ffe08a" }] : [];
     });
-    this.marks.aim([...p.shapes.map((s) => ({ ...s, tint: p.tint })), ...rings], this.time);
+    this.marks.aim([...p.shapes.map((s) => ({ ...s, tint: s.tint ?? p.tint })), ...rings], this.time);
   }
 
   draw(): void {

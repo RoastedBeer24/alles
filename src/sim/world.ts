@@ -413,12 +413,12 @@ export class World {
   }
 
   /** 발밑의 바닥: 땅, 또는 발바닥에 닿는 물건의 윗면. */
-  floor(x: number, z: number): number {
+  floor(x: number, z: number, bare = false): number {
     let y = heightAt(this.map, x, z);
     const list = this.blocks(x, z);
     if (list)
       for (const b of list) {
-        if (b.shape.soft || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
+        if (b.shape.soft || (bare && b.thing) || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
         for (const [dx, dz] of SOLE) {
           const t = topAt(b, x + dx * FOOT_RADIUS, z + dz * FOOT_RADIUS);
           if (t < TALL && t > y) y = t;
@@ -468,8 +468,8 @@ export class World {
     return this.blocks(x, z)?.find((b) => this.hits(b, x, z, y)) ?? null;
   }
 
-  /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. */
-  clear(x: number, z: number, y: number): boolean {
+  /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. bare면 부술 수 있는 물건은 없는 것으로 친다. */
+  clear(x: number, z: number, y: number, bare = false): boolean {
     const m = this.map, r = BODY_RADIUS;
     if (!inBounds(m, x - r, z) || !inBounds(m, x + r, z) || !inBounds(m, x, z - r) || !inBounds(m, x, z + r)) return false;
     // 암벽의 아래쪽: 밑동이 앞으로 나와 있으므로 그만큼 떨어져야 한다
@@ -483,7 +483,7 @@ export class World {
       if (y < heightAt(m, x, z, this.side) - LIP) return false;
     }
     const list = this.blocks(x, z);
-    if (list) for (const b of list) if (this.hits(b, x, z, y)) return false;
+    if (list) for (const b of list) if (!(bare && b.thing) && this.hits(b, x, z, y)) return false;
     return true;
   }
 
