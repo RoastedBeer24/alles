@@ -4,6 +4,7 @@ import type { FoodId, Pantry } from "./food";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
+import type { Good, ShopId } from "./trade";
 import type { Order } from "./party";
 import type { BookState } from "./tale";
 import type { Quality } from "./rules";
@@ -72,6 +73,9 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** who는 갈아입을 동료의 id. 없으면 자신이다. */
   | { kind: "equip"; item: ItemId; who?: number }
   /** 대화: n이 음수면 다음으로, 아니면 그 번호를 고른다. */
+  /** 가게에서 하나를 사거나, 가방의 장비를 판다. */
+  | { kind: "buy"; shop: ShopId; item: Good }
+  | { kind: "sell"; shop: ShopId; item: ItemId }
   | { kind: "say"; n: number }
   | { kind: "leave" }
   /** 새 이야기의 첫 장면을 연다. */
@@ -359,6 +363,10 @@ export type SimEvent =
   | { kind: "slept"; tick: number; full: boolean; /** 배를 채운 정도 (0..1). */ part: number; food: Pantry }
   /** 저녁상을 차릴 때가 되었다 (화면이 창을 연다). */
   | { kind: "supper"; tick: number; by: number }
+  /** 가게가 열렸거나, 사고판 뒤에 남은 것이 바뀌었다. */
+  | { kind: "shop"; tick: number; by: number; shop: ShopId; wares: [Good, number][] }
+  /** 하나를 샀다(gold가 음수) 또는 팔았다. */
+  | { kind: "trade"; tick: number; by: number; item: Good; gold: number }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
   /** 휴식을 시작했거나, 할 수 없거나, 그만두었다. */
   | { kind: "rest"; tick: number; by: number; why: "start" | "fight" | "full" | "none" | "near" | "stop" }
@@ -374,7 +382,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" }
   | { kind: "buff"; tick: number; by: number; to: number; id: BuffId; x: number; y: number; z: number }
   /** 집중이 깨졌다. */
   | { kind: "broke"; tick: number; by: number; die: number; bonus: number }

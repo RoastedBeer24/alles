@@ -50,6 +50,29 @@ const THROAT: Record<Npc, { pitch: number; wave: OscillatorType; size: number; l
   pella: { pitch: 194, wave: "sawtooth", size: 0.98, len: 0.076 },
   otto: { pitch: 236, wave: "square", size: 1.28, len: 0.06 },
   adan: { pitch: 122, wave: "triangle", size: 0.88, len: 0.082 },
+  roywyn: { pitch: 322, wave: "triangle", size: 1.36, len: 0.05 },
+  westra: { pitch: 164, wave: "triangle", size: 0.92, len: 0.092 },
+  hilde: { pitch: 172, wave: "sawtooth", size: 0.94, len: 0.076 },
+  barsen: { pitch: 112, wave: "triangle", size: 0.84, len: 0.08 },
+  dagna: { pitch: 168, wave: "square", size: 0.9, len: 0.074 },
+  harlan: { pitch: 142, wave: "triangle", size: 0.94, len: 0.068 },
+  cedric: { pitch: 130, wave: "triangle", size: 0.94, len: 0.082 },
+  yeva: { pitch: 214, wave: "triangle", size: 1.02, len: 0.084 },
+  mirna: { pitch: 186, wave: "triangle", size: 0.98, len: 0.086 },
+  bekk: { pitch: 78, wave: "sawtooth", size: 0.7, len: 0.1 },
+  edran: { pitch: 104, wave: "sawtooth", size: 0.82, len: 0.09 },
+  mila: { pitch: 268, wave: "sawtooth", size: 1.22, len: 0.062 },
+  grun: { pitch: 92, wave: "sawtooth", size: 0.8, len: 0.088 },
+  asha: { pitch: 208, wave: "sawtooth", size: 1.02, len: 0.07 },
+  nan: { pitch: 226, wave: "square", size: 1.12, len: 0.09 },
+  idris: { pitch: 176, wave: "triangle", size: 0.96, len: 0.08 },
+  torv: { pitch: 72, wave: "sawtooth", size: 0.68, len: 0.104 },
+  nils: { pitch: 238, wave: "triangle", size: 1.26, len: 0.056 },
+  pol: { pitch: 132, wave: "sawtooth", size: 0.94, len: 0.07 },
+  gemma: { pitch: 200, wave: "sawtooth", size: 1, len: 0.068 },
+  oda: { pitch: 144, wave: "square", size: 0.82, len: 0.09 },
+  sten: { pitch: 118, wave: "triangle", size: 0.9, len: 0.086 },
+  rik: { pitch: 150, wave: "sawtooth", size: 1, len: 0.056 },
   tam: { pitch: 316, wave: "square", size: 1.32, len: 0.054 },
 };
 /** 표정에 따라 달라지는 [높이, 크기]. */
@@ -342,6 +365,7 @@ export class Sound {
     else if (ev.kind === "rest" && ev.why !== "start") this.at("tired", null, ear);
     else if (ev.kind === "initiative") this.at("alarm", null, ear);
     else if (ev.kind === "loot" || ev.kind === "equip" || ev.kind === "surge") this.at(ev.kind, null, ear);
+    else if (ev.kind === "trade") this.at("loot", null, ear);
     else if (ev.kind === "level") setTimeout(() => this.at("level", null, ear), 1100);
     else if (ev.kind === "end" && ev.won) this.at("win", null, ear);
     else if (ev.kind === "save") {

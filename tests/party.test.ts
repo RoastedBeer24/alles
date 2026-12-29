@@ -105,6 +105,8 @@ describe("대본", () => {
     for (const id of MAP_IDS) for (const f of mapOf(id).foes ?? []) if (f.band) made.add(`beat_${f.band}`);
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.drum, mapOf(id).works?.nap]) if (q) made.add(q.flag);
     for (const id of MAP_IDS) for (const f of mapOf(id).works?.feud?.over ?? []) made.add(f);
+    for (const id of MAP_IDS) if (mapOf(id).works?.rout) made.add(mapOf(id).works!.rout!.flag);
+    for (const p of Object.values(PEOPLE)) if (p.band) made.add(`beat_${p.band}`);
     for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe"]) made.add(`${who}_${k}`);
     const used = [...(text + JSON.stringify(TELLS)).matchAll(/"if":(\{.*?\})/g)].flatMap((m) => [...m[1].matchAll(/"(?:flag|not)":(\[.*?\]|"\w+")/g)].flatMap((q) => [JSON.parse(q[1])].flat() as string[]));
     expect(used.length).toBeGreaterThan(100);

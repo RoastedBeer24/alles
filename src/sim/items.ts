@@ -9,7 +9,8 @@ import type { Kind } from "./types";
 
 export type ItemId =
   | "longsword" | "scimitar" | "greatsword" | "greataxe" | "shortsword" | "rapier" | "mace" | "staff" | "fists" | "longbow" | "firewand" | "frostorb" | "pactrod"
-  | "robe" | "leather" | "scale" | "chain" | "splint" | "fang" | "guardblade";
+  | "robe" | "leather" | "scale" | "chain" | "splint" | "fang" | "guardblade"
+  | "warhammer" | "keenblade" | "fineneedle" | "yewbow" | "studded" | "halfplate" | "wardring" | "focusring" | "softboots" | "luckcoin";
 export type SlotName = "weapon" | "armor" | "charm";
 export type Gear = Record<SlotName, ItemId | null>;
 /** 손에 쥐는 것의 모양. 모델의 뼈 이름과 같다. fist는 아무것도 쥐지 않는다. */
@@ -42,6 +43,10 @@ export interface Item {
   weight?: 0 | 1 | 2 | 3;
   /** 구르기에 드는 스태미나를 줄인다. */
   rollEase?: number;
+  /** 잘 벼린 무기: 명중과 피해에 더한다. */
+  plus?: number;
+  /** 차고 있으면 더해지는 값. magic은 주문의 명중과 난이도, saves는 모든 내성. */
+  boost?: Partial<Record<"ac" | "stealth" | "magic" | "saves", number>>;
 }
 
 export const ITEMS: Record<ItemId, Item> = {
@@ -64,6 +69,16 @@ export const ITEMS: Record<ItemId, Item> = {
   scale: { name: "비늘 갑옷", slot: "armor", note: "쇠 비늘을 가죽에 겹쳐 꿰맸다.", ac: 14, weight: 2 },
   chain: { name: "사슬 갑옷", slot: "armor", note: "상단에서 받은 갑옷.", ac: 16, weight: 3 },
   splint: { name: "미늘판 갑옷", slot: "armor", note: "우두머리가 걸치고 있던 쇠 갑옷. 상단의 짐이었던 듯하다.", ac: 17, weight: 3 },
+  warhammer: { name: "전쟁망치", slot: "weapon", note: "드워프의 물건이다. 갑옷 위로도 말이 통한다.", weapon: { dice: [1, 10], reach: 1.35, rate: 0.95, tire: 1.1, look: [1.15, 1.1], model: "mace", skill: "martial" } },
+  keenblade: { name: "숨겨 벼린 장검", slot: "weapon", note: "팔지 말라는 말을 들은 뒤에 더 정성껏 벼렸다.", plus: 1, weapon: { dice: [1, 8], reach: 1.4, rate: 1.05, tire: 0.95, look: [1, 1.04], model: "sword", skill: "martial" } },
+  fineneedle: { name: "다그나의 바늘", slot: "weapon", note: "바늘이라고 부르지만 사람 키의 절반이다. 가볍다.", plus: 1, weapon: { dice: [1, 8], reach: 1.45, rate: 1.15, tire: 0.85, look: [0.45, 1], model: "sword", skill: "light", finesse: true } },
+  yewbow: { name: "주목 장궁", slot: "weapon", note: "시위 소리가 낮다. 두 번째 화살까지는 아무도 모른다.", plus: 1, weapon: { dice: [1, 8], reach: 9.5, rate: 1, tire: 1, look: [1, 1.05], model: "bow", skill: "martial", shot: { style: "bow", look: "arrow", type: "물리" } } },
+  studded: { name: "징 박은 가죽", slot: "armor", note: "징마다 망치 자국이 다르다. 손으로 박은 것이다.", ac: 13, weight: 1 },
+  halfplate: { name: "반판금 갑옷", slot: "armor", note: "중요한 곳만 덮는다. 어디가 중요한지는 대장장이가 정했다.", ac: 15, weight: 2 },
+  wardring: { name: "보호의 반지", slot: "charm", note: "칼끝이 조금 빗나간다. 늘 그런 것은 아니다.", boost: { ac: 1 } },
+  focusring: { name: "집중의 반지", slot: "charm", note: "주문의 끝음절이 또렷해진다.", boost: { magic: 1 } },
+  softboots: { name: "고양이 발 신", slot: "charm", note: "밑창이 두 겹이고, 그 사이는 비밀이다.", boost: { stealth: 3 } },
+  luckcoin: { name: "앞면뿐인 동전", slot: "charm", note: "뒤집어도 티모라가 웃고 있다.", boost: { saves: 1 } },
   fang: { name: "늑대 송곳니 목걸이", slot: "charm", note: "몸놀림이 가벼워진다.", rollEase: 8 },
 };
 export const START_GEAR: Gear = { weapon: "longsword", armor: "chain", charm: null };
@@ -145,20 +160,22 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | 
   const focus = w?.shot?.style === "focus";
   const bare = 10 + dex + (h.cls === "barbarian" ? mods.con : h.cls === "monk" ? mods.wis : 0);
   const worn = armor ? armor.ac! + [dex, dex, Math.min(2, dex), 0][armor.weight!] : bare;
+  // 장신구가 보태는 것과 잘 벼린 날
+  const boost = (gear?.charm && ITEMS[gear.charm].boost) || {}, plus = (gear?.weapon && ITEMS[gear.weapon].plus) || 0;
   const list = c.skills.filter((k) => (SKILL_LEVEL[k] ?? 1) <= level);
   return {
-    ac: worn + (h.cls === "paladin" && level >= 2 ? 1 : 0),
-    hit: prof + mods[by] + (h.cls === "ranger" && level >= 2 && w?.shot ? 2 : 0),
+    ac: worn + (h.cls === "paladin" && level >= 2 ? 1 : 0) + (boost.ac ?? 0),
+    hit: prof + mods[by] + (h.cls === "ranger" && level >= 2 && w?.shot ? 2 : 0) + plus + (focus ? (boost.magic ?? 0) : 0),
     // 캔트립에는 보정이 붙지 않는다. 워락은 2레벨부터 붙는다.
-    mod: focus ? (h.cls === "warlock" && level >= 2 ? spell : 0) : mods[by],
+    mod: (focus ? (h.cls === "warlock" && level >= 2 ? spell : 0) : mods[by]) + plus,
     dice: w?.dice ?? s.dice, reach: w?.reach ?? s.reach, rate: w?.rate ?? 1, tire: w?.tire ?? 1,
     crit: h.cls === "fighter" && level >= 3 ? 19 : 20,
     rollEase: (gear?.charm && ITEMS[gear.charm].rollEase) || 0,
     type: w?.shot?.type ?? "물리", shot: w?.shot ? { style: w.shot.style, look: w.shot.look } : null,
-    mods, saves: Object.fromEntries(ABILS.map((a) => [a, mods[a] + (c.saves.includes(a) ? prof : 0)])) as Abils,
-    magic: { hit: prof + spell, dc: 8 + prof + spell, mod: spell },
+    mods, saves: Object.fromEntries(ABILS.map((a) => [a, mods[a] + (c.saves.includes(a) ? prof : 0) + (boost.saves ?? 0)])) as Abils,
+    magic: { hit: prof + spell + (boost.magic ?? 0), dc: 8 + prof + spell + (boost.magic ?? 0), mod: spell },
     brawn: mods.str + knows("운동"),
-    stealth: dex + knows("은신") + (h.race === "drow" ? 2 : h.race === "gnome" || h.race === "halfelf" ? 1 : 0),
+    stealth: dex + knows("은신") + (h.race === "drow" ? 2 : h.race === "gnome" || h.race === "halfelf" ? 1 : 0) + (boost.stealth ?? 0),
     seek: mods.wis + knows("지각") + (h.race === "elf" ? 2 : h.race === "halfelf" ? 1 : 0),
     pace: h.cls === "monk" && level >= 2 ? 1.15 : 1,
     die: c.die, slots: c.slots?.[level - 1] ?? 0, ki: c.ki?.[level - 1] ?? 0,

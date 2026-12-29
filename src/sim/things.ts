@@ -419,8 +419,12 @@ export class Things {
       if (t.state === "rest") {
         // 딛고 있던 것이 치워졌으면 떨어진다
         if ((w.tick + t.id) % 10 === 0) {
-          this.lift(t);
+          // 재는 동안만 잠깐 빼낸다. 길 찾기에는 알리지 않는다: 알리면 재 둔 길이 모두 지워지고, 물건이 없는 자리로 적힌다
+          const was = t.block;
+          if (was) w.removeBlock(was, false);
+          t.block = null;
           const fl = this.bed(t.kind, t.x, t.z);
+          if (t.y - fl > 0.05 && was) w.fight?.nav.rescan(was.x, was.z, was.shape.reach + 0.6);
           if (t.y - fl > 0.05) Object.assign(t, { state: "fly", thrown: false, met: 0, peak: t.y, vx: 0, vy: 0, vz: 0 });
           else (t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) || fixed(t.kind) }), w.addBlock(t.block, false);
         }

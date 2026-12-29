@@ -2,8 +2,8 @@
 // 자리와 이름은 맵이 적고(GameMap.works), 여기서는 그것이 언제 어떻게 움직이는지만 정한다.
 
 import { PEOPLE } from "../story/cast";
-import { STATS } from "./rules";
-import { heightAt } from "./map";
+import { MANNERS, STATS } from "./rules";
+import { heightAt, type MapWorks } from "./map";
 import type { Thing } from "./things";
 import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 import type { Group } from "./fight";
@@ -16,8 +16,13 @@ const BEAT = { every: 24, times: 3, reach: 1.5 };
 export const FLOOD = { ticks: 210, fall: 16, pace: 0.34, dice: [2, 6] as [number, number], push: 2.6 };
 /** 잠든 고블린이 깨는 거리: 싸우는 소리, 뛰는 소리. */
 const WAKE = { fight: 6, run: 2.2 };
+/** 마을 싸움에서 쓰러진 제 편이 다시 일어나는 죽음 내성의 난이도와, 일어나며 하는 말. */
+const HEARTEN = 6, RISE = ["…이겼어? 정말로?", "아야. 천국치고는 바닥이 딱딱한데.", "누가 내 손 좀 잡아 줘.", "종소리가 아직도 귀에서 울려."];
 /** 매단 돌과 투석기의 돌: 피해와 민첩 내성, 초병이 밧줄을 끊기까지, 날아가는 데 걸리는 틱. */
 export const STONES = { dice: [3, 8] as [number, number], dc: 13, cut: 45, fly: 50 };
+
+/** 통행세를 내지 않고 지나가는 사람을 한 번 부른 뒤, 덤비기까지 참는 틱. */
+const TOLL = 75;
 
 export class Works {
   /** 물살이 남은 틱. */
@@ -104,6 +109,8 @@ export class Works {
       if (d.wild && flags.has(`${d.wild}_out`)) this.savage(d.wild);
     }
     if (this.leg.size && w.tick % 10 === 0) this.flock();
+    if (d.rout && w.tick % 10 === 0) this.quit(d.rout);
+    if (d.toll && w.tick % 10 === 0) d.toll.forEach((t, i) => this.gate(t, i));
     if (d.nap && w.tick % 10 === 0) this.nap();
     if (d.post && w.tick % 10 === 0 && w.fight.players().some((p) => p.hp > 0 && p.z < d.post!.z)) for (const g of w.fight.groups) if (g.band === d.post.band) g.tame = false;
   }
@@ -177,21 +184,78 @@ export class Works {
   private feud(): void {
     const w = this.world, f = this.data!.feud!, flags = w.party.flags;
     for (const e of [...w.ents.values()]) {
-      const band = e.npc && !e.away && !e.talk ? PEOPLE[e.npc].band : undefined;
+      const who = e.npc, call = who ? f.rally?.[who] : undefined, spot = who ? f.hide?.[who] : undefined;
+      const band = who && !e.away && !e.talk ? (call ? (flags.has(call[0]) ? call[1] : undefined) : PEOPLE[who].band) : undefined;
       if (band && this.team(band) >= 0) w.fight.enlist(e, w.fight.bandOf(band));
+      // 싸울 줄 모르는 사람은 가까운 집으로 피했다가, 끝나면 제자리로 돌아온다
+      else if (who && spot && !e.away) (this.fled.get(e.id) ?? this.fled.set(e.id, e.home ?? { x: e.x, z: e.z, yaw: e.yaw, sits: e.resting > 0 })), (e.resting = 0), (e.home = { x: spot[0], z: spot[1], yaw: e.yaw, sits: false }), (e.soreAt = w.tick - MANNERS.wait);
     }
+    if (f.foe) for (const g of w.fight.groups) if (f.teams[0].includes(g.band!)) (g.tame = false), flags.delete(`pact_${g.band}`);
+    // 함께 나선 마을 사람은 일행의 편이다. 난장판에서 잘못 맞아도 등을 돌리지는 않는다
+    if (f.foe) for (const g of w.fight.groups) if (f.teams[1].includes(g.band!)) g.tame = true;
     const left = [0, 0];
     for (const g of w.fight.groups) {
       const side = this.team(g.band), path = f.calls[g.band!], alive = g.foes.filter((e) => e.hp > 0);
       if (side < 0 || !path || !alive.length) continue;
       left[side]++;
       if (g.state !== "fight" && !this.leg.has(g) && !this.marched.has(g)) this.marched.add(g), this.leg.set(g, 0), this.send(g, 0);
+      // 모이는 자리에 닿고도 상대를 못 찾았으면 가장 가까운 상대를 찾아 나선다. 일행을 노리는 싸움에서만 그런다
+      else if (f.foe && g.state !== "fight" && !this.leg.has(g) && w.tick % 60 === 0) {
+        const rivals = [...w.fight.groups.filter((q) => this.team(q.band) === 1 - side).flatMap((q) => q.foes), ...(side ? [] : w.fight.players())].filter((e) => e.hp > 0);
+        const near = rivals.sort((a, b) => gap(a, alive[0]) - gap(b, alive[0]) || a.id - b.id)[0];
+        if (near) w.fight.summon(g, near);
+      }
     }
-    if (left[0] && left[1]) return;
+    if (left[0] && (left[1] || f.foe)) return;
+    if (f.foe) this.wake(f.teams[1]);
     // 살아남은 쪽은 싸움을 거두고, 나섰던 인물은 다시 말 상대가 된다
     flags.add(f.over[left[0] ? 0 : 1]);
     this.marched.clear();
     this.leg.clear();
+    for (const [id, home] of this.fled) { const e = w.ents.get(id); if (e?.npc) (e.home = home), (e.soreAt = w.tick - MANNERS.wait); }
+    this.fled.clear();
+  }
+  private fled = new Map<number, NonNullable<Ent["home"]>>();
+
+  /** 이긴 뒤, 쓰러졌던 제 편을 흔들어 깨운다. 저마다 죽음 내성을 굴리고, 못 넘긴 사람은 정말로 죽는다. */
+  private wake(bands: string[]): void {
+    const w = this.world;
+    for (const g of w.fight.groups.filter((q) => bands.includes(q.band!))) for (const e of [...g.foes]) {
+      if (e.hp > 0 || !e.who || e.lifted || w.fight.d20(e) < HEARTEN) continue;
+      w.party.flags.delete(`${e.who}_dead`);
+      const { homeX: x, homeZ: z, homeYaw: yaw } = e.mind!;
+      e.hp = Math.ceil(e.maxHp / 4);
+      w.fight.pacify(e);
+      Object.assign(e, { home: { x, z, yaw, sits: false }, soreAt: w.tick, spoils: null, downFor: 0 });
+      this.bark(e, RISE[e.id % RISE.length]);
+    }
+  }
+
+  // ---- 길을 막은 사람들
+
+  private warned: number[] = [];
+  /** 값을 내지 않고 지나가려는 사람을 본다. 한 번 부르고, 듣지 않으면 덤빈다. */
+  private gate(t: NonNullable<MapWorks["toll"]>[number], i: number): void {
+    const w = this.world, flags = w.party.flags;
+    const heard = this.warned[i] ?? 0;
+    if ((t.met && !flags.has(t.met)) || t.paid.some((f) => flags.has(f))) return void (this.warned[i] = 0);
+    const inside = w.fight.players().filter((p) => !p.bot && p.hp > 0 && !p.talk && p.x > t.box.x0 && p.x < t.box.x1 && p.z > t.box.z0 && p.z < t.box.z1);
+    const guards = [...w.ents.values()].filter((e) => e.npc && !e.away && PEOPLE[e.npc].band === t.band), sees = (e: Ent, p: Ent) => (heard ? gap(e, p) < 12 && w.fight.sees(e, p) : w.fight.senses.aware(e, p, p.sneak)), g = guards.find((e) => inside.some((p) => sees(e, p)));
+    if (!g) return void (this.warned[i] = Math.max(0, heard - 5));
+    if (!heard) this.bark(g, t.say);
+    // 한 번 본 사람은 눈으로 좇는다. 등 뒤로 지나가도 놓치지 않는다
+    const it = inside.find((p) => sees(g, p))!;
+    g.yaw = yawOf(it.x - g.x, it.z - g.z);
+    this.warned[i] = heard + 10;
+    if (heard + 10 > TOLL) (this.warned[i] = 0), w.fight.turn(g, it);
+  }
+
+  /** 우두머리를 잃거나 마을이 되찾아지면, 남은 패거리는 짐을 싼다. */
+  private quit(r: NonNullable<MapWorks["rout"]>): void {
+    const w = this.world, flags = w.party.flags;
+    if (!flags.has(r.flag) && r.beat.some((f) => flags.has(f)) && !this.fraying) flags.add(r.flag);
+    if (!flags.has(r.flag)) return;
+    for (const e of [...w.ents.values()]) if (e.npc && !e.away && PEOPLE[e.npc].side === r.side && !w.party.all().some((p) => p.talk?.to === e.id)) (e.away = 1), (e.resting = 0), flags.add(`${e.npc}_gone`), this.fresh || (w.tick + e.id) % 2 || this.bark(e, "튀어! 짐은 두고 튀어!");
   }
 
   /** 풀려난 짐승이 덤벼들면, 곁에 있던 사람들도 무기를 든다. */

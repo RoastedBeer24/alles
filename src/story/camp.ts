@@ -3,7 +3,7 @@
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum"), rw = voice("roywyn"), we = voice("westra");
 
 /** 첫날 밤의 꿈: 따뜻하던 상자. */
 export const dream: Scene = {
@@ -243,8 +243,53 @@ export const tea: Scene = {
   },
 };
 
+/** 로이윈이 땅에 귀를 대고 잠을 자지 않는다. */
+export const tapping: Scene = {
+  title: "땅에서 나는 소리",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("로이윈이 땅에 엎드려 있다. 귀 밑에 찻잔을 받치고, 숟가락으로 바위를 두드리고, 적고, 또 두드린다."),
+        rw("자는 사람 깨우려던 건 아니야. 근데 깼으니까, 이쪽 귀 좀 빌려줘."),
+      ],
+      opts: [
+        { text: "찻잔에 귀를 댄다.", to: "hear" },
+        { text: "언제부터 이렇게 두드렸어요?", to: "since" },
+        { text: "편지 때문에 못 자는 거죠.", if: { flag: "roywyn_truth" }, to: "letter" },
+      ],
+    },
+    hear: { lines: [n("처음에는 아무것도 들리지 않는다. 그러다 아주 멀리서, 파도 소리가 난다. 여기서 바다까지는 나흘 길이다."), rw("들었지? 들었지! 나 혼자만 듣는 줄 알았어. 삼 년 동안.", "surprise"), n("그녀는 그날 처음으로 찻잔을 씻어 놓고 잔다.")], do: [{ flag: "heard_wave" }, { xp: 75 }] },
+    since: { lines: [rw("아홉 살. 엄마가 돌은 말을 안 한다고 했거든. 그럴 리가 없잖아. 말을 안 하는 게 아니라 천천히 하는 거지.", "smile"), rw("지금 얘가 하는 말은… 음, 한 사백 년쯤 있다가 끝나.", "wink")], do: [{ xp: 50 }] },
+    letter: { lines: [n("숟가락이 멎는다."), rw("궁금한 걸 적었을 뿐인데. 궁금한 건 나쁜 게 아니잖아.", "sad"), rw("…근데 다음부터는, 답이 사람이면, 사람한테 먼저 물어볼래.", "calm"), ro("물어봐도 돼. 나 안 자.", "smile", { here: "rowan" })], do: [{ flag: "roywyn_careful" }, { xp: 75 }] },
+  },
+};
+
+/** 웨스트라의 불침번. */
+export const vigil: Scene = {
+  title: "교대",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("웨스트라가 야영지 가장자리에 서 있다. 앉지도, 기대지도 않는다. 초저녁에 본 그 자세 그대로다."),
+        we("자라. 내가 선다."),
+        s("반은 제가 서겠다고 했습니다만, 거절당했습니다.", "blink", { here: "surina" }),
+      ],
+      opts: [
+        { text: "교대하러 왔어요.", to: "relief" },
+        { text: "왕이 없는데, 무엇을 지키는 거예요?", to: "what" },
+        { text: "그냥 옆에 선다.", to: "stand" },
+      ],
+    },
+    relief: { lines: [n("그녀가 당신을 본다. 그 말의 뜻을 처음부터 다시 배우는 얼굴이다."), we("…교대. 그래. 그런 것이 있었지.", "surprise"), n("그녀는 앉는다. 그리고 앉은 채로, 삼 초 만에 잠든다. 갑옷이 아주 작게 코를 곤다.")], do: [{ flag: "westra_relief" }, { xp: 100 }] },
+    what: { lines: [we("어릴 때는 왕관이라고 배웠다. 자라서는 약속이라고 생각했고."), n("모닥불 쪽에서 누군가 잠꼬대를 한다. 그녀의 고개가 그쪽으로 돌아갔다가 돌아온다."), we("요즘은… 저런 것인가 싶다.", "shy")], do: [{ flag: "westra_doubt" }, { xp: 75 }] },
+    stand: { lines: [n("둘이 나란히 선다. 밤이 두 사람 몫으로 나뉘어 조금 가벼워진다."), we("자네, 자세가 나쁘군.", "smile"), n("그녀는 고쳐 주지 않는다. 대신 반 걸음 가까이 선다.")], do: [{ xp: 75 }] },
+  },
+};
+
 /** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
-export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil"; who?: Npc; dark?: boolean; if?: Cond }[] = [
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },
   { scene: "stakes", who: "vistra" },
@@ -254,6 +299,8 @@ export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pock
   { scene: "verse", who: "callista" },
   { scene: "candle", who: "rowan" },
   { scene: "tea", who: "gureum" },
+  { scene: "tapping", who: "roywyn" },
+  { scene: "vigil", who: "westra" },
 ];
 
 /** 아무 일도 없는 밤. */

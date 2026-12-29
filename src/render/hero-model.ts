@@ -14,6 +14,8 @@ import naivaraGltf from "../art/model/naivara.gltf?raw";
 import callistaGltf from "../art/model/callista.gltf?raw";
 import rowanGltf from "../art/model/rowan.gltf?raw";
 import gureumGltf from "../art/model/gureum.gltf?raw";
+import roywynGltf from "../art/model/roywyn.gltf?raw";
+import westraGltf from "../art/model/westra.gltf?raw";
 import kingGltf from "../art/model/king.gltf?raw";
 import shamanGltf from "../art/model/shaman.gltf?raw";
 import owlbearGltf from "../art/model/owlbear.gltf?raw";
@@ -37,7 +39,7 @@ const PACE = { walk: 2.2, run: 4.2 };
 
 const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
-export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf };
+export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf, roywyn: roywynGltf, westra: westraGltf };
 const templates = new Map<string, Promise<Model>>();
 function load(source: string): Promise<Model> {
   let t = templates.get(source);

@@ -23,7 +23,7 @@ const KINDS: [Exclude<Filter, "전체">, string][] = [["weapon", "무기"], ["ar
 /** 숫자 하나: 이름, 보여 줄 값, 견줄 값(클수록 좋다). */
 type Fact = [string, string, number];
 const mean = (s: Sheet) => (s.dice[0] * (s.dice[1] + 1)) / 2 + s.mod;
-function facts(id: ItemId, s: Sheet): Fact[] {
+export function facts(id: ItemId, s: Sheet): Fact[] {
   const it = ITEMS[id];
   if (it.slot === "weapon")
     return [
@@ -34,11 +34,13 @@ function facts(id: ItemId, s: Sheet): Fact[] {
       ["공격 스태미나", `${Math.round(s.tire * 100)}%`, -s.tire],
     ];
   if (it.slot === "armor") return [["방어도", String(s.ac), s.ac]];
-  return [["구르기 스태미나", String(STAMINA.roll - s.rollEase), s.rollEase]];
+  const NAME = { ac: "방어도", stealth: "은신", magic: "주문 명중과 난이도", saves: "내성 굴림" };
+  const gives = (Object.entries(it.boost ?? {}) as [keyof typeof NAME, number][]).map(([k, n]): Fact => [NAME[k], signed(n), n]);
+  return gives.length ? gives : [["구르기 스태미나", String(STAMINA.roll - s.rollEase), s.rollEase]];
 }
 
 /** 목록에 적는 한 줄. */
-const brief = (id: ItemId, s: Sheet): string => {
+export const brief = (id: ItemId, s: Sheet): string => {
   const f = facts(id, s);
   return ITEMS[id].slot === "weapon" ? f[0][1] : `${f[0][0]} ${f[0][1]}`;
 };
@@ -182,7 +184,7 @@ export class Bag {
       const slot = ITEMS[gear].slot, mine = me.gear![slot], then = sheetOf(me.kind, me.level, { ...me.gear!, [slot]: gear }, me.hero);
       sub.textContent = bad ? "다룰 줄 모른다" : brief(gear, then);
       if (!bad) {
-        const d = facts(gear, then)[0][2] - (mine ? facts(mine, sheetOf(me.kind, me.level, me.gear, me.hero))[0][2] : 0);
+        const f = facts(gear, then)[0], o = mine ? facts(mine, sheetOf(me.kind, me.level, me.gear, me.hero))[0] : null, d = o && o[0] !== f[0] ? 0 : f[2] - (o?.[2] ?? 0);
         if (Math.abs(d) > 1e-6) sub.append(el("i", d > 0 ? "up" : "down", d > 0 ? "▲" : "▼"));
         if (calm) b.addEventListener("dblclick", () => this.act({ kind: "equip", item: gear, who: this.who }));
       }
@@ -224,7 +226,7 @@ export class Bag {
     const sort = it.weapon ? SKILL[it.weapon.skill] : it.weight !== undefined ? WEIGHT[it.weight] : SLOT_NAME[it.slot];
     t.append(el("b", "", it.name), el("small", "", sort));
     box.append(el("p", "note", it.note));
-    const table = el("dl", "facts"), mine = me.gear![it.slot], old = mine && !worn ? facts(mine, now) : null;
+    const table = el("dl", "facts"), mine = me.gear![it.slot], was = mine && !worn ? facts(mine, now) : null, old = was && was[0][0] === facts(id as ItemId, then)[0][0] ? was : null;
     if (can || worn)
       facts(id as ItemId, then).forEach(([k, v, n], i) => {
         const dd = el("dd", "", v), d = old ? n - old[i][2] : 0;

@@ -135,8 +135,21 @@ export const cellmaren = cellDoor("마부의 우리", "maren_out", "쇠를 덧�
 export const celltam = cellDoor("짐꾼의 우리", "tam_out", "우리 안쪽 구석에 하플링 소년이 짐짝처럼 몸을 말고 있다. 당신이 다가가자 눈만 움직인다.", "문이 열리자 소년이 네 발로 기어 나온다. 일어서는 법을 잊은 것이 아니라, 천장이 낮은 데 익숙해진 것이다.");
 
 export const maren: Scene = {
-  start: [{ if: { not: "maren_out" }, to: "caged" }, { if: { flag: "maren_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "phandalin" }, to: "home" }, { if: { not: "maren_out" }, to: "caged" }, { if: { flag: "maren_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    // ---- 판달린의 광장에서
+    home: {
+      lines: [
+        ma("걸어서 왔어요. 사흘. 마부가 걸어서 도착하는 게 얼마나 창피한 일인지 알아요?", "smile"),
+        ma("바르센한테 상단 소식을 전하려고 왔는데, 문 앞에서 돌아선 게 벌써 네 번이에요.", "sad", { not: "barsen_told" }),
+        ma("바르센이 그러더군요. 이미 들었다고. 숨기지 않고 말해 준 사람이 있었다고요. 당신이죠.", "sad", { flag: "barsen_told" }),
+      ],
+      opts: [
+        { text: "마을은 지낼 만해요?", once: true, to: "town" },
+        { text: "또 봐요." },
+      ],
+    },
+    town: { lines: [ma("말이 없어요. 붉은 망토가 다 저택으로 끌고 갔대요. 말 없는 마구간은 그냥 창고죠."), ma("언덕 동쪽 개울 위에 굴이 하나 있어요. 밤에 거기서 말 울음소리가 나요. 저택 밑으로 이어진 게 틀림없어요.", "calm")], do: [{ flag: "culvert" }], to: "home" },
     caged: { lines: [ma("쉿. 목소리 낮춰요. 귀 밝은 놈이 하나 있어요."), ma("문부터. 이야기는 그다음에 하죠. 마차도 바퀴부터 고치는 법이에요.")] },
     meet: {
       lines: [
@@ -174,7 +187,7 @@ export const maren: Scene = {
         ma("밤에 데려갔어요. 바퀴에 천을 감고. 덩치 큰 놈이 '성까지 사흘'이라고 했어요. 그러고는 '왕께서 기다리신다'고요."),
         ma("고블린이 왕이라고 부르는 놈이 이 근방에 하나 있죠. 크래그모 성이에요. 마부들은 그 길로는 안 다녀요."),
       ],
-      do: [{ flag: "moved_on" }, { flag: "castle" }, { xp: 75 }],
+      do: [{ flag: "moved_on" }, { flag: "castle_name" }, { xp: 75 }],
       to: "ask",
     },
     brothers: { lines: [ma("알아요. 제 바로 앞 마차였어요.", "sad"), n("그녀는 그 말만 하고 한참 동안 손목을 문지른다."), ma("동생이 고삐를 잡고 형이 노래를 했어요. 음이 하나도 안 맞았죠. 그걸 이제 저만 아네요.", "sad")], to: "ask" },
@@ -184,8 +197,10 @@ export const maren: Scene = {
 };
 
 export const tam: Scene = {
-  start: [{ if: { not: "tam_out" }, to: "caged" }, { if: { flag: "tam_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "phandalin" }, to: "home" }, { if: { not: "tam_out" }, to: "caged" }, { if: { flag: "tam_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    // ---- 판달린의 광장에서
+    home: { lines: [ta("쉿. 저 지금 듣는 중이에요. 저 아저씨들 새 돈으로 술 사 먹는데, 자기들끼리도 어디서 오는 돈인지 모른대요.", "blink"), ta("그리고 회관의 안경 쓴 아저씨요, 밤마다 혼자 말해요. '아직 아닙니다, 아직 아닙니다' 하고. 방에는 아무도 없는데.", "surprise")], do: [{ flag: "town_coin" }, { flag: "cedric_hint" }] },
     caged: { lines: [n("소년이 입술에 손가락을 댄다. 그러고는 옆 우리를 가리키고, 고개를 끄덕인다. 저분도 우리 편이라는 뜻이다.")] },
     meet: {
       lines: [
@@ -356,7 +371,7 @@ export const mok: Scene = {
         mo("짐은 크래그모 성으로 갔다. 구르즈 위에 왕이 있다. 고블린은 그렇게 부른다. 거기서 심부름꾼을 기다린다더군. 사흘 걸리는 길이다."),
         mo("활 셋은 지금부터 졸리다. 호위 둘은 술통에 구멍이 났다는 소식을 듣는다. 구르즈는 혼자다. 내려찍은 다음에 쳐라. 늘 그때 숨을 고른다."),
       ],
-      do: [{ flag: "mok_deal" }, { flag: "pact_ledge" }, { flag: "castle" }, { flag: "moved_on" }, { gone: "throne" }, { xp: 100 }],
+      do: [{ flag: "mok_deal" }, { flag: "pact_ledge" }, { flag: "castle_name" }, { flag: "moved_on" }, { gone: "throne" }, { xp: 100 }],
     },
     waiting: { lines: [mo("아직 하나 많다. 세고 있다.", "calm")] },
     vacant: { lines: [n("조약돌 하나가 탁자 밖으로 치워져 있다. 그가 고개를 든다."), mo("거래도 없이 뺄셈을 해 줬군. 공짜는 셈하기 어렵다.", "surprise")], do: [{ flag: "mok_deal" }], to: "paid" },
@@ -429,7 +444,7 @@ export const gurz: Scene = {
         { text: "천천히 뒤로 물러난다." },
       ],
     },
-    boast: { lines: [gu("보냈다! 왕께 보냈다. 크래그모 성에. 왕이 구르즈를 칭찬했다. 칼을 줬다. 이 칼이다!", "laugh"), gu("그 여자, 안 울었다. 이상하다. 구르즈를 보고 날짜를 물었다. 구르즈는 날짜를 모른다. 그래서 화났다.", "blink")], do: [{ flag: "castle" }, { flag: "moved_on" }, { xp: 50 }], to: "ask" },
+    boast: { lines: [gu("보냈다! 왕께 보냈다. 크래그모 성에. 왕이 구르즈를 칭찬했다. 칼을 줬다. 이 칼이다!", "laugh"), gu("그 여자, 안 울었다. 이상하다. 구르즈를 보고 날짜를 물었다. 구르즈는 날짜를 모른다. 그래서 화났다.", "blink")], do: [{ flag: "castle_name" }, { flag: "moved_on" }, { xp: 50 }], to: "ask" },
     laugh: { lines: [n("웃음이 굴을 흔든다. 천장에서 먼지가 내린다."), gu("작은 게 큰 소리를 낸다. 구르즈는 그런 걸 좋아한다. 먹을 때.", "laugh")], to: "ask" },
     wrath: {
       lines: [
@@ -457,7 +472,7 @@ export const gurz: Scene = {
         n("'하룻밤 맡았다가 성으로. 새 금화 삼백, 절반은 뒤에.' 이름이 있을 자리에는 붉은 봉랍뿐이다. 반지로 눌러 찍은 문양."),
         s("'나머지는 상관하지 않음.'", "fight", { with: "surina" }),
       ],
-      do: [{ flag: "hired_blades" }, { flag: "noble_hint" }, { flag: "castle" }, { flag: "saw_letter" }, { xp: 75 }],
+      do: [{ flag: "hired_blades" }, { flag: "noble_hint" }, { flag: "castle_name" }, { flag: "saw_letter" }, { xp: 75 }],
     },
     notyou: { lines: [gu("심부름꾼은 반지를 보여 준다. 반지.", "blink"), n("침묵."), gu("없다. 없지. 구르즈는 셈은 못해도 반지는 안다!", "shout")], do: [{ turn: true }] },
     terms: {
@@ -487,7 +502,7 @@ export const letter: Scene = {
         k("네버윈터의 반지야. 어느 집인지까지는… 아직. 하지만 알 만한 사람을 알아.", "calm", { with: "callista" }),
         s("열한 사람을 한 단어로 적었습니다.", "fight", { with: "surina" }),
       ],
-      do: [{ flag: "hired_blades" }, { flag: "noble_hint" }, { flag: "castle" }, { flag: "moved_on" }, { flag: "saw_letter" }, { xp: 100 }],
+      do: [{ flag: "hired_blades" }, { flag: "noble_hint" }, { flag: "castle_name" }, { flag: "moved_on" }, { flag: "saw_letter" }, { xp: 100 }],
     },
   },
 };

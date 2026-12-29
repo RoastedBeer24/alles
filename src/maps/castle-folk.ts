@@ -100,7 +100,7 @@ export function garrison(map: GameMap): void {
   map.exit = { x: 16, z: 103.6 };
   // 번호는 바꾸지 않는다. 새 길은 뒤에 붙인다
   map.gates = [
-    { x: 9.6, z: 104, r: 2, to: "lair", at: { x: 77.6, z: 87, yaw: 0 }, label: "소굴 쪽으로 떠나기 (사흘 걸리는 길)" },
+    { x: 9.6, z: 104, r: 2, to: "lair", at: { x: 77.6, z: 87, yaw: 0 }, not: "phandalin_in", label: "소굴 쪽으로 떠나기 (사흘 걸리는 길)" },
     { x: 101.4, z: 43.4, r: 1.5, to: "castle", at: { x: 101.4, z: 36.4, yaw: 0 }, label: "사다리를 타고 올라가기" },
     { x: 101.4, z: 37.2, r: 1.5, to: "castle", at: { x: 101.4, z: 44, yaw: Math.PI }, label: "사다리를 타고 내려가기" },
     { x: 47, z: 42.6, r: 1.6, to: "castle", at: { x: 47, z: 50, yaw: Math.PI }, label: "밧줄을 타고 올라가기" },
@@ -109,6 +109,7 @@ export function garrison(map: GameMap): void {
     { x: 119.2, z: 55, r: 1.8, to: "castle", at: { x: 125.4, z: 57.4, yaw: -Math.PI / 2 }, label: "쓰러진 탑 밑으로 기어가기" },
     { x: 112.6, z: 33.8, r: 1.5, to: "castle", at: { x: 110.4, z: 30.2, yaw: 0 }, if: "tower_rope", label: "창으로 올라가기" },
     { x: 111.6, z: 30.8, r: 1.1, to: "castle", at: { x: 112.6, z: 34, yaw: Math.PI }, if: "tower_rope", label: "창으로 내려가기" },
+    { x: 9.6, z: 104, r: 2, to: "phandalin", at: { x: 172.6, z: 49.6, yaw: Math.PI / 2 }, if: "phandalin_in", way: true, label: "판달린으로 떠나기 (사흘 걸리는 길)" },
   ];
   map.works = {
     post: { band: "gate", z: 88 },

@@ -126,6 +126,7 @@ export function settle(map: GameMap, low: boolean): void {
     { x: 229.4, z: 50.6, r: 1.7, to: "lair", at: { x: 76.4, z: 87.4, yaw: 0 }, label: "소굴로 들어가기" },
     { x: 200.8, z: 50.2, r: 1.8, to: "lair", at: { x: 18.4, z: 86.8, yaw: 0 }, if: "sluice_open", label: "물길 굴로 들어가기" },
     { x: 236, z: 20.4, r: 1.7, to: "lair", at: { x: 87, z: 12, yaw: Math.PI }, label: "굴뚝으로 뛰어내리기" },
+    { x: 352.4, z: 121, r: 2.4, to: "phandalin", at: { x: 9, z: 116, yaw: -Math.PI / 2 }, label: "판달린으로 떠나기" },
   ];
   // 물이 빠지면 나루의 풍경이 달라진다
   if (low) map.tells.push({ id: "causeway", x: 191.6, z: 137, r: 3 });

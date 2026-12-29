@@ -163,7 +163,7 @@ export const ledger: Scene = {
         n("그 아래에 한 줄이 더 있다. '하플링 C. 빚 200. 상자를 보았다면 산 채로.'"),
         n("성이라면 이 근방에 하나뿐이다. 버려진 크래그모 성. 여기서는 멀다."),
       ],
-      do: [{ flag: "saw_ledger" }, { flag: "moved_on" }, { flag: "hired_blades" }, { flag: "castle" }, { xp: 75 }],
+      do: [{ flag: "saw_ledger" }, { flag: "moved_on" }, { flag: "hired_blades" }, { flag: "castle_name" }, { xp: 75 }],
     },
     slap: { lines: [n("장부가 탁 소리를 내며 덮인다. 보초의 손이다. '구경은 끝났어.'")] },
     again: { lines: [n("같은 쪽이 펼쳐져 있다. '이튿날 밤 성으로.'")] },

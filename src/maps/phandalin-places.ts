@@ -114,6 +114,9 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   // 저택 밑의 물 나오는 굴
   { let z = 40; while (z > 28 && heightAt(map, 118, z) < 1.2) z -= 0.1; put("culvert", 118, z + 0.5, 0, 0, -0.1); }
 
+  // 개울로 내려가는 밧줄. 다리 밑으로는 지나갈 수 없어서, 골짜기 위쪽에는 여기로만 내려간다
+  put("rope", 113.95, 42, WEST, 0, heightAt(map, 112.6, 42));
+
   // ---- 광장
   put("well", 84, 86.4);
   put("bell", 90, 82.4, 0.05);
@@ -174,7 +177,7 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   for (const [x, z, v] of [[92.4, 21.4, 0], [99.6, 21.4, 1], [92.6, 15.4, 1], [99.4, 15.4, 0], [92.6, 10.6, 2], [99.4, 10.6, 1]] as const) put("pillar", x, z, x, v);
   put("hatch", 96, 9.6);
   put("heap", 85, 18, 0.4, 0); put("heap", 107.6, 17, 1.2, 1); put("heap", 79, 23.4, 2, 0); put("heap", 113, 22, 0.6, 1);
-  put("tent", 107, 11, -0.2, 1); put("bedroll", 104.8, 12.6, 0.3, 1); put("table", 84.6, 11, 0.1); put("stool", 86.2, 11.2); put("chest", 83.4, 8.8, 0.1); put("crate", 86.8, 8.6, 0.2); put("barrel", 109.6, 14.2);
+  put("tent", 107, 11, -0.2, 1); put("bedroll", 104.8, 12.6, 0.3, 1); put("table", 84.6, 11, 0.1); put("stool", 86.2, 11.2); put("chest", 104.8, 8.6, 0.1); put("crate", 86.8, 8.6, 0.2); put("barrel", 109.6, 14.2);
   fire(96, 17.6, 1.4); put("log", 93.8, 18.4, 0.7); put("log", 98.4, 18.2, -0.6);
   put("flag", 90.4, 21.8); put("flag", 101.6, 21.8);
 }

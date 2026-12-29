@@ -1,15 +1,18 @@
 // 대본의 형식. 대사와 선택지, 판정과 결과만 적는다. 진행은 src/sim/talk.ts가 맡는다.
 
+import type { MapId } from "../maps";
 import type { FoodId } from "../sim/food";
+import type { ShopId } from "../sim/trade";
 import type { ClassId } from "../sim/classes";
 import type { ItemId } from "../sim/items";
 import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
 
 /** 말을 걸 수 있는 인물. */
 export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren" | "skab" | "mok" | "gurz" | "maren" | "tam"
-  | "urg" | "valen" | "hanel" | "kol" | "isra" | "den" | "zra" | "vog" | "tik" | "pella" | "otto" | "adan";
+  | "urg" | "valen" | "hanel" | "kol" | "isra" | "den" | "zra" | "vog" | "tik" | "pella" | "otto" | "adan"
+  | "hilde" | "barsen" | "dagna" | "harlan" | "cedric" | "yeva" | "mirna" | "bekk" | "edran" | "mila" | "grun" | "asha" | "nan" | "idris" | "torv" | "nils" | "pol" | "gemma" | "oda" | "sten" | "rik";
 /** 일행이 될 수 있는 사람. */
-export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum";
+export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum" | "roywyn" | "westra";
 
 /** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다 (깃발의 목록은 모두 있어야 한다). */
 export interface Cond {
@@ -33,6 +36,8 @@ export interface Cond {
   none?: Npc;
   /** 일행에 자리가 남아 있다. */
   room?: boolean;
+  /** 지금 있는 맵. */
+  at?: MapId;
 }
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
 export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";
@@ -67,8 +72,16 @@ export type Effect =
   | { send: Npc }
   /** 말하던 상대가 소리를 질러 가까운 무리와 함께 덤빈다. */
   | { turn: true }
+  /** 이 이름의 사람들이 칼을 뽑는다. 말하던 상대가 물건일 때 쓴다. */
+  | { rouse: string }
   /** 이 인물이 곧바로 자리에서 사라진다. 떠나는 모습은 지문이 말한다. */
   | { off: Npc }
+  /** 가게를 연다. */
+  | { shop: ShopId }
+  /** 이만큼을 내고 여관방에서 하룻밤을 보낸다. 일행이 다 모여 있어야 한다. */
+  | { lodge: number }
+  /** 일행이거나 야영지에 있던 이 사람이 아주 떠난다. */
+  | { lose: Npc }
   /** 말하던 상대가 자리를 떠난다. */
   | { leave: true }
   /** 말하던 동료가 일행에서 빠져 야영지에 머문다. */

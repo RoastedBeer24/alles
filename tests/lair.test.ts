@@ -196,7 +196,7 @@ describe("소굴의 이야기", () => {
     w.talks.greet(p, who(w, "mok")!);
     chat(w, p, "셈이 맞겠네", "좋아. 거래");
     expect(band(w, "throne").length).toBe(0);
-    expect(w.party.flags.has("pact_ledge") && w.party.flags.has("castle")).toBe(true);
+    expect(w.party.flags.has("pact_ledge") && w.party.flags.has("castle_name")).toBe(true);
     const boss = who(w, "gurz")!;
     p.maxHp = p.hp = 999;
     w.teleport(p.id, 77, 15);

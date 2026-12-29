@@ -12,8 +12,9 @@
 6. 다듬기
 7. **진짜 1막**: 첫 지역의 첫 판을 만들었다 (`docs/act1/first-region.md`). 새 게임은 여기서 시작한다. 사용자의 평을 기다리는 중
    크래그모 소굴의 안도 첫 판을 만들었다 (`docs/act1/lair.md`). 세 입구 모두 이어진다.
-   크래그모 성은 "갈라진 성"으로 첫 판을 만들었다 (`docs/act1/castle.md`). 당분간 소굴에서 바로 이어진다. 사용자의 평을 기다리는 중
-   판달린은 "비탈 마을"로 정해졌다 (`docs/act1/phandalin.md`). 땅과, 안에 들어갈 수 있는 집 열다섯 채를 세웠다. 사람과 이야기, 다른 맵과의 길은 만드는 중
+   크래그모 성은 "갈라진 성"으로 첫 판을 만들었다 (`docs/act1/castle.md`). 사용자의 평을 기다리는 중
+   판달린은 "비탈 마을"로 첫 판을 만들었다 (`docs/act1/phandalin.md`). 첫 지역과 소굴에서 닿고, 성으로 가는 길이 여기서 열린다. 사용자의 평을 기다리는 중
+   남은 맵: 저택 지하, 네버윈터 숲과 선더트리, 와이번 토르 황야, 파도 메아리 동굴
 
 ## 진짜 1막에서 된 것
 
@@ -31,10 +32,12 @@
 - 소굴의 장치: 경보의 북, 터지는 둑, 취해 잠드는 잔치, 부술 수 있는 우리 (`src/sim/works.ts`, 시험은 `tests/lair.test.ts`)
   남은 것: 사람이 처음부터 끝까지 해 보지 않았다. 북으로 여러 무리가 겹친 싸움의 난이도도 재지 않았다
 - 크래그모 성: 150×110칸, 방마다의 적과 사람, 다리와 낙석과 투석기, 두 패의 싸움, 로완과 구름의 전용 모델과 대본, 세 입구 (`src/maps/castle*.ts`, `src/story/castle.ts`)
+- 판달린: 180×136칸, 안에 들어갈 수 있는 집 열다섯, 말하는 사람 스물셋, 로이윈과 웨스트라의 전용 모델과 대본, 통행세와 저택의 문지기, 종과 마을 싸움, 저택으로 숨어드는 굴 (`src/maps/phandalin*.ts`, `src/story/phandalin*.ts`, 시험은 `tests/phandalin.test.ts`)
+- 가게와 돈: 다섯 가게, 새 장비 열 가지, 사고파는 창, 여관방 (`src/sim/trade.ts`, `src/ui/shop.ts`)
 - 사람에게 손대기: 일행과 남도 밀고, 들고, 던진다. 남은 세 번째에 돌아선다 (`src/sim/manners.ts`, 시험은 `tests/manners.test.ts`)
 - 음식 열 가지와 저녁상 창. 무엇을 먹을지 고르고, 자동은 단추로 한다 (`src/sim/food.ts`, `src/ui/supper.ts`)
 - 부순 통의 주머니를 F로 줍는다. 무기를 든 채로도 된다
-- 임무 기록(J), 지도(M), 오른쪽 위의 작은 지도, 알림. 임무 열네 가지 (`src/story/quests.ts`, `src/sim/tale.ts`, `src/sim/chart.ts`, 그림은 `src/art/atlas.ts`). 시험은 `tests/book.test.ts`와 `node tools/book-test.mjs`
+- 임무 기록(J), 지도(M), 오른쪽 위의 작은 지도, 알림. 임무 스물한 가지 (`src/story/quests.ts`, `src/sim/tale.ts`, `src/sim/chart.ts`, 그림은 `src/art/atlas.ts`). 시험은 `tests/book.test.ts`와 `node tools/book-test.mjs`
 - 맵마다 남은 것(적, 인물의 체력, 물건, 떨어진 것)이 따로 저장된다. 맵이 하나뿐이던 때의 저장도 읽는다
 
 ## 화면 시험에서 된 것

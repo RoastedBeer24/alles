@@ -894,7 +894,7 @@ export class Fight {
         const bed = w.camp.bed(p);
         if (bed) return { ...at("bed", { id: 0, x: bed.x, y: w.floor(bed.x, bed.z), z: bed.z }) };
         if (spot) return { ...at("look", { id: 0, x: spot.x, y: w.floor(spot.x, spot.z), z: spot.z }), label: spot.label };
-        const i = (w.map.gates ?? []).findIndex((g) => (!g.if || w.party.flags.has(g.if)) && Math.hypot(g.x - p.x, g.z - p.z) < g.r);
+        const i = (w.map.gates ?? []).findIndex((g) => (!g.if || w.party.flags.has(g.if)) && !(g.not && w.party.flags.has(g.not)) && Math.hypot(g.x - p.x, g.z - p.z) < g.r);
         if (i >= 0) {
           const g = w.map.gates![i];
           return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label };

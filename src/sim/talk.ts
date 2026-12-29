@@ -55,7 +55,7 @@ export class Talks {
     const h = p.hero!, party = this.world.party, f = new Set(party.flags);
     if (this.world.map.camp) f.add("camp");
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
-      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
+      && (!c.at || c.at === this.world.map.id) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
 
   /** 곁에 서 있는 일행 who. */
@@ -246,6 +246,22 @@ export class Talks {
         if (q) this.part(q), party.flags.delete(`${e.send}_in`);
       }
       else if ("unveil" in e) w.fight.unveil();
+      else if ("rouse" in e) {
+        const foe = [...w.ents.values()].find((r) => r.npc && r.hp > 0 && PEOPLE[r.npc].band === e.rouse);
+        this.cut(p);
+        if (foe) w.fight.turn(foe, p);
+      }
+      else if ("shop" in e) this.cut(p), w.trade.open(p, e.shop);
+      else if ("lodge" in e) this.cut(p), w.camp.lodge(p, e.lodge);
+      else if ("lose" in e) {
+        // 일행이거나 야영지에 있을 때만 떠난다. 아직 만나지 않은 사람은 제자리에 그대로 있다
+        const q = [...w.ents.values()].find((r) => r.who === e.lose);
+        if (!q?.bot && !["_in", "_camp"].some((f) => party.flags.has(`${e.lose}${f}`))) continue;
+        if (q?.bot) party.part(q);
+        if (q) w.ents.delete(q.id);
+        for (const f of ["_in", "_camp"]) party.flags.delete(`${e.lose}${f}`);
+        party.flags.add(`${e.lose}_gone`);
+      }
       else if (!to) continue;
       else if ("heal" in e) {
         w.events.push({ kind: "heal", tick: w.tick, by: to.id, dmg: to.maxHp - to.hp, x: to.x, y: to.y, z: to.z });

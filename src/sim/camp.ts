@@ -5,6 +5,7 @@ import { autoMeal, countOf, fillOf, type FoodId, FOODS, mix, type Pantry, within
 import { NIGHTS, QUIET } from "../story/camp";
 import { BARKS, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
+import { houseAt } from "./map";
 import { CAMP, REST } from "./rules";
 import type { NightState } from "./types";
 import { yawOf, type Ent, type World } from "./world";
@@ -23,6 +24,8 @@ export class Camp {
 
   /** 저녁상에 올린 것. 가방에서 빠지는 것은 아침이다. */
   private set: Pantry = {};
+  /** 야영지가 아니라 여관방에서 보내는 밤이다. */
+  private inn = false;
 
   constructor(private world: World) {}
 
@@ -81,6 +84,20 @@ export class Camp {
     Object.assign(p, { abed: true, sneak: false, swing: null, task: null, input: { mx: 0, mz: 0, run: false }, yaw: b.yaw, x, z, y: w.floor(x, z) });
   }
 
+  /** 값을 치르고 여관방에 묵는다. 사람이 조종하는 캐릭터가 모두 같은 집에 있어야 한다. */
+  lodge(p: Ent, price: number): void {
+    const w = this.world, house = houseAt(w.map, p.x, p.z), no = (why: "apart" | "gold") => w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why });
+    if (this.inn || w.map.camp || p.mode === "combat") return;
+    if (!w.fight.calm() || this.sleepers().some((e) => houseAt(w.map, e.x, e.z) !== house)) return void no("apart");
+    if (w.party.purse.gold < price) return void no("gold");
+    w.party.purse.gold -= price;
+    for (const e of this.sleepers()) w.talks.cut(e), w.fight.rouse(e), Object.assign(e, { input: { mx: 0, mz: 0, run: false } });
+    this.inn = true;
+    this.night = null;
+    this.text = "지붕 아래의 밤";
+    this.go("fall");
+  }
+
   /** 밤이 지나가는 동안에는 아무도 움직이지 못한다. */
   get busy(): boolean {
     return this.phase === "fall" || this.phase === "night" || this.phase === "dawn";
@@ -88,7 +105,7 @@ export class Camp {
 
   step(): void {
     const w = this.world;
-    if (!w.map.camp) return;
+    if (!w.map.camp && !this.inn) return;
     this.t++;
     const all = this.sleepers();
     if (this.phase === "eve") {
@@ -107,6 +124,10 @@ export class Camp {
       return w.talks.open(all[0], this.night.scene, to);
     }
     if (this.phase === "night" && !this.sleepers().some((p) => p.talk)) return this.dawn();
+    if (this.phase === "dawn" && this.t >= CAMP.dawn && this.inn) {
+      this.inn = false;
+      return this.go("eve");
+    }
     if (this.phase === "dawn" && this.t >= CAMP.dawn) {
       for (const p of w.ents.values()) p.abed = false;
       this.go("morn");
@@ -124,7 +145,7 @@ export class Camp {
 
   /** 아침이 된다. 굶으면 절반만, 상을 채운 만큼 더 되찾는다. */
   private dawn(): void {
-    const w = this.world, party = w.party, ate = this.table, part = Math.min(1, fillOf(ate) / CAMP.need), full = part >= 1, back = 0.5 + part / 2;
+    const w = this.world, party = w.party, ate = this.inn ? {} : this.table, part = this.inn ? 1 : Math.min(1, fillOf(ate) / CAMP.need), full = part >= 1, back = 0.5 + part / 2;
     party.purse.food = mix(party.purse.food, ate, -1);
     this.set = {};
     for (const e of w.ents.values()) {
@@ -147,6 +168,7 @@ export class Camp {
 
   state(): NightState | null {
     const w = this.world;
+    if (this.inn) return { dawn: false, dark: true, text: this.text, abed: [0, 0], table: {}, eve: false };
     if (!w.map.camp) return null;
     const all = this.sleepers();
     return { dawn: this.phase === "dawn" || this.phase === "morn", dark: this.phase === "fall" || this.phase === "dawn" || (this.phase === "night" && !!this.night?.dark), text: this.phase === "night" ? "" : this.text, abed: [all.filter((p) => p.abed).length, all.length], table: this.table, eve: this.phase === "eve" };

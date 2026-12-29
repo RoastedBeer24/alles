@@ -244,7 +244,8 @@ export const TELLS: Record<string, Tell> = {
   eastroad: {
     lines: [
       { text: "길 끝에 판달린의 지붕들이 보인다. 굴뚝마다 연기가 오른다. 따뜻한 저녁을 먹는 사람들의 마을이다." },
-      { text: "그러나 당신이 찾는 자국은 저 마을로 가지 않았다. 등 뒤, 북쪽의 굴로 갔다." },
+      { text: "그러나 당신이 찾는 자국은 저 마을로 가지 않았다. 등 뒤, 북쪽의 굴로 갔다.", if: { not: ["castle_name", "castle"] } },
+      { text: "크래그모 성. 사흘 거리. 저 지붕 밑의 누군가는 그 자리를 알고 있을 것이다.", if: { flag: "castle_name", not: "castle" } },
     ],
   },
   cabin: {
@@ -483,4 +484,146 @@ export const TELLS: Record<string, Tell> = {
     do: [{ flag: "saw_tallies" }, { xp: 25 }],
   },
   stopthem: { hail: "valen", if: { flag: "rowan_in" } },
+  // ---- 판달린
+  phandalinview: {
+    lines: [
+      { text: "판달린이다. 밭 위에 광장, 광장 위에 윗마을, 그 위에 지붕 없는 저택. 마을 전체가 저택을 올려다보며 앉아 있다." },
+      { text: "저녁 무렵인데 골목에 아이가 없다. 창문은 불이 들어오는 대로 하나씩 닫힌다." },
+      { text: "빨랫줄에 널린 것이 전부 어두운 색이다. 붉은 옷은 아무도 입지 않는다.", if: { cls: ["rogue", "bard", "ranger"] } },
+    ],
+  },
+  tollhail: { hail: "pol", if: { not: ["toll_paid", "toll_met", "cloak_in", "town_free"] } },
+  townplaza: {
+    if: { not: "town_free" },
+    lines: [
+      { text: "광장은 넓고, 넓은 만큼 비었다. 서른 명이 앉을 자리에 노파 하나와 사과 네 알이 있다." },
+      { text: "종 하나가 광장 한가운데에 매달려 있다. 줄은 누구의 손도 닿지 않게 묶여 있다." },
+    ],
+  },
+  townfree: {
+    if: { flag: "town_free" },
+    lines: [
+      { text: "창문이 하나 열린다. 그다음 창문도. 누군가 식탁을 문밖으로 끌어내는 소리가 난다." },
+      { text: "종은 아직 떨고 있다. 이제 아무도 그 줄을 묶지 않는다.", if: { flag: "bell_rung" } },
+      { text: "아무도 이긴 사람을 부르지 않는다. 다만 지나가는 사람마다 고개를 숙이는 대신, 든다." },
+    ],
+  },
+  bell: { look: "종 살피기", scene: "bell" },
+  notice: { look: "공고판 읽기", scene: "notice" },
+  well: {
+    look: "우물 들여다보기",
+    lines: [{ text: "우물 바닥에 동전이 깔려 있다. 닳은 구리 동전 사이에 새 금화가 하나 있다. 누군가 버린 것이다. 빈 것이 아니라." }],
+    check: { skill: "통찰", dc: 12 },
+    found: [{ text: "받고 싶지 않은 돈이었을 것이다. 돌려줄 곳도 없는." }],
+    win: [{ flag: "town_coin" }, { xp: 25 }],
+  },
+  innhall: {
+    lines: [
+      { text: "화덕에서 양파가 익는다. 탁자는 여섯 사람 몫인데 의자는 모두 벽을 보고 놓여 있다. 문을 등지고 앉으면 누가 들어오는지 보지 않아도 된다." },
+      { text: "동쪽 벽 너머에서 무엇인가 일정하게 두드리는 소리가 난다. 셋, 쉬고, 둘.", if: { not: ["roywyn_in", "roywyn_camp", "roywyn_gone", "roywyn_dead"] } },
+    ],
+  },
+  gnomedesk: { look: "도면 살피기", scene: "gnomedesk" },
+  shopin: { lines: [{ text: "선반의 절반은 비었고, 빈 자리마다 이름표가 그대로 붙어 있다. '못'. '등잔 기름'. '설탕 (곧 들어옴)'." }] },
+  rikhail: { hail: "rik", if: { not: ["rik_met", "rik_off", "cloak_in", "town_free"] } },
+  coalbin: { look: "석탄 상자 살피기", scene: "coalbin" },
+  exchangein: {
+    lines: [
+      { text: "마을에서 가장 깨끗한 바닥이다. 의자는 편하다. 오래 앉아 있을수록 이쪽에 불리한 방이다." },
+      { text: "벽의 증서들이 이어져 하나의 지도가 된다. 조각조각 사들인 산이다.", if: { cls: ["wizard", "rogue", "bard"] } },
+    ],
+  },
+  vault: { look: "궤짝 살피기", scene: "vault" },
+  hallin: { lines: [{ text: "긴 탁자에 의자가 열둘. 마을의 일을 의논하던 자리다. 의자 열하나에 먼지가 앉았다." }] },
+  emptyjail: {
+    look: "감옥 살피기",
+    lines: [{ text: "감옥은 비었고 문은 열려 있다. 벽에 누군가 못으로 적었다. '물 잘 나옴. 이불 얇음. 별 셋.'" }],
+    check: { skill: "조사", dc: 12 },
+    found: [{ text: "자물쇠가 새것이다. 달포 전에 갈았다. 가둘 사람이 있어서가 아니라, 열쇠를 가진 사람이 바뀌어서." }],
+    win: [{ xp: 25 }],
+  },
+  cedricbox: { look: "가죽 가방 살피기", scene: "cedricbox", if: { not: "rowan_sold_town" } },
+  shrinein: {
+    lines: [
+      { text: "지붕의 구멍으로 빛이 한 줄 내려와 양동이를 비춘다. 이 성소에서 가장 성스러워 보이는 것은 그 양동이다." },
+      { text: "운명의 여신상은 웃고 있다. 이 빠진 자리를 누가 빵 반죽으로 메웠다.", if: { with: "vistra" } },
+    ],
+  },
+  tavernin: {
+    if: { not: "town_free" },
+    lines: [
+      { text: "'잠자는 거인'. 주인은 달아났고 술은 남았다. 잔을 씻는 사람은 없고, 쓰지 않은 잔이 떨어지면 다음 술집으로 옮길 모양이다." },
+      { text: "탁자 위의 금화가 전부 새것이다. 노름판의 돈은 원래 그렇게 깨끗하지 않다.", if: { cls: ["rogue", "bard", "warlock"] } },
+    ],
+  },
+  haystack: {
+    look: "건초 더미 살피기",
+    lines: [
+      { text: "건초 더미가 재채기를 한다. 잠깐 침묵한다. 그러고는 몹시 서툴게 운다. \"야옹.\"" },
+      { text: "\"아저씨들 아니지? …고양이는 원래 말 안 하는데, 하나만 말해 줄게. 언덕 밑 개울가에 물 나오는 굴 있어. 저택 뒤로 나와. 야옹.\"", if: { not: "town_free" } },
+    ],
+    do: [{ flag: "culvert" }, { xp: 25 }],
+  },
+  campfolk: {
+    lines: [
+      { text: "천막 일곱. 저마다 다른 곳에서 쫓겨 온 천이다. 광부의 자루, 숲지기의 외투, 황야의 가죽." },
+      { text: "아무도 짐을 풀지 않았다. 여기가 끝이라고 믿는 사람은 없다." },
+    ],
+  },
+  emptyhouse: {
+    lines: [{ text: "빈집이다. 벽에 키를 잰 금이 아홉 줄. 맨 위의 금에서 멈춘 지 오래다." }],
+    check: { skill: "지각", dc: 12 },
+    found: [{ text: "바닥에 새 발자국이 있다. 누군가 요즘도 밤마다 여기서 자고, 해 뜨기 전에 나간다." }],
+    win: [{ xp: 25 }],
+  },
+  carterhome: { lines: [{ text: "마부의 집이다. 벽에 마구가 걸려 있다. 일곱 벌. 말은 한 마리도 없다. 마구마다 기름칠은 되어 있다." }] },
+  eastbend: { lines: [{ text: "길은 동쪽으로 굽어 산으로 들어간다. 통나무가 길을 막고 있고, 막은 사람은 보이지 않는다. 광산으로 가던 길이다." }], do: [{ flag: "mine_watch" }] },
+  orchardstone: {
+    look: "작은 돌 살피기",
+    lines: [{ text: "넷째 나무 밑의 돌에는 이름이 없다. 대신 사과 하나가 놓여 있다. 이 과수원에서 가장 잘생긴 사과다." }],
+  },
+  elderhome: { lines: [{ text: "모험가의 집치고는 깔끔하다. 벽난로 위에 숟가락 하나가 액자에 걸려 있다. 밑에 적기를, '크래그모 성, 보물 전부.'" }], do: [{ flag: "edran_hint" }] },
+  minerhome: { lines: [{ text: "곡괭이가 문 옆에 기대어 있다. 자루에 새 손때가 없다. 식탁에는 네 사람 몫의 그릇이 엎어져 있다." }, { text: "문에 쪽지가 붙어 있다. '채굴권 팔러 거래소에 감. 금방 옴.' 종이는 누렇게 바랬다." }] },
+  hunterhome: {
+    lines: [{ text: "가죽을 널던 틀이 비었다. 사냥꾼은 북쪽 숲으로 갔다가 사흘 만에 돌아와, 활을 벽에 걸고 다시는 내리지 않았다." }],
+    check: { skill: "조사", dc: 12 },
+    found: [{ text: "활 옆에 깃털이 하나 꽂혀 있다. 팔뚝만 한 올빼미 깃이다. 뿌리에 곰의 털이 엉겨 있다." }],
+    win: [{ flag: "beast_hint" }, { xp: 25 }],
+  },
+  rangerhome: { lines: [{ text: "문 안쪽에 빗장이 넷. 셋은 새것이다. 창가에는 북동쪽 길이 가장 잘 보이는 의자가 하나 놓여 있다." }] },
+  loom: {
+    lines: [
+      { text: "베틀이 멎어 있다. 실이 떨어진 지 오래다. 짜다 만 천은 푸른색이고, 의자에 걸린 자투리는 붉은색이다." },
+      { text: "들머리에서 돈을 적던 사람의 손끝에도 이런 푸른 물이 들어 있었다.", if: { flag: "toll_met" } },
+    ],
+  },
+  graveyard: {
+    lines: [
+      { text: "마을의 무덤 뒤로 줄이 다른 비석들이 서 있다. 흩어진 것이 아니라 정렬한 것이다. 죽어서도 대열이다." },
+      { text: "그 대열의 맨 끝에, 살아 있는 사람이 하나 서 있다.", if: { not: ["westra_in", "westra_camp", "westra_gone", "westra_dead"] } },
+    ],
+  },
+  guardgrave: { look: "비석 살피기", scene: "guardgrave" },
+  creekrope: { lines: [{ text: "골짜기 가장자리에 밧줄이 매여 있다. 매듭이 작고, 세 번이나 겹쳐 묶었다. 겁이 많고 꼼꼼한 아이의 솜씨다." }] },
+  culvertmouth: {
+    lines: [{ text: "개울은 바위 밑의 굴에서 나온다. 돌을 짜 맞춘 솜씨가 저택의 벽과 같다." }],
+    check: { skill: "생존", dc: 11 },
+    found: [{ text: "굴에서 나오는 물이 미지근하다. 안쪽 어딘가에서 하늘로 열려 있다. 그리고 진흙에는 아이의 신발 자국이 있다." }],
+    win: [{ flag: "culvert" }, { xp: 25 }],
+  },
+  manorview: {
+    lines: [
+      { text: "트레센다 저택. 이 마을을 세운 집안의 집이고, 그 집안이 끝난 집이다. 앞벽이 무너져, 방들이 무대처럼 마을을 내려다본다." },
+      { text: "무대 위에 모닥불이 하나, 붉은 망토가 둘. 둘 다 안이 아니라 밖을 보고 있다. 안쪽을 보고 싶지 않은 사람들의 자세다.", if: { not: "town_free" } },
+    ],
+  },
+  hatch: { look: "뚜껑문 살피기", scene: "hatch" },
+  payroll: { look: "궤짝 살피기", scene: "payroll" },
+  northroad: {
+    lines: [
+      { text: "길은 북쪽 숲으로 들어간다. 여기서부터는 바큇자국이 없다.", if: { not: "castle" } },
+      { text: "북동쪽으로 사흘. 이제 그 끝에 무엇이 있는지 안다. 절벽 위의 폐허, 그리고 날짜를 세는 사람.", if: { flag: "castle", not: ["rowan_met"] } },
+      { text: "이 길로 사흘을 걸어 돌아왔다. 숲은 당신을 기억하지 않는다. 당신은 기억한다.", if: { flag: "castle_found" } },
+    ],
+  },
 };

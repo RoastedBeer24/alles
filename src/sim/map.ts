@@ -104,8 +104,11 @@ export interface Gate {
   /** 가는 맵의 id와, 거기서 서는 자리와 보는 각도. */
   to: string;
   at: { x: number; z: number; yaw: number };
-  /** 이 깃발이 서야 보인다. */
+  /** 이 깃발이 서야 보인다. not이 서면 보이지 않는다. */
   if?: string;
+  not?: string;
+  /** 닫혀 있을 때에도 그리로 가는 길목으로 친다 (임무의 표시). */
+  way?: true;
   /** 화면에 띄우는 말. "…로 떠나기" 꼴로 쓴다. */
   label: string;
   /** 있던 자리 그대로 옮긴다: 같은 땅이 바뀐 맵으로 갈 때. label은 어두워질 때의 글이 된다. */
@@ -149,7 +152,17 @@ export interface MapWorks {
   /** 서로 손님으로 대하기로 한 무리들. 하나를 치면 모두와의 약속이 깨진다. */
   guests?: string[];
   /** 사이가 틀어지면(flag) 서로 싸우는 두 패. calls는 싸우러 나서는 길, over는 끝났을 때 서는 깃발(앞의 패가 이겼는지, 뒤의 패가 이겼는지). */
-  feud?: { flag: string; teams: [string[], string[]]; calls: Record<string, [number, number][]>; over: [string, string] };
+  feud?: { flag: string; teams: [string[], string[]]; calls: Record<string, [number, number][]>; over: [string, string];
+    /** 앞의 패가 일행도 노린다. 뒤의 패에는 아무도 없어도 일행이 있으므로, 앞의 패가 쓰러져야 끝난다. */
+    foe?: true;
+    /** 뒤의 패에 나서는 사람: [서 있어야 하는 깃발, 드는 무리]. */
+    rally?: Partial<Record<Npc, [flag: string, band: string]>>;
+    /** 싸움이 나면 안으로 피하는 사람과 그 자리. */
+    hide?: Partial<Record<Npc, [number, number]>> };
+  /** 지키는 자리: 이 네모 안에서 band의 눈에 띄면 say로 한 번 부르고, 듣지 않으면 덤빈다. met이 있으면 그 깃발이 선 뒤부터 지키고, paid 가운데 하나라도 서면 보내 준다. */
+  toll?: { band: string; box: { x0: number; z0: number; x1: number; z1: number }; met?: string; paid: string[]; say: string }[];
+  /** 이 편이 물러난다: beat 가운데 하나라도 서면 flag가 서고, flag가 서면 side의 사람은 모두 떠난다. */
+  rout?: { flag: string; beat: string[]; side: string };
   /** 매단 돌무더기: 깃발이 서면 떨어진다. band의 무리는 싸울 때 밑에 온 일행에게 떨어뜨린다. */
   rocks?: { flag: string; band: string; x: number; z: number; r: number };
   /** 투석기에서 날아간 돌이 떨어지는 자리. */
@@ -203,8 +216,11 @@ export interface GameMap {
     when?: { flag: string; not?: string } }[];
   /** 말을 걸 수 있는 인물. sits면 앉아 있고, hurt면 다쳐 있다. */
   folk?: { who: Npc; x: number; z: number; yaw: number; sits?: boolean; hurt?: boolean;
-    /** 이 깃발이 서야 나타난다. */
-    if?: string }[];
+    /** 이 깃발이 서야 나타난다. not이 서 있으면 나타나지 않는다. */
+    if?: string;
+    not?: string;
+    /** 다른 곳에서 풀려나 돌아온 사람이다. 떠났다는 깃발은 `<이름>_away`로 따로 센다. */
+    back?: true }[];
   gates?: Gate[];
   /** 내레이션이 나오는 자리. 글은 src/story/tells.ts에 id로 적는다. */
   tells?: { id: string; x: number; z: number; r: number }[];

@@ -101,6 +101,39 @@ export const PEOPLE: Record<Npc, Person> = {
   pella: { name: "펠라", title: "잡혀 온 요리사", side: "kitchen", brave: false, cries: { flee: ["국자 내려놔! 뛰어, 오토!"] }, hero: local("펠라", "human", "f", "monk", "wife", { hair: "bun", hairColor: 5, eyes: "droop", eyeColor: 2, build: "heavy", main: 7, accent: 5 }, abil(12, 10, 13, 11, 15, 12)) },
   otto: { name: "오토", title: "잡혀 온 땜장이", side: "kitchen", brave: false, cries: { flee: ["나는 여기 없었어요!"] }, hero: local("오토", "gnome", "m", "monk", "farmer", { hair: "crop", hairColor: 8, beard: "full", eyes: "round", eyeColor: 3, charm: "glasses", main: 4, accent: 8 }, abil(8, 13, 11, 15, 11, 10)) },
   adan: { name: "아단", title: "갇힌 용병", side: "adan", brave: true, cries: { turn: ["하, 또 속았군."] }, hero: local("아단", "human", "m", "fighter", "wounded", { hair: "tail", hairColor: 1, eyes: "droop", eyeColor: 5, beard: "goatee", main: 0, accent: 10 }, abil(15, 13, 14, 10, 12, 12)) },
+  // ---- 판달린
+  roywyn: {
+    name: "로이윈", title: "방값이 밀린 마법사", side: "town", brave: true,
+    cries: { turn: ["잠깐, 계산이 틀렸는데? …아, 너희가 틀린 거구나."], join: ["그 사람은 안 돼! 아직 물어볼 게 남았단 말이야!"] },
+    hero: { name: "로이윈", race: "gnome", cls: "wizard", sex: "f", back: "sage", role: "passenger", abil: abil(8, 14, 13, 17, 12, 11), looks: firstLooks("gnome", "f") },
+  },
+  westra: {
+    name: "웨스트라", title: "묘지를 지키는 기사", side: "grave", brave: true,
+    cries: { turn: ["무덤 앞이다. 짧게 끝내지."], join: ["검을 거둬라. 두 번 말하지 않는다."] },
+    hero: { name: "웨스트라", race: "halfelf", cls: "paladin", sex: "f", back: "soldier", role: "guard", abil: abil(17, 10, 14, 9, 12, 15), looks: firstLooks("halfelf", "f") },
+  },
+  hilde: { name: "힐데", title: "돌언덕 여관의 주인", side: "town", brave: false, cries: { flee: ["부엌으로! 다들 부엌으로!"] }, hero: local("힐데", "human", "f", "monk", "keeper", { hair: "bun", hairColor: 7, eyes: "keen", eyeColor: 0, build: "heavy", main: 8, accent: 11 }, abil(13, 10, 13, 12, 15, 13)) },
+  barsen: { name: "바르센", title: "잡화점 주인", side: "town", hp: 22, brave: true, cries: { turn: ["외상은 줘도 이건 못 참아!"], join: ["내 손님이야! 손 떼!"] }, hero: local("바르센", "human", "m", "ranger", "keeper", { hair: "bald", hairColor: 1, beard: "full", eyes: "droop", eyeColor: 0, build: "heavy", main: 4, accent: 6 }, abil(13, 13, 13, 12, 13, 12)) },
+  dagna: { name: "다그나", title: "대장장이", side: "town", hp: 26, brave: true, cries: { turn: ["망치질할 게 하나 늘었네."], join: ["비켜! 쇠는 내가 두드려!"] }, hero: local("다그나", "dwarf", "f", "fighter", "farmer", { hair: "braid", hairColor: 5, eyes: "keen", eyeColor: 1, brow: "thick", mark: "scar", build: "strong", main: 14, accent: 7 }, abil(17, 10, 16, 11, 12, 10)) },
+  harlan: { name: "할란", title: "판달린의 이장", side: "town", brave: false, cries: { flee: ["나는 서명만 했소! 서명만!"] }, hero: local("할란", "human", "m", "monk", "envoy", { hair: "crop", hairColor: 7, eyes: "droop", eyeColor: 5, beard: "goatee", build: "heavy", main: 3, accent: 6 }, abil(10, 9, 11, 12, 10, 13)) },
+  cedric: { name: "세드릭", title: "네버윈터의 조사관", side: "envoy", band: "inspector", brave: true, cries: { turn: ["유감입니다. 보고서에는 '저항함'이라고 적지요."] }, hero: local("세드릭", "human", "m", "wizard", "envoy", { hair: "short", bangs: "back", hairColor: 2, eyes: "sleepy", eyeColor: 10, charm: "glasses", mark: "mole", main: 12, accent: 8 }, abil(9, 14, 13, 17, 13, 14)) },
+  yeva: { name: "예바", title: "행운의 성소의 사제", side: "town", hp: 22, brave: true, cries: { turn: ["티모라께서 오늘은 제 편이시면 좋겠네요."], join: ["성소 앞에서는 안 됩니다!"] }, hero: local("예바", "halfelf", "f", "cleric", "wife", { hair: "long", bangs: "parted", hairColor: 3, eyes: "droop", eyeColor: 4, charm: "earring", main: 0, accent: 11 }, abil(12, 11, 13, 12, 16, 14)) },
+  mirna: { name: "미르나", title: "광산 거래소의 지배인", side: "zhent", band: "exchange", brave: true, cries: { turn: ["장부에 붉은 줄을 긋죠."], join: ["젠타림의 문턱 안이에요."] }, hero: local("미르나", "human", "f", "rogue", "captain", { hair: "bob", bangs: "even", hairColor: 2, eyes: "sleepy", eyeColor: 9, mark: "mole", charm: "earring", main: 13, accent: 6 }, abil(10, 16, 12, 15, 13, 15)) },
+  bekk: { name: "베크", title: "거래소의 경비", side: "zhent", band: "exchange", brave: true, hero: local("베크", "halforc", "m", "fighter", "zhent", { hair: "mane", hairColor: 2, eyes: "sleepy", build: "heavy", main: 13, accent: 13 }, abil(16, 11, 15, 8, 11, 9)) },
+  edran: { name: "에드란", title: "과수원의 은퇴한 모험가", side: "town", hp: 30, brave: true, cries: { turn: ["허리가 아픈 날만 골라서 오는군."], join: ["늙었다고 안 보이는 줄 아나!"] }, hero: local("에드란", "human", "m", "fighter", "farmer", { hair: "tail", hairColor: 8, eyes: "keen", eyeColor: 5, beard: "full", mark: "slash", main: 5, accent: 14 }, abil(15, 12, 13, 12, 15, 12)) },
+  mila: { name: "밀라", title: "하플링 농장의 안주인", side: "farm", brave: false, cries: { flee: ["건초 속으로! 숨소리도 내지 마!"] }, hero: local("밀라", "halfling", "f", "monk", "wife", { hair: "braid", hairColor: 0, eyes: "round", eyeColor: 0, main: 6, accent: 4 }, abil(9, 13, 12, 11, 14, 13)) },
+  grun: { name: "그룬", title: "발이 묶인 광부", side: "camp", hp: 26, brave: true, cries: { turn: ["곡괭이는 바위에만 쓰는 게 아냐!"], join: ["어이! 천막촌 사람 건드리지 마!"] }, hero: local("그룬", "dwarf", "m", "fighter", "farmer", { hair: "short", hairColor: 2, beard: "braided", eyes: "droop", eyeColor: 1, mark: "scar", build: "heavy", main: 14, accent: 12 }, abil(16, 9, 15, 10, 12, 9)) },
+  asha: { name: "아샤", title: "숲에서 온 피난민", side: "camp", hp: 22, brave: true, cries: { join: ["그만! 여기까지 와서 또 이러기야?"] }, hero: local("아샤", "halfelf", "f", "ranger", "farmer", { hair: "tail", bangs: "wild", hairColor: 1, eyes: "sharp", eyeColor: 3, mark: "freckles", main: 4, accent: 14 }, abil(11, 15, 12, 10, 14, 10)) },
+  nan: { name: "난 할멈", title: "우물가의 노점상", side: "town", brave: false, cries: { flee: ["사과는 두고 가! 아니, 내가 간다!"] }, hero: local("난", "human", "f", "monk", "peddler", { hair: "bun", hairColor: 8, eyes: "sleepy", eyeColor: 10, height: 0, main: 9, accent: 6 }, abil(7, 9, 10, 13, 16, 14)) },
+  // 붉은 망토. 자리마다 다른 무리다: 하나가 싸운다고 모두 몰려오지는 않는다
+  idris: { name: "이드리스", title: "붉은 망토의 두목 대리", side: "cloak", band: "tavern", hp: 34, brave: true, cries: { turn: ["말로 끝내 주려고 했는데. 토르브!"], join: ["누가 내 술집에서 칼을 뽑아?"] }, hero: local("이드리스", "tiefling", "f", "rogue", "chief", { hair: "long", bangs: "veil", hairColor: 14, eyes: "sharp", eyeColor: 2, horn: "spire", hornColor: 2, main: 7, accent: 13 }, abil(12, 17, 14, 13, 13, 16)) },
+  torv: { name: "토르브", title: "이드리스의 주먹", side: "cloak", band: "tavern", hp: 24, brave: true, hero: local("토르브", "human", "m", "fighter", "bandit", { hair: "bald", hairColor: 1, beard: "full", eyes: "sleepy", mark: "scar", build: "heavy", height: 4, main: 7, accent: 13 }, abil(17, 9, 15, 8, 10, 9)) },
+  nils: { name: "닐스", title: "주사위를 굴리는 노름꾼", side: "cloak", band: "tavern", brave: false, cries: { flee: ["판돈은 두고 간다! 다음 판에!"] }, hero: local("닐스", "halfling", "m", "rogue", "bandit", { hair: "short", bangs: "swept", hairColor: 4, eyes: "sleepy", eyeColor: 2, charm: "earring", main: 7, accent: 6 }, abil(8, 17, 11, 12, 12, 15)) },
+  pol: { name: "폴", title: "통행세를 걷는 붉은 망토", side: "cloak", band: "tollgate", brave: true, cries: { turn: ["아, 진짜 귀찮게!"] }, hero: local("폴", "human", "m", "fighter", "bandit", { hair: "short", hairColor: 0, eyes: "round", eyeColor: 0, main: 7, accent: 14 }, abil(14, 12, 13, 9, 10, 11)) },
+  gemma: { name: "젬마", title: "통행세를 적는 붉은 망토", side: "cloak", band: "tollgate", brave: true, hero: local("젬마", "human", "f", "ranger", "bandit", { hair: "tail", hairColor: 5, eyes: "keen", eyeColor: 3, charm: "band", main: 7, accent: 13 }, abil(10, 15, 12, 12, 13, 11)) },
+  oda: { name: "오다", title: "저택의 문지기", side: "cloak", band: "manor", brave: true, cries: { turn: ["저택은 닫혔어. 너희도 닫아 줄게."] }, hero: local("오다", "halforc", "f", "fighter", "bandit", { hair: "mane", hairColor: 2, eyes: "keen", eyeColor: 2, build: "strong", main: 7, accent: 13 }, abil(16, 12, 15, 10, 12, 10)) },
+  sten: { name: "스텐", title: "저택의 활잡이", side: "cloak", band: "manor", brave: true, hero: local("스텐", "human", "m", "ranger", "bandit", { hair: "crop", hairColor: 3, eyes: "droop", eyeColor: 5, beard: "goatee", main: 7, accent: 5 }, abil(11, 16, 12, 10, 14, 8)) },
+  rik: { name: "릭", title: "수금하러 다니는 붉은 망토", side: "cloak", band: "square", brave: true, cries: { turn: ["나, 나 혼자 아니거든?"] }, hero: local("릭", "human", "m", "rogue", "bandit", { hair: "mane", bangs: "wild", hairColor: 6, eyes: "round", eyeColor: 0, mark: "freckles", main: 7, accent: 7 }, abil(11, 15, 12, 9, 9, 12)) },
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */
@@ -175,5 +208,23 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
     rise: ["…면목 없습니다.", "하늘이 보이기에, 잠깐 쉬었습니다."],
     focus: ["알겠습니다.", "그쪽으로 흐르지요."],
     boss: ["큰 나무는 뿌리를 봅니다."],
+  },
+  roywyn: {
+    fight: ["거리, 바람, 습도… 됐어, 그냥 쏜다!", "이건 실험이야. 도망치지 마!", "실험 노트 마흔두 번째 장!"],
+    hurt: ["안경! 내 안경! …아, 이마에 있네.", "아야. 이건 기록에 안 남길래."],
+    down: ["숨 쉬어! 들이쉬고, 내쉬고, 그게 다야!", "잠깐만, 이런 건 책에서 봤어!"],
+    win: ["결과가 가설이랑 맞는 날이 다 있네.", "잔해 주울 시간 좀 줘. 조금만!"],
+    rise: ["방금 엄청난 생각이 났는데… 잊어버렸어.", "고마워. 천장이 참 자세하더라."],
+    focus: ["저거? 저거부터 분해하자.", "표적 확인. 변수 하나!"],
+    boss: ["크다! 커! 표면적이 넓다는 뜻이야!"],
+  },
+  westra: {
+    fight: ["내 뒤로.", "근위대, 앞으로. …한 명이지만.", "맹세는 아직 유효하다."],
+    hurt: ["흉갑이 하는 일이다.", "그 정도로는 근무가 끝나지 않는다."],
+    down: ["일어나라. 교대는 아직이다.", "내가 선다. 네 자리까지."],
+    win: ["이름을 아는 자가 있으면 적어 두겠다.", "끝났다. 검부터 닦아라."],
+    rise: ["…빚은 적어 두었다.", "아직 설 수 있군. 다행이다."],
+    focus: ["저자인가. 알겠다.", "받들지."],
+    boss: ["앞은 내가 막는다. 옆을 쳐라."],
   },
 };

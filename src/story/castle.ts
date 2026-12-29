@@ -43,6 +43,7 @@ export const vog: Scene = {
       lines: [vo("용건을 말한다. 없으면 돌을 맞는다.")],
       opts: [
         { text: "네버윈터에서 왔다. 먼저 온 심부름꾼의 일행이다.", check: { skill: "기만", dc: 13, adv: { flag: "noble_hint" }, ok: "envoy", no: "count", react: { callista: [["턱을 드는 각도까지 완벽했어. 귀족은 문지기를 안 보거든.", "smile"], ["사투리가 샜어, 자기.", "blink"]], surina: [["…거짓말을 이렇게 바르게 서서 하실 줄은.", "surprise"], ["위를 조심하십시오. 돌입니다.", "fight"]], cora: [["통했다. 나 표정 관리 됐어?", "wink"], ["저 투구, 우리 말 다 안 들렸을 수도 있어.", "blink"]] } } },
+        { text: "사과 깎는 분이 보냈다.", if: { flag: "apple_word" }, to: "apple" },
         { text: "소굴에서 왔다. 새 두목 모크가 셈을 보낸다.", if: { flag: "mok_paid", not: "mok_dead" }, to: "mok" },
         { text: "새 금화 열 닢. 우린 여기 온 적 없다.", if: { gold: 10 }, do: [{ gold: -10 }], to: "bribe" },
         { text: "구르즈가 어떻게 되었는지 듣고 싶나?", if: { flag: "gurz_dead" }, check: { skill: "위협", dc: 14, ok: "scared", no: "count", react: { surina: [["소식만으로 문을 여셨습니다.", "smile"], ["대열을 맞추십시오.", "fight"]], vistra: [["방금 침 삼키는 소리 들었어?", "laugh"], ["아, 저 투구 속은 텅 비었나 봐.", "shout"]] } } },
@@ -51,6 +52,7 @@ export const vog: Scene = {
       ],
     },
     envoy: { lines: [vo("향냄새가 안 난다. …그래도 심부름꾼은 늘 늦게 하나씩 더 온다. 짜증 나는 얼굴로 온다. 그 얼굴이다.", "blink"), vo("들어가라. 왕이 먼저다. 다리 건너는 그다음이다.")], do: [...GUEST, { flag: "castle_guest" }, { xp: 75 }] },
+    apple: { lines: [n("투구가 똑바로 선다. 이번에는 머리와 동시에."), vo("사과. 사과 깎는 사람. 말에서 안 내리는 사람.", "surprise"), vo("보그는 아무것도 안 물었다. 들어가라. 빨리 들어가라.", "sad")], do: [...GUEST, { flag: "castle_guest" }, { xp: 50 }] },
     mok: { lines: [vo("모크가 두목? 셈하는 모크가?", "surprise"), n("그는 손가락으로 무언가를 세어 보다가 그만둔다."), vo("그러면 이제 몫이 맞겠다. 들어가라. 왕께 말해라. 보그 몫도 모자랐다고 말해라.", "smile")], do: [...GUEST, { flag: "castle_guest" }, { flag: "mok_word" }, { xp: 75 }] },
     bribe: { lines: [n("그가 금화를 깨물고, 햇빛에 비춰 보고, 투구 속에 넣는다. 투구에서 짤랑 소리가 난다."), vo("보그는 졸았다. 아무도 못 봤다.", "wink")], do: [...GUEST, { flag: "castle_guest" }] },
     scared: { lines: [vo("죽었나. 구르즈가. 너희가?", "surprise"), n("투구가 당신들의 수를 센다. 다시 센다."), vo("보그는… 뒷간에 가는 중이었다. 문은 원래 열려 있었다.", "sad")], do: [...GUEST, { flag: "castle_guest" }, { xp: 75 }] },
@@ -289,8 +291,20 @@ export const kingcoffer: Scene = {
 // ---- 부엌
 
 export const pella: Scene = {
-  start: [{ if: { flag: "pella_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "phandalin" }, to: "home" }, { if: { flag: "pella_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    // ---- 판달린의 여관에서
+    home: {
+      lines: [
+        pe("왔네! 앉아, 앉아! 손은 씻었고? 국자는 그대로인데 솥이 바뀌었어. 이 솥은 물이 안 새.", "laugh"),
+        pe("힐데가 그러더라. 품삯은 얼마나 받고 싶으냐고. 달포 만에 처음 듣는 말이라, 대답을 못 했지 뭐야.", "sad"),
+      ],
+      opts: [
+        { text: "한 그릇 주세요.", if: { not: "pella_bowl" }, do: [{ flag: "pella_bowl" }, { heal: true }, { food: 2, what: "stew" }], to: "bowl" },
+        { text: "잘 지내는 걸 보니 좋네요." },
+      ],
+    },
+    bowl: { lines: [n("스튜는 뜨겁고, 짜고, 고기가 들어 있다. 두 단지는 싸 준다. 거절해 보았지만 국자가 이긴다."), pe("성에서 끓이던 것하고 똑같은 스튜야. 똑같은데, 이상하게 맛있네.", "smile")] },
     meet: {
       lines: [
         n("앞치마를 두른 여자가 국자를 칼처럼 겨누다가, 당신의 얼굴을 보고 내린다."),
@@ -322,8 +336,10 @@ export const pella: Scene = {
 };
 
 export const otto: Scene = {
-  start: [{ if: { flag: "otto_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "phandalin" }, to: "home" }, { if: { flag: "otto_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    // ---- 판달린의 여관에서
+    home: { lines: [ot("저 여기 지붕 고쳐요! 노움이 고친 데를 고치는 중이에요. 같은 노움끼리 이런 말 하긴 뭣한데, 솜씨가… 창의적이에요.", "smile"), ot("아무도 고치라고 소리 안 질러요. 그냥 부탁해요. 그래서 다섯 군데 더 고쳤어요.", "shy")] },
     meet: {
       lines: [
         ot("쉿, 쉿쉿. 저는 아무것도 안 고쳤어요. 아니, 고쳤는데, 고치라고 해서 고쳤어요!", "surprise"),
@@ -374,8 +390,14 @@ export const stewpot: Scene = {
 // ---- 감옥
 
 export const adan: Scene = {
-  start: [{ if: { flag: "adan_out" }, to: "out" }, { if: { flag: "adan_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "phandalin", flag: "town_free" }, to: "paid" }, { if: { at: "phandalin" }, to: "home" }, { if: { flag: "adan_out" }, to: "out" }, { if: { flag: "adan_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    // ---- 판달린의 여관에서
+    home: {
+      lines: [ad("여, 정의로운 사람들. 거봐, 살아 있으니까 또 보잖아.", "smile"), ad("빚은 안 잊었어. 종이 울리면 나갈게. 상자 뚜껑 여는 것보단 쉽겠지."), n("그는 문이 보이고 벽을 등진 자리에 앉아 있다. 창살이 없는 창문 옆자리이기도 하다.")],
+      do: [{ flag: "adan_ally" }, { flag: "bell_hint" }],
+    },
+    paid: { lines: [ad("이걸로 빚은 끝. …술은 내가 살게. 그건 빚이 아니라 그냥 사는 거야.", "laugh")] },
     meet: {
       lines: [
         n("틈이 벌어질 때 감옥의 한쪽 벽이 통째로 떨어져 나갔다. 창살은 남았다. 창살 안의 남자도 남았다."),

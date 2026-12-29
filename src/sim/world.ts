@@ -9,6 +9,7 @@ import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, typ
 import { BULK, ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Camp } from "./camp";
+import { Trade } from "./trade";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
 import type { Save, SavedSite } from "./save";
@@ -138,6 +139,7 @@ export class World {
   readonly things: Things;
   readonly ground: Ground;
   readonly works: Works;
+  readonly trade: Trade;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
   private grid = new Map<number, Block[]>();
   /** 맵에 박힌 돌과 통나무의 블록. 번호는 몇 번째 소품인가다 (boulders.ts). */
@@ -161,6 +163,7 @@ export class World {
     this.talks = new Talks(this);
     this.manners = new Manners(this);
     this.camp = new Camp(this);
+    this.trade = new Trade(this);
     this.tells = new Tells(this);
     this.tale = new Tale(this);
     this.chart = new Chart(this);
@@ -219,8 +222,8 @@ export class World {
     // 일행 밖의 동료는 야영지의 제 자리에 앉아 있다
     const stay = this.map.camp ? (Object.keys(PEOPLE) as Npc[]).filter((who) => has(`${who}_camp`)).map((who) => ({ who, ...this.camp.seat(who)!, sits: true, hurt: false })) : [];
     for (const f of [...(this.map.folk ?? []), ...stay]) {
-      if ((!this.map.camp && has(`${f.who}_camp`)) || ("if" in f && f.if && !has(f.if))) continue;
-      if ([...this.ents.values()].some((e) => e.who === f.who) || this.party.flags.has(`${f.who}_gone`) || this.party.flags.has(`${f.who}_in`) || this.party.flags.has(`${f.who}_dead`) || this.party.flags.has(`${f.who}_free`)) continue;
+      if ((!this.map.camp && has(`${f.who}_camp`)) || ("if" in f && f.if && !has(f.if)) || ("not" in f && f.not && has(f.not))) continue;
+      if ([...this.ents.values()].some((e) => e.who === f.who) || has(`${f.who}_in`) || has(`${f.who}_dead`) || ("back" in f && f.back ? has(`${f.who}_away`) : has(`${f.who}_gone`) || has(`${f.who}_free`))) continue;
       const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[f.who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
       e.who = f.who;
       e.npc = f.who;
@@ -288,6 +291,8 @@ export class World {
     if (a.kind === "table") return this.camp.lay(a.auto);
     if (e.abed) return void (e.abed = false);
     if (a.kind === "lie") return this.camp.lie(e, true);
+    if (a.kind === "buy") return this.trade.buy(e, a.shop, a.item);
+    if (a.kind === "sell") return this.trade.sell(e, a.shop, a.item);
     if (a.kind === "draw") return this.fight.draw(e);
     if (a.kind === "potion") return this.fight.potion(e);
     if (a.kind === "surge") return this.fight.surge(e);

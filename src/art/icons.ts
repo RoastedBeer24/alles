@@ -57,6 +57,8 @@ class Pen {
     return this;
   }
 }
+/** 보석이 박힌 반지. */
+const ring = (p: Pen, gem: string, shine: string) => p.arc(8, 10, 4, 0, Math.PI * 2, "g").arc(8, 10, 3.2, 0, Math.PI * 2, "g").arc(8, 10, 4, 2.6, 4.2, "G").box(6, 2, 4, 4, gem).box(7, 1, 2, 6, gem).dot(6, 3, shine).dot(7, 2, shine);
 const vest = (p: Pen, a: string, b: string, c: string) => p.box(3, 3, 10, 4, a).box(4, 7, 8, 7, a).box(6, 2, 4, 2, "k").box(3, 6, 10, 1, b).box(4, 10, 8, 1, c).box(4, 13, 8, 1, b).box(2, 3, 2, 3, b).box(12, 3, 2, 3, b);
 const rod = (p: Pen, a: string, b: string) => p.line(2, 13, 9, 6, "b", 2).line(3, 12, 8, 7, "B").disc(11, 4.5, 3, a).disc(11, 4.5, 1.4, b).dot(10, 3, "S");
 const DRAWN = {
@@ -95,6 +97,22 @@ const DRAWN = {
   stew: (p: Pen) => p.box(3, 7, 10, 6, "#7a5a44").box(4, 13, 8, 1, "#4e3828").box(2, 6, 12, 2, "#96705a").rows([[2, 6], [3, 4], [4, 3], [5, 3]], "#d8c8a0").line(3, 5, 12, 5, "#b04038").box(4, 9, 2, 3, "#a88068").box(12, 8, 1, 5, "#553c2c"),
   ham: (p: Pen) => p.disc(6.5, 9, 5, "#a84c34").disc(6, 8, 3.4, "#c86a48").disc(5, 7, 1.4, "#e8a078").line(10, 5, 13, 2, "#f0e4d0", 2).disc(13.5, 2, 1.2, "w").arc(6.5, 9, 5, 0.6, 2.4, "#6e2c20"),
   camp: (p: Pen) => p.rows([[2, 7], [3, 7], [4, 6], [5, 6], [6, 5], [7, 5], [8, 4], [9, 4], [10, 3], [11, 3], [12, 2], [13, 2]], "w").rows([[7, 7], [8, 7], [9, 6], [10, 6], [11, 6], [12, 5], [13, 5]], "#3a2c3e").line(8, 0, 8, 2, "b").line(7, 2, 2, 13, "S"),
+  // ---- 판달린의 가게에서 파는 것
+  warhammer: (p: Pen) => p.line(2, 14, 9, 7, "b", 2).line(3, 13, 9, 7, "B").line(8, 3, 12, 7, "s", 5).line(8, 1, 14, 7, "S").line(6, 4, 11, 9, "d").dot(2, 14, "g").dot(3, 14, "g"),
+  // 날에 물결 하나가 새겨져 있다
+  keenblade: (p: Pen) => p.line(6, 9, 13, 2, "s", 2).line(6, 8, 13, 1, "S").dot(9, 6, "#5aa0c8").dot(10, 6, "#5aa0c8").dot(11, 4, "#5aa0c8").line(3, 8, 7, 12, "d").line(2, 14, 4, 11, "r", 2),
+  fineneedle: (p: Pen) => p.line(5, 10, 14, 1, "S").line(6, 10, 13, 3, "c").disc(4.5, 10.5, 1.8, "r").dot(4, 10, "R").line(1, 14, 3, 12, "b"),
+  yewbow: (p: Pen) => p.arc(3, 13, 11, -Math.PI / 2 + 0.1, -0.1, "r").arc(3, 13, 10, -Math.PI / 2 + 0.1, -0.1, "n").line(4, 2, 14, 12, "w").disc(10.4, 5.4, 1.2, "g"),
+  studded: (p: Pen) => {
+    vest(p, "#7a5634", "#4e3420", "d");
+    for (let y = 4; y < 13; y += 3) for (let x = 5 + (y % 2); x < 12; x += 3) p.dot(x, y, "S");
+    return p;
+  },
+  halfplate: (p: Pen) => vest(p, "B", "b", "g").box(4, 3, 8, 5, "s").box(5, 3, 3, 2, "S").line(8, 3, 8, 7, "d").box(1, 3, 3, 3, "s").box(12, 3, 3, 3, "s").dot(2, 3, "S").dot(13, 3, "S"),
+  wardring: (p: Pen) => ring(p, "#6cb8e8", "S"),
+  focusring: (p: Pen) => ring(p, "#b46ae0", "#f0c8ff"),
+  softboots: (p: Pen) => p.box(4, 2, 5, 8, "#4a4256").box(4, 2, 5, 2, "#7a6e8a").box(4, 10, 9, 3, "#4a4256").box(10, 9, 2, 1, "#5e546c").box(4, 13, 9, 1, "#e8a0a8").line(5, 5, 5, 9, "#6a5e7a"),
+  luckcoin: (p: Pen) => p.disc(8, 8, 6, "g").disc(8, 8, 4.8, "G").arc(8, 8, 4, 0.5, 2.6, "#a8701e").dot(6, 6, "#a8701e").dot(10, 6, "#a8701e").dot(6, 7, "#a8701e").dot(10, 7, "#a8701e").dot(5, 4, "S").dot(6, 3, "S"),
 } satisfies Record<string, (p: Pen) => Pen>;
 
 /** 기술의 그림. t는 바탕색, l은 밝은 색, d는 어두운 색. */

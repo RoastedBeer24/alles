@@ -1,9 +1,12 @@
 // 모든 장면. 이름은 지난 대화와 저장에 적히므로 바꾸지 않는다.
 
 import { nib, surina, vistra, wake } from "./ambush";
-import { candle, dream, firewatch, pockets, stakes, tally, tea, verse, whistle } from "./camp";
+import { candle, dream, firewatch, pockets, stakes, tally, tapping, tea, verse, vigil, whistle } from "./camp";
 import { adan, altar, barrackbar, beastden, catapult, den, envoychest, gureum, hanel, isra, kingcoffer, kol, otto, pella, rockrope, rowan, stewpot, tik, towerdoor, towerwall, urg, valen, vog, winch, zra } from "./castle";
 import { abacus, casks, cellmaren, celltam, coracrate, dam, doranchest, drum, emptycage, gurz, letter, maren, mok, skab, tam, wolfpen } from "./lair";
+import { asha, barsen, bekk, cedric, dagna, edran, gemma, grun, harlan, hilde, idris, mila, mirna, nan, nils, oda, pol, rik, sten, torv, yeva } from "./phandalin";
+import { roywyn, westra } from "./phandalin-pals";
+import { bell, cedricbox, coalbin, gnomedesk, guardgrave, hatch, notice, payroll, vault } from "./phandalin-things";
 import type { Scene } from "./types";
 import { boat, callista, cora, naivara } from "./wilds-pals";
 import { brum, doran, dorrin, eilda, fibs, gort, greyjaw, grik, morgan, pike, rask, sela, tomben, wren } from "./wilds-road";
@@ -17,7 +20,9 @@ export const SCENES = {
   pockets, whistle, verse,
   vog, rockrope, tik, barrackbar, winch, beastden, catapult, urg, kingcoffer, pella, otto, stewpot,
   adan, valen, hanel, kol, isra, den, envoychest, zra, altar, towerdoor, towerwall, rowan, gureum,
-  candle, tea,
+  candle, tea, tapping, vigil,
+  pol, gemma, nan, rik, dagna, barsen, harlan, cedric, hilde, yeva, mirna, bekk, edran, mila, grun, asha, idris, torv, nils, oda, sten, roywyn, westra,
+  bell, notice, coalbin, cedricbox, vault, payroll, hatch, guardgrave, gnomedesk,
   skab, mok, gurz, maren, tam, drum, wolfpen, cellmaren, celltam, emptycage, casks, dam, abacus, letter, coracrate, doranchest,
 } as const satisfies Record<string, Scene>;
 export type SceneId = keyof typeof SCENES;

@@ -108,7 +108,7 @@ export function goalMarks(map: GameMap, goals: string[], from: { x: number; z: n
     const near = g.at.filter((a) => a.startsWith(`${here}:`)).map((a) => map.places?.find((p) => `${here}:${p.id}` === a)).filter((p) => !!p);
     for (const p of near) out.push({ key, quest, text: g.text, x: p.x, z: p.z, away: false });
     if (near.length) continue;
-    const sites = g.at.map((a) => a.split(":")[0]), gates = (map.gates ?? []).filter((q) => (!q.if || q.if === q.to) && q.to !== here && sites.includes(q.to));
+    const sites = g.at.map((a) => a.split(":")[0]), gates = (map.gates ?? []).filter((q) => (!q.if || q.way) && q.to !== here && sites.includes(q.to));
     const q = gates.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0];
     if (q) out.push({ key, quest, text: g.text, x: q.x, z: q.z, away: true });
   }
