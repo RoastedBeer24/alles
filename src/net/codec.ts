@@ -35,6 +35,8 @@ export interface Flat {
   book: string;
   chart: string;
   heath: string;
+  /** 동굴의 물 높이. 쉬지 않고 바뀌므로 일행의 정보에서 떼어 이것만 소수로 보낸다. */
+  tide: string;
 }
 export function flatten(s: Snapshot): Flat {
   return {
@@ -44,7 +46,8 @@ export function flatten(s: Snapshot): Flat {
       const idle = key === "saveWait" && ((r as EntityState).hp > 0 || (r as EntityState).kind !== "player");
       return idle ? "0" : lean((r as unknown as Record<string, unknown>)[key], d);
     })]))),
-    party: lean(s.party, 0),
+    party: lean({ ...s.party, tide: 0 }, 2),
+    tide: lean(s.party.tide, 2),
     book: JSON.stringify(s.book),
     chart: s.chart,
     heath: s.heath,
@@ -64,7 +67,7 @@ export function diff(now: Flat, base: Flat | null): string {
     const gone = old ? [...old.keys()].filter((id) => !rows.has(id)) : [];
     return `[[${out}],[${gone}]]`;
   });
-  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}${base?.heath === now.heath ? "" : `,"m":"${now.heath}"`}}`;
+  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.tide === now.tide ? "" : `,"w":${now.tide}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}${base?.heath === now.heath ? "" : `,"m":"${now.heath}"`}}`;
 }
 
 /** 받은 것을 되돌린 꼴. 바뀌지 않은 값은 앞의 것과 같은 객체다. */
@@ -83,9 +86,11 @@ interface Told {
   q?: BookState;
   c?: string;
   m?: string;
+  w?: number;
 }
 /** base 위에 받은 것을 얹는다. base는 건드리지 않는다. */
 export function apply(told: Told, base: Rows | null): Rows {
+  const party = told.p ?? base!.party, tide = told.w ?? base!.party.tide;
   return {
     tick: told.t,
     lists: LISTS.map((_, i) => {
@@ -98,7 +103,7 @@ export function apply(told: Told, base: Rows | null): Rows {
       }
       return out;
     }),
-    party: told.p ?? base!.party,
+    party: party.tide === tide ? party : { ...party, tide },
     book: told.q ?? base!.book,
     chart: told.c ?? base!.chart,
     heath: told.m ?? base!.heath,

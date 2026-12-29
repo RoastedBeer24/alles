@@ -65,6 +65,27 @@ const setup = async (lose = 0, late = 1) => {
 const events = (l: Snapshot[]) => l.flatMap((q) => q.events);
 
 describe("부호화", () => {
+  it("물 높이와 재바람은 손님에게도 소수까지 간다", () => {
+    const heard = (id: "mine" | "forest", x: number, z: number, of: (s: Snapshot) => number): number => {
+      const s = new HostSession(mapOf(id), DEFAULT_HERO), seen = new Set<number>();
+      s.world.teleport(s.playerId, x, z);
+      let base: Rows | null = null, was: ReturnType<typeof flatten> | null = null;
+      for (let i = 0; i < 3600; i++) {
+        s.world.step();
+        if (i % 3) continue;
+        const q = s.world.snapshot(), now = flatten(q), text = diff(now, was), told = JSON.parse(text);
+        base = apply(told, base);
+        expect(Math.abs(of(unflatten(base, [])) - of(q))).toBeLessThan(0.006);
+        // 물이 움직인다고 일행의 정보를 통째로 다시 보내지는 않는다
+        if (id === "mine" && was && was.party === now.party) expect(told.p).toBeUndefined();
+        seen.add(of(q));
+        was = now;
+      }
+      return seen.size;
+    };
+    expect(heard("mine", 90, 119, (s) => s.party.tide)).toBeGreaterThan(20);
+    expect(heard("forest", 111, 157, (s) => s.party.gale)).toBeGreaterThan(5);
+  });
   it("달라진 것만 보내도 그대로 되돌아온다", () => {
     const s = new HostSession(map, DEFAULT_HERO);
     s.world.teleport(s.playerId, 19, 26);
