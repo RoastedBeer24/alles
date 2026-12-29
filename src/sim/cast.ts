@@ -1,10 +1,10 @@
 // 기술과 주문, 몸에 걸리는 효과 (docs/design.md 8장). 기술마다의 숫자는 classes.ts에 있고, 여기서는 모양(form)대로 벌인다.
 
-import { pickShove } from "./aim";
+import { needPush, pickShove } from "./aim";
 import { type BuffId, type DmgType, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { heightAt } from "./map";
-import { heft, ROUND_TICKS, SHOVE, THROW, TRIP } from "./rules";
+import { heft, massOf, ROUND_TICKS, SHOVE, THROW, TRIP } from "./rules";
 import type { SimEvent } from "./types";
 import type { Fight } from "./fight";
 import { yawOf, type Ent, type World } from "./world";
@@ -304,12 +304,15 @@ export class Cast {
   }
 
   private shove(p: Ent, ax: number, az: number): void {
-    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = pickShove(p, ax, az, [...w.ents.values()].filter((e) => e !== p && (!e.npc || f.hostile(p, e)) && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"));
+    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = pickShove(p, ax, az, [...w.ents.values()].filter((e) => e !== p && (!e.npc || f.hostile(p, e)) && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
     if (thing) {
+      if (needPush(p.hero, p.buffs.has("rage"), massOf(thing))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });
+      const t = "state" in thing ? thing : w.things.pluck(thing.id);
+      if (!t) return;
       p.bonus = ROUND_TICKS / 6;
       this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: true, ...at });
-      return w.things.push(thing, fx, fz, SHOVE.slide, p.id);
+      return w.things.push(t, fx, fz, SHOVE.slide, p.id);
     }
     if (!best) return this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: false, ...at });
     p.bonus = ROUND_TICKS;

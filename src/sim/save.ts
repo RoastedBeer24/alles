@@ -70,8 +70,8 @@ export interface SavedSite {
   foes: SavedFoe[];
   /** 맵에 서 있는 인물들의 체력. */
   folk: Partial<Record<Npc, number>>;
-  /** of는 맵에 놓인 물건의 수. 맵이 바뀌어 수가 다르면 물건은 처음대로 둔다. */
-  things: { of: number; list: SavedThing[] };
+  /** of는 맵에 놓인 물건의 수. 맵이 바뀌어 수가 다르면 물건은 처음대로 둔다. wild는 옮겨진 돌: [있던 x, z, 옮겨진 x, z, 각도]. */
+  things: { of: number; list: SavedThing[]; wild?: SavedThing[] };
   drops: SavedDrop[];
 }
 export interface Save {
@@ -252,6 +252,8 @@ function tidySaved(v: unknown): SavedHero | null {
   return { who, hero: who ? null : hero, x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
 }
 
+const rows = (v: unknown) => list(v).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n)));
+
 /** 맵 하나에 남은 것을 다듬는다. */
 function tidySite(v: unknown): SavedSite {
   const o = obj(v), things = obj(o.things), folk = obj(o.folk);
@@ -269,7 +271,7 @@ function tidySite(v: unknown): SavedSite {
   return {
     ...(o.rev ? { rev: whole(o.rev, 0, 99) } : {}),
     foes, folk: heads,
-    things: { of: whole(things.of, 0, 1e4), list: list(things.list).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n))) },
+    things: { of: whole(things.of, 0, 1e4), list: rows(things.list), ...(rows(things.wild).length ? { wild: rows(things.wild) } : {}) },
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
   };
 }

@@ -14,6 +14,7 @@ import { FxLayer, hasFx } from "./fx";
 import { Busts } from "./busts";
 import { Debris } from "./debris";
 import { Post } from "./post";
+import { GHOST_LAYER, Ghosts } from "./ghosts";
 import { ActorModel, PERSONAL } from "./hero-model";
 import { Portraits } from "./portrait";
 import type { Mood } from "../story/types";
@@ -48,6 +49,7 @@ interface Actor {
 
 /** 맞았을 때 튀는 조각의 색. */
 const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"] };
+const STONE = ["#8d8f96", "#6a6c74", "#b0b2b8"];
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
 /** 피해의 종류마다 튀는 조각의 색. */
@@ -98,6 +100,7 @@ export class GameView {
   readonly busts = new Busts();
   private fx: FxLayer;
   private post: Post;
+  private ghosts: Ghosts;
   private sun: THREE.DirectionalLight;
   private air: THREE.HemisphereLight;
   /** 하늘: 해 질 녘, 밤, 동틀 녘. 천천히 바뀐다. */
@@ -183,6 +186,9 @@ export class GameView {
     this.scene.add(this.bodyRing);
     this.bodyRing.visible = false;
 
+    this.ghosts = new Ghosts(this.scene);
+    // 비치는 몸도 같은 빛을 받는다
+    this.scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(GHOST_LAYER));
     this.post = new Post(this.renderer, 4, 4);
     this.resize();
   }
@@ -227,6 +233,7 @@ export class GameView {
     const h = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
     this.renderer.setSize(w, h, false);
     this.post.resize(w, h);
+    this.ghosts.resize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     // 세로 360 게임 픽셀이 보이도록 정수 배율을 고른다
@@ -272,6 +279,7 @@ export class GameView {
     this.shots = s.shots;
     this.things = s.things;
     this.loose.push(s.things);
+    this.site.moved(s.things);
     this.ground.push(s.patches, s.drops);
     for (const ev of s.events) {
       if (ev.kind === "cast") {
@@ -435,7 +443,7 @@ export class GameView {
         return true;
       }
       case "knock":
-        this.debris.burst(ev.x, ev.y + 0.3, ev.z, ev.dx, ev.dz, 6, 2, WOOD);
+        this.debris.burst(ev.x, ev.y + 0.3, ev.z, ev.dx, ev.dz, 6, 2, ev.what === "rock" ? STONE : WOOD);
         return true;
       case "splash":
         this.fx.spawn("alles/splash", ev.x, ev.y + 0.02, ev.z, { seed });
@@ -681,6 +689,7 @@ export class GameView {
 
   draw(): void {
     this.renderer.info.reset();
+    this.ghosts.draw(this.renderer, this.camera, [...this.actors.values()].some((a) => a.sprite instanceof ActorModel && a.sprite.shining), this.canvas.height / 360);
     if (this.postOn) this.post.render(this.scene, this.camera, this.focus);
     else this.renderer.render(this.scene, this.camera);
     this.busts.draw(this.renderer, this.canvas.width, this.canvas.height, this.canvas.width / Math.max(1, this.canvas.clientWidth));

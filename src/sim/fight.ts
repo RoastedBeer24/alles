@@ -1,7 +1,7 @@
 // 전투: 공격 판정, 적의 눈과 머리, 모험 상태와 전투 상태의 전환 (docs/design.md 7, 8장).
 // 몸을 옮기는 일은 world.ts가 한다. 여기서는 적의 조작을 대신 넣고, 맞은 결과를 계산한다.
 
-import { canHoist, needFor, pickBody, tossFar, tossOf, weighOf } from "./aim";
+import { canHoist, needFor, pickBody, pickThing, tossFar, tossOf, weighOf } from "./aim";
 import { type Bolt, type Buff, Cast, type Focus, type Task } from "./cast";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import { type Abil, DEFAULT_HERO, type Hero, ROLES } from "./hero";
@@ -19,7 +19,7 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -748,9 +748,11 @@ export class Fight {
       return n ? { need: n } : {};
     };
     // 물건과 몸 가운데 커서에 가까운 것을 든다. 산 상대는 싸울 때만, 일행의 몸은 쓰러졌을 때만
-    const thing = w.things.near(p.x, p.z, p.y, THROW.reach, ax, az), body = pick(all, HOIST.reach, (e) => canHoist(e, p.id) && (grabs || !!e.mind) && (grabs || fight || e.hp <= 0));
+    // 박힌 돌은 들려고 하거나 커서로 가리킬 때만 짚는다
+    const wild = w.things.wild(p.x, p.z, THROW.reach).filter((t) => grabs || Math.hypot(t.x - ax, t.z - az) < 0.6);
+    const thing = pickThing(p, ax, az, THROW.reach, [...[...w.things.all.values()].filter((t) => t.state === "rest"), ...wild]), body = pick(all, HOIST.reach, (e) => canHoist(e, p.id) && (grabs || !!e.mind) && (grabs || fight || e.hp <= 0));
     const far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
-    if (thing && (!body || far(thing) <= far(body))) return { ...at("grab", thing), ...need(MASS[thing.kind]) };
+    if (thing && (!body || far(thing) <= far(body))) return { ...at("grab", thing), ...need(massOf(thing)) };
     if (body) return { ...at("hoist", body), ...need(this.weigh(body)) };
     const pal = grabs || fight ? null : pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0);
     return pal && at("talk", pal);
@@ -796,7 +798,7 @@ export class Fight {
   /** 물건의 무게. 들린 몸이면 그 사람의 무게다. */
   load(t: Thing): number {
     const e = this.world.ents.get(t.ent);
-    return e ? this.weigh(e) : MASS[t.kind];
+    return e ? this.weigh(e) : massOf(t);
   }
 
   /** 지금 든 것을 던질 수 있는 거리. 몸은 무거울수록 가까이 떨어진다. */
@@ -849,9 +851,9 @@ export class Fight {
     const q = this.prompt(p, true);
     if (!q || p.hold || p.task || !p.grounded || p.roll > 0 || p.prone > 0) return;
     if (q.does === "hoist") return this.hoist(p, this.world.ents.get(q.to)!, q.need);
-    const t = this.world.things.all.get(q.to);
-    if (!t) return;
     if (q.need) return void this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why: "heavy" });
+    const t = q.to < 0 ? this.world.things.pluck(q.to) : this.world.things.all.get(q.to);
+    if (!t) return;
     this.rouse(p);
     p.swing = null;
     p.yaw = yawOf(t.x - p.x, t.z - p.z);
@@ -1312,8 +1314,8 @@ export class Fight {
   // ---- 물건과 바닥이 일으키는 일
 
   /** 던진 통이나 상자에 맞았다. 바로 맞은 상대는 온전히, 부서졌으면(burst) 둘레도 절반을 받는다. */
-  crash(id: number, hit: Ent | null, x: number, z: number, y: number, vx: number, vz: number, burst = true): void {
-    const by = this.world.ents.get(id) ?? null, l = Math.hypot(vx, vz) || 1, full = this.dice.roll(...THROW.dice) + Math.max(0, by?.sheet.mods.str ?? 0);
+  crash(id: number, hit: Ent | null, x: number, z: number, y: number, vx: number, vz: number, dice = THROW.dice, burst = true): void {
+    const by = this.world.ents.get(id) ?? null, l = Math.hypot(vx, vz) || 1, full = this.dice.roll(...dice) + Math.max(0, by?.sheet.mods.str ?? 0);
     for (const t of [...this.world.ents.values()]) {
       if ((!burst && t !== hit) || t.hp <= 0 || t.safe || t === by || (t.npc && !this.hostile(by, t)) || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2))) continue;
       this.harm(by, t, t === hit ? full : Math.max(1, Math.floor(full / 2)), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: vx / l, dz: vz / l, push: t === hit ? 0.6 : 0.3 });

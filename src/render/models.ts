@@ -110,9 +110,8 @@ export async function loadModel(gltf: string): Promise<Model> {
   return { scene, clips, map, hulls };
 }
 
-// ---- 스텐실. 맨 아랫비트는 "가려진 캐릭터의 비침이 이미 섞인 픽셀", 나머지 일곱 비트는 그 픽셀에 그려진 물체의 번호다.
+// ---- 스텐실. 그 픽셀에 그려진 물체의 번호를 적는다.
 
-export const SEEN = 1;
 const ID_MASK = 0xfe;
 let lastId = 0;
 /** 물체마다 다른 번호(1..127)를 돌려 가며 준다. 겹쳐 보이는 두 물체의 번호가 다르기만 하면 된다. */

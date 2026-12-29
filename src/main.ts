@@ -11,7 +11,8 @@ import { GameView } from "./render/game-view";
 import { DEFAULT_HERO, type Hero } from "./sim/hero";
 import { camped, moved, type Save, turnTo } from "./sim/save";
 import { gearFor } from "./sim/items";
-import { STATS } from "./sim/rules";
+import { STATS, THROW } from "./sim/rules";
+import { wildNear } from "./sim/boulders";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
 import { Aim } from "./ui/aim";
 import { Bag } from "./ui/bag";
@@ -372,7 +373,7 @@ function start(): void {
     else if (session === home) keeper.update(dt, home);
     if (me && !title.open) {
       const spot = forced?.ax !== undefined ? { x: forced.ax, z: forced.az! } : at;
-      aim.update(me, { all: foes, things: view.things, map: session.map }, spot, forced ?? cmd, mouse);
+      aim.update(me, { all: foes, things: [...view.things, ...wildNear(session.map, view.things, me.x, me.z, THROW.reach + 0.1)], map: session.map }, spot, forced ?? cmd, mouse);
     }
     if (touch && me) touch.update(!title.open && !menu.open && !bag.open && !me.talk, me, foes, aim.open);
     view.plan = title.open ? null : (aim.plan ?? (touch?.target && !me?.talk ? { shapes: [], on: [{ id: touch.target, friend: false, good: false }], lost: false, tint: "#ffe08a" } : null));

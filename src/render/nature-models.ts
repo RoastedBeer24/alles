@@ -48,6 +48,8 @@ interface Plant {
   size: number;
   kind: string;
   stock: Stock;
+  /** 맵의 몇 번째 소품인가. */
+  n: number;
   /** 지금 놓인 순번. -1이면 멀어서 그리지 않는다. */
   i: number;
   /** 마지막으로 흔들린 때와 세기, 방향. */
@@ -106,11 +108,12 @@ export class NatureModels {
   private bins: Bins<Plant>;
   private stocks: Stock[] = [];
   private frame: Frame | null = null;
+  private gone: ReadonlySet<number> = new Set();
 
   constructor(map: GameMap) {
     const jobs: Promise<void>[] = [], all: Plant[] = [];
     for (const [kind, gltf] of Object.entries(GLTF)) {
-      const list = map.props.filter((p) => p.kind === kind);
+      const list = map.props.map((p, n) => ({ ...p, n })).filter((p) => p.kind === kind);
       gltf.forEach((src, v) => {
         const mine = list.filter((p) => p.variant % gltf.length === v);
         if (!mine.length) return;
@@ -118,7 +121,7 @@ export class NatureModels {
         this.stocks.push(stock);
         for (const p of mine) {
           const { x, z, yaw, scale } = p.place!;
-          all.push({ x, y: heightAt(map, x, z), z, yaw, size: scale, kind, stock, i: -1, shook: null });
+          all.push({ x, y: heightAt(map, x, z), z, yaw, size: scale, kind, stock, n: p.n, i: -1, shook: null });
         }
         const key = `${kind}:${v}`;
         if (!built.has(key)) built.set(key, stockOf(kind, src));
@@ -134,6 +137,12 @@ export class NatureModels {
     this.ready = Promise.all(jobs);
   }
 
+  /** 옮겨진 돌은 본래 자리에 그리지 않는다. */
+  hide(gone: ReadonlySet<number>): void {
+    this.gone = gone;
+    if (this.frame) this.show(this.frame);
+  }
+
   /** 카메라 둘레의 것만 놓는다. */
   show(f: Frame): void {
     this.frame = f;
@@ -141,7 +150,7 @@ export class NatureModels {
       for (const p of s.shown) p.i = -1;
       s.shown = [];
     }
-    for (const p of this.bins.within(f.x0, f.z0, f.x1, f.z1)) if (p.stock.shown.length < MOST) p.i = p.stock.shown.push(p) - 1;
+    for (const p of this.bins.within(f.x0, f.z0, f.x1, f.z1)) if (p.stock.shown.length < MOST && !this.gone.has(p.n)) p.i = p.stock.shown.push(p) - 1;
     for (const s of this.stocks) this.fill(s);
   }
 

@@ -6,7 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type Solid } from "./map";
-import { ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
+import { BULK, ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Camp } from "./camp";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
@@ -108,6 +108,8 @@ export interface Block extends Solid {
   baseY: number;
   /** 움직이는 물건이면 그 id. */
   thing?: number;
+  /** 부술 수 없다. */
+  tough?: boolean;
 }
 
 /** (x, z)에서 물건의 윗면. 넘을 수 없는 물건은 턱보다 높은 곳이 모두 아주 높다. */
@@ -130,14 +132,19 @@ export class World {
   readonly ground: Ground;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
   private grid = new Map<number, Block[]>();
+  /** 맵에 박힌 돌과 통나무의 블록. 번호는 몇 번째 소품인가다 (boulders.ts). */
+  readonly wild = new Map<number, Block>();
   private side: Int8Array;
 
   constructor(readonly map: GameMap, seed = 1) {
     this.side = new Int8Array(map.cliffs.length);
-    for (const p of map.props) {
+    map.props.forEach((p, i) => {
       const s = p.solid;
-      if (s && !p.loose) this.addBlock({ ...s, baseY: s.y ?? heightAt(map, s.x, s.z) }, false);
-    }
+      if (!s || p.loose) return;
+      const b: Block = { ...s, baseY: s.y ?? heightAt(map, s.x, s.z) };
+      this.addBlock(b, false);
+      if (BULK[p.kind]) this.wild.set(i, b);
+    });
     this.things = new Things(this);
     this.things.spawn();
     this.ground = new Ground(this);
@@ -418,7 +425,7 @@ export class World {
     const list = this.blocks(x, z);
     if (list)
       for (const b of list) {
-        if (b.shape.soft || (bare && b.thing) || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
+        if (b.shape.soft || (bare && b.thing && !b.tough) || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
         for (const [dx, dz] of SOLE) {
           const t = topAt(b, x + dx * FOOT_RADIUS, z + dz * FOOT_RADIUS);
           if (t < TALL && t > y) y = t;
@@ -483,7 +490,7 @@ export class World {
       if (y < heightAt(m, x, z, this.side) - LIP) return false;
     }
     const list = this.blocks(x, z);
-    if (list) for (const b of list) if (!(bare && b.thing) && this.hits(b, x, z, y)) return false;
+    if (list) for (const b of list) if (!(bare && b.thing && !b.tough) && this.hits(b, x, z, y)) return false;
     return true;
   }
 

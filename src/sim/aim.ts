@@ -4,7 +4,7 @@ import { type Form, SKILLS, type SkillId } from "./classes";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
 import { type GameMap, heightAt, inBounds, solidTop } from "./map";
-import { FALL_UNIT, heft, HOIST, liftOf, MASS, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
+import { FALL_UNIT, heft, HOIST, liftOf, massOf, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
 import type { EntityState, Kind, ThingKind, ThingState } from "./types";
 
 export interface AimShape {
@@ -176,16 +176,17 @@ export function aimNote(me: EntityState, id: SkillId): string {
 
 type At = { x: number; y: number; z: number };
 
-/** 겨눈 쪽의 가까운 사람이나 물건. 물건이 더 가까우면 물건을 민다. */
-export function pickShove<E extends At, T extends At>(me: At & { yaw: number }, ax: number, az: number, bodies: Iterable<E>, things: Iterable<T>): { body: E | null; thing: T | null; fx: number; fz: number } {
+/** 겨눈 쪽의 가까운 사람이나 물건. 물건이 더 가까우면 물건을 민다. 박힌 돌(wild)은 달리 밀 것이 없을 때만 짚는다. */
+export function pickShove<E extends At, T extends At, W extends At = T>(me: At & { yaw: number }, ax: number, az: number, bodies: Iterable<E>, things: Iterable<T>, wild: Iterable<W> = []): { body: E | null; thing: T | W | null; fx: number; fz: number } {
   const l = Math.hypot(ax - me.x, az - me.z), fx = l > 0.1 ? (ax - me.x) / l : -Math.sin(me.yaw), fz = l > 0.1 ? (az - me.z) / l : -Math.cos(me.yaw);
   const score = (q: At) => {
     const d = gap(me, q), c = d > 0.05 ? ((q.x - me.x) * fx + (q.z - me.z) * fz) / d : 1;
     return d > SHOVE.reach || Math.abs(q.y - me.y) > 1 || (c < SHOVE.wide && d > 0.5) ? 1e9 : d + (1 - c) * 1.4;
   };
-  let body: E | null = null, thing: T | null = null, near = 1e8;
+  let body: E | null = null, thing: T | W | null = null, near = 1e8;
   for (const e of bodies) if (score(e) < near) (body = e), (near = score(e));
   for (const t of things) if (score(t) < near) (thing = t), (near = score(t));
+  if (!body && !thing) for (const t of wild) if (score(t) < near) (thing = t), (near = score(t));
   return { body: thing ? null : body, thing, fx, fz };
 }
 
@@ -224,6 +225,9 @@ export function needFor(hero: Hero | null, raging: boolean, heavy: number): numb
   return n > str ? n : 0;
 }
 
+/** 밀기에 모자란 근력. 드는 무게의 두 배까지 민다. */
+export const needPush = (hero: Hero | null, raging: boolean, heavy: number) => needFor(hero, raging, heavy / 2);
+
 /** 던질 수 있는 가장 먼 거리. */
 export const tossFar = (str: number, light: boolean) => THROW.far + Math.max(0, str) * THROW.plus + (light ? 1.5 : 0);
 /** 무게가 load인 것을 던질 수 있는 거리. 몸은 무거울수록 가까이 떨어진다. */
@@ -244,12 +248,14 @@ const contest = (me: EntityState, t: EntityState, brace = 0) => chance(10 + Math
 
 /** (dx, dz)로 far만큼 밀리면 어디서 멈추는가. 벽과 물건 앞에서 멈추고, 턱 너머로는 떨어진다. */
 function slideTo(m: GameMap, things: ThingState[], from: { x: number; z: number; id: number }, dx: number, dz: number, far: number): { x: number; z: number; drop: number } {
-  const top = heightAt(m, from.x, from.z), solid = m.props.filter((p) => p.solid && !p.loose && !p.solid.shape.soft && Math.hypot(p.solid.x - from.x, p.solid.z - from.z) < far + p.solid.shape.reach * p.solid.scale + 0.5);
+  // 이미 옮겨진 돌과, 지금 밀리는 돌의 본래 자리는 비어 있다
+  const gone = new Set(things.filter((t) => t.from >= 0 && (t.id > 0 || t.id === from.id)).map((t) => t.from));
+  const top = heightAt(m, from.x, from.z), solid = m.props.filter((p, i) => p.solid && !p.loose && !gone.has(i) && !p.solid.shape.soft && Math.hypot(p.solid.x - from.x, p.solid.z - from.z) < far + p.solid.shape.reach * p.solid.scale + 0.5);
   let x = from.x, z = from.z;
   for (let d = 0; d < far; d += 0.1) {
     const nx = x + dx * 0.1, nz = z + dz * 0.1, ex = nx + dx * 0.25, ez = nz + dz * 0.25;
     if (!inBounds(m, ex, ez) || heightAt(m, ex, ez) - Math.max(heightAt(m, x, z), top) > 0.45) break;
-    if (solid.some((p) => solidTop(p.solid!, ex, ez) > 0.3) || things.some((t) => t.id !== from.id && !t.by && t.kind !== "flask" && Math.hypot(t.x - nx, t.z - nz) < 0.5)) break;
+    if (solid.some((p) => solidTop(p.solid!, ex, ez) > 0.3) || things.some((t) => t.id > 0 && t.id !== from.id && !t.by && t.kind !== "flask" && Math.hypot(t.x - nx, t.z - nz) < 0.5)) break;
     (x = nx), (z = nz);
   }
   return { x, z, drop: Math.max(0, top - Math.max(heightAt(m, x, z), (m.waterLevel ?? -99) - 0.6)) };
@@ -262,7 +268,7 @@ const blank = (): HandPlan => ({ shapes: [], on: [], lost: false, body: 0, thing
 /** 밀기: 손이 닿는 부채꼴, 밀릴 상대, 밀려나 멈출 자리. */
 export function planShove(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[], m: GameMap): HandPlan {
   const out = blank(), bodies = all.filter((e) => e.id !== me.id && (e.foe ? e.seenBy.includes(me.id) : !e.npc || me.bare) && !e.lifted && e.hp > 0);
-  const { body, thing, fx, fz } = pickShove(me, ax, az, bodies, things.filter((t) => !t.by && t.kind !== "flask")), yaw = Math.atan2(-fx, -fz);
+  const { body, thing, fx, fz } = pickShove(me, ax, az, bodies, things.filter((t) => t.id > 0 && !t.by && t.kind !== "flask"), things.filter((t) => t.id < 0)), yaw = Math.atan2(-fx, -fz);
   out.shapes.push({ kind: "cone", x: me.x, z: me.z, r: SHOVE.reach, yaw, arc: Math.acos(SHOVE.wide) });
   const t = body ?? thing;
   if (!t) return (out.lost = true), out;
@@ -273,9 +279,11 @@ export function planShove(me: EntityState, ax: number, az: number, all: EntitySt
     out.on.push({ id: body.id, friend: !body.foe && !body.npc, good: false });
   } else if (thing) {
     out.thing = thing.id;
-    out.shapes.push(mark(thing, TINT.mark, 0.66));
+    out.need = needPush(me.hero, raging(me), massOf(thing));
+    out.shapes.push(mark(thing, out.need ? TINT.bad : TINT.mark, 0.66));
+    if (out.need) return out;
     // 누운 통은 굴러서 훨씬 멀리 간다
-    far = SHOVE.slide * heft(MASS[thing.kind] * 2) * (thing.kind === "barrelDown" ? PHYS.grip / PHYS.roll : 1);
+    far = SHOVE.slide * heft(massOf(thing) * 2) * (thing.kind === "barrelDown" ? PHYS.grip / PHYS.roll : 1);
   }
   out.end = slideTo(m, things, t, fx, fz, far);
   const l = Math.hypot(out.end.x - t.x, out.end.z - t.z), tint = out.end.drop >= FALL_UNIT ? TINT.bad : TINT.way;
@@ -291,7 +299,7 @@ export function planGrab(me: EntityState, ax: number, az: number, all: EntitySta
   const thing = pickThing(me, ax, az, THROW.reach, things.filter((t) => !t.by && t.kind !== "flask")), body = pickBody(me, ax, az, HOIST.reach, all.filter((e) => e.id !== me.id && !e.lifted && canHoist(e, me.id)));
   const t = thing && (!body || far(thing) <= far(body)) ? thing : body;
   if (!t) return (out.lost = true), out;
-  const load = t === thing ? MASS[thing.kind] : weighOf(body!);
+  const load = t === thing ? massOf(thing) : weighOf(body!);
   out.need = needFor(me.hero, raging(me), load);
   if (t === thing) out.thing = t.id;
   else (out.body = t.id), (out.odds = body!.hp > 0 ? contest(me, body!) : 1);

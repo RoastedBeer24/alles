@@ -14,7 +14,7 @@ const FILES = import.meta.glob<string>("../art/model/*.gltf", { query: "?raw", i
 /** 나무, 덤불, 바위는 nature-models.ts가 한꺼번에 그린다. */
 const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat"];
 /** 종류와 변형마다의 모델. 목록과 놓는 자리, 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k)).map(([k, m]) => [k, m.models]), ["flask", ["flask"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
+const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;
@@ -90,17 +90,18 @@ export class PropModels {
   count = 0;
   private frame: Frame | null = null;
   private wheels: THREE.Object3D[] = [];
+  private gone: ReadonlySet<number> = new Set();
 
   constructor(map: GameMap) {
     const jobs: Promise<unknown>[] = [];
-    for (const p of map.props) {
+    map.props.forEach((p, i) => {
       const at = p.place;
-      if (!GLTF[p.kind] || !at) continue;
+      if (!GLTF[p.kind] || NATURE.includes(p.kind) || !at) return;
       this.count++;
       // 움직이는 것은 스냅샷을 보고 그린다. 모델만 미리 읽어 둔다.
       if (p.loose) {
         jobs.push(make(p.kind, p.variant));
-        continue;
+        return;
       }
       jobs.push(
         make(p.kind, p.variant).then(({ holder }) => {
@@ -109,12 +110,13 @@ export class PropModels {
           holder.rotation.y = at.yaw;
           holder.updateMatrixWorld(true);
           holder.traverse((o) => (o.matrixAutoUpdate = false));
-          holder.visible = !this.frame || inFrame(this.frame, at, holder.userData.pad);
+          holder.userData.n = i;
+          holder.visible = !this.gone.has(i) && (!this.frame || inFrame(this.frame, at, holder.userData.pad));
           if (p.kind === "millwheel" && !map.dry) this.wheels.push(axle(holder));
           this.group.add(holder);
         }),
       );
-    }
+    });
     jobs.push(make("flask", 0));
     this.ready = Promise.all(jobs);
   }
@@ -124,10 +126,16 @@ export class PropModels {
     for (const w of this.wheels) if (w.parent?.visible) (w.rotation.x += dt * 0.55), w.updateMatrixWorld(true);
   }
 
+  /** 옮겨진 통나무는 본래 자리에 그리지 않는다. */
+  hide(gone: ReadonlySet<number>): void {
+    this.gone = gone;
+    if (this.frame) this.show(this.frame);
+  }
+
   /** 카메라 둘레의 것만 그린다. */
   show(f: Frame): void {
     this.frame = f;
-    for (const h of this.group.children) h.visible = inFrame(f, h.position, h.userData.pad);
+    for (const h of this.group.children) h.visible = !this.gone.has(h.userData.n) && inFrame(f, h.position, h.userData.pad);
   }
 }
 
@@ -199,7 +207,7 @@ export class LooseModels {
     for (const { prev: p, curr: c, holder: h, body, line } of this.all.values()) {
       if (!h) continue;
       if (line) line.visible = this.lines && !c.by;
-      const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : 0.28;
+      const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : c.kind === "rock" ? 0.15 : 0.28;
       if (by) {
         // 던지기 직전에는 뒤로 젖힌다
         const back = by.act === "throw" ? Math.min(1, by.actT / 0.3) * 0.22 : 0;

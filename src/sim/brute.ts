@@ -5,7 +5,7 @@
 import { SHOUTS } from "../story/cast";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
-import { CALL, FEAR, ORDER_RUSH, SNEAK, STATS, TURN } from "./rules";
+import { CALL, FEAR, ORDER_RUSH, SNEAK, STATS, tough, TURN } from "./rules";
 import { turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -93,7 +93,7 @@ export class Brutes {
     if (!way) return false;
     if (e.jam < 24 || e.jam % 24) return true;
     const th = this.world.things, t = th.near(e.x + way.dx * 0.5, e.z + way.dz * 0.5, e.y, 0.8, e.x, e.z);
-    if (!t) return true;
+    if (!t || tough(t.kind)) return true;
     const l = gap(e, t) || 1;
     th.hurt(t, 4, e.id, (t.x - e.x) / l, (t.z - e.z) / l);
     if (th.all.has(t.id)) th.push(t, (t.x - e.x) / l, (t.z - e.z) / l, 0.9, e.id);

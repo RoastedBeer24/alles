@@ -1,9 +1,10 @@
-// 밀고 들고 던지고 부술 수 있는 물건: 상자, 통, 기름통, 물통, 화염병.
+// 밀고 들고 던지고 부술 수 있는 물건: 상자, 통, 기름통, 물통, 화염병. 돌과 통나무는 손댄 뒤로만 여기에 든다 (boulders.ts).
 // 가만히 있을 때는 다른 소품과 똑같이 부딪히는 블록이고, 움직이는 동안에는 블록에서 빠져 스스로 날아간다.
 
 import { pickThing } from "./aim";
 import { heightAt, inBounds, type PropInst } from "./map";
-import { heft, HOIST, liftOf, MASS, PARRY, PHYS, THROW } from "./rules";
+import { heft, HOIST, liftOf, massOf, PARRY, PHYS, THROW, tossDice, tough } from "./rules";
+import { wildNear, wildOf } from "./boulders";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
 import type { Loot } from "./items";
@@ -13,9 +14,9 @@ import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
 const ROUND = 0.2;
-const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9 };
+const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9, rock: 1e9, log: 1e9 };
 /** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
-const FLOATS: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown", "oil"]);
+const FLOATS: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown", "oil", "log"]);
 /** 던진 것이 손을 떠나는 높이. */
 export const HAND = 1.05;
 
@@ -48,6 +49,8 @@ export interface Thing {
   ent: number;
   /** 맵에 적힌 물건 가운데 몇 번째인가. 나중에 생긴 것은 -1. */
   n: number;
+  /** 맵에 박혀 있던 돌이나 통나무면 몇 번째 소품이었나. 아니면 -1. */
+  from: number;
 }
 
 /** 손에서 (dx, dz)만큼 떨어지고 rise만큼 높은 곳에 닿는 첫 속도와 걸리는 시간(초). 미리 보는 곡선도 같은 식을 쓴다. */
@@ -80,19 +83,35 @@ export class Things {
   }
 
   /** 물건을 모두 적는다 (save.ts). 들고 있는 것은 내려놓은 것으로 친다. 쌓인 것은 아래부터 적는다. */
-  pack(): { of: number; list: SavedThing[] } {
+  pack(): { of: number; list: SavedThing[]; wild?: SavedThing[] } {
+    const where = (t: Thing) => {
+      const e = t.state === "held" ? this.world.ents.get(t.by) : null;
+      return e ? (this.spot(e) ?? e) : t;
+    };
     const list = [...this.all.values()].filter((t) => t.n >= 0).map((t) => {
-      const e = t.state === "held" ? this.world.ents.get(t.by) : null, at = e ? (this.spot(e) ?? e) : t;
+      const at = where(t);
       return { y: at.y, row: [t.n, at.x, at.z, t.yaw, t.hp] as SavedThing };
     });
-    return { of: this.listed().length, list: list.sort((a, b) => a.y - b.y || a.row[0] - b.row[0]).map((q) => q.row) };
+    // 돌은 본래 있던 자리로 알아본다. 같은 땅의 다른 모습(low)에서는 소품의 차례가 다르다
+    const wild = [...this.all.values()].filter((t) => t.from >= 0).map((t): SavedThing => {
+      const b = this.world.wild.get(t.from)!, at = where(t);
+      return [b.x, b.z, at.x, at.z, t.yaw];
+    });
+    return { of: this.listed().length, list: list.sort((a, b) => a.y - b.y || a.row[0] - b.row[0]).map((q) => q.row), ...(wild.length ? { wild } : {}) };
   }
 
-  unpack({ of, list }: { of: number; list: SavedThing[] }, drops: SavedDrop[]): void {
+  unpack({ of, list, wild = [] }: { of: number; list: SavedThing[]; wild?: SavedThing[] }, drops: SavedDrop[]): void {
     const props = this.listed(), inside = (x: number, z: number) => inBounds(this.world.map, x, z);
     this.drops = drops.filter((d) => inside(d.x, d.z)).map((d) => ({ id: this.nextId++, x: d.x, y: this.world.floor(d.x, d.z), z: d.z, loot: { ...d.loot, items: [...d.loot.items] } }));
-    if (of !== props.length) return;
     this.empty();
+    for (const [ox, oz, x, z, yaw] of wild) {
+      const q = wildOf(this.world.map).find((t) => Math.hypot(t.x - ox, t.z - oz) < 0.05), t = q && inside(x, z) ? this.pluck(q.id) : null;
+      if (!t) continue;
+      this.lift(t);
+      (t.x = x), (t.z = z), (t.yaw = yaw), (t.y = this.bed(t.kind, x, z));
+      this.settle(t);
+    }
+    if (of !== props.length) return this.spawn();
     const seen = new Set<number>();
     for (const [n, x, z, yaw, hp] of list) {
       const p = props[n];
@@ -104,8 +123,31 @@ export class Things {
   }
 
   private empty(): void {
-    for (const t of this.all.values()) this.lift(t);
+    for (const t of this.all.values()) this.lift(t), this.bury(t);
     this.all.clear();
+  }
+
+  // ---- 맵에 박힌 돌과 통나무 (boulders.ts)
+
+  /** (x, z)에서 far 안에 박혀 있는 것. */
+  wild(x: number, z: number, far: number): ThingState[] {
+    return wildNear(this.world.map, this.all.values(), x, z, far);
+  }
+
+  /** 박혀 있던 것을 움직이는 물건으로 만든다. id는 음수의 번호. */
+  pluck(id: number): Thing | null {
+    const q = wildOf(this.world.map).find((t) => t.id === id), b = q && this.world.wild.get(q.from);
+    if (!q || !b || [...this.all.values()].some((t) => t.from === q.from)) return null;
+    this.world.removeBlock(b);
+    const t = this.add(q.kind, q.variant, q.x, q.z, q.yaw, b.shape);
+    t.from = q.from;
+    return t;
+  }
+
+  /** 본래의 자리에 도로 박는다. */
+  private bury(t: Thing): void {
+    const b = this.world.wild.get(t.from);
+    if (b) this.world.addBlock(b);
   }
 
   /** 처음 놓인 대로 되돌린다. */
@@ -116,7 +158,7 @@ export class Things {
   }
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0, n };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: HP[kind], fuse: 0, shape, block: null, ent: 0, n, from: -1 };
     this.all.set(t.id, t);
     if (kind !== "flask" && kind !== "body") this.settle(t);
     return t;
@@ -135,7 +177,7 @@ export class Things {
     // 누운 통은 구르다 멈춘 그대로 둔다
     if (t.kind !== "barrelDown") t.spin = 0;
     t.thrown = false;
-    t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id };
+    t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) };
     this.world.addBlock(t.block);
   }
 
@@ -147,6 +189,7 @@ export class Things {
 
   private remove(t: Thing): void {
     this.lift(t);
+    this.bury(t);
     this.all.delete(t.id);
     const e = this.world.ents.get(t.by);
     if (e?.hold === t.id) e.hold = 0;
@@ -274,13 +317,13 @@ export class Things {
 
   /** 바닥을 따라 dist만큼 밀려나게 한다. 무거울수록 덜 밀리고, 누운 통은 굴러간다. */
   push(t: Thing, dx: number, dz: number, dist: number, by: number): void {
-    this.nudge(t, dx, dz, Math.sqrt(2 * PHYS.grip * G * dist * heft(MASS[t.kind] * 2)), by);
+    this.nudge(t, dx, dz, Math.sqrt(2 * PHYS.grip * G * dist * heft(massOf(t) * 2)), by);
   }
 
   /** 폭발에 휩쓸려 떠오른다. */
   heave(t: Thing, dx: number, dz: number, dist: number, by: number): void {
     this.push(t, dx, dz, dist, by);
-    Object.assign(t, { state: "fly", vy: 3.4 * heft(MASS[t.kind] * 2), peak: t.y });
+    Object.assign(t, { state: "fly", vy: 3.4 * heft(massOf(t) * 2), peak: t.y });
   }
 
   /** 초속 v로 움직이기 시작한다. */
@@ -292,14 +335,14 @@ export class Things {
 
   /** 무게 mass인 것이 speed로 와서 부딪혔다. 받은 힘만큼 밀리고, 세면 부서진다. 부딪힌 쪽에 남는 빠르기의 비율을 돌려준다. */
   shoved(t: Thing, dx: number, dz: number, speed: number, mass: number, by: number): number {
-    const m = MASS[t.kind], e = PHYS.bounce;
+    const m = massOf(t), e = PHYS.bounce;
     if (!this.dent(t, speed, by)) this.nudge(t, dx, dz, Math.min(PHYS.top, ((1 + e) * mass * speed) / (mass + m)), by);
     return (mass - e * m) / (mass + m);
   }
 
   /** 초속 v로 무엇에 부딪혀 상한다. 부서졌으면 true. */
   private dent(t: Thing, v: number, by: number, hit: Ent | null = null): boolean {
-    if (v < 2.5) return false;
+    if (v < 2.5 || tough(t.kind)) return false;
     t.hp -= PHYS.brittle[t.kind] * v * v;
     if (t.hp > 0) return false;
     this.shatter(t, by, hit);
@@ -308,7 +351,7 @@ export class Things {
 
   /** 얻어맞는다. */
   hurt(t: Thing, dmg: number, by: number, dx = 0, dz = 0): void {
-    t.hp -= dmg;
+    if (!tough(t.kind)) t.hp -= dmg;
     if (t.hp <= 0) return this.shatter(t, by, null);
     this.world.events.push({ kind: "knock", tick: this.world.tick, by, what: t.kind, x: t.x, y: t.y, z: t.z, dx, dz });
   }
@@ -324,7 +367,7 @@ export class Things {
     const w = this.world, { x, y, z } = t, thrown = t.thrown;
     this.remove(t);
     w.events.push({ kind: "shatter", tick: w.tick, by, what: t.kind, x, y, z });
-    if (thrown && t.kind !== "flask") w.fight.crash(by, hit, x, z, y, t.vx, t.vz);
+    if (thrown && t.kind !== "flask") w.fight.crash(by, hit, x, z, y, t.vx, t.vz, tossDice(t));
     if (t.kind === "oil") w.ground.add("oil", x, z, 1.8, 60 * 30, by);
     else if (t.kind === "water") w.ground.add("water", x, z, 1.9, 60 * 30, by);
     else if (t.kind === "flask") w.fight.flame(x, z, 1.2, by);
@@ -349,7 +392,7 @@ export class Things {
           this.lift(t);
           const fl = this.bed(t.kind, t.x, t.z);
           if (t.y - fl > 0.05) Object.assign(t, { state: "fly", thrown: false, met: 0, peak: t.y, vx: 0, vy: 0, vz: 0 });
-          else (t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id }), w.addBlock(t.block, false);
+          else (t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) }), w.addBlock(t.block, false);
         }
         continue;
       }
@@ -421,7 +464,7 @@ export class Things {
       // 가운데끼리 이은 쪽으로 힘을 나눈다
       const l = Math.hypot(thing.x - t.x, thing.z - t.z) || 1, ux = (thing.x - t.x) / l, uz = (thing.z - t.z) / l, along = t.vx * ux + t.vz * uz;
       if (along <= 0.3) return (t.vx *= 0.5), (t.vz *= 0.5), false;
-      const left = along > 1 ? this.shoved(thing, ux, uz, along, MASS[t.kind], t.by) : 0;
+      const left = along > 1 ? this.shoved(thing, ux, uz, along, massOf(t), t.by) : 0;
       t.vx += ux * along * (left - 1);
       t.vz += uz * along * (left - 1);
       return this.dent(t, along, t.by);
@@ -435,10 +478,10 @@ export class Things {
 
   /** 사람을 치었다. 무게만큼 나누어 밀리고, 물건은 느려진다. 부서졌으면 true. */
   private strike(t: Thing, e: Ent): boolean {
-    const w = this.world, v = Math.hypot(t.vx, t.vz), l = v || 1, m = MASS[t.kind], q = w.fight.weigh(e), hard = Math.hypot(v, t.vy);
+    const w = this.world, v = Math.hypot(t.vx, t.vz), l = v || 1, m = massOf(t), q = w.fight.weigh(e), hard = Math.hypot(v, t.vy);
     t.met = e.id;
     if (this.dent(t, hard, t.by, e)) return true;
-    if (t.thrown) w.fight.crash(t.by, e, t.x, t.z, t.y, t.vx, t.vz, false);
+    if (t.thrown) w.fight.crash(t.by, e, t.x, t.z, t.y, t.vx, t.vz, tossDice(t), false);
     else w.fight.ram(t.by, e, t.vx / l, t.vz / l, hard, m);
     const left = Math.max(-0.2, (m - PHYS.bounce * q) / (m + q));
     t.vx *= left;
@@ -523,6 +566,8 @@ export class Things {
     }
     // 던진 채로 부서지면 조각이 둘레를 때린다 (shatter)
     if (this.dent(t, v, t.by) || (t.kind === "flask" && (this.shatter(t, t.by, null), true))) return;
+    // 부서지지 않는 돌은 떨어진 자리에서 둘레를 친다
+    if (t.thrown && tough(t.kind)) w.fight.crash(t.by, null, t.x, t.z, t.y, t.vx, t.vz, tossDice(t));
     t.thrown = false;
     if (v > 2.4) w.events.push({ kind: "knock", tick: w.tick, by: t.by, what: t.kind, x: t.x, y: t.y, z: t.z, dx: 0, dz: 0 });
     const on = t.kind === "barrelDown" ? 0.8 : 0.5;
@@ -533,6 +578,6 @@ export class Things {
   }
 
   states(): ThingState[] {
-    return [...this.all.values()].filter((t) => t.kind !== "body").map((t) => ({ id: t.id, kind: t.kind, variant: t.variant, x: t.x, y: t.y, z: t.z, yaw: t.yaw, spin: t.spin, by: t.state === "held" ? t.by : 0, lit: t.fuse > 0 }));
+    return [...this.all.values()].filter((t) => t.kind !== "body").map((t) => ({ id: t.id, kind: t.kind, variant: t.variant, x: t.x, y: t.y, z: t.z, yaw: t.yaw, spin: t.spin, by: t.state === "held" ? t.by : 0, lit: t.fuse > 0, from: t.from }));
   }
 }

@@ -5,6 +5,7 @@ import { Field } from "../src/sim/field";
 import { DEFAULT_HERO } from "../src/sim/hero";
 import type { GameMap, PropInst } from "../src/sim/map";
 import { makeShape, uprightBox } from "../src/sim/shape";
+import { wildNear } from "../src/sim/boulders";
 import type { Kind, SimEvent } from "../src/sim/types";
 import { World } from "../src/sim/world";
 
@@ -141,5 +142,82 @@ describe("물건을 부수는 적", () => {
     g.run(30 * 12, () => Math.hypot(f.x - g.me.x, f.z - g.me.z) < 2);
     expect(Math.hypot(f.x - g.me.x, f.z - g.me.z)).toBeLessThan(2);
     expect(g.log.some((e) => e.kind === "shatter")).toBe(false);
+  });
+});
+
+const rock = (variant: number, x: number, z: number, kind = "rock"): PropInst => {
+  const place = { ...placeFor(kind, variant, x, z, false)!, x, z, yaw: 0 };
+  return { kind, variant, x, z, place, solid: solidFor(kind, variant, x, z, place) };
+};
+describe("바닥의 돌과 바위", () => {
+  const all = (g: ReturnType<typeof begin>) => {
+    const s = g.see();
+    return { ...s, things: [...s.things, ...wildNear(g.w.map, s.things, g.me.x, g.me.z, 1.4)] };
+  };
+  it("근력이 되면 들고, 모자라면 필요한 근력을 알린다", () => {
+    for (const [variant, str, ok] of [[4, 8, true], [3, 10, false], [3, 12, true], [2, 14, false], [2, 16, true], [1, 20, false], [1, 21, true]] as const) {
+      const g = begin(site({ props: [rock(variant, 15.9, 15)] }), str), s = all(g), p = planGrab(s.me, 15.9, 15, s.all, s.things);
+      expect(p.thing, `${variant}`).toBe(-1);
+      expect(p.need === 0, `${variant} ${str}`).toBe(ok);
+      g.act("grab", 15.9, 15);
+      g.run(2);
+      expect(!!g.me.hold, `${variant} ${str}`).toBe(ok);
+      expect(g.w.floor(15.9, 15) > 0.05).toBe(!ok);
+    }
+  });
+  it("던지면 무거운 돌일수록 아프고, 부서지지 않고 떨어진 자리에 남는다", () => {
+    const hurt = (variant: number) => {
+      let sum = 0;
+      for (let seed = 1; seed < 9; seed++) {
+        const g = begin(site({ props: [rock(variant, 15.9, 15)], foes: [[15, 11.6, "boss"]] }), 22, seed), f = g.foes()[0];
+        (f.stunned = true), (f.mind!.delay = 9999), (f.hp = f.maxHp = 500);
+        g.act("grab", 15.9, 15);
+        g.run(3);
+        g.act("grab", 15, 11.6);
+        g.run(120);
+        sum += 500 - f.hp;
+        const [t] = g.things();
+        expect(t.state).toBe("rest");
+        expect(t.z).toBeLessThan(14);
+        expect(g.w.floor(15.9, 15)).toBeLessThan(0.05);
+      }
+      return sum / 8;
+    };
+    expect(hurt(0)).toBeGreaterThan(hurt(4) + 4);
+  });
+  it("밀 수도 있지만 곁의 적이 먼저고, 때려도 부서지지 않는다", () => {
+    const g = begin(site({ props: [rock(3, 15, 14.1)] })), s = all(g), p = planShove(s.me, 15, 13, s.all, s.things, g.w.map);
+    expect(p.thing).toBe(-1);
+    g.act("shove", 15, 13);
+    g.run(120);
+    const [t] = g.things();
+    expect(Math.hypot(t.x - p.end!.x, t.z - p.end!.z)).toBeLessThan(0.5);
+    g.w.things.hurt(t, 999, 0);
+    expect(g.things()).toHaveLength(1);
+    const n = begin(site({ props: [rock(3, 15.3, 14.4)], foes: [[15, 13.9]] })), q = all(n);
+    expect(planShove(q.me, 15, 13, q.all, q.things, n.w.map).body).toBe(n.foes()[0].id);
+    const weak = begin(site({ props: [rock(1, 15, 14.1)] }), 10), k = all(weak);
+    expect(planShove(k.me, 15, 13, k.all, k.things, weak.w.map).need).toBeGreaterThan(10);
+    weak.act("shove", 15, 13);
+    weak.run(20);
+    expect(weak.things()).toHaveLength(0);
+  });
+  it("옮긴 돌은 저장되고, 처음으로 되돌리면 제자리에 박힌다", () => {
+    const map = site({ props: [rock(4, 15.9, 15), rock(0, 20, 20), loose("crate", 10, 10)] }), g = begin(map);
+    g.act("grab", 15.9, 15);
+    g.run(3);
+    g.act("grab", 15, 11);
+    g.run(120);
+    const t = g.things().find((q) => q.kind === "rock")!, saved = JSON.parse(JSON.stringify(g.w.things.pack()));
+    expect(saved.wild).toHaveLength(1);
+    const w = new World(map, 2);
+    w.things.unpack(saved, []);
+    const r = [...w.things.all.values()].find((q) => q.kind === "rock")!;
+    expect([r.x, r.z]).toEqual([t.x, t.z]);
+    expect(w.floor(15.9, 15)).toBeLessThan(0.05);
+    expect(w.things.all.size).toBe(2);
+    w.things.reset();
+    expect(w.things.all.size).toBe(1);
+    expect(w.floor(15.9, 15)).toBeGreaterThan(0.05);
   });
 });

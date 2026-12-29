@@ -28,6 +28,7 @@ export class Site {
   private fires = new Map<number, { end(): void }>();
   private at: { x: number; z: number } | null = null;
   private lines: THREE.LineSegments | null = null;
+  private movedKey = "";
 
   constructor(readonly map: GameMap, aniso: number, private fx: FxLayer, private loose: LooseModels) {
     this.terrain = new Terrain(map, aniso);
@@ -44,6 +45,16 @@ export class Site {
       known.add(`${kind}:${variant}`);
       loose.outline(kind, variant, outline({ ...s, x: 0, z: 0, yaw: 0 }, 0));
     }
+  }
+
+  /** 옮겨진 돌과 통나무를 본래 자리에서 지운다. things는 움직이는 물건들. */
+  moved(things: { from: number }[]): void {
+    const gone = things.filter((t) => t.from >= 0).map((t) => t.from), key = gone.join();
+    if (key === this.movedKey) return;
+    this.movedKey = key;
+    const set = new Set(gone);
+    this.nature.hide(set);
+    this.models.hide(set);
   }
 
   /** 카메라가 (x, z)를 본다. */

@@ -18,12 +18,12 @@ import { DEFAULT_HERO } from "../sim/hero";
 import { ITEMS } from "../sim/items";
 import type { EntityState, Kind } from "../sim/types";
 import type { Npc } from "../story/types";
-import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, SEEN } from "./models";
+import { GHOST_LAYER } from "./ghosts";
+import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR } from "./models";
 import { ORDER } from "./sprites";
 import { PITCH, PX } from "./view";
 import { bake, openWardrobe, PaintedFace, plain, pose, type Wardrobe } from "./wardrobe";
 
-const GHOST_OPACITY = 0.5;
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가 (0: 그대로, 1: 세워 둔 그림과 똑같이). */
 const EVEN_LIGHT = 0.6;
 const TAN_PITCH = Math.tan(PITCH);
@@ -193,27 +193,8 @@ export class ActorModel {
   /** 몸과 가려진 몸의 재질 한 벌. 번쩍임은 모든 벌이 함께 쓴다. */
   private materials(map: THREE.Texture, cut = false): Mats {
     const alphaTest = cut ? 0.5 : 0, body = new THREE.MeshLambertMaterial({ map, alphaTest, ...bodyStencil(this.id) });
-    // 가려진 부분: 무언가의 뒤에 있는 픽셀만 반투명하게 그린다. 몸보다 먼저 그리므로 제 몸에 가린 부분은 비치지 않고,
-    // 스텐실로 한 픽셀에 한 번만 섞어서 팔다리가 겹친 자리가 진해지지 않게 한다.
-    const ghost = new THREE.MeshLambertMaterial({
-      map,
-      alphaTest: cut ? 0.25 : 0,
-      opacity: GHOST_OPACITY,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.SrcAlphaFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      depthFunc: THREE.GreaterDepth,
-      depthWrite: false,
-      emissive: 0xffffff,
-      emissiveMap: map,
-      emissiveIntensity: 0.3,
-      stencilWrite: true,
-      stencilRef: SEEN,
-      stencilFuncMask: SEEN,
-      stencilWriteMask: SEEN,
-      stencilFunc: THREE.NotEqualStencilFunc,
-      stencilZPass: THREE.ReplaceStencilOp,
-    });
+    // 가려진 부분을 비출 때 쓴다 (ghosts.ts)
+    const ghost = new THREE.MeshLambertMaterial({ map, alphaTest: cut ? 0.25 : 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 });
     body.emissive = this.heat;
     sink(body, this.show, this.water, this.waterColor, this.foamColor);
     return { body, ghost };
@@ -233,7 +214,7 @@ export class ActorModel {
     m.receiveShadow = true;
     m.renderOrder = ORDER.actor;
     const g = new THREE.Mesh(m.geometry, mats.ghost);
-    g.renderOrder = ORDER.ghost;
+    g.layers.set(GHOST_LAYER);
     m.add(g);
     if (hull) {
       const h = new THREE.Mesh(hull, this.line!);
@@ -271,6 +252,11 @@ export class ActorModel {
   /** 얻어맞아 하얗게 번쩍인다. */
   flash(power = 1): void {
     this.glow = power;
+  }
+
+  /** 가려지면 비쳐 보이는가. */
+  get shining(): boolean {
+    return this.mesh.visible && !!this.ghosts[0]?.visible;
   }
 
   /** waterY는 그 자리의 수면 높이(물이 없으면 null). ghost면 가려진 몸이 비쳐 보인다. seen이 아니면 흩어져 사라진다. */

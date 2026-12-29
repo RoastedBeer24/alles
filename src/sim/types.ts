@@ -243,7 +243,7 @@ export interface NightState {
   abed: [number, number];
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body";
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;
@@ -259,6 +259,8 @@ export interface ThingState {
   by: number;
   /** 곧 터진다. */
   lit: boolean;
+  /** 맵에 박혀 있던 것이면 몇 번째 소품이었나. 아니면 -1. */
+  from: number;
 }
 export type PatchKind = "oil" | "fire" | "water" | "ice" | "shock" | "poison" | "ember";
 /** 바닥에 깔린 것. */
