@@ -48,6 +48,8 @@ const ROADS: { line: Pt[]; half: number }[] = [
   { line: curve([[66, 115.4], [67.6, 121], [75, 127.4]]), half: 0.9 },
   { line: curve([[42, 113], [48, 122], [44, 129.4]]), half: 0.9 },
   { line: curve([[152, 118], [160, 110], [169, 108]]), half: 1.2 },
+  // 통나무에 막히기 전에 갈라져 황야로 가는 길
+  { line: curve([[144, 118.2], [154, 121.4], [162, 126], [171, 128.4], [186, 129.4]]), half: 1.5 },
 ];
 
 export function createPhandalin(): GameMap {

@@ -33,13 +33,15 @@ export class Brutes {
   call(e: Ent, g: Group): void {
     this.shout(e, "call");
     this.fight.alarm(e, CALL.range, g);
+    const p = this.fight.players().find((q) => g.with.has(q.id) && q.hp > 0);
+    if (p) this.world.works.heath.muster(g, p, 40);
   }
 
   // ---- 싸우지 않을 때
 
   /** 제자리를 지키며 둘레를 살핀다. 수상한 기척이 있으면 하나가 보러 간다. */
   watch(g: Group, e: Ent): void {
-    if (e.lifted) return;
+    if (e.lifted || this.world.works.heath.bolt(g, e)) return;
     const m = e.mind!, w = this.world, f = this.fight, away = Math.hypot(e.x - m.homeX, e.z - m.homeZ);
     e.eyes = false;
     if (m.pry && m.pry.until <= w.tick) m.pry = null;
@@ -126,10 +128,10 @@ export class Brutes {
     const k = p.hp / p.maxHp, ps = this.fight.players();
     if (e.kind === "wolf") return k * 1.5 - (p.prone > 0 ? 2 : 0) - (ps.every((q) => q === p || q.hp <= 0 || gap(q, p) > 3) ? 1.5 : 0);
     // 활잡이는 갑옷이 얇은 사람을 고른다
-    if (e.kind === "archer") return (p.sheet.ac - 12) * 0.45 + k * 0.5;
+    if (e.kind === "archer" || e.kind === "hurler") return (p.sheet.ac - 12) * 0.45 + k * 0.5;
     if (isBig(e.kind)) return k < 0.35 ? -1 : 0;
-    // 고블린은 이미 여럿이 붙은 사람보다 비어 있는 사람에게 간다
-    return k * 0.8 + e.mind!.group.foes.filter((q) => q !== e && q.hp > 0 && q.kind === "goblin" && q.mind!.foe === p.id).length * 0.8;
+    // 고블린과 오크는 이미 여럿이 붙은 사람보다 비어 있는 사람에게 간다
+    return k * 0.8 + e.mind!.group.foes.filter((q) => q !== e && q.hp > 0 && q.kind === e.kind && q.mind!.foe === p.id).length * 0.8;
   }
 
   // ---- 겁

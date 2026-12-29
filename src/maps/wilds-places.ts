@@ -51,6 +51,7 @@ export function dress(map: GameMap, plant: Planter, bridges: Span[], gate: Span,
   for (let i = 0; i < 12; i++) plant.put("arrow", 50 + (rand(i, 61) - 0.5) * 11, 175 + (rand(i, 62) - 0.5) * 7, i % 4, rand(i, 63) < 0.5, false);
   put("signpost", 88.8, 164.4);
   put("signpost", 292.2, 152.6);
+  put("signpost", 293.4, 180.6);
 
   // ---- 얕은 무덤 다섯
   [[21.6, 195.4], [23.4, 195.9], [25.2, 195.3], [27, 196.1], [24.4, 199]].forEach(([x, z], i) => put("grave", x, z, (rand(i, 71) - 0.5) * 0.3));

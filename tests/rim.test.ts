@@ -11,7 +11,7 @@ import { SCENES, type SceneId } from "../src/story";
 import { TELLS } from "../src/story/tells";
 import type { Beat, Effect } from "../src/story/types";
 
-const OUTSIDE: MapId[] = ["wilds", "forest", "phandalin", "castle"];
+const OUTSIDE: MapId[] = ["wilds", "forest", "phandalin", "castle", "tor", "cinder"];
 const hero: Hero = { ...DEFAULT_HERO, name: "시험이" };
 
 /** 굴리지 않고, 조건 없이 고를 수 있는 것만 따라가서 얻는 이야기 표시. 판정은 언제나 진다고 본다. */

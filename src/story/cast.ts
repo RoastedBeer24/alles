@@ -13,7 +13,7 @@ export interface Person {
   /** 사람 몸을 한 인물의 능력. 고블린은 비워 둔다. */
   hero: Hero | null;
   /** 사람 몸이 아니면 무엇인가. 적지 않으면 고블린이다. */
-  kind?: "wolf" | "boss" | "king" | "shaman" | "nothic" | "horse" | "ashen" | "drake" | "stag";
+  kind?: "wolf" | "boss" | "king" | "shaman" | "nothic" | "horse" | "ashen" | "drake" | "stag" | "chief" | "ogre" | "wyvern" | "sheep";
   /** 같은 편이 당하면 함께 나선다. */
   side?: string;
   /** 같은 종류보다 튼튼하면 그 체력. */
@@ -178,6 +178,29 @@ export const PEOPLE: Record<Npc, Person> = {
   maud: { name: "모드", title: "재가 된 빵집 안주인", hero: null, kind: "ashen", side: "maud", brave: false, cries: {} },
   brann: { name: "브란", title: "재가 된 여관 주인", hero: null, kind: "ashen", side: "brann", brave: false, cries: {} },
   pirn: { name: "피른", title: "돌아가지 못한 사냥꾼", side: "warden", hp: 28, brave: true, cries: { turn: ["아샤한테는… 말하지 마."], join: ["이봐! 그만둬!"] }, hero: local("피른", "human", "m", "ranger", "wounded", { hair: "tail", bangs: "wild", hairColor: 3, eyes: "droop", eyeColor: 4, beard: "goatee", mark: "scar", main: 4, accent: 14 }, abil(13, 16, 13, 10, 14, 11)) },
+  // ---- 와이번 토르 황야
+  vola: {
+    name: "볼라", title: "돌아선 오크", side: "vola", grow: { path: "berserker", boons: ["str+str", "tough", "str+con"] }, brave: true,
+    cries: { turn: ["…그래. 열둘째 자리도 파 둘 걸 그랬다.", "밧줄 놔. 손이 비어야 싸우지."], join: ["거기까지. 다음은 내 도끼랑 얘기해."] },
+    hero: { name: "볼라", race: "halforc", cls: "barbarian", sex: "f", back: "outlander", role: "guard", abil: abil(17, 13, 16, 9, 12, 10), looks: firstLooks("halforc", "f") },
+  },
+  karga: { name: "카르가", title: "부러진 어금니의 대장", hero: null, kind: "chief", side: "orc", band: "karga", brave: true, cries: { turn: ["좋다! 말이 길어서 지겹던 참이다!"], join: ["내 불가에서 피를 내? 둘러싸라!"] } },
+  mung: { name: "뭉", title: "구덩이에 묶인 오거", hero: null, kind: "ogre", side: "mung", stuck: true, brave: true, cries: { turn: ["뭉 셋까지 센다. 셋."] } },
+  nuga: { name: "누가", title: "이야기를 외우는 할멈", side: "orc", brave: false, cries: { flee: ["보! 이리 와! 돌아보지 말고!"] }, hero: local("누가", "halforc", "f", "monk", "hide", { hair: "braid", hairColor: 8, eyes: "sleepy", eyeColor: 1, mark: "slash", height: 1, main: 14, accent: 7 }, abil(11, 9, 13, 12, 16, 13)) },
+  tarsh: { name: "타르쉬", title: "떠나고 싶은 늙은 도끼", side: "orc", hp: 40, brave: true, cries: { join: ["늙은이도 도끼는 든다!"] }, hero: local("타르쉬", "halforc", "m", "fighter", "hide", { hair: "bald", hairColor: 8, beard: "braided", eyes: "droop", eyeColor: 2, mark: "scar", build: "heavy", height: 4, main: 14, accent: 5 }, abil(15, 9, 14, 11, 14, 11)) },
+  bo: { name: "보", title: "양을 갖고 싶은 아이", side: "orc", brave: false, cries: { flee: ["할머니!"] }, hero: { ...local("보", "halforc", "f", "monk", "hide", { build: "slim",  hair: "bun", bangs: "wild", hairColor: 2, eyes: "round", eyeColor: 3, height: 0, main: 5, accent: 7 }, abil(8, 13, 10, 11, 12, 13)), kid: true } },
+  iso: { name: "이소", title: "떠나지 않은 양치기", side: "fold", brave: false, cries: { flee: ["양들은 두고 못 가… 아니, 간다!"] }, hero: local("이소", "human", "m", "monk", "farmer", { hair: "mane", hairColor: 8, beard: "full", eyes: "droop", eyeColor: 0, main: 12, accent: 5 }, abil(10, 10, 12, 11, 16, 11)) },
+  clover: { name: "토끼풀", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
+  cotton: { name: "목화", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
+  pebble: { name: "조약돌", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
+  button: { name: "단추", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
+  heda: { name: "헤다", title: "현상금 사냥패의 대장", side: "hunter", band: "hunters", hp: 48, brave: true, cries: { turn: ["귀는 여럿이 좋지. 너희 것도 두 개씩이네."], join: ["손님이 오셨다! 활 걸어!"] }, hero: local("헤다", "human", "f", "ranger", "bandit", { hair: "tail", bangs: "swept", hairColor: 5, eyes: "keen", eyeColor: 5, mark: "slash", main: 14, accent: 2 }, abil(13, 17, 13, 12, 14, 12)) },
+  rolf: { name: "롤프", title: "덫을 놓는 사냥꾼", side: "hunter", band: "hunters", hp: 44, brave: true, hero: local("롤프", "dwarf", "m", "fighter", "bandit", { hair: "short", hairColor: 5, beard: "full", eyes: "sleepy", eyeColor: 1, build: "heavy", main: 5, accent: 14 }, abil(16, 10, 15, 11, 12, 8)) },
+  minka: { name: "민카", title: "귀를 세는 사냥꾼", side: "hunter", band: "hunters", hp: 34, brave: true, hero: local("민카", "gnome", "f", "rogue", "bandit", { hair: "twin", hairColor: 13, eyes: "round", eyeColor: 8, main: 9, accent: 14 }, abil(9, 17, 12, 13, 11, 11)) },
+  jaro: { name: "야로", title: "빚이 있는 사냥꾼", side: "hunter", band: "hunters", hp: 38, brave: true, hero: local("야로", "human", "m", "fighter", "bandit", { hair: "crop", hairColor: 3, eyes: "droop", eyeColor: 4, beard: "goatee", main: 0, accent: 14 }, abil(14, 13, 13, 9, 10, 10)) },
+  ilse: { name: "일제", title: "말수 적은 활잡이", side: "hunter", band: "hunters", hp: 34, brave: true, hero: local("일제", "halfelf", "f", "ranger", "bandit", { hair: "bob", bangs: "veil", hairColor: 7, eyes: "sharp", eyeColor: 9, main: 13, accent: 2 }, abil(10, 17, 12, 11, 14, 9)) },
+  felik: { name: "펠릭", title: "돈을 나르던 서기", side: "clerk", brave: false, cries: { flee: ["나는 숫자만 적었어요! 숫자만!"] }, hero: local("펠릭", "human", "m", "monk", "envoy", { hair: "short", bangs: "wild", hairColor: 1, eyes: "round", eyeColor: 5, charm: "glasses", main: 13, accent: 7 }, abil(8, 11, 10, 15, 12, 11)) },
+  talon: { name: "와이번", title: "능선의 주인", hero: null, kind: "wyvern", side: "wyvern", band: "wyvern", brave: true, cries: {} },
 };
 
 /** 인물마다의 레벨. 지역처럼 정해져 있어서, 일행이 자라도 따라 오르지 않는다. 적지 않은 사람은 1이다. 일행이 되면 그때부터는 일행과 함께 자란다. */
@@ -188,6 +211,7 @@ export const GRADE: Partial<Record<Npc, number>> = {
   hester: 5, gav: 5, corin: 3, benna: 3, ulf: 4, dunya: 4, hodge: 5, lisk: 4, petra: 2, counter: 5,
   doret: 4, hask: 3, tolm: 3, reeve: 3, pirn: 5, mossy: 5, limp: 3, orsa: 4, maud: 4, brann: 4,
   valen: 6, hanel: 7, kol: 5, isra: 5, den: 5, adan: 5, vog: 5, tik: 4, zra: 6, urg: 7,
+  vola: 6, karga: 6, mung: 5, tarsh: 5, heda: 6, rolf: 5, minka: 5, jaro: 5, ilse: 5, talon: 6,
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */
@@ -298,5 +322,14 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
     rise: ["…흙냄새. 아직 위쪽이네.", "고마워. 내 상처는 내가 볼게."],
     focus: ["저거지. 묶어 둘게.", "응. 뿌리가 먼저 갈 거야."],
     boss: ["큰 짐승은 옆구리가 약해. 돌아가."],
+  },
+  vola: {
+    fight: ["내가 앞. 질문은 나중에.", "숨 들이쉬고. 도끼.", "소리 지를 거다. 놀라지 마."],
+    hurt: ["따뜻하네.", "그거 다시 해 봐."],
+    down: ["안 돼. 더는 안 묻어.", "일어나. 나 무덤 파는 데 질렸어."],
+    win: ["…몇 명이야. 우리 쪽은. 다 있어?", "끝. 물 좀."],
+    rise: ["돌이 아니라 손이네. 다행이다.", "하늘 봤다. 별로더라."],
+    focus: ["저거. 알았어.", "밀어붙인다."],
+    boss: ["큰 놈은 넘어지는 소리도 크지."],
   },
 };

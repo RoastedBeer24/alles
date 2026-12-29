@@ -9,6 +9,7 @@ import { createLair } from "./lair";
 import { createManor } from "./manor";
 import { createPhandalin } from "./phandalin";
 import { seat } from "./seat";
+import { createTor } from "./tor";
 import { createWilds } from "./wilds";
 
 const MAPS = {
@@ -20,11 +21,14 @@ const MAPS = {
   castle: { name: "크래그모 성", make: createCastle },
   manor: { name: "트레센다 저택 지하", make: createManor },
   forest: { name: "네버윈터 숲", make: () => createForest(), later: [["bell_tolled", "meadow"], ["village_rooted", "grove"], ["ash_loosed", "drift"]] },
+  tor: { name: "와이번 토르 황야", make: () => createTor(), later: [["heath_burnt", "cinder"]] },
   /** 수문을 연 뒤의 같은 땅. 저장에서는 wilds와 한자리를 쓴다. */
   low: { name: "트라이보어 길 외곽", make: () => createWilds(true) },
   /** 종을 어떻게 했는지에 따라 달라진 숲. 저장에서는 forest와 한자리를 쓴다. */
   meadow: { name: "네버윈터 숲", make: () => createForest("meadow") },
   grove: { name: "네버윈터 숲", make: () => createForest("grove") },
+  /** 크게 타 버린 뒤의 황야. 저장에서는 tor와 한자리를 쓴다. */
+  cinder: { name: "와이번 토르 황야", make: () => createTor(true) },
   drift: { name: "네버윈터 숲", make: () => createForest("drift") },
 };
 export type MapId = keyof typeof MAPS;

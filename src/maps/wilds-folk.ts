@@ -123,6 +123,7 @@ export function settle(map: GameMap, low: boolean): void {
     { id: "cabin", name: "빈 오두막", x: 322, z: 180, icon: "house" },
     { id: "stones", name: "속삭이는 선돌", x: 322, z: 63, icon: "stone" },
     { id: "tower", name: "무너진 파수탑", x: 313, z: 28, icon: "tower" },
+    { id: "drove", name: "몰이꾼의 길", x: 299.4, z: 212, icon: "sign" },
     { id: "westroad", name: "끊긴 큰길", x: 13, z: 184, icon: "sign" },
   ];
   // 절벽 위와 아래를 잇는 밧줄. 이미 있는 문의 번호는 바꾸지 않는다 (shift가 0번이다)
@@ -135,6 +136,7 @@ export function settle(map: GameMap, low: boolean): void {
     { x: 236, z: 20.4, r: 1.7, to: "lair", at: { x: 87, z: 12, yaw: Math.PI }, label: "굴뚝으로 뛰어내리기" },
     { x: 352.4, z: 121, r: 2.4, to: "phandalin", at: { x: 9, z: 116, yaw: -Math.PI / 2 }, label: "판달린으로 떠나기" },
     { x: 50, z: 124.4, r: 1.7, to: "forest", at: { x: 10.8, z: 102, yaw: -Math.PI / 2 }, if: "high_way", way: true, label: "높은 숲길로 떠나기 (네버윈터 숲)" },
+    { x: 299.4, z: 213.6, r: 1.9, to: "tor", at: { x: 123.6, z: 197, yaw: 0 }, label: "몰이꾼의 길로 떠나기 (황야까지 하루 반)" },
   ];
   // 물이 빠지면 나루의 풍경이 달라진다
   if (low) map.tells.push({ id: "causeway", x: 191.6, z: 137, r: 3 });

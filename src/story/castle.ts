@@ -452,6 +452,7 @@ export const adan: Scene = {
 export const valen: Scene = {
   start: [
     { if: { flag: "rowan_given" }, to: "gone" },
+    { if: { at: "tor", flag: "hanel_quit" }, to: "alone" }, { if: { at: "tor", flag: "rowan_in" }, to: "roadthief" }, { if: { at: "tor", flag: "rowan_saved" }, to: "roadempty" }, { if: { at: "tor", flag: "valen_road" }, to: "roadagain" }, { if: { at: "tor" }, to: "road" },
     { if: { flag: "feud_envoy", not: "valen_after" }, to: "after" },
     { if: { flag: "hanel_quit" }, to: "alone" },
     { if: { flag: "rowan_in" }, to: "thief" },
@@ -460,6 +461,73 @@ export const valen: Scene = {
     { to: "meet" },
   ],
   beats: {
+    // ---- 황야의 전쟁길: 굴대가 부러진 마차
+    road: {
+      lines: [
+        n("창에 판자를 댄 마차가 기울어져 있다. 뒷바퀴의 굴대가 부러졌다. 그 옆에서, 먼지 하나 없는 남자가 접는 의자에 앉아 차를 마신다. 황야 한가운데에서."),
+        va("지나가시오. 볼 것은 없소. 부러진 나무 막대 하나뿐이오."),
+        va("발렌이라고 하오. 짐을 나르는 사람이지. 오크들이 길을 비워 준 덕에 여기까지는 순조로웠는데 말이오.", "smile"),
+        n("마차 옆에 여자가 하나 서 있다. 손목이 묶였다. 그녀는 해를 보고 있다. 아주 오랜만에 보는 사람처럼."),
+        c("저거야. 저 상자. 아니, 저 사람.", "surprise", { with: "cora" }),
+        s("…호송 마차입니다. 창을 막은. 제가 지키던 것과 같은.", "fight", { with: "surina" }),
+      ],
+      do: [{ flag: "valen_road" }, { flag: "valen_met" }],
+      to: "roadask",
+    },
+    roadagain: { lines: [va("아직 계셨군. 굴대는 내일 새벽이면 고쳐질 거요.")], to: "roadask" },
+    roadask: {
+      lines: [va("내일 새벽에는 떠나오. 그때까지는 서로 못 본 것으로 합시다.")],
+      opts: [
+        { text: "저 사람을 풀어 주시오.", to: "roadno" },
+        { text: "하나. 둘. 셋! 뭉!", if: { flag: "mung_owes" }, to: "roadmung" },
+        { text: "오크들이 받은 돈은 납이었소. 당신들 삯은 재 봤소?", if: { flag: "lead_known", here: "hanel" }, to: "roadlead" },
+        { text: "굴대 고치는 걸 도와주겠소. 값은 얼마요?", to: "roadhelp" },
+        { text: "비켜라. (무기를 든다)", do: [{ turn: true }] },
+        { text: "못 본 걸로 하지." },
+      ],
+    },
+    roadno: { lines: [va("그분은 '사람'이라고 쓰지 않으셨소. 그러니 풀어 줄 사람이 여기에는 없는 셈이지."), n("용병들의 손이 천천히 무기로 간다. 싸우고 싶은 손은 아니다. 준비하는 손이다."), v("있잖아! 저기 서 있잖아! 눈 뜨고 있잖아!", "shout", { with: "vistra" })], to: "roadask" },
+    roadmung: {
+      lines: [
+        n("바람이 멎은 것 같다. 발렌이 찻잔을 든 채 고개를 갸웃한다."),
+        n("땅이 한 번 울린다. 또 한 번. 능선 위로 커다란 머리가 떠오른다."),
+        n("\"셋!\" 뭉이 외친다. 그러고는 셋까지 세느라 못 온 만큼을 한꺼번에 달려온다."),
+        ha("난 이만큼은 못 받았어.", "surprise", { here: "hanel" }),
+        va("잠깐. 잠깐, 기다리시오. 찻잔이…", "surprise"),
+        n("마차가 옆으로 눕는다. 의자가 접힌다. 사람들은 저마다 다른 쪽으로 접힌다. 뭉은 당신을 보고 손가락 하나를 편다. 그리고 접는다. 다 갚았다는 뜻이다."),
+      ],
+      do: [{ clear: "mung_owes" }, { flag: "valen_walk" }, { flag: "hired_blades" }, { off: "hanel" }, { off: "kol" }, { leave: true }, { gold: 40 }, { xp: 250 }],
+    },
+    roadlead: {
+      lines: [
+        n("망치 소리가 멎는다. 하넬이 굴대에서 손을 떼고 천천히 일어선다."),
+        ha("뭐라고 했어? 납?", "surprise"),
+        va("터무니없는 소리요. 하넬, 일하시오."),
+        ha("선금 주머니. 어제 받은 거. 콜, 이로 물어 봐."),
+        ko("…무르네.", { here: "kol" }),
+        n("긴 침묵이다. 찻물이 식는 소리가 들릴 것 같다."),
+        ha("이빨 자국 난 돈으로 사람을 나르고 있었네, 내가. 가자, 콜. 말은 우리가 가져간다. 삯이야.", "fight"),
+      ],
+      do: [{ flag: "hanel_quit" }, { flag: "hired_blades" }, { off: "kol" }, { off: "hanel" }, { xp: 250 }],
+      to: "alone",
+    },
+    roadhelp: {
+      lines: [va("서른 닢. 해가 지기 전에 끝나면 마흔.", "smile"), ro("…안녕. 오늘이 며칠인지만 알려 주고 가.", "sad", { here: "rowan" })],
+      opts: [{ text: "마흔 닢을 받고 굴대를 고친다.", do: [{ gold: 40 }], to: "roadfixed" }, { text: "생각이 바뀌었소.", to: "roadask" }],
+    },
+    roadfixed: { lines: [n("굴대는 튼튼하게 고쳐진다. 솜씨가 좋았다. 여자가 마차에 오르고, 판자를 댄 문이 닫힌다."), n("바퀴 자국은 곧고 깊다. 납이 아니라 사람을 실은 깊이다."), s("…저는 두 번째입니다. 저 문이 닫히는 것을 본 것이.", "sad", { with: "surina" })], do: [{ flag: "rowan_given" }, { off: "rowan" }, { off: "hanel" }, { off: "kol" }, { leave: true }] },
+    roadthief: { lines: [n("찻잔이 놓이는 소리가 난다. 발렌은 당신이 아니라 로완의 손목을 본다. 끈이 없다."), va("굴대가 부러졌을 때부터 오늘은 운이 없는 날이라고 생각했소."), ro("난 좋은 날인데.", "fight", { with: "rowan" })], to: "roadblock" },
+    roadempty: { lines: [va("마차가 가벼워졌더군. 굴대는 고쳤는데, 실을 것이 없소.", "sad"), va("돌아가면 나도 없던 사람이 될 거요. 그러니 서로 솔직해집시다. 어디로 갔소?")], to: "roadblock" },
+    roadblock: {
+      lines: [ha("대장 노릇 싫다, 이럴 때.", "sad", { here: "hanel" })],
+      opts: [
+        { text: "몸만 떠나시오. 여기는 황야요. 아무도 당신들을 찾지 않소.", check: { skill: "설득", dc: 14, adv: { flag: "tor_peace" }, ok: "roadwalk", no: "roadfight", react: { callista: [["저 사람, 지금 돌아가서 할 변명을 고르고 있어.", "smile"], ["안 넘어왔어. 활 조심!", "shout"]], vola: [["가. 걸어서. 나 오늘 묻을 데 없어.", "calm"], ["말 길다.", "fight"]] } } },
+        { text: "하나. 둘. 셋! 뭉!", if: { flag: "mung_owes" }, to: "roadmung" },
+        { text: "덤벼라.", do: [{ turn: true }] },
+      ],
+    },
+    roadfight: { lines: [va("황야라서 곤란한 건 그쪽도 마찬가지요. 하넬!", "fight")], do: [{ turn: true }] },
+    roadwalk: { lines: [n("그는 접는 의자를 접는다. 접는 탁자를 접는다. 찻잔은 두고 간다."), va("하나만. 그 여자를 광산의 문에는 데려가지 마시오. 열려도 큰일이고, 안 열려도 큰일이니까.", "sad")], do: [{ flag: "valen_walk" }, { flag: "mine_door" }, { off: "hanel" }, { off: "kol" }, { leave: true }, { xp: 250 }] },
     gone: { lines: [va("거래는 끝났소. 서로 모르는 사이로 헤어집시다.")] },
     meet: {
       lines: [
@@ -549,8 +617,19 @@ export const valen: Scene = {
 };
 
 export const hanel: Scene = {
-  start: [{ if: { flag: "feud_envoy" }, to: "tired" }, { if: { flag: "hanel_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { at: "tor" }, to: "axle" }, { if: { flag: "feud_envoy" }, to: "tired" }, { if: { flag: "hanel_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    axle: {
+      lines: [n("흉터 있는 여자가 부러진 굴대를 맞추고 있다. 칼잡이의 손이지 목수의 손은 아니다."), ha("성에서 사흘 앉아 있다가, 이제 길에서 하루 앉아 있네. 승진했어."), ha("저 여자? 말 걸지 마. 날짜를 물어. 대답하면 또 물어. 그러다 보면 사람 같아져서.", "sad")],
+      do: [{ flag: "hanel_met" }],
+      opts: [
+        { text: "그 삯, 이로 물어 봤나? 오크들은 납을 받았어.", if: { flag: "lead_known" }, to: "axlelead" },
+        { text: "새벽까지만 눈을 감아 주시오. 예순 닢.", if: { gold: 60 }, do: [{ gold: -60 }], to: "axlepaid" },
+        { text: "계속하시오." },
+      ],
+    },
+    axlelead: { lines: [n("그녀가 주머니에서 금화 하나를 꺼낸다. 이로 문다. 한참을 물고 있다."), ha("…콜. 말 풀어.", "fight"), ko("진작 그러지.", { here: "kol" })], do: [{ flag: "hanel_quit" }, { flag: "hired_blades" }, { off: "kol" }, { leave: true }, { xp: 250 }] },
+    axlepaid: { lines: [ha("나는 굴대만 볼 거야. 콜은 원래 하늘만 보고."), ha("끈은 나비매듭이야. 내가 묶었어. 왜 그렇게 묶었는지는 나도 몰라.", "sad")], do: [{ flag: "hanel_quit" }, { off: "kol" }, { leave: true }, { xp: 200 }] },
     meet: {
       lines: [
         n("흉터 있는 여자가 숫돌에 칼을 간다. 사흘 동안 같은 칼을 간 모양이다. 칼은 이제 종이도 벨 것이다."),
@@ -587,8 +666,8 @@ export const hanel: Scene = {
 };
 
 export const kol: Scene = {
-  start: [{ to: "open" }],
-  beats: { open: { lines: [n("드워프가 틈 너머의 다리를 보고 있다. 사흘째 보고 있는 눈이다."), ko("…저 도르래. 우리 쪽에 달았어야지."), n("그게 전부인 것 같다가, 한참 뒤에 한마디가 더 온다."), ko("탑은 덴이 지킨다. 착한 놈이다. 때리지 마라.")], do: [{ flag: "den_hint" }] } },
+  start: [{ if: { at: "tor" }, to: "sky" }, { to: "open" }],
+  beats: { sky: { lines: [n("드워프가 하늘을 보고 있다. 아까부터 같은 데를 보고 있다."), ko("큰 게 돈다. 세 바퀴째다."), n("한참 뒤에 한마디가 더 온다."), ko("말이 불쌍하다.")], do: [{ flag: "talon_word" }] }, open: { lines: [n("드워프가 틈 너머의 다리를 보고 있다. 사흘째 보고 있는 눈이다."), ko("…저 도르래. 우리 쪽에 달았어야지."), n("그게 전부인 것 같다가, 한참 뒤에 한마디가 더 온다."), ko("탑은 덴이 지킨다. 착한 놈이다. 때리지 마라.")], do: [{ flag: "den_hint" }] } },
 };
 export const isra: Scene = {
   start: [{ to: "open" }],
@@ -752,8 +831,22 @@ export const towerwall: Scene = {
 };
 
 export const rowan: Scene = {
-  start: [{ if: { flag: "rowan_in" }, to: "camp" }, { if: { flag: "rowan_camp" }, to: "waits" }, { if: { flag: "rowan_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { flag: "rowan_in" }, to: "camp" }, { if: { flag: "rowan_camp" }, to: "waits" }, { if: { at: "tor", not: "rowan_met" }, to: "road" }, { if: { flag: "rowan_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    road: {
+      lines: [
+        n("여자가 마차에 기대서 있다. 잿빛 머리가 끝으로 갈수록 불씨처럼 붉다. 손목은 묶였지만, 매듭이 이상하게 느슨하다."),
+        ro("해 있는 데 서 있는 거, 오랜만이야. 저 사람들이 굴대 고치는 동안만이래."),
+        ro("오늘이 며칠이야?"),
+        n("인사보다 먼저 묻는다. 대답이 아주 중요하다는 듯이."),
+      ],
+      do: [{ flag: "rowan_met" }],
+      opts: [
+        { text: "밤이에요. 아직.", if: { with: "cora" }, to: "night" },
+        { text: "모르겠어요. 저도 상자 같은 데서 며칠을 보내서.", to: "lost" },
+        { text: "그건 나중에. 구하러 왔어요.", to: "who" },
+      ],
+    },
     meet: {
       lines: [
         n("창가에 여자가 서 있다. 잿빛 머리가 끝으로 갈수록 불씨처럼 붉고, 손끝에는 벽을 긁은 돌가루가 묻었다. 도망치기 좋은 자리도, 싸우기 좋은 자리도 아니다. 달이 보이는 자리다."),
@@ -787,7 +880,7 @@ export const rowan: Scene = {
         { text: "구름이 성 밑에서 기다려요. 사흘째.", if: { flag: "gureum_met", not: ["gureum_in", "gureum_camp", "gureum_dead", "gureum_gone"] }, once: true, to: "cloud" },
         { text: "사람들은 왜 당신을 원하죠?", once: true, to: "blood" },
         { text: "자는 동안 불이 켜진다던데요.", if: { flag: "rowan_fire" }, once: true, to: "fire" },
-        { text: "심부름꾼에게 데려가기로 했어요. 미안하지만.", if: { here: "valen" }, to: "sold" },
+        { text: "심부름꾼에게 데려가기로 했어요. 미안하지만.", if: { here: "valen", not: "rowan_moved" }, to: "sold" },
         { text: "잠시만 기다려요. 길을 열고 올게요." },
       ],
     },
@@ -803,7 +896,7 @@ export const rowan: Scene = {
     },
     fire: { lines: [n("그녀가 두 손을 소매 속에 넣는다."), ro("꿈을 꾸면 그래. 어렸을 땐 촛불 하나였는데. 여기선 온 성이라더라."), ro("무서워하는 게 맞아. 나도 그러니까. 내 옆에서 자는 사람은 물통을 하나 두는 게 좋아.", "sad"), v("난 드워프야. 대장간 옆에서 컸어. 따뜻하면 잠만 잘 와.", "smile", { with: "vistra" })], do: [{ flag: "rowan_fire" }], to: "ask" },
     choose: {
-      lines: [n("긴 침묵. 창밖에서 달이 돌 하나만큼 움직인다."), ro("…그런 말은 처음 듣는데, 어떻게 대답하는 건지 모르겠네.", "shy")],
+      lines: [n("긴 침묵. 창밖에서 달이 돌 하나만큼 움직인다.", { not: "rowan_moved" }), n("긴 침묵. 풀밭 위로 구름 그림자가 하나 지나간다.", { flag: "rowan_moved" }), ro("…그런 말은 처음 듣는데, 어떻게 대답하는 건지 모르겠네.", "shy")],
       opts: [
         { text: "같이 가요.", if: { room: true }, to: "join" },
         { text: "야영지에서 만나요. 거기는 조용해요.", to: "tocamp" },
@@ -822,7 +915,7 @@ export const rowan: Scene = {
       ],
       do: [{ flag: "rowan_in" }, { flag: "rowan_saved" }, { join: true }, { xp: 300 }],
     },
-    tocamp: { lines: [ro("불 있는 데지? …내가 만든 거 말고, 그냥 불.", "smile"), n("그녀는 벽의 줄을 손바닥으로 한 번 쓸고, 돌아보지 않고 나간다.")], do: [{ flag: "rowan_saved" }, { flag: "rowan_camp" }, { leave: true }, { xp: 300 }] },
+    tocamp: { lines: [ro("불 있는 데지? …내가 만든 거 말고, 그냥 불.", "smile"), n("그녀는 벽의 줄을 손바닥으로 한 번 쓸고, 돌아보지 않고 나간다.", { not: "rowan_moved" }), n("그녀는 손목의 끈을 풀어 마차 바퀴에 나비매듭으로 묶어 두고, 돌아보지 않고 걷는다.", { flag: "rowan_moved" })], do: [{ flag: "rowan_saved" }, { flag: "rowan_camp" }, { leave: true }, { xp: 300 }] },
     home: { lines: [ro("돌아간다."), n("그녀는 그 말을 입안에서 굴려 본다. 오래된 사탕처럼."), ro("응. 돌아갈래. 거기 가서, 내가 누군지는 내가 정할게.", "smile"), ro("너희 이름 알려 줘. 날짜 옆에 적어 두게.", "shy")], do: [{ flag: "rowan_saved" }, { flag: "rowan_free" }, { flag: "gureum_free" }, { off: "gureum" }, { leave: true }, { xp: 400 }] },
     sold: {
       lines: [n("그녀는 놀라지 않는다. 그 점이 가장 나쁘다."), ro("…고마워. 솔직하게 말해 준 건 네가 처음이야.", "sad"), n("방 안의 공기가 천천히 더워진다."), ro("그런데 이번에는 안 갈래.", "fight")],

@@ -6,7 +6,7 @@ import { blit, makePix, type Sprite } from "../art/pix";
 import { heightAt, type GameMap, type PropInst } from "../sim/map";
 import type { Frame } from "./near";
 import { pixTexture, PX, STAND } from "./view";
-import { GUST, windTime } from "./wind";
+import { burning, BURNT, GUST, windTime } from "./wind";
 
 /** 세워진 그림이 받는 빛의 방향. 살짝 위를 보게 해서 햇빛과 불빛을 고르게 받는다. */
 const NORMAL = new THREE.Vector3(0, 0.5, 0.866);
@@ -62,12 +62,15 @@ function makeAtlas(catalog: Record<string, PropDef>): Atlas {
   const tex = pixTexture(atlas), mat = spriteMaterial(tex);
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windTime;
+    burning(sh);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>\n${GUST}\nattribute vec2 sway;`)
+      .replace("#include <common>", `#include <common>\n${GUST}${BURNT}\nattribute vec2 sway;`)
       .replace(
         "#include <begin_vertex>",
         // 바람: 꼭대기만 좌우로, 한 픽셀 단위로 움직인다
-        "#include <begin_vertex>\ntransformed.x += floor(sway.x * (sin(uTime * 1.3 + sway.y) + 0.6 * sin(uTime * 2.9 + sway.y * 1.7) + 1.6 * gustAt(transformed.xz)) * 32.0 + 0.5) / 32.0;",
+        "#include <begin_vertex>\ntransformed.x += floor(sway.x * (sin(uTime * 1.3 + sway.y) + 0.6 * sin(uTime * 2.9 + sway.y * 1.7) + 1.6 * gustAt(transformed.xz)) * 32.0 + 0.5) / 32.0;" +
+          // 불이 지나간 자리의 풀은 사라진다
+          "\nif (sway.x > 0.0) transformed.y -= 2.0 * step(0.4, burntAt(transformed.xz).r);",
       );
   };
   return { w: AW, h: AH, where, mat, depth: shadowMaterial(tex) };

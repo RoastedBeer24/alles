@@ -1,7 +1,8 @@
 // 임무 기록의 진행: 있었던 일(깃발)을 보고 src/story/quests.ts의 줄을 차례로 적는다.
 // 한 번 적힌 줄은 남는다. 끝난 임무에는 더 적지 않는다.
 
-import { type Has, QUESTS, stateOf } from "../story/quests";
+import { known } from "../maps/realm";
+import { goalOf, type Has, QUESTS, stateOf } from "../story/quests";
 import type { World } from "./world";
 
 const EVERY = 10;
@@ -10,11 +11,13 @@ export interface BookState {
   tale: string[];
   /** 지금 할 일의 이름 ("임무.할일"). */
   goals: string[];
+  /** 세계 지도에서 아는 곳과 길 (src/maps/realm.ts). */
+  realm: string[];
 }
 
 export class Tale {
   /** 화면에 보내는 것. 바뀔 때만 새 객체가 된다. */
-  state: BookState = { tale: [], goals: [] };
+  state: BookState = { tale: [], goals: [], realm: [] };
 
   constructor(private world: World) {}
 
@@ -45,12 +48,13 @@ export class Tale {
       if (n && !quiet) w.events.push({ kind: "quest", tick: w.tick, quest: id, state: now === "open" ? (was ? "add" : "new") : now! });
       if (now === "open") for (const g of q.goals) if (g.if(h)) goals.push(`${id}.${g.id}`);
     }
-    if (tale.length !== this.state.tale.length || goals.join() !== this.state.goals.join()) this.state = { tale, goals };
+    const realm = known((f) => h(f), goals.flatMap((g) => goalOf(g)?.at?.map((a) => a.split(":")[0]) ?? []));
+    if (tale.length !== this.state.tale.length || goals.join() !== this.state.goals.join() || realm.join() !== this.state.realm.join()) this.state = { tale, goals, realm };
   }
 
   /** 저장된 기록을 읽는다. 기록이 없던 때의 저장이면 있었던 일에서 되짚어 적는다. */
   load(tale: string[] | undefined): void {
-    this.state = { tale: tale ?? [], goals: [] };
+    this.state = { tale: tale ?? [], goals: [], realm: [] };
     this.write(!tale);
   }
 
@@ -63,6 +67,7 @@ export class Tale {
         return !e.end || e.if(h);
       }),
       goals: [],
+      realm: [],
     };
     this.write(true);
   }

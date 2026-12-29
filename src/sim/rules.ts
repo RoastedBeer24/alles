@@ -32,6 +32,8 @@ export interface Blow {
   ring?: number;
   /** 제대로 맞으면 넘어뜨린다. */
   trip?: boolean;
+  /** 제대로 맞으면 독이 오른다: 건강 내성에 지면 주사위만큼 더 다친다. */
+  venom?: { dice: [number, number]; dc: number };
   /** 때린 뒤 뒤로 물러난다. */
   away?: boolean;
   /** 앞을 부채꼴로 휩쓴다: 그 안의 상대를 모두 맞히고, 독이면 구름이 남는다. */
@@ -84,10 +86,12 @@ export interface Stat {
 
 /** 말도 못 하고 겁도 셈도 없는 짐승. */
 /** 말을 못 하는 것들: 고함을 질러 부르거나 겁에 질려 외치지 않는다. */
-export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || k === "nothic" || k === "ashen" || k === "blight" || k === "drake";
-export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear" || k === "horse" || k === "stag";
+export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || k === "nothic" || k === "ashen" || k === "blight" || k === "drake" || k === "wyvern";
+export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear" || k === "horse" || k === "stag" || k === "rothe" || k === "sheep";
+/** 하늘을 나는 것들. 말 없이 떠나고, 떠오르면 닿지 않는다. */
+export const isWinged = (k: Kind): boolean => k === "drake" || k === "wyvern";
 /** 이름을 걸고 버티는 큰 적: 밀거나 묶기 어렵고, 졸개가 그 앞에서는 달아나지 못한다. */
-export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear" || k === "nothic" || k === "drake";
+export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear" || k === "nothic" || k === "drake" || k === "chief" || k === "ogre" || k === "wyvern";
 
 export const STATS: Record<Kind, Stat> = {
   // 플레이어의 숫자는 클래스와 장비가 정한다 (items.ts의 sheetOf). 여기 값은 아무것도 고르지 않은 파이터의 것이다.
@@ -233,13 +237,75 @@ export const STATS: Record<Kind, Stat> = {
       { len: 40, hit: 20, chain: 40, push: 0.6, use: [0, 1.2], dice: [1, 6], trail: "slam" },
     ],
   },
+  // 오크. 큰 도끼를 두 손으로 휘두른다. 멀리서도 몸을 던져 붙고, 물러설 줄 모른다
+  orc: {
+    name: "오크", foe: true, mods: { str: 3, dex: 1, con: 3, int: -2 }, hp: 34, ac: 13, dex: 1, hit: 5, dice: [1, 12], mod: 3, reach: 1.4, arc: 0.9, ranged: false, pace: 1, xp: 100, sight: { range: 8, half: deg(75), near: 1 }, rest: [16, 34],
+    blows: [
+      { len: 36, hit: 21, chain: 28, push: 0.6, use: [0, 1.2], then: [1, 0.55], trail: "left" },
+      { len: 42, hit: 19, chain: 42, push: 0.9, trail: "chop" },
+      { len: 66, hit: 34, chain: 66, push: 1, use: [2, 5], cool: 220, leap: { dist: 4.4, air: 12, keep: 0.7 }, ring: 1.05, trail: "slam" },
+      { len: 44, hit: 18, chain: 44, push: 0, cry: "howl" },
+    ],
+  },
+  // 창 던지는 오크. 등에 진 창을 던지고, 붙으면 걷어찬다
+  hurler: {
+    name: "오크 창잡이", foe: true, mods: { str: 3, dex: 1, con: 2, int: -2, wis: 1 }, hp: 30, ac: 12, dex: 1, hit: 5, dice: [1, 6], mod: 3, reach: 8, arc: 0, ranged: true, pace: 1, xp: 100, sight: { range: 10, half: deg(50), near: 1 }, rest: [26, 46],
+    blows: [
+      { len: 42, hit: 27, chain: 42, push: 0.4, use: [0, 7], shot: true },
+      { len: 34, hit: 15, chain: 34, push: 1.5, use: [0, 0.95], cool: 90, reach: 1.1, arc: 0.9, dice: [1, 4], away: true, trail: "slam" },
+    ],
+  },
+  // 카르가. 오크 열둘을 이끈다. 왕보다 빠르고, 부하 앞에서 등을 보이지 않는다
+  chief: {
+    name: "오크 대장", foe: true, mods: { str: 4, dex: 1, con: 4, wis: 1, cha: 2 }, hp: 190, ac: 16, dex: 1, hit: 6, dice: [1, 12], mod: 4, reach: 1.6, arc: 0.95, ranged: false, pace: 1.04, xp: 450, sight: { range: 9, half: deg(80), near: 1.2 }, rest: [12, 24],
+    blows: [
+      { len: 32, hit: 18, chain: 24, push: 0.6, use: [0, 1.4], then: [1, 1], trail: "left" },
+      { len: 40, hit: 17, chain: 40, push: 1, trail: "chop" },
+      { len: 70, hit: 36, chain: 70, push: 1.3, use: [2, 5], cool: 200, leap: { dist: 4.6, air: 13, keep: 0.6 }, ring: 1.3, trip: true, trail: "slam" },
+      { len: 46, hit: 20, chain: 46, push: 0, use: [1.8, 9], cool: 460, cry: "order" },
+    ],
+  },
+  // 뭉. 셋까지밖에 못 센다. 뽑은 나무를 휘두르고, 느리지만 닿으면 날아간다
+  ogre: {
+    name: "오거", foe: true, mods: { str: 5, dex: -1, con: 3, int: -3, wis: -2, cha: -2 }, hp: 190, ac: 11, dex: -1, hit: 6, dice: [2, 8], mod: 4, reach: 2, arc: 1.1, ranged: false, pace: 0.86, xp: 450, sight: { range: 7, half: deg(65), near: 1 }, rest: [22, 44],
+    blows: [
+      { len: 50, hit: 30, chain: 40, push: 2, use: [0, 1.9], then: [1, 0.5], trip: true, trail: "left" },
+      { len: 56, hit: 27, chain: 56, push: 1.2, ring: 1.3, trail: "slam" },
+      { len: 84, hit: 46, chain: 84, push: 1.6, use: [2.4, 5], cool: 260, leap: { dist: 4, air: 14, keep: 0.8 }, ring: 1.7, trip: true, trail: "slam" },
+      { len: 50, hit: 20, chain: 50, push: 0, cry: "howl" },
+    ],
+  },
+  // 와이번. 앞발 대신 날개로 걷는다. 물고 물러서는 척하다가 등 너머로 꼬리의 독침을 내리꽂는다
+  wyvern: {
+    name: "와이번", foe: true, mods: { str: 4, dex: 0, con: 3, int: -3, wis: 1, cha: -2 }, steady: true, hp: 540, ac: 14, dex: 0, hit: 7, dice: [2, 6], mod: 4, reach: 1.8, arc: 0.75, ranged: false, pace: 1.06, xp: 700, sight: { range: 14, half: deg(100), near: 2, ears: 1.2 }, rest: [10, 22],
+    blows: [
+      { len: 40, hit: 23, chain: 32, push: 0.7, use: [0, 1.8], then: [1, 0.45], trail: "bite" },
+      // 꼬리가 머리 위로 넘어온다. 한참 뜸을 들이므로 옆으로 비킬 수 있다
+      { len: 60, hit: 33, chain: 60, push: 0.4, use: [1.2, 2.9], cool: 170, dice: [2, 6], reach: 3, arc: 0.32, venom: { dice: [4, 6], dc: 14 }, trail: "thrust" },
+      { len: 84, hit: 48, chain: 84, push: 1.6, use: [3, 7], cool: 210, leap: { dist: 6.4, air: 20, keep: 0.6 }, ring: 1.9, trip: true, trail: "slam" },
+      { len: 52, hit: 27, chain: 52, push: 2, use: [0, 1.2], cool: 190, dice: [1, 8], ring: 2.2, trail: "slam" },
+      { len: 60, hit: 22, chain: 60, push: 0, cry: "howl" },
+    ],
+  },
+  // 털소. 오크가 기르는 북쪽의 소. 순하지만 떼로 놀라면 아무도 못 막는다
+  rothe: {
+    name: "털소", foe: true, mods: { str: 4, dex: -1, con: 2, int: -4, cha: -3 }, hp: 42, ac: 10, dex: -1, hit: 5, dice: [2, 6], mod: 4, reach: 1.4, arc: 0.7, ranged: false, pace: 1.1, xp: 50, sight: { range: 7, half: deg(125), near: 1.6, ears: 1.5 }, rest: [40, 70],
+    blows: [
+      { len: 40, hit: 21, chain: 40, push: 1.2, use: [0, 1.2], dice: [1, 8], trail: "slam" },
+      { len: 60, hit: 32, chain: 60, push: 1.8, use: [1.6, 3.8], cool: 160, leap: { dist: 3, air: 10, keep: 0.7 }, trip: true, trail: "slam" },
+    ],
+  },
+  sheep: {
+    name: "양", foe: true, mods: { str: 0, dex: 1, int: -4, cha: -1 }, hp: 6, ac: 10, dex: 1, hit: 2, dice: [1, 4], mod: 0, reach: 0.9, arc: 0.7, ranged: false, pace: 1, xp: 0, sight: { range: 7, half: deg(130), near: 1.6, ears: 1.4 }, rest: [60, 90],
+    blows: [{ len: 36, hit: 20, chain: 36, push: 0.8, use: [0, 0.8], trail: "slam" }],
+  },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
 // ---- 적의 레벨. 지역마다 정해져 있고, 일행의 레벨을 따라 오르내리지 않는다
 
 /** 종류마다 STATS에 적힌 숫자가 몇 레벨의 것인가. */
-export const BASE_LEVEL: Record<Kind, number> = { player: 1, goblin: 1, archer: 1, wolf: 1, boss: 3, king: 5, shaman: 4, owlbear: 5, skeleton: 2, nothic: 4, horse: 2, ashen: 2, blight: 2, drake: 8, stag: 2 };
+export const BASE_LEVEL: Record<Kind, number> = { player: 1, goblin: 1, archer: 1, wolf: 1, boss: 3, king: 5, shaman: 4, owlbear: 5, skeleton: 2, nothic: 4, horse: 2, ashen: 2, blight: 2, drake: 8, stag: 2, orc: 4, hurler: 4, chief: 6, ogre: 5, wyvern: 6, rothe: 3, sheep: 1 };
 /** 바탕보다 몇 레벨 위인가. */
 export const stepsOf = (kind: Kind, level: number): number => Math.max(0, level - BASE_LEVEL[kind]);
 export const foeHp = (kind: Kind, level: number): number => Math.round(STATS[kind].hp * (1 + 0.6 * stepsOf(kind, level)));
@@ -252,7 +318,7 @@ export const heroXp = (level: number): number => HERO_XP[Math.max(0, Math.min(HE
 /** 레벨이 오르면 부르는 이름도 달라진다. */
 const TITLES: Partial<Record<Kind, [number, string][]>> = {
   goblin: [[2, "크래그모 싸움꾼"], [4, "크래그모 칼잡이"], [5, "크래그모 근위"]], archer: [[2, "크래그모 활잡이"], [5, "크래그모 저격수"]], wolf: [[2, "굶주린 늑대"], [4, "전쟁 늑대"]],
-  shaman: [[5, "크래그모 주술사"]], skeleton: [[4, "오래된 뼈"]], ashen: [[4, "굳은 재"]], blight: [[4, "가시 덤불 마물"]],
+  shaman: [[5, "크래그모 주술사"]], skeleton: [[4, "오래된 뼈"]], ashen: [[4, "굳은 재"]], orc: [[6, "오크 싸움꾼"]], blight: [[4, "가시 덤불 마물"]],
 };
 export const foeName = (kind: Kind, level: number): string => TITLES[kind]?.filter(([l]) => level >= l).at(-1)?.[1] ?? STATS[kind].name;
 /** 나보다 얼마나 센가: 만만함, 맞설 만함, 위험, 매우 위험. */
@@ -306,7 +372,7 @@ export const POTIONS = 2;
  */
 export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
 /** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
-export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11, ashen: 8, blight: 10, drake: 14, stag: 13 };
+export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11, ashen: 8, blight: 10, drake: 14, stag: 13, orc: 10, hurler: 11, chief: 13, ogre: 8, wyvern: 14, rothe: 10, sheep: 10 };
 /** 사람(주민, 동료 후보, 적으로 돌아선 인물)의 눈과 귀. 조종하는 캐릭터의 넓은 시야는 화면을 보는 사람을 위한 것이다. */
 const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
 export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
@@ -360,7 +426,7 @@ export const HOIST = { reach: 1.25, point: 0.75, power: 0.9, rage: 1.4, every: 6
 /** 숨결의 건강 내성과, 독구름이 머무는 틱. */
 export const BREATH = { dc: 12, linger: 110 };
 export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7 };
-export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000, ashen: 40, blight: 25, drake: 1500, stag: 330 };
+export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000, ashen: 40, blight: 25, drake: 1500, stag: 330, orc: 230, hurler: 210, chief: 300, ogre: 700, wyvern: 1400, rothe: 900, sheep: 90 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */

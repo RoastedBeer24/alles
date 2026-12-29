@@ -14,14 +14,15 @@ interface Spot {
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** 덤불 속에 있으면 이 안에서만 보인다. */
-const BUSH_SIGHT = 2.2;
+const BUSH_SIGHT = 2.2, SMOKE_SIGHT = 3.6;
 
 export class Senses {
   constructor(private world: World) {}
 
   eye(e: Ent): Sight {
     const s = eyeOf(e.kind, !!e.npc || !!e.mind);
-    // 재바람 속에서는 멀리 보지 못한다
+    // 연기 속에서도, 재바람 속에서는 멀리 보지 못한다
+    if (this.world.works.heath.smoky(e.x, e.z)) return { ...s, range: s.range * 0.4 };
     return this.world.works.ash.caught(e) ? { ...s, range: s.range * GALE.sight } : s;
   }
 
@@ -43,7 +44,7 @@ export class Senses {
 
   /** a의 눈에 b가 들어온다. k는 숨어 다니는 상대에게 줄어드는 거리. */
   sees(a: Ent, b: Ent, k = 1): boolean {
-    const d = gap(a, b), r = (this.world.inBush(b.x, b.z, b.y) ? Math.min(BUSH_SIGHT, this.eye(a).range) : this.eye(a).range) * k;
+    const d = gap(a, b), veil = this.world.inBush(b.x, b.z, b.y) ? BUSH_SIGHT : this.world.works.heath.smoky(b.x, b.z) ? SMOKE_SIGHT : 99, r = Math.min(veil, this.eye(a).range) * k;
     return d < r && this.inCone(a, b) && this.clear(a, b);
   }
 
@@ -60,6 +61,6 @@ export class Senses {
 
   /** a가 b를 보거나 들어 알아챌 수 있는가. quiet는 은신 판정의 결과 (숨지 않았으면 false). */
   aware(a: Ent, b: Ent, quiet = false): boolean {
-    return this.hears(a, b, quiet) || this.sees(a, b, !b.sneak ? 1 : quiet ? SNEAK.sight : SNEAK.fail);
+    return this.hears(a, b, quiet) || this.world.works.heath.smells(a, b) || this.sees(a, b, !b.sneak ? 1 : quiet ? SNEAK.sight : SNEAK.fail);
   }
 }

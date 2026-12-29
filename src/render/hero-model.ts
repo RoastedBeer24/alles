@@ -20,6 +20,15 @@ import roywynGltf from "../art/model/roywyn.gltf?raw";
 import westraGltf from "../art/model/westra.gltf?raw";
 import kingGltf from "../art/model/king.gltf?raw";
 import shamanGltf from "../art/model/shaman.gltf?raw";
+import orcGltf from "../art/model/orc.gltf?raw";
+import orcVetGltf from "../art/model/orc-vet.gltf?raw";
+import hurlerGltf from "../art/model/hurler.gltf?raw";
+import chiefGltf from "../art/model/chief.gltf?raw";
+import ogreGltf from "../art/model/ogre.gltf?raw";
+import wyvernGltf from "../art/model/wyvern.gltf?raw";
+import rotheGltf from "../art/model/rothe.gltf?raw";
+import sheepGltf from "../art/model/sheep.gltf?raw";
+import volaGltf from "../art/model/vola.gltf?raw";
 import owlbearGltf from "../art/model/owlbear.gltf?raw";
 import skeletonGltf from "../art/model/skeleton.gltf?raw";
 import nothicGltf from "../art/model/nothic.gltf?raw";
@@ -49,11 +58,11 @@ const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
 
-const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf };
+const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf, orc: orcGltf, hurler: hurlerGltf, chief: chiefGltf, ogre: ogreGltf, wyvern: wyvernGltf, rothe: rotheGltf, sheep: sheepGltf };
 /** 레벨이 이만큼 되는 고블린은 투구와 쇠판을 갖춘 모습이다. 멀리서도 어느 쪽인지 보여야 한다. */
-const VETERAN = { level: 4, source: { goblin: goblinVetGltf, archer: archerVetGltf } as Partial<Record<Kind, string>> };
+const VETERAN: Partial<Record<Kind, [level: number, source: string]>> = { goblin: [4, goblinVetGltf], archer: [4, archerVetGltf], orc: [6, orcVetGltf] };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
-export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf, roywyn: roywynGltf, westra: westraGltf, tallis: tallisGltf, reshana: reshanaGltf };
+export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf, roywyn: roywynGltf, westra: westraGltf, tallis: tallisGltf, reshana: reshanaGltf, vola: volaGltf };
 const templates = new Map<string, Promise<Model>>();
 function load(source: string): Promise<Model> {
   let t = templates.get(source);
@@ -83,7 +92,7 @@ function merge(m: Model): Model {
 }
 
 /** 캐릭터 모델을 다 읽으면 끝난다. */
-export const heroReady = (): Promise<unknown> => Promise.all([openHero(), ...[...Object.values(SOURCE), ...Object.values(VETERAN.source), ...Object.values(PERSONAL)].map(load)]);
+export const heroReady = (): Promise<unknown> => Promise.all([openHero(), ...[...Object.values(SOURCE), ...Object.values(VETERAN).map((v) => v[1]), ...Object.values(PERSONAL)].map(load)]);
 
 /** 수면 아래를 물빛에 잠기게 하는 셰이더 조각을 재질에 끼운다. */
 function sink(mat: THREE.Material, show: { value: number }, water: { value: number }, waterColor: THREE.Color, foamColor: THREE.Color): void {
@@ -109,12 +118,12 @@ function sink(mat: THREE.Material, show: { value: number }, water: { value: numb
   };
 }
 
-type Clip = "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "carry";
+type Clip = "soar" | "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "carry";
 /** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
 const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry", "cast", "shove", "throw"]);
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
 /** 발로 땅을 딛고 있지 않은 동작. */
-const AFLOAT = new Set<Clip>(["jump", "fall", "roll", "down", "rest", "sleep"]);
+const AFLOAT = new Set<Clip>(["soar", "jump", "fall", "roll", "down", "rest", "sleep"]);
 /** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
 const DRAW_TIME = 0.4;
 /** 모델의 골반 높이와 몸을 굴리는 축의 높이 (src/art/model/hero.ts). */
@@ -182,7 +191,7 @@ export class ActorModel {
   constructor(readonly kind: Kind, private waterColor: THREE.Color, private foamColor: THREE.Color, private own: string | null = null, level = 1) {
     this.pivot.rotation.y = this.yaw;
     this.mesh.add(this.pivot);
-    void Promise.all([load(own ?? (level >= VETERAN.level ? VETERAN.source[kind] : undefined) ?? SOURCE[kind]), kind === "player" ? openHero() : null]).then(([t, closet]) => {
+    void Promise.all([load(own ?? (VETERAN[kind] && level >= VETERAN[kind]![0] ? VETERAN[kind]![1] : SOURCE[kind])), kind === "player" ? openHero() : null]).then(([t, closet]) => {
       if (this.gone) return;
       this.closet = closet;
       this.line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(this.id) });
@@ -278,6 +287,14 @@ export class ActorModel {
     return box.isEmpty() ? 1.2 : (this.top = box.max.y - this.mesh.getWorldPosition(new THREE.Vector3()).y);
   }
 
+  private casts = false;
+
+  /** 몸에 붙은 것 하나를 보이거나 감춘다 (와이번의 날개에 박힌 창끝). */
+  part(name: string, on: boolean): void {
+    const o = this.joints.get(name);
+    if (o) o.visible = on;
+  }
+
   /** 모델을 다 읽었는가. */
   get ready(): boolean {
     return !!this.mixer;
@@ -312,7 +329,10 @@ export class ActorModel {
     this.mesh.visible = show > 0;
     // 보이지 않으면 동작도 계산하지 않는다
     if (show === 0) return void (this.yaw = e.yaw);
-    if (show > 0.5 !== was > 0.5) for (const b of this.blocks) b.castShadow = show > 0.5;
+    // 나는 동안의 그림자는 몸 바로 밑에 따로 깐다 (shade.ts)
+    const casts = show > 0.5 && e.act !== "soar";
+    if (casts !== this.casts) for (const b of this.blocks) b.castShadow = casts;
+    this.casts = casts;
     // 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다 (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다)
     this.mesh.position.set(x, y + e.front * TAN_PITCH, z + e.front);
     // 충격: 굳어 있는 동안은 꺾인 채로 떨고, 풀리면 한 번 출렁이며 돌아온다
@@ -326,7 +346,7 @@ export class ActorModel {
       this.mesh.rotation.set(0, 0, 0);
       this.mesh.scale.setScalar(1);
     }
-    this.water.value = waterY !== null && e.act !== "jump" ? waterY : -1e6;
+    this.water.value = waterY !== null && e.act !== "jump" && e.act !== "soar" ? waterY : -1e6;
 
     // 모델의 앞은 -Z다
     let d = e.yaw - this.yaw;
@@ -365,6 +385,7 @@ export class ActorModel {
       : e.act === "aid" ? "rest"
       : e.act === "sleep" ? (this.actions.has("sleep") ? "sleep" : "down")
       : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? e.act
+      : e.act === "soar" ? (this.actions.has("soar") ? "soar" : "jump")
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
       : e.speed > 4.5 ? "run" : e.speed > 0.2 ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : still;

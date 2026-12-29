@@ -6,6 +6,7 @@
 import { ash } from "../art/model/ash";
 import { castle } from "../art/model/castle";
 import { cellar } from "../art/model/cellar";
+import { heath } from "../art/model/heath";
 import { nature } from "../art/model/nature";
 import { places } from "../art/model/places";
 import { props } from "../art/model/props";
@@ -87,6 +88,7 @@ export const MODELS: Record<string, Kind> = {
   sluice: { models: ["sluice", "sluice-open"] },
   menhir: { models: ["menhir-0", "menhir-1", "menhir-2"], tall: true },
   wheat: { models: ["wheat-0", "wheat-1"], soft: true, turn: 0.4 },
+  tallgrass: { models: ["tallgrass-0", "tallgrass-1"], soft: true, turn: 0.6, grow: 0.3 },
   rock: { models: ["rock-0", "rock-1", "rock-2", "rock-3", "rock-4"], turn: 0.3, back: [0.25, 0.31, 0.22, 0.15, 0] },
   bush: { models: ["bush-0", "bush-1", "bush-2", "bush-3", "bush-4"], turn: 0.5, soft: true },
   pine: { models: ["pine-0", "pine-1"], turn: Math.PI, grow: 0.2, back: 0.12, tall: true, give: 0.2 },
@@ -101,6 +103,14 @@ export const MODELS: Record<string, Kind> = {
   voices: { models: ["voices"], tall: true },
   bramble: { models: ["bramble-0", "bramble-1"], tall: true },
   stillfolk: { models: ["stillfolk-0", "stillfolk-1", "stillfolk-2"], turn: 0.3, tall: true },
+  // 와이번 토르 황야 (src/art/model/heath.ts)
+  tor: { models: ["tor-0", "tor-1", "tor-2"], tall: true },
+  ...Object.fromEntries(["hidetent", "chainpost", "beacon"].map((n) => [n, { models: [`${n}-0`, `${n}-1`], tall: true }])),
+  ...Object.fromEntries(["bonesign", "warstone", "warbanner", "wagonover", "earline", "hideframe", "meatrack"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["nest", "eggs", "sunken", "ledge", "longrope"].map((n) => [n, { models: [n] }])),
+  howl: { models: ["howl-0", "howl-1"] },
+  kingbox: { models: ["kingbox-0", "kingbox-1"] },
+  relief: { models: ["relief-0", "relief-1", "relief-2"], tall: true },
   // 맵의 가장자리를 두르는 것 (hem.ts)
   thicket: { models: ["thicket-0", "thicket-1", "thicket-2"], tall: true },
   windfall: { models: ["windfall-0", "windfall-1"], tall: true },
@@ -146,7 +156,7 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
   return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
-const DEFS = new Map([...props, ...ash, ...places, ...castle, ...cellar, ...town, ...nature].map((d) => [d.name, d]));
+const DEFS = new Map([...props, ...ash, ...places, ...castle, ...cellar, ...town, ...heath, ...nature].map((d) => [d.name, d]));
 const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.air ? [] : k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
 /** 자루는 납작한 그림이라 모델이 없다. */
 const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });

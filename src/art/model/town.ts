@@ -6,6 +6,7 @@
 
 import { noise2, rand } from "pixelfx";
 import { C } from "../palette";
+import { hide } from "./heath";
 import { boards, box as rawBox, plain, shingle, side, stones, thatch, timber, wrap, type Paint } from "./places";
 import { model, SINK, tone } from "./props";
 import type { BoxDef, ModelDef, RGBA, Texel, V3 } from "./types";
@@ -42,6 +43,8 @@ interface House {
   dormers?: number[];
   /** 재에 묻힌 폐가: 불이 꺼지고, 벽마다 재가 밀려와 쌓였다. */
   husk?: true;
+  /** 집 안의 벽. 없으면 널과 회반죽이다. */
+  inner?: Paint;
 }
 type Seg = [number, number];
 /** 선분에서 문을 뺀 나머지. */
@@ -62,7 +65,7 @@ const INNER = (seed: number): Paint => {
 const CUT = plain(C.wood, 0.2);
 
 function build(o: House): ModelDef[] {
-  const X = o.w / 2, Z = o.d / 2, shell: BoxDef[] = [], lid: BoxDef[] = [], seed = o.w + o.d * 3, inner = INNER(seed);
+  const X = o.w / 2, Z = o.d / 2, shell: BoxDef[] = [], lid: BoxDef[] = [], seed = o.w + o.d * 3, inner = o.inner ?? INNER(seed);
   /** 벽 한 줄. fixed는 벽의 가운데, full이면 끝까지 shell에 넣는다. face는 바깥쪽의 부호 (0이면 안벽). */
   const wall = (tag: string, axis: "x" | "z", fixed: number, a: number, b: number, gaps: Seg[], full: boolean, face: number) => {
     const skin: Paint = (t) => {
@@ -224,6 +227,13 @@ export const HOMES: House[] = [
   { name: "husk-3", w: 384, d: 224, rise: 72, ridge: "x", out: timber(384, H, 1431, 32), gable: timber(224, 400, 1432, 32), roof: greyed(thatch(1433), 1434, 0.06), doors: [{ side: "s", at: 40 }], wins: [-120, -40, 130], back: [90], hearth: -60, husk: true },
   // 숲지기의 움막: 뿌리와 이끼로 엮었다
   { name: "burrow", w: 288, d: 224, rise: 84, ridge: "z", out: boards(C.bark, 0.5, 1441, 7), gable: boards(C.bark, 0.44, 1442, 7), roof: (t) => (noise2(t.x * 0.08, t.fz * 14, 1443) > 0.2 ? tone(C.leaf, 0.4 + rand(Math.floor(t.x), Math.floor(t.fz * 160), 1444) * 0.3) : tone(C.moss, 0.42 + noise2(t.x * 0.2, t.fz * 30, 1445) * 0.16)), over: 16, doors: [{ side: "s", at: 20 }], wins: [-84], back: [-80], hearth: 50 },
+  // 와이번 토르 황야: 양치기의 돌집, 오크 대장의 큰 천막, 묻힌 왕의 무덤
+  { name: "fold", w: 352, d: 224, rise: 60, ridge: "x", out: stones(0.52, 1451, 9, 16, C.rock, 0.26), gable: stones(0.5, 1452, 9, 16, C.rock, 0.2), roof: thatch(1453, C.straw), over: 10, doors: [{ side: "s", at: -20 }], wins: [-110, 70], hearth: -90,
+    parts: [{ axis: "z", at: 70, from: -104, to: 104, door: 40 }] },
+  { name: "warhide", w: 352, d: 256, rise: 72, ridge: "x", out: hide(1461, 0.46), gable: hide(1462, 0.42), roof: (t) => hide(1463, 0.5)({ ...t, y: t.fz * 150, nx: 0 }), over: 18, doors: [{ side: "s", at: 0, w: 60, bare: true }], wins: [], inner: hide(1464, 0.36),
+    parts: [{ axis: "z", at: 80, from: -120, to: 120, door: 30, w: 60 }] },
+  { name: "howe", w: 320, d: 448, rise: 58, ridge: "z", out: stones(0.44, 1471, 14, 26, C.rock, 0.3), gable: stones(0.48, 1472, 14, 26, C.rock, 0.34), roof: (t) => tone(noise2(t.x * 0.05, t.fz * 9, 1473) > 0.24 ? C.heath : C.straw, 0.42 + rand(Math.floor(t.x), Math.floor(t.fz * 160), 1474) * 0.22 + noise2(t.x * 0.12, t.fz * 20, 1475) * 0.12), over: 22, doors: [{ side: "s", at: 0, w: 62, bare: true }], wins: [], inner: stones(0.4, 1476, 12, 22, C.rock, 0.08),
+    parts: [{ axis: "x", at: 84, from: -152, to: 152, door: 0, w: 56 }, { axis: "x", at: -66, from: -152, to: 152, door: 0, w: 56 }] },
 ];
 
 // ---- 살림

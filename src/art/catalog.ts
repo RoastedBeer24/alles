@@ -16,6 +16,7 @@ export interface PropDef {
 export function buildCatalog(): Record<string, PropDef> {
   return {
     tuft: { variants: [P.tuft(1, 0), P.tuft(2, 0), P.tuft(3, 0), P.tuft(4, 0), P.tuft(5, 1), P.tuft(6, 1), P.tuft(7, 2), P.tuft(8, 2), P.tuft(9, 0, true), P.tuft(10, 0, true), P.tuft(11, 1, true)], sway: 1, low: true },
+    straw: { variants: [P.straw(1), P.straw(2), P.straw(3), P.straw(4), P.heather(1), P.heather(2), P.heather(3), P.stubble(1), P.stubble(2)], sway: 1.5, low: true },
     reed: { variants: [P.reed(1), P.reed(2), P.reed(3)], sway: 1.5, low: true },
     sack: { variants: [P.sack(1), P.sack(2)], sway: 0 },
     arrow: { variants: [1, 2, 3, 4].map((s) => P.arrow(s)), sway: 0, low: true },

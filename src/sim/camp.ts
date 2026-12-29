@@ -8,6 +8,7 @@ import type { Npc } from "../story/types";
 import { houseAt } from "./map";
 import { CAMP, REST } from "./rules";
 import type { NightState } from "./types";
+import { heathDawn } from "./heath";
 import { yawOf, type Ent, type World } from "./world";
 
 /** 저녁(모여 앉음) → 어두워짐 → 밤의 일 → 밝아 옴 → 아침. */
@@ -161,6 +162,8 @@ export class Camp {
     party.luck = true;
     party.nights++;
     party.flags.add("slept");
+    const word = heathDawn(party.flags), p0 = word && party.all().find((p) => !p.bot);
+    if (p0) w.events.push({ kind: "tell", tick: w.tick, by: p0.id, text: word, tag: "", found: false });
     this.text = full ? "아침이 밝았다" : part > 0 ? "조금 허기진 채 아침을 맞았다" : "배를 곯은 채 아침을 맞았다";
     w.events.push({ kind: "slept", tick: w.tick, full, part, food: ate });
     this.go("dawn");

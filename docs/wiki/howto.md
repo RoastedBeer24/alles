@@ -118,6 +118,8 @@ wait
 - `__game.act("shove")`처럼 이름만 주거나 `__game.act({ kind: "skill", n: 0 })`처럼 통째로 준다.
 - `__game.talk`(대화 창), `__game.aim`(겨누기), `__game.command`(지시 휠)도 있다. 겨누기는 `aim.press("skill1")` 다음 `aim.show()`로 바로 연다.
 
+- 황야의 불과 와이번처럼 시간이 걸리는 것을 찍을 때는 `__game.tick()`(그리지 않는 한 틱)으로 앞당기고, 옮긴 뒤에는 `step(40)`으로 카메라가 따라올 틈을 준다.
+
 ## 함께하기 시험
 
 - `npx vite build` 뒤에 `node tools/duo.mjs`와 `node tools/duo.mjs --room`을 돌린다 (30~50초). 그림은 `records/duo/`에 남는다.

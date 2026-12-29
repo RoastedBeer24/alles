@@ -594,6 +594,11 @@ export class World {
     if (this.tick % 10 === 1) this.doze();
     this.fight.think();
     for (const e of this.ents.values()) {
+      if (e.soar) {
+        // 하늘에 있다. 자리는 heath.ts가 옮긴다
+        (e.speed = 0), (e.act = "soar"), (e.actT = 0), (e.asleep = false);
+        continue;
+      }
       if (e.asleep) continue;
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
@@ -630,7 +635,7 @@ export class World {
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
           if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
-          sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * this.ground.drag(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
+          sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
           if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
           if (e.grounded && this.wet(e) > WADE_DEPTH) sp *= WADE_SLOW;
@@ -813,6 +818,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20 }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20 }, book: this.tale.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
   }
 }

@@ -18,6 +18,7 @@ export function settle(map: GameMap): void {
   map.folk = [
     // ---- 마을 사람
     home("hilde", "inn", -2.6, -3.2, -2.6, 2),
+    home("felik", "inn", -1.3, -3.2, -1.3, 2, { if: "felik_sent", back: true }),
     home("roywyn", "inn", 6.9, 2.3, 6, 4.5),
     home("pella", "inn", -7.4, -2.9, -7.4, -4.5, { if: "pella_free", back: true }),
     home("otto", "inn", 0.4, 1.4, 2.7, -1, { if: "otto_free", back: true }),
@@ -85,6 +86,7 @@ export function settle(map: GameMap): void {
     spot("emptyhouse", "hut", 0, 0.6, 2),
     spot("carterhome", "carter", -0.4, 0.4, 1.8),
     { id: "eastbend", x: 171, z: 119.4, r: 4 },
+    { id: "heathfork", x: 158, z: 124, r: 4 },
     { id: "eastlogs", x: 172, z: 119.4, r: 1.8 },
     { id: "horsesback", x: 50, z: 129.6, r: 4 },
     // ---- 윗마을과 저택
@@ -119,6 +121,7 @@ export function settle(map: GameMap): void {
     { id: "tents", name: "천막촌", x: 168, z: 109, icon: "tent" },
     { id: "culvert", name: "물 나오는 굴", x: 118, z: 34.8, icon: "cave" },
     { id: "manor", name: "트레센다 저택", x: 96, z: 14, icon: "tower" },
+    { id: "heathroad", name: "황야 가는 길", x: 172, z: 128.6, icon: "sign" },
     { id: "eastroad", name: "막힌 산길", x: 172, z: 119.4, icon: "sign" },
     { id: "north", name: "북쪽 숲길", x: 174, z: 49, icon: "sign" },
   ];
@@ -136,6 +139,7 @@ export function settle(map: GameMap): void {
     { x: 119.2, z: 39, r: 1.3, to: "manor", at: { x: 123.4, z: 47, yaw: Math.PI / 2 }, if: "culvert", way: true, label: "굴의 옆길로 기어들기" },
     { x: 171.6, z: 119.4, r: 2, to: "manor", at: { x: 123.4, z: 73.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "산길 끝의 마차굴로 들어가기" },
     { x: 174, z: 44, r: 1.7, to: "forest", at: { x: 110.4, z: 155.6, yaw: 0 }, label: "네버윈터 숲으로 떠나기 (하룻길)" },
+    { x: 173.4, z: 128.6, r: 1.9, to: "tor", at: { x: 8.4, z: 142.4, yaw: -Math.PI / 2 }, label: "와이번 토르 황야로 떠나기 (하룻길)" },
   ];
   const up: [number, number][] = [[89.4, 56], [92, 72], [90, 81]];
   map.works = {

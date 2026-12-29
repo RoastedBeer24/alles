@@ -34,6 +34,7 @@ export interface Flat {
   party: string;
   book: string;
   chart: string;
+  heath: string;
 }
 export function flatten(s: Snapshot): Flat {
   return {
@@ -46,6 +47,7 @@ export function flatten(s: Snapshot): Flat {
     party: lean(s.party, 0),
     book: JSON.stringify(s.book),
     chart: s.chart,
+    heath: s.heath,
   };
 }
 
@@ -62,7 +64,7 @@ export function diff(now: Flat, base: Flat | null): string {
     const gone = old ? [...old.keys()].filter((id) => !rows.has(id)) : [];
     return `[[${out}],[${gone}]]`;
   });
-  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}}`;
+  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}${base?.heath === now.heath ? "" : `,"m":"${now.heath}"`}}`;
 }
 
 /** 받은 것을 되돌린 꼴. 바뀌지 않은 값은 앞의 것과 같은 객체다. */
@@ -72,6 +74,7 @@ export interface Rows {
   party: PartyState;
   book: BookState;
   chart: string;
+  heath: string;
 }
 interface Told {
   t: number;
@@ -79,6 +82,7 @@ interface Told {
   p?: PartyState;
   q?: BookState;
   c?: string;
+  m?: string;
 }
 /** base 위에 받은 것을 얹는다. base는 건드리지 않는다. */
 export function apply(told: Told, base: Rows | null): Rows {
@@ -97,10 +101,11 @@ export function apply(told: Told, base: Rows | null): Rows {
     party: told.p ?? base!.party,
     book: told.q ?? base!.book,
     chart: told.c ?? base!.chart,
+    heath: told.m ?? base!.heath,
   };
 }
 export function unflatten(r: Rows, events: SimEvent[]): Snapshot {
-  const out: Record<string, unknown> = { tick: r.tick, party: r.party, book: r.book, chart: r.chart, events };
+  const out: Record<string, unknown> = { tick: r.tick, party: r.party, book: r.book, chart: r.chart, heath: r.heath, events };
   LISTS.forEach(([name], i) => (out[name] = [...r.lists[i].values()]));
   return out as unknown as Snapshot;
 }

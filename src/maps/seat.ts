@@ -4,7 +4,7 @@ import { heightAt, type GameMap } from "../sim/map";
 import type { Shape } from "../sim/shape";
 
 /** 비탈에 서면 밑동의 낮은 쪽이 뜨는 것들. 그만큼 땅에 묻는다. */
-const ROOTED = new Set(["rock", "bush", "pine", "broadleaf", "autumn", "snag", "fade", "buried", "dune", "stalagmite", "stump", "tent"]);
+const ROOTED = new Set(["rock", "bush", "pine", "broadleaf", "autumn", "snag", "fade", "buried", "dune", "stalagmite", "stump", "tent", "tallgrass", "tor", "hidetent", "howl"]);
 /** 묻는 깊이의 한도 (칸). */
 const DEEP = 0.5;
 /** 끝을 겹쳐 잇는 것들. 똑같은 평면에 서면 겹친 자리가 깜빡인다. */

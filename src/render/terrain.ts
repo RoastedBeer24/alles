@@ -2,11 +2,12 @@
 // 조각의 모양과 그림은 일꾼(Worker)이 만든다 (land.ts). 일꾼을 못 쓰는 곳에서는 이 자리에서 만든다. 개울에는 물결치는 수면을 덮는다.
 
 import * as THREE from "three";
-import { paintCliff, paintFringe, paintSkirt } from "../art/ground";
+import { type Dusty, paintCliff, paintFringe, paintSkirt } from "../art/ground";
 import { paintMasonry } from "../art/masonry";
 import { STEP, type Box } from "../sim/field";
 import type { GameMap } from "../sim/map";
 import { APRON, CHUNK, pieceOf, soilOf, wallsOf, type Mesh, type Piece, type Walls } from "./land";
+import { burning, BURNT, windTime } from "./wind";
 import { pixTexture } from "./view";
 
 /** 물의 색. 캐릭터의 물에 잠긴 부분도 같은 색으로 물든다. */
@@ -27,14 +28,14 @@ const geometry = (m: Mesh) => {
 
 /** 벽 그림들. 맵이 바뀌어도 그대로 쓴다. */
 const wallMats = new Map<string, THREE.Material[]>();
-const wallMaterials = (bare: boolean, dusty: boolean): THREE.Material[] => {
+const wallMaterials = (bare: boolean, dusty: Dusty): THREE.Material[] => {
   const key = `${bare}${dusty}`;
   let list = wallMats.get(key);
   if (!list) wallMats.set(key, (list = [
     new THREE.MeshLambertMaterial({ map: pixTexture(paintCliff(bare, dusty), { repeat: true }), shadowSide: THREE.DoubleSide }),
     new THREE.MeshLambertMaterial({ map: pixTexture(paintFringe(dusty), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
     new THREE.MeshLambertMaterial({ map: pixTexture(paintSkirt(bare, dusty), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
-  ]));
+  ])), dusty === "straw" && list.slice(1).forEach(soot);
   return list;
 };
 
@@ -49,6 +50,38 @@ interface Chunk {
   group: THREE.Group | null;
   asked: boolean;
   free: () => void;
+}
+
+/** 벼랑 가장자리의 마른풀도 함께 그을린다. */
+function soot(mat: THREE.Material): void {
+  mat.onBeforeCompile = (sh) => {
+    burning(sh);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${BURNT}\nvarying float vChar;`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvChar = burntAt(position.xz).r;\n");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vChar;").replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.04, 0.034, 0.038), smoothstep(0.2, 0.8, vChar) * 0.88);");
+  };
+}
+
+/** 불이 지나간 땅: 검게 그을리고, 타는 동안에는 붉은 불씨가 일렁인다. 가장자리는 픽셀 단위로 들쭉날쭉하다. */
+function char(mat: THREE.MeshLambertMaterial): void {
+  mat.onBeforeCompile = (sh) => {
+    burning(sh);
+    sh.uniforms.uTime = windTime;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vSpot;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = position.xz;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\n${BURNT}\nvarying vec2 vSpot;\nuniform float uTime;
+float speck(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float mottle(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+vec2 spot = (floor(vSpot * 32.0) + 0.5) / 32.0, burn = burntAt(spot);
+if (burn.r > 0.02) {
+  float m = mottle(spot * 1.6) * 0.6 + mottle(spot * 5.0) * 0.3 + speck(spot) * 0.1, on = step(0.0, burn.r * 1.5 - 0.35 - m);
+  vec3 soot = mix(vec3(0.02, 0.016, 0.02), vec3(0.085, 0.07, 0.07), step(0.5, m) * 0.6 + speck(spot + 3.0) * 0.4);
+  if (mottle(spot * 7.0 + 4.0) > 0.8) soot = vec3(0.2, 0.18, 0.18);
+  diffuseColor.rgb = mix(diffuseColor.rgb, soot, on * 0.93);
+  float coal = mottle(spot * 6.0 + vec2(0.0, uTime * 0.9)) + 0.3 * mottle(spot * 13.0 - uTime);
+  if (on > 0.5 && burn.g > 0.05 && coal > 1.12 - burn.g * 0.42) diffuseColor.rgb = coal > 1.0 ? vec3(3.2, 1.9, 0.5) : vec3(2.2, 0.55, 0.1);
+}`);
+  };
 }
 
 export class Terrain {
@@ -169,6 +202,7 @@ export class Terrain {
     const tex = pixTexture({ w: p.w, h: p.h, data: p.pix } as never, { mip: true });
     tex.anisotropy = Math.min(8, this.aniso);
     const mat = new THREE.MeshLambertMaterial({ map: tex, shadowSide: THREE.DoubleSide });
+    if (this.map.paint.moor) char(mat);
     own.push(tex, mat);
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, casts: boolean) => {
       const mesh = new THREE.Mesh(geo, m);
@@ -180,7 +214,7 @@ export class Terrain {
       return mesh;
     };
     add(geometry(p.top), mat, true);
-    const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials(!!this.map.cave, !!this.map.paint.dusty);
+    const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials(!!this.map.cave, this.map.paint.dusty ?? false);
     if (w) {
       w.cliff.forEach((t, k) => t.pos.length && add(geometry(t.mesh()), k ? masonry(k) : cliff, true));
       if (w.fringe.pos.length) add(geometry(w.fringe.mesh()), fringe, false);

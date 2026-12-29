@@ -218,7 +218,24 @@ function ashbank(name: string, seed: number): ModelDef {
   return model(name, out);
 }
 
+/** 허리까지 오는 마른 풀 한 무더기. 납작한 잎 다발을 저마다 다른 쪽으로 눕힌다. */
+function tallgrass(name: string, seed: number): ModelDef {
+  const R = (i: number, k: number) => rand(seed, i, k), out: BoxDef[] = [];
+  const blade: Paint = (t) => {
+    const up = clamp(t.y / 26), s = rand(fl(t.x * 1.0 + t.z * 1.7), 3, seed);
+    return tone(C.straw, 0.2 + up * 0.5 + (s - 0.5) * 0.24 + (t.ny > 0.5 ? 0.14 : 0) + (t.fy > 0.82 && s > 0.5 ? 0.12 : 0));
+  };
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.39996 + seed, r = Math.sqrt((i + 0.4) / 24), x = Math.cos(a) * r * 14, z = Math.sin(a) * r * 8.6, w = 1 + R(i, 231) * 0.9, h = (18 + R(i, 232) * 13) * (1.08 - r * 0.32);
+    const lean = 7 + r * 20 + R(i, 233) * 7, side = Math.abs(Math.cos(a)) > 0.55;
+    out.push({ name: `blade_${i}`, bone: "root", from: [x - w, -SINK, z - w * 0.7], to: [x + w, h, z + w * 0.7], rot: side ? [0, 0, Math.cos(a) > 0 ? -lean : lean] : [Math.sin(a) > 0 ? lean : -lean, 0, 0], pivot: [x, 0, z], paint: blade });
+    if (i % 3 === 0) out.push({ name: `ear_${i}`, bone: "root", from: [x - w * 0.6, h - 1, z - w * 0.6], to: [x + w * 0.6, h + 5, z + w * 0.6], rot: side ? [0, 0, Math.cos(a) > 0 ? -lean : lean] : [Math.sin(a) > 0 ? lean : -lean, 0, 0], pivot: [x, 0, z], paint: (t) => tone(C.straw, 0.76 + rand(fl(t.y), i, seed) * 0.2) });
+  }
+  return model(name, out);
+}
+
 export const nature: ModelDef[] = [
+  tallgrass("tallgrass-0", 5), tallgrass("tallgrass-1", 18),
   thicket("thicket-0", 21), thicket("thicket-1", 34), thicket("thicket-2", 47),
   windfall("windfall-0", 12), windfall("windfall-1", 29),
   ashbank("ashbank-0", 9), ashbank("ashbank-1", 23),

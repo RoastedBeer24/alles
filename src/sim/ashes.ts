@@ -4,7 +4,7 @@
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { houseAt } from "./map";
-import { foeXp, MANNERS, STATS } from "./rules";
+import { foeXp, isWinged, MANNERS, STATS } from "./rules";
 import { yawOf, type Ent, type World } from "./world";
 import type { Group } from "./fight";
 
@@ -163,7 +163,7 @@ export class Ashes {
 
   /** 떠나는 용의 한 걸음: 걷지 않고 난다. 용이 아니면 false. */
   rise(e: Ent): boolean {
-    if (!e.npc || PEOPLE[e.npc].kind !== "drake") return false;
+    if (!e.npc || !isWinged(PEOPLE[e.npc].kind ?? "goblin")) return false;
     const w = this.world, t = this.rising.get(e.id);
     e.input = { mx: 0, mz: 0, run: false };
     if (t === undefined) return this.fly(e), true;

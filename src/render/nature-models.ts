@@ -31,6 +31,8 @@ import thicket1 from "../art/model/thicket-1.gltf?raw";
 import thicket2 from "../art/model/thicket-2.gltf?raw";
 import windfall0 from "../art/model/windfall-0.gltf?raw";
 import windfall1 from "../art/model/windfall-1.gltf?raw";
+import tallgrass0 from "../art/model/tallgrass-0.gltf?raw";
+import tallgrass1 from "../art/model/tallgrass-1.gltf?raw";
 import wheat0 from "../art/model/wheat-0.gltf?raw";
 import wheat1 from "../art/model/wheat-1.gltf?raw";
 import { heightAt, type GameMap } from "../sim/map";
@@ -44,6 +46,7 @@ const GLTF: Record<string, string[]> = {
   rock: [rock0, rock1, rock2, rock3, rock4],
   bush: [bush0, bush1, bush2, bush3, bush4],
   wheat: [wheat0, wheat1],
+  tallgrass: [tallgrass0, tallgrass1],
   pine: [pine0, pine1],
   broadleaf: [leaf0, leaf1],
   autumn: [autumn0, autumn1],
@@ -56,7 +59,7 @@ const GLTF: Record<string, string[]> = {
 };
 
 /** 바람에 꼭대기가 밀리는 거리와 꼭대기의 높이 (칸). 바위는 움직이지 않는다. */
-const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6], snag: [0.02, 2.8], thicket: [0.012, 1.4], fade: [0.045, 2.6] };
+const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], tallgrass: [0.09, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6], snag: [0.02, 2.8], thicket: [0.012, 1.4], fade: [0.045, 2.6] };
 
 /** 한 모델로 한꺼번에 그릴 수 있는 수. 화면 둘레의 숲이 아무리 빽빽해도 이만큼은 넘지 않는다. */
 const MOST = 1600;
@@ -112,9 +115,10 @@ async function stockOf(kind: string, src: string): Promise<Built> {
     shake = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4).fill(-99), 4);
     b.body.setAttribute("shake", shake);
     b.hull.setAttribute("shake", shake);
-    blow(body, sway, light);
-    blow(line, sway, cut);
-    blow(b.depth, sway);
+    const low = kind === "tallgrass" || kind === "wheat";
+    blow(body, sway, low, light);
+    blow(line, sway, low, cut);
+    blow(b.depth, sway, low);
   } else {
     body.onBeforeCompile = light;
     line.onBeforeCompile = cut;

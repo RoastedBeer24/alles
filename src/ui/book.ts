@@ -1,7 +1,10 @@
-// 지도와 임무 기록을 한 창에 담는다. 지도(M)는 끌고 휠로 키우며, 임무(J)는 왼쪽에서 고르고 오른쪽에서 읽는다.
+// 지도와 임무 기록을 한 창에 담는다. 지도(M)는 끌고 휠로 키우며, 더 줄이면 세계 지도로 넘어간다.
+// 임무(J)는 왼쪽에서 고르고 오른쪽에서 읽는다.
 // 글은 src/story/quests.ts에 있고, 무엇이 적혔는지는 스냅샷의 book이 알려 준다.
 
+import { bend, paintRealm } from "../art/realm";
 import { mapName } from "../maps";
+import { PARCH, type Region, REGIONS, ROADS } from "../maps/realm";
 import type { GameMap } from "../sim/map";
 import type { BookState } from "../sim/tale";
 import type { EntityState } from "../sim/types";
@@ -37,18 +40,31 @@ export class Book {
   private marks: GoalMark[] = [];
   private mouse: { x: number; y: number } | null = null;
   private focus = "";
+  /** 세계 지도를 펴 두었는가. */
+  private wide = false;
+  private parch = document.createElement("canvas");
+  private drawn = "";
+  private here = "";
+  private spun = 0;
+  private known: string[] = [];
+  private tools = el("div", "zoomer");
 
   constructor() {
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-label", "지도와 임무");
-    const tools = el("div", "zoomer"), zoom = (by: number) => this.zoom(by, this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
-    tools.append(btn("", "+", () => zoom(1.5)), btn("", "−", () => zoom(1 / 1.5)), btn("mine", "내 자리", () => (this.look.zoom = 0)));
-    this.chart.append(this.canvas, tools, this.tip);
+    const zoom = (by: number) => this.zoom(by, this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
+    this.tools.append(btn("near", "+", () => zoom(1.5)), btn("near", "−", () => zoom(1 / 1.5)), btn("near", "내 자리", () => (this.look.zoom = 0)), btn("over", "세계 지도", () => this.spread(!this.wide)));
+    this.chart.append(this.canvas, this.tools, this.tip);
     this.root.append(this.head, this.body);
     if (!TOUCH) new Frame(this.root, this.head, "alles.book.1", { w: 1000, h: 640 }, { w: 560, h: 380 });
     this.canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       const p = this.spot(e);
+      // 한 번에 굴리다가 넘어가 버리지 않게, 잠깐 쉬었다 굴릴 때만 넘긴다
+      const rest = e.timeStamp - this.spun > 300;
+      this.spun = e.timeStamp;
+      if (this.wide) return void (rest && e.deltaY < 0 && this.spread(false));
+      if (rest && e.deltaY > 0 && this.look.zoom && this.look.zoom <= this.least() * 1.01) return this.spread(true);
       this.zoom(e.deltaY < 0 ? 1.25 : 0.8, p.x, p.y);
     }, { passive: false });
     this.canvas.addEventListener("pointerdown", (e) => {
@@ -59,7 +75,7 @@ export class Book {
       const move = (m: PointerEvent) => {
         const dx = (m.clientX - e.clientX) / ui.k, dy = (m.clientY - e.clientY) / ui.k;
         far ||= Math.hypot(dx, dy) > 4;
-        if (!far || !s) return;
+        if (!far || !s || this.wide) return;
         this.canvas.classList.add("drag");
         (this.look.x = from.x - dx / (from.zoom * s.scale)), (this.look.z = from.z - dy / (from.zoom * s.scale));
       };
@@ -67,7 +83,9 @@ export class Book {
         this.canvas.removeEventListener("pointermove", move);
         this.canvas.classList.remove("drag");
         for (const k of ["pointerup", "pointercancel"]) this.canvas.removeEventListener(k, up);
-        const on = far ? null : this.over(this.spot(e).x, this.spot(e).y);
+        const p = this.spot(e);
+        if (this.wide) return void (this.region(p.x, p.y)?.id === this.here && this.spread(false));
+        const on = far ? null : this.over(p.x, p.y);
         if (on) this.show("임무", on.quest);
       };
       this.canvas.addEventListener("pointermove", move);
@@ -90,6 +108,7 @@ export class Book {
     this.mouse = null;
     this.focus = "";
     this.look.zoom = 0;
+    this.spread(false);
     this.root.classList.toggle("on", on);
     document.body.classList.toggle("booked", on);
   }
@@ -119,7 +138,7 @@ export class Book {
       for (const id of Object.keys(QUESTS)) this.read.set(id, this.linesOf(id, book).length);
     }
     if (!this.open) return;
-    const key = JSON.stringify([this.tab, this.pick, track.id, map.id, this.tab === "임무" && [book.tale, book.goals]]);
+    const key = JSON.stringify([this.tab, this.wide, this.pick, track.id, map.id, this.tab === "임무" && [book.tale, book.goals]]);
     if (key !== this.key) {
       const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
       this.key = key;
@@ -129,12 +148,98 @@ export class Book {
         b.dataset.f = `tab-${t}`;
         tabs.append(b);
       }
-      this.head.replaceChildren(tabs, el("b", "where", this.tab === "지도" ? map.name : ""), btn("close", TOUCH ? "닫기" : "닫기 Esc", () => this.close()));
+      this.head.replaceChildren(tabs, el("b", "where", this.tab !== "지도" ? "" : this.wide ? "세계 지도" : map.name), btn("close", TOUCH ? "닫기" : "닫기 Esc", () => this.close()));
       if (this.tab === "지도") this.body.replaceChildren(this.chart);
       else this.write(book), this.body.replaceChildren(this.quests);
       if (at) this.root.querySelector<HTMLElement>(`[data-f="${at}"]`)?.focus({ preventScroll: true });
     }
-    if (this.tab === "지도") this.draw(map, book, me, all);
+    if (this.tab !== "지도") return;
+    if (this.wide) this.realm(map, book);
+    else this.draw(map, book, me, all);
+  }
+
+  // ---- 세계 지도
+
+  private spread(on: boolean): void {
+    this.wide = on;
+    this.tools.classList.toggle("wide", on);
+    this.canvas.classList.toggle("wide", on);
+    this.tools.querySelector(".over")!.textContent = on ? "지역 지도" : "세계 지도";
+    this.tip.classList.remove("on");
+  }
+  /** 양피지를 창에 맞추는 크기와 놓이는 자리. */
+  private fit(): { k: number; x: number; y: number } {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = Math.min(w / PARCH.w, h / PARCH.h);
+    return { k, x: (w - PARCH.w * k) / 2, y: (h - PARCH.h * k) / 2 };
+  }
+  private region(x: number, y: number): Region | null {
+    const f = this.fit(), u = (x - f.x) / f.k, v = (y - f.y) / f.k;
+    // 겹친 자리에서는 그림이 가까운 쪽
+    return REGIONS.filter((r) => (this.known.includes(r.id) || this.known.includes(`${r.id}!`)) && Math.abs(u - r.at[0]) < r.wide[0] * 0.8 && Math.abs(v - r.at[1]) < r.wide[1] * 0.8)
+      .sort((a, b) => Math.hypot(u - a.at[0], v - a.at[1]) - Math.hypot(u - b.at[0], v - b.at[1]))[0] ?? null;
+  }
+  private road(x: number, y: number): (typeof ROADS)[number] | null {
+    const f = this.fit(), u = (x - f.x) / f.k, v = (y - f.y) / f.k;
+    return ROADS.find((r, i) => this.known.includes(`${i}#`) && bend(r.line, 8).some(([a, b]) => Math.hypot(a - u, b - v) < 5)) ?? null;
+  }
+
+  private realm(map: GameMap, book: BookState): void {
+    const c = this.canvas, dpr = Math.min(2, (window.devicePixelRatio || 1) * ui.k), w = this.chart.clientWidth, h = this.chart.clientHeight, g = c.getContext("2d")!, key = book.realm.join();
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) (c.width = Math.round(w * dpr)), (c.height = Math.round(h * dpr));
+    this.known = book.realm;
+    this.here = map.site ?? map.id;
+    if (key !== this.drawn) {
+      this.drawn = key;
+      const pix = paintRealm(book.realm);
+      (this.parch.width = pix.w), (this.parch.height = pix.h);
+      const img = new ImageData(pix.w, pix.h);
+      img.data.set(pix.data);
+      this.parch.getContext("2d")!.putImageData(img, 0, 0);
+    }
+    const f = this.fit(), at = ([x, y]: readonly [number, number]): [number, number] => [f.x + x * f.k, f.y + y * f.k], now = track.now(book.goals), beat = performance.now() / 260;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#16121d";
+    g.fillRect(0, 0, w, h);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.parch, f.x, f.y, PARCH.w * f.k, PARCH.h * f.k);
+    const size = Math.max(11, Math.min(17, f.k * 6)), face = getComputedStyle(document.body).fontFamily;
+    g.textAlign = "center";
+    g.lineJoin = "round";
+    for (const r of REGIONS) {
+      const been = book.realm.includes(`${r.id}!`);
+      if (!been && !book.realm.includes(r.id)) continue;
+      const [x, y] = at([r.at[0], r.at[1] + 11]), ty = y + size;
+      g.font = `${been ? 700 : 500} ${size}px ${face}`;
+      g.lineWidth = 4;
+      g.strokeStyle = "rgba(214,188,142,0.92)";
+      g.strokeText(r.name, x, ty);
+      g.fillStyle = been ? "#2c1a14" : "#59402c";
+      g.fillText(r.name, x, ty);
+      const goals = book.goals.filter((q) => goalOf(q)?.at?.some((a) => a.startsWith(`${r.id}:`))), mine = goals.some((q) => q.startsWith(`${now}.`));
+      if (goals.length) stampMark(g, "goal", ...at([r.at[0] + 17, r.at[1] - 10]), Math.max(1.4, f.k * (mine ? 0.8 : 0.6)), !mine);
+      if (r.id === this.here) {
+        // 일행이 있는 곳: 위에서 까닥이는 화살
+        const [px, py] = at([r.at[0], r.at[1] - 13]), q = Math.max(1, f.k * 0.55), up = Math.round(2 * Math.sin(beat)) * q;
+        g.beginPath();
+        for (const [i, [dx, dy]] of ([[0, 0], [-6, -8], [-2.5, -8], [-2.5, -15], [2.5, -15], [2.5, -8], [6, -8]] as const).entries()) i ? g.lineTo(px + dx * q, py + dy * q + up) : g.moveTo(px, py + up);
+        g.closePath();
+        (g.lineWidth = 3 * q), (g.strokeStyle = "#0e0b14"), g.stroke();
+        (g.fillStyle = "#e2493a"), g.fill();
+      }
+    }
+    const m = this.mouse, on = m && this.region(m.x, m.y), way = m && !on && this.road(m.x, m.y);
+    this.canvas.classList.toggle("point", on?.id === this.here);
+    this.tip.classList.toggle("on", !!(on || way));
+    if (!m) return;
+    if (on) {
+      const been = book.realm.includes(`${on.id}!`), goals = book.goals.filter((q) => goalOf(q)?.at?.some((a) => a.startsWith(`${on.id}:`)));
+      this.tip.replaceChildren(el("b", "", on.name), el("span", "", been ? on.about : on.rumor), ...(on.level ? [el("small", "", `레벨 ${on.level[0]}~${on.level[1]}의 일행에게 알맞다`)] : []), ...goals.slice(0, 4).map((q) => el("span", "errand", `◆ ${goalOf(q)!.text}`)));
+    } else if (way) {
+      const name = (id: string) => REGIONS.find((r) => r.id === id)!.name;
+      this.tip.replaceChildren(el("b", "", way.ends.map(name).join(" · ")), el("span", "", way.text));
+    }
+    if (on || way) Object.assign(this.tip.style, { left: `${Math.min(w - 250, m.x + 16)}px`, top: `${Math.min(h - this.tip.offsetHeight - 8, m.y + 14)}px` });
   }
 
   // ---- 지도

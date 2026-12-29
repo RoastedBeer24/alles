@@ -12,9 +12,10 @@ export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran
   | "urg" | "valen" | "hanel" | "kol" | "isra" | "den" | "zra" | "vog" | "tik" | "pella" | "otto" | "adan"
   | "hilde" | "barsen" | "dagna" | "harlan" | "cedric" | "yeva" | "mirna" | "bekk" | "edran" | "mila" | "grun" | "asha" | "nan" | "idris" | "torv" | "nils" | "pol" | "gemma" | "oda" | "sten" | "rik"
   | "hester" | "gav" | "counter" | "corin" | "benna" | "ulf" | "dunya" | "osk" | "hodge" | "lisk" | "jory" | "petra" | "obb" | "pepper" | "bramble" | "honey"
-  | "irsas" | "mossy" | "limp" | "doret" | "hask" | "willa" | "juno" | "tolm" | "reeve" | "orsa" | "maud" | "brann" | "pirn";
+  | "irsas" | "mossy" | "limp" | "doret" | "hask" | "willa" | "juno" | "tolm" | "reeve" | "orsa" | "maud" | "brann" | "pirn"
+  | "karga" | "mung" | "nuga" | "tarsh" | "bo" | "iso" | "clover" | "cotton" | "pebble" | "button" | "heda" | "rolf" | "minka" | "jaro" | "ilse" | "felik" | "talon";
 /** 일행이 될 수 있는 사람. */
-export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum" | "roywyn" | "westra" | "tallis" | "reshana";
+export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum" | "roywyn" | "westra" | "tallis" | "reshana" | "vola";
 
 /** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다 (깃발의 목록은 모두 있어야 한다). */
 export interface Cond {
@@ -78,6 +79,8 @@ export type Effect =
   | { send: Npc }
   /** 말하던 상대가 소리를 질러 가까운 무리와 함께 덤빈다. */
   | { turn: true }
+  /** 말하던 상대와 도전의 돌 안에서 단둘이 겨룬다. 둘 다 돌 안에 있어야 한다. */
+  | { duel: true }
   /** 이 이름의 사람들이 칼을 뽑는다. 말하던 상대가 물건일 때 쓴다. */
   | { rouse: string }
   /** 이 인물이 곧바로 자리에서 사라진다. 떠나는 모습은 지문이 말한다. */

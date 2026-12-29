@@ -72,6 +72,29 @@ try {
   await step();
   ok("표시를 누르면 임무가 펴진다", await on(".quests"));
 
+  console.log("세계 지도");
+  await press("KeyM");
+  if (!(await on(".chart canvas"))) await press("KeyM");
+  const parch = () => p.evaluate(() => { const q = window.__game.book, c = document.querySelector(".chart canvas").getBoundingClientRect(), f = q.fit(); return { x: c.x, y: c.y, k: f.k, fx: f.x, fy: f.y, wide: q.wide }; });
+  const hover = async (x, y) => { const f = await parch(); await p.mouse.move(f.x + f.fx + x * f.k, f.y + f.fy + y * f.k); await step(); return p.textContent(".chart .tip"); };
+  await p.mouse.move(cx, cy);
+  for (let i = 0; i < 14; i++) await p.mouse.wheel(0, 100);
+  await step();
+  ok("한 번에 굴려서는 넘어가지 않는다", !(await parch()).wide);
+  await p.waitForTimeout(400);
+  await p.mouse.wheel(0, 100);
+  await step();
+  ok("다 줄인 뒤 또 굴리면 세계 지도가 펴진다", (await parch()).wide && (await p.textContent(".book .where")) === "세계 지도");
+  await shot("realm-start");
+  ok("가 본 곳을 알려 준다", (await hover(94, 172)).includes("상단이 여기서 끊겼다"));
+  ok("들은 곳을 알려 준다", (await hover(216, 158)).includes("상단이 가려던 마을"));
+  ok("모르는 곳은 비어 있다", !(await on(".chart .tip.on")) || !(await hover(358, 58)).includes("성"));
+  ok("모르는 곳에는 안내가 없다", (await hover(358, 58), !(await on(".chart .tip.on"))));
+  await p.locator(".chart .zoomer .over").click();
+  await step();
+  ok("단추로 지역 지도로 돌아온다", !(await parch()).wide);
+  await press("KeyM");
+
   console.log("임무 기록");
   await p.evaluate(() => {
     const g = window.__game, f = g.world.party.flags;
@@ -80,6 +103,7 @@ try {
     for (const n of ["beat_post", "hired_blades"]) f.add(n);
     g.step(12);
   });
+  await press("KeyJ");
   const names = await p.locator(".quests .names button").allTextContents();
   ok("진행 중과 끝난 일이 나뉜다", (await p.locator(".quests .names h4").allTextContents()).join() === "진행 중,끝난 일");
   ok("큰 줄기가 맨 위에 있다", names[0].includes("사라진 짐"));
@@ -133,6 +157,11 @@ try {
   await press("KeyM");
   await shot("lair");
   ok("굴의 지도가 그려진다", await p.evaluate(() => window.__game.book.sheet.ready && window.__game.book.sheet.map.id === "lair"));
+  await p.locator(".chart .zoomer .over").click();
+  await p.evaluate(() => { const g = window.__game, f = g.world.party.flags; for (const n of ["phandalin_in", "castle_name", "lair", "tor_in", "forest_word", "mine_door"]) f.add(n); g.step(12); });
+  ok("들르면 색이 든다", (await hover(340, 162)).includes("하늘에는 주인이"));
+  ok("길에 대면 며칠 길인지 뜬다", (await hover(266, 168)).includes("하루 길"));
+  await shot("realm");
 } catch (e) {
   bad.push(String(e));
 } finally {

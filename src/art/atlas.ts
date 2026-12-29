@@ -117,6 +117,13 @@ export class Atlas {
     const rock = m.paint.rock.at(x, z), forest = m.paint.forest.at(x, z);
     if (m.cave) return at(C.rock, 0.5 + lit + d * 0.12 + n * 0.1);
     if (rock > 0.55 + d * 0.3) return at(C.rock, 0.58 + lit + d * 0.12 + n * 0.08 + dim);
+    const moor = m.paint.moor;
+    if (moor) {
+      if ((moor.char?.at(x, z) ?? 0) + d * 0.3 > 0.5) return at(C.char, 0.8 + lit + d * 0.2 + n * 0.1 + dim);
+      if (moor.mire.at(x, z) + d * 0.6 > 0.5) return at(C.peat, 0.6 + lit + d * 0.2 + n * 0.1 + dim);
+      if (moor.heath.at(x, z) + d * 0.4 + n * 0.2 > 0.6) return at(C.heath, 0.52 + lit + d * 0.14 + n * 0.08 + dim);
+      if (moor.dry.at(x, z) + d * 0.3 > 0.45) return at(C.straw, 0.58 + lit + d * 0.13 + n * 0.08 + dim);
+    }
     return at(C.grass, 0.62 + lit - forest * 0.22 + d * 0.13 + n * 0.08 + dim);
   }
 

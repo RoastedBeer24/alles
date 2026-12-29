@@ -83,6 +83,20 @@
   display: flex;
   gap: 4px;
 }
+.chart .zoomer.wide .near {
+  display: none;
+}
+.chart canvas.wide {
+  cursor: default;
+}
+.chart canvas.wide.point {
+  cursor: pointer;
+}
+.chart .tip .errand {
+  margin-top: 4px;
+  color: #e8c46a;
+  font-size: 12.5px;
+}
 .chart .zoomer button {
   min-width: 34px;
   background: #1b1622;

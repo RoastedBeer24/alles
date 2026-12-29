@@ -18,7 +18,7 @@ export function reason(c: Cond | undefined, h: Hero): string {
 }
 
 /** 땅마다 가장자리를 막고 있는 것. */
-const RIMS: Record<string, string> = { wilds: "rimwild", forest: "rimforest", phandalin: "rimtown", castle: "rimcastle" };
+const RIMS: Record<string, string> = { wilds: "rimwild", forest: "rimforest", phandalin: "rimtown", castle: "rimcastle", tor: "rimheath", cinder: "rimcinder" };
 
 export class Tells {
   constructor(private world: World) {}

@@ -464,20 +464,20 @@ export const TELLS: Record<string, Tell> = {
       { text: "바람에 향냄새가 섞인다. 구르즈의 편지에 배어 있던 그 냄새다.", if: { flag: "gurz_letter" } },
     ],
   },
-  guestroom: { hail: "valen", if: { not: ["feud", "rowan_in"] } },
+  guestroom: { hail: "valen", if: { not: ["feud", "rowan_in", "rowan_moved"] } },
   envoychest: { look: "가죽 가방 살피기", scene: "envoychest" },
   chapel: { hail: "zra" },
   altar: { look: "제단 살피기", scene: "altar" },
   towerfoot: {
-    if: { not: ["rowan_saved", "rowan_given", "rowan_dead"] },
+    if: { not: ["rowan_saved", "rowan_given", "rowan_dead", "rowan_moved"] },
     lines: [
       { text: "탑의 돌에 손을 대 본다. 따뜻하다. 해는 진 지 오래다." },
       { text: "당신의 피가 아는 온기다. 저 안에 불이 있다. 켜진 불이 아니라, 켜지지 않으려고 애쓰는 불이.", if: { cls: ["sorcerer"] } },
     ],
     do: [{ flag: "warm_tower" }],
   },
-  towerdoor: { look: "탑의 문 살피기", scene: "towerdoor", if: { not: ["rowan_saved", "rowan_given", "rowan_dead"] } },
-  towerwall: { look: "바깥벽 살피기", scene: "towerwall", if: { not: ["rowan_saved", "rowan_given", "rowan_dead", "tower_rope"] } },
+  towerdoor: { look: "탑의 문 살피기", scene: "towerdoor", if: { not: ["rowan_saved", "rowan_given", "rowan_dead", "rowan_moved"] } },
+  towerwall: { look: "바깥벽 살피기", scene: "towerwall", if: { not: ["rowan_saved", "rowan_given", "rowan_dead", "tower_rope", "rowan_moved"] } },
   tallies: {
     look: "벽의 금 살피기",
     lines: [
@@ -883,6 +883,8 @@ export const TELLS: Record<string, Tell> = {
   barkmark: { look: "나무껍질의 자국 살피기", scene: "barkmark", if: { not: "high_way" } },
   westroad: { look: "쓰러진 나무 살피기", scene: "westroad" },
   // ---- 가장자리: 더 나아가지 못하는 까닭 (tell.ts의 brink가 부른다)
+  rimheath: { lines: [{ text: "여기부터는 가시와 바위뿐이다. 가시는 갑옷의 이음새를 찾아 들어오고, 바위 사이는 발목이 들어가면 나오지 않는다. 양도 이쪽으로는 가지 않았다." }] },
+  rimcinder: { lines: [{ text: "불도 여기는 넘지 못했다. 젖은 가시와 바위가 사람 키로 막고 서 있다. 불이 못 간 길을 당신이 갈 수는 없다." }] },
   rimwild: { lines: [{ text: "가시덤불이 사람 키로 엉켜 있다. 칼로 한나절을 베어도 열 걸음이다. 이 숲에서는 사람이 낸 길만이 길이다." }] },
   rimforest: { lines: [{ text: "덤불이 서로 깍지를 꼈다. 저절로 자란 것이 아니다. 숲지기들이 여러 대에 걸쳐 엮은 울타리다." }] },
   rimash: { lines: [{ text: "재가 언덕을 이루었다. 한 걸음에 무릎까지, 두 걸음에 허리까지 빠진다. 세 걸음째를 디딘 사람의 지팡이가 저기 꽂혀 있다." }] },
@@ -895,5 +897,121 @@ export const TELLS: Record<string, Tell> = {
       { text: "천막이 있던 자리에 재가 발목까지 쌓였다. 줄에 널린 빨래가 모두 같은 색이다. 솥은 엎어져 있다. 두 번째로 쫓겨난 사람들은 솥도 챙기지 않는다." },
       { text: "당신은 이 재가 어디서 왔는지 안다.", if: { flag: "reshana_met" } },
     ],
+  },
+  // ---- 와이번 토르 황야
+  torgate: {
+    lines: [
+      { text: "고개를 넘자 나무가 끝난다. 마른 풀이 허리까지 오고, 바람이 그 위를 손바닥으로 쓸듯 지나간다." },
+      { text: "말굽처럼 휜 능선이 앞을 막아선다. 그 안쪽에서 연기 한 줄기가 오른다. 북쪽 봉우리 둘레로는 까마귀가 돌지 않는다. 다른 것이 돌기 때문이다." },
+      { text: "아직은 버거운 땅이다. 풀을 스치는 발자국이 모두 당신의 것보다 크다.", if: { under: 4 } },
+    ],
+  },
+  torwest: {
+    lines: [
+      { text: "길은 풀밭으로 들어서며 흐려진다. 수레바퀴 자국은 모두 이쪽으로 나오는 것이다. 들어간 것은 하나도 없다." },
+      { text: "북쪽 언덕 위에 돌로 쌓은 단이 서 있다. 남쪽 부들 너머로는 땅이 거울처럼 번들거린다." },
+      { text: "바람에 실려 오는 냄새만으로도 알 수 있다. 지금의 당신에게는 벅찬 곳이다.", if: { under: 4 } },
+    ],
+  },
+  toreast: { lines: [{ text: "성에서 내려온 길이다. 풀이 넓게 누웠고, 버린 도끼 한 자루가 이정표처럼 꽂혀 있다. 자루의 피는 오래전에 검게 말랐다." }], do: [{ flag: "warpath_seen" }] },
+  bonesign: { look: "뼈로 만든 표식 살피기", scene: "bonesign" },
+  campsight: {
+    if: { not: ["camp_fled", "orcs_march"] },
+    lines: [
+      { text: "가죽 천막 다섯이 불을 둘러섰다. 도끼 가는 소리, 아이 웃음소리, 누군가 양말을 터는 소리." },
+      { text: "불가에 스무 명은 앉을 자리가 있는데, 군데군데 비었다. 아무도 그 자리로 다리를 뻗지 않는다." },
+      { text: "정면으로 붙기에는 수가 많다. 저들은 이 땅에서 겨울을 셋 났다.", if: { under: 6 } },
+    ],
+  },
+  campedge: { if: { not: ["camp_fled", "orcs_march", "karga_met"] }, lines: [{ text: "보초가 당신을 보았다. 도끼에 손을 얹고, 뽑지는 않는다. 숨어 오지 않은 것이 마음에 든 모양이다." }] },
+  emptycamp: {
+    if: { flag: "camp_fled" },
+    lines: [{ text: "천막이 있던 자리마다 풀이 둥글게 누렇다. 불은 꺼졌지만 재는 아직 따뜻하다. 빈자리 열하나에만 고기가 한 점씩 놓여 있다.", if: { not: "camp_burnt" } }, { text: "검은 말뚝들이 원을 그리고 서 있다. 타다 만 양말 한 짝이 바늘에 꿰인 채 떨어져 있다. 바늘은 뼈다.", if: { flag: "camp_burnt" } }],
+  },
+  warstone: {
+    look: "선 돌 살피기",
+    lines: [{ text: "사람 키의 돌에 금이 새겨져 있다. 이긴 싸움마다 하나씩. 마지막 금은 새것인데, 절반만 긋다 말았다." }, { text: "돌 밑에 사과 껍질이 한 줄로 떨어져 있다. 끊긴 데가 없다. 칼을 아주 잘 쓰는 사람의 솜씨다.", if: { flag: "apple_man" } }],
+    do: [{ flag: "karga_pride" }, { xp: 25 }],
+  },
+  ringstones: { lines: [{ text: "둥글게 선 돌들 안쪽만 풀이 자라지 않는다. 밟혀서가 아니다. 넘어져서다. 여러 사람이, 여러 해 동안." }, { text: "돌마다 이름이 하나씩 있고, 그 밑에 다른 이름이 있다. 위의 것이 이긴 이름이다." }], do: [{ flag: "ring_seen" }] },
+  pit: {
+    if: { not: "ogre_free" },
+    lines: [{ text: "구덩이에서 고기 썩는 냄새가 올라온다. 쇠사슬이 끌리는 소리. 그리고 낮고 굵은 목소리가 무언가를 센다." }, { text: "\"하나, 둘, 셋. 하나, 둘, 셋.\" 셋 다음은 없는 모양이다." }],
+  },
+  ridge: { lines: [{ text: "능선에 올라서자 바람이 귀를 막는다. 발밑의 분지에서는 오크들이 콩알만 하다. 이만큼 높으면 싸움도 콩알만 할 것이다." }] },
+  ridgerope: { look: "바위에 감긴 밧줄 살피기", if: { not: "tor_rope" }, lines: [{ text: "파수가 오르내리던 밧줄이 바위에 감겨 있다. 매듭을 풀자 분지 쪽 벼랑으로 스르르 풀려 내려간다. 끝이 땅에 닿는 소리가 났다." }], do: [{ flag: "tor_rope" }] },
+  ridgewest: { lines: [{ text: "바위에 거북이 등처럼 금이 갔다. 금마다 작은 흰 꽃이 피었다. 아무도 보지 않는 높이에서." }] },
+  beaconfire: { look: "봉화대 살피기", scene: "beaconfire" },
+  beaconview: { if: { flag: "beacon_dead" }, lines: [{ text: "파수 둘이 화톳불 옆에 누워 있다. 화살은 등에 있다. 귀가 없다. 네 개 모두." }], do: [{ flag: "ears_seen" }] },
+  beaconslab: {
+    look: "평평한 돌 살피기",
+    lines: [{ text: "파수가 심심했던 모양이다. 숯으로 그림을 그려 놓았다. 갈라진 성, 무너진 서쪽 벽, 그 안에 부리가 달린 곰." }, { text: "곰 앞에 작은 사람이 열하나 누워 있다. 한 명 한 명 얼굴이 다르다. 잘 그린 그림이다." }],
+    do: [{ flag: "wall_way" }, { flag: "castle" }, { flag: "edran_ways" }, { flag: "bear_word" }, { xp: 50 }],
+  },
+  herdfield: {
+    if: { not: "herd_hunted" },
+    lines: [{ text: "털이 땅에 끌리는 소들이 풀을 뜯는다. 바람이 바뀔 때마다 모두 한꺼번에 고개를 든다." }, { text: "저 무게가 한 방향으로 달린다면, 천막 같은 것은 종이나 다름없을 것이다." }],
+    check: { skill: "생존", dc: 12 },
+    found: [{ text: "소들은 바람을 마주 보고 선다. 바람을 안고 다가가면 냄새를 들키지 않는다. 불이나 큰 소리에는 등을 돌리고 달린다." }],
+    win: [{ flag: "herd_word" }, { xp: 25 }],
+  },
+  nestclimb: {
+    if: { not: ["talon_dead", "talon_gone"] },
+    lines: [{ text: "바위틈에 뼈가 끼어 있다. 양, 소, 그리고 안장. 안장은 아무도 버리지 않는다." }, { text: "위에서 숨소리가 들린다. 대장간의 풀무처럼 느리고 깊다." }, { text: "저것의 꼬리에 찔리면 당신은 버티지 못한다. 그 정도는 뼈를 보면 안다.", if: { under: 6 } }],
+    do: [{ flag: "talon_word" }],
+  },
+  nestloot: {
+    look: "물어 온 것들 살피기",
+    lines: [{ text: "부러진 마차 바퀴, 말굽 넷, 말의 고삐, 양의 방울 예순여덟 개. 방울마다 이름이 새겨져 있다." }, { text: "토끼풀. 목화. 조약돌의 어미. 새긴 글씨가 모두 같은 손이다.", if: { flag: "iso_met" } }],
+    do: [{ flag: "iso_bells" }, { gold: 18 }, { potion: 1 }, { xp: 50 }],
+  },
+  eggs: { look: "둥지의 알 살피기", scene: "eggs" },
+  eggcamp: { look: "장작더미 뒤 살피기", scene: "eggcamp", if: { flag: "egg_held", not: ["camp_fled", "orcs_march"] } },
+  egghunt: { look: "짐 더미 옆 살피기", scene: "egghunt", if: { flag: "egg_held", not: "hunters_gone" } },
+  cairns: { lines: [{ text: "돌무덤이 열하나. 셋은 흙이 덮였고 여덟은 비어 있다. 빈 구덩이마다 크기가 다르다. 누구의 것인지 정해진 것이다." }] },
+  wreckroad: { lines: [{ text: "마차 한 대가 모로 누워 있다. 길에서 미끄러진 것이 아니다. 바퀴 자국은 중간에서 끊기고, 마차는 스무 걸음 옆에 있다." }, { text: "말은 없다. 피도 땅에 거의 없다. 말은 땅에서 죽은 것이 아니다." }], check: { skill: "지각", dc: 12 }, found: [{ text: "서쪽 덤불에서 누군가 아주 작은 소리로 숫자를 세고 있다." }], win: [{ flag: "felik_hint" }, { xp: 25 }] },
+  leadchest: { look: "쇠테 두른 함 살피기", scene: "leadchest" },
+  foldyard: { if: { not: "heath_burnt" }, lines: [{ text: "돌담 안에 양의 물통이 일흔두 개 놓여 있다. 물이 찬 것은 몇 개뿐이다. 나머지도 모두 깨끗이 닦여 있다." }] },
+  earline: {
+    if: { not: "hunters_gone" },
+    look: "나무에 건 끈 살피기",
+    lines: [{ text: "가죽끈에 귀가 여섯 꿰여 있다. 뾰족하고, 소금에 절였다. 끝에는 매듭이 스무 개 더 있다. 자리를 미리 만들어 둔 것이다." }, { text: "하나는 작다." }],
+    do: [{ flag: "ears_seen" }],
+  },
+  bogedge: { lines: [{ text: "땅이 한 걸음마다 숨을 쉰다. 꽃이 핀 데는 꺼지고, 부들이 선 데는 버틴다. 늪은 거짓말을 예쁘게 하는 편이다." }], check: { skill: "생존", dc: 12 }, found: [{ text: "부들은 뭍에만 뿌리를 내린다. 부들에서 부들로 건너면 된다. 짐이 무거운 사람은 그래도 발목까지 빠진다." }], win: [{ flag: "bog_way" }, { xp: 25 }] },
+  bogfire: { lines: [{ text: "물 위에 푸른 불빛이 하나 떠 있다. 당신이 서면 서고, 걸으면 걷는다. 불빛은 늘 물이 깊은 쪽에 있다." }] },
+  sunken: { look: "물 밑의 쇠붙이 살피기", scene: "sunken", if: { not: "sunken_out" } },
+  howedoor: { lines: [{ text: "언덕이 아니라 무덤이다. 문설주에 손바닥이 아홉 개 찍혀 있다. 크기가 다르고, 높이가 같다. 나란히 서서 찍은 것이다." }] },
+  howein: {
+    lines: [{ text: "벽을 따라 이야기가 새겨져 있다. 아홉 부족이 싸운다. 한 왕이 나타난다. 왕의 얼굴 자리만 돌이 매끈하다. 새기다 만 것이 아니라, 새기지 않은 것이다." }, { text: "마지막 그림에서는 아홉 부족이 함께 관을 멘다. 관이 가벼워 보인다." }],
+    do: [{ flag: "howe_word" }, { xp: 25 }],
+  },
+  coffin: { look: "돌관 살피기", scene: "coffin" },
+  warpath: {
+    lines: [{ text: "길가에 버린 것들이 이어진다. 방패 반쪽, 부러진 창, 한 짝뿐인 장화. 모두 동쪽에서 이쪽으로 오며 떨어뜨린 것이다." }, { text: "핏자국은 갈수록 진해진다. 거꾸로 따라가면, 시작된 곳이 나올 것이다." }],
+    do: [{ flag: "wall_way" }, { flag: "castle" }, { flag: "edran_ways" }, { xp: 25 }],
+  },
+  heathwagon: {
+    if: { flag: "rowan_moved", not: ["rowan_given", "rowan_saved", "rowan_dead"] },
+    lines: [{ text: "길가에 마차 한 대가 기울어 서 있다. 창에 판자를 대고 못을 박았다. 굴대를 두드리는 망치 소리가 난다." }, { text: "오늘 밤 안에는 고치지 못할 것 같다. 내일 새벽이면 고칠 것이다." }],
+    do: [{ flag: "convoy_seen" }],
+  },
+  convoyoff: { hail: "valen", if: { flag: ["rowan_moved", "rowan_in"], not: "valen_walk" } },
+  ashland: {
+    if: { flag: "heath_burnt" },
+    lines: [{ text: "황야가 검다. 걸을 때마다 발밑에서 풀이었던 것이 부서진다. 바람은 여전히 부는데, 누울 것이 없다." }, { text: "멀리 돌집의 굴뚝이 보인다. 연기는 없다. 문이 열려 있고, 양은 없다." }],
+  },
+  heathfork: { lines: [{ text: "길이 여기서 둘로 갈린다. 왼쪽은 통나무가 막은 산길이고, 오른쪽은 풀이 자란 옛길이다. 옛길의 바퀴 자국은 모두 마을 쪽으로 들어왔다." }, { text: "천막촌의 황야 가죽이 지나온 길이다." }], do: [{ flag: "tor_word" }] },
+  // ---- 성의 서쪽 벽
+  warpathend: { lines: [{ text: "풀이 유난히 키 큰 자리가 여덟 군데 있다. 도끼가 옆에 놓여 있고, 까마귀도 이제는 오지 않는다. 데리러 올 사람을 기다리는 자리다." }] },
+  siegefield: {
+    if: { flag: "siege_done" },
+    lines: [{ text: "북 하나가 찢어져 뒤집혀 있다. 오크도, 고블린도 누워 있다. 벽 위에는 아무도 없다. 이긴 쪽이 없는 싸움이었다." }, { text: "가장 앞에, 가장 큰 오크가 있다. 어깨에 화살이 일곱. 모두 앞에서 맞은 것이다." }],
+    do: [{ rout: "yard", n: 2 }, { rout: "barracks", n: 2 }],
+  },
+  emptytower: {
+    if: { flag: "rowan_moved", not: "rowan_in" },
+    lines: [{ text: "탑의 문이 열려 있다. 안은 비었다. 벽에 그은 줄은 어제까지다. 계단에 새 바퀴 자국이 있다. 서쪽으로 난 자국이다." }],
+    do: [{ flag: "convoy_word" }],
   },
 };

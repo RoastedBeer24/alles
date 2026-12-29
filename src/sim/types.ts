@@ -19,7 +19,7 @@ export const DT = 1 / TICK_HZ;
 export type Facing = 0 | 1 | 2 | 3;
 
 /** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
-export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse" | "ashen" | "blight" | "drake" | "stag";
+export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse" | "ashen" | "blight" | "drake" | "stag" | "orc" | "hurler" | "chief" | "ogre" | "wyvern" | "rothe" | "sheep";
 
 /** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";
@@ -106,7 +106,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid" | "soar";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -443,6 +443,8 @@ export interface Snapshot {
   book: BookState;
   /** 이 맵에서 가 본 곳 (chart.ts). */
   chart: string;
+  /** 풀이 타는 자리와 탄 자리 (heath.ts). 황야가 아니면 빈 글. */
+  heath: string;
   /** 지난 대화. */
   log: LogRow[];
   /** 이 틱에 일어난 일. */

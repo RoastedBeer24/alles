@@ -22,10 +22,16 @@ import { nature } from "../src/art/model/nature";
 import { callista } from "../src/art/model/callista";
 import { castle } from "../src/art/model/castle";
 import { cellar } from "../src/art/model/cellar";
+import { herd } from "../src/art/model/herd";
+import { ogre } from "../src/art/model/ogre";
+import { orcs } from "../src/art/model/orc";
+import { wyvern } from "../src/art/model/wyvern";
+import { heath } from "../src/art/model/heath";
 import { cora } from "../src/art/model/cora";
 import { naivara } from "../src/art/model/naivara";
 import { gureum } from "../src/art/model/gureum";
 import { roywyn } from "../src/art/model/roywyn";
+import { vola } from "../src/art/model/vola";
 import { westra } from "../src/art/model/westra";
 import { ashfolk } from "../src/art/model/ashfolk";
 import { drake } from "../src/art/model/drake";
@@ -46,7 +52,7 @@ import { town } from "../src/art/model/town";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BB_DIR = process.env.BLOCKBENCH_DIR ?? join(ROOT, ".cache/blockbench");
 const BB_TAG = "v5.2.4";
-const MODELS: Record<string, ModelDef> = { hero, surina, vistra, cora, naivara, callista, rowan, gureum, roywyn, westra, wolf, boss, king, owlbear, horse, tallis, reshana, drake, stag, ...Object.fromEntries([...goblins, ...undead, ...ashfolk, ...ash, ...props, ...places, ...castle, ...cellar, ...town, ...nature].map((m) => [m.name, m])) };
+const MODELS: Record<string, ModelDef> = { hero, surina, vistra, cora, naivara, callista, rowan, gureum, roywyn, westra, vola, wolf, boss, king, owlbear, horse, tallis, reshana, drake, stag, ogre, wyvern, ...Object.fromEntries([...orcs, ...herd, ...heath, ...goblins, ...undead, ...ashfolk, ...ash, ...props, ...places, ...castle, ...cellar, ...town, ...nature].map((m) => [m.name, m])) };
 /** 내보낼 때의 축척: Blockbench 32단위가 게임의 한 칸. */
 const EXPORT_SCALE = 32;
 

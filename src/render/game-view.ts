@@ -19,6 +19,7 @@ import { ActorModel, PERSONAL } from "./hero-model";
 import { Portraits } from "./portrait";
 import type { Mood } from "../story/types";
 import type { AimPlan } from "../sim/aim";
+import { Shade } from "./shade";
 import { GroundLayer } from "./ground";
 import { LooseModels, PEEK } from "./prop-models";
 import { Site } from "./site";
@@ -50,7 +51,8 @@ interface Actor {
 }
 
 /** 맞았을 때 튀는 조각의 색. */
-const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"], skeleton: ["#e0d2b0", "#b8a88c", "#84756a"], nothic: ["#5c2a5c", "#8a4a7a", "#847c96"], horse: ["#7a1c1c", "#b0302a", "#7c4630"], ashen: ["#dcd4ce", "#8c858a", "#f0a050"], blight: ["#8a34a0", "#5e4440", "#a39c80"], drake: ["#4c1c3c", "#8a2a4a", "#349058"], stag: ["#7a1c1c", "#b0302a", "#8a5c3a"] };
+const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"], skeleton: ["#e0d2b0", "#b8a88c", "#84756a"], nothic: ["#5c2a5c", "#8a4a7a", "#847c96"], horse: ["#7a1c1c", "#b0302a", "#7c4630"], ashen: ["#dcd4ce", "#8c858a", "#f0a050"], blight: ["#8a34a0", "#5e4440", "#a39c80"], drake: ["#4c1c3c", "#8a2a4a", "#349058"], stag: ["#7a1c1c", "#b0302a", "#8a5c3a"],
+  orc: ["#5c1a1c", "#96282a", "#7c8468"], hurler: ["#5c1a1c", "#96282a", "#8a6c48"], chief: ["#5c1a1c", "#96282a", "#a88a58"], ogre: ["#7a1c1c", "#b0302a", "#a08a66"], wyvern: ["#6a1c24", "#a42c34", "#6a5a48"], rothe: ["#7a1c1c", "#b0302a", "#4a3a30"], sheep: ["#7a1c1c", "#b0302a", "#e6dcc8"] };
 const STONE = ["#8d8f96", "#6a6c74", "#b0b2b8"];
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
@@ -81,6 +83,8 @@ const SKY = {
   late: { far: "#3a3a52", air: "#a3a6da", earth: "#54424a", fill: 2.15, sun: "#ffbe86", key: 3.1 },
   /** 흐린 낮의 산 숲과, 재가 내리는 잿빛 숲. 서 있는 자리에 따라 천천히 넘어간다. */
   wood: { far: "#3c4a4e", air: "#bccbd6", earth: "#4c4c3c", fill: 2.35, sun: "#ffe6bc", key: 2.7 },
+  /** 바람 부는 황야의 늦은 오후. */
+  moor: { far: "#5c6480", air: "#b4bde2", earth: "#5a4a3c", fill: 2.2, sun: "#ffd29a", key: 3.2 },
   ashen: { far: "#5b5a62", air: "#c2c0ce", earth: "#5a5358", fill: 2.35, sun: "#eadfda", key: 1.7 },
   cave: { far: "#05060b", air: "#6a78b8", earth: "#2a2030", fill: 1.3, sun: "#8a98d0", key: 0.7 },
 };
@@ -127,6 +131,8 @@ export class GameView {
   private lit = "";
   private actors = new Map<number, Actor>();
   private debris: Debris;
+  /** 나는 것의 그림자. */
+  private shades = new Map<number, Shade>();
   /** 때린 쪽으로 쏠린 카메라 (x, z)와 당겨진 정도. */
   private kick = new THREE.Vector2();
   private punch = 0;
@@ -141,6 +147,8 @@ export class GameView {
   /** 재바람의 세기와, 지금 화면에 드리운 만큼. */
   private blown = 0;
   private gale = 0;
+  /** 와이번의 창끝을 뽑아 주었는가. */
+  private pulled = false;
   private foeLine = new THREE.LineBasicMaterial({ color: 0xff7050, depthTest: false, transparent: true, fog: false });
   private myLine = new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false });
   private bodyRing: THREE.LineLoop;
@@ -300,6 +308,8 @@ export class GameView {
         a.sprite.dispose();
         this.marks.endDanger(id);
         this.marks.endSight(id);
+        this.shades.get(id)?.dispose();
+        this.shades.delete(id);
         this.scene.remove(a.cone);
         a.cone.geometry.dispose();
         this.actors.delete(id);
@@ -309,6 +319,8 @@ export class GameView {
     this.loose.push(s.things);
     this.site.moved(s.things, s.party.set);
     this.blown = s.party.gale;
+    this.pulled = s.party.set.includes("spear_out");
+    this.site.blaze?.push(s.heath, s.tick);
     this.ground.push(s.patches, s.drops);
     this.pouches = s.drops;
     for (const ev of s.events) {
@@ -590,6 +602,8 @@ export class GameView {
       this.marks.endSight(id);
     }
     this.actors.clear();
+    for (const h of this.shades.values()) h.dispose();
+    this.shades.clear();
     this.fx.clear();
     this.loose.clear();
     this.hasTarget = false;
@@ -650,6 +664,13 @@ export class GameView {
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
         (!a.curr.foe && !under) || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
+      let shade = this.shades.get(id);
+      if (a.curr.act === "soar") {
+        if (!shade) this.shades.set(id, (shade = new Shade())), this.scene.add(shade.mesh);
+        shade.update(this.map, x, y, z, a.sprite.facing, this.time);
+      } else if (shade) shade.dispose(), this.shades.delete(id);
+      // 뽑아 준 창끝은 날개에 남지 않는다
+      if (a.curr.kind === "wyvern") a.sprite.part("spear", !this.pulled);
       const st = STATS[a.curr.kind];
       // 숨어 다닐 때는 보이는 적과 사람마다 시야가 바닥에 깔린다
       const eye = eyeOf(a.curr.kind, a.curr.foe || !!a.curr.npc);
@@ -778,7 +799,8 @@ export class GameView {
       const a = this.actors.get(id);
       return a ? { x: a.x, y: a.y, z: a.z, yaw: a.sprite.facing, act: a.curr.act, actT: a.curr.actT } : null;
     });
-    this.ground.update(dt, { x: fx, z: fz });
+    this.site.blaze?.update(dt, this.target.x, this.target.z);
+    this.ground.update(dt, { x: fx, z: fz }, this.site.blaze?.near);
     this.aiming();
     // 든 것을 던질 곡선
     const me = this.actors.get(focusId), aim = this.aimAt;

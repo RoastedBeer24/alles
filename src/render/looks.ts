@@ -46,8 +46,10 @@ const BUILD: Record<Hero["looks"]["build"], Partial<Frame>> = {
   strong: { chest: 1.08, waist: 1.02, armW: 1.16, legW: 1.08 },
   heavy: { chest: 1.12, waist: 1.24, armW: 1.2, legW: 1.18 },
 };
+/** 아이는 짧고 가늘고 머리가 크다. */
+const KID: Partial<Frame> = { size: 0.78, leg: 0.8, legW: 0.84, torso: 0.86, chest: 0.8, waist: 0.88, arm: 0.86, armW: 0.76, head: 1.2 };
 export function frameOf(h: Hero): Frame {
-  const by = [FRAMES[h.race], h.sex === "m" ? MALE : {}, BUILD[h.looks.build], { size: 1 + (h.looks.height - 2) * 0.03, leg: 1 + (h.looks.height - 2) * 0.03 }], f = { ...BODY };
+  const by = [FRAMES[h.race], h.sex === "m" ? MALE : {}, BUILD[h.looks.build], { size: 1 + (h.looks.height - 2) * 0.03, leg: 1 + (h.looks.height - 2) * 0.03 }, h.kid ? KID : {}], f = { ...BODY };
   for (const k of Object.keys(f) as (keyof Frame)[]) for (const b of by as Partial<Frame>[]) f[k] *= b[k] ?? 1;
   return f;
 }
@@ -87,6 +89,7 @@ const GARB: Record<Garb, string[]> = {
   bandit: ["braceR", "gloveR", "shoeR", "vest", "strapR", "mask", "kilt"], chief: ["braceR", "gloveR", "shoeR", "scales", "padR", "fur", "strapR", "coat"], wounded: ["braceR", "handR", "shoeR", "scales", "strapR", "bandage"],
   envoy: ["cuffR", "gloveR", "shoeR", "vest", "coat", "collar", "stole", ...CAPE], sellsword: ["braceR", "gloveR", "greaveR", "scales", "padR", "strapR", "kilt", ...SCARF],
   digger: ["cuffR", "gloveR", "shoeR", "coat", "strapR", "mask", "kerchief"],
+  hide: ["braceR", "handR", "shoeR", "vest", "kilt", "fur", "strapR"],
 };
 
 const hex = (s: string): RGBA => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
@@ -147,7 +150,7 @@ export function lookOf(h: Hero = DEFAULT_HERO, gear: Gear | null = CLASSES[h.cls
   const colors: Record<Slot, string> = { skin: r.skins[l.skin] ?? r.skins[0], hair, tips: l.tips >= 0 ? HAIR_COLORS[l.tips] : hair, main: dye(l.main, c.colors[0]), accent: dye(l.accent, c.colors[1]), scale: SCALE_COLORS[l.scale], horn: HORN_COLORS[l.hornColor] };
   return { colors, frame: frameOf(h), on, hand: IN_HAND[model], back: ON_BACK[model], blade: model === "sword" ? w!.look : [1, 1], face: faceOf(h, colors) };
 }
-export const lookKey = (h: Hero | null, g: Gear | null): string => [h ? [h.race, h.cls, h.sex, h.garb, ...Object.values(h.looks)] : [], g?.weapon ?? "", g?.armor ?? ""].join();
+export const lookKey = (h: Hero | null, g: Gear | null): string => [h ? [h.race, h.cls, h.sex, h.garb, h.kid, ...Object.values(h.looks)] : [], g?.weapon ?? "", g?.armor ?? ""].join();
 
 const painted = new Map<string, THREE.Texture>();
 /** 고른 색으로 갈아 칠한 텍스처. 같은 색이면 한 장을 함께 쓰고, 오래 안 쓴 것은 버린다. */

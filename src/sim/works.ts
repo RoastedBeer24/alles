@@ -8,6 +8,7 @@ import type { Thing } from "./things";
 import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 import type { Group } from "./fight";
 import { Ashes } from "./ashes";
+import { Heath } from "./heath";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -42,8 +43,11 @@ export class Works {
 
   /** 재바람과 재가 된 사람들, 용. */
   readonly ash: Ashes;
+  /** 황야의 바람과 불, 털소 떼와 와이번. */
+  readonly heath: Heath;
   constructor(private world: World) {
     this.ash = new Ashes(world);
+    this.heath = new Heath(world);
   }
 
   private get data() {
@@ -70,6 +74,8 @@ export class Works {
       // 그 밑에 있던 사람은 옆으로 비켜난다
       for (const e of w.ents.values()) if (e.y < n.baseY - 1 && gap(e, n) < s.shape.reach) (e.x = n.x + (e.x < n.x ? -1 : 1) * (s.shape.reach + 0.6)), (e.y = w.floor(e.x, e.z));
     });
+    // 모델에 붙은 것이 달라지는 표시 (와이번의 날개에 박힌 창끝)
+    if (w.map.paint.moor && flags.has("spear_out")) set.add("spear_out");
     if ([...set].sort().join() !== this.set.join()) this.set = [...set].sort();
   }
 
@@ -98,6 +104,7 @@ export class Works {
   reset(): void {
     this.fresh = true;
     this.ash.reset();
+    this.heath.reset();
     this.rope = this.sagging = 0;
     this.spilled = false;
     this.herd.clear();
@@ -114,6 +121,7 @@ export class Works {
     const w = this.world, d = this.data, flags = w.party.flags;
     if (this.fresh || w.tick % 5 === 0) this.swap();
     this.ash.step();
+    this.heath.step();
     if (!d) return void (this.fresh = false);
     if (this.fresh || w.tick % 5 === 0) for (const t of [...w.things.all.values()]) if (t.flag && flags.has(t.flag) && !t.open) w.things.give(t, this.fresh);
     if (d.flood?.flag) this.spill(d.flood.flag);

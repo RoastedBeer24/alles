@@ -4,6 +4,7 @@ import { createAmbushSite } from "../src/maps/ambush-site";
 import { Field } from "../src/sim/field";
 import { instant, planAim } from "../src/sim/aim";
 import { CLASSES, type ClassId, SKILLS, type SkillId } from "../src/sim/classes";
+import { HEATH_FLAGS } from "../src/sim/heath";
 import { DEFAULT_HERO, type Hero } from "../src/sim/hero";
 import { CLASS_SKILLS, LEVEL_XP, skillBonus } from "../src/sim/items";
 import type { GameMap } from "../src/sim/map";
@@ -102,7 +103,7 @@ describe("대본", () => {
   it("조건에 쓰는 일은 모두 어딘가에서 일어난다", () => {
     const text = JSON.stringify(SCENES), made = new Set([...(text + JSON.stringify(TELLS)).matchAll(/"(?:do|win)":\[(.*?)\]/g)].flatMap((m) => [...m[1].matchAll(/"flag":"(\w+)"/g)].map((q) => q[1])));
     // 규칙이 세우는 것: 싸움의 끝, 있는 곳, 야영지에 남거나 떠나거나 죽은 사람
-    for (const f of ["won", "won_boss", "camp", ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
+    for (const f of ["won", "won_boss", "camp", ...HEATH_FLAGS, ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
     for (const id of MAP_IDS) for (const f of mapOf(id).foes ?? []) if (f.band) made.add(`beat_${f.band}`);
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.drum, mapOf(id).works?.nap]) if (q) made.add(q.flag);
     for (const id of MAP_IDS) for (const f of mapOf(id).works?.feud?.over ?? []) made.add(f);

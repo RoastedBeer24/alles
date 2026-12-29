@@ -182,7 +182,7 @@ export class GroundLayer {
       }
   }
 
-  update(dt: number, near: { x: number; z: number }): void {
+  update(dt: number, near: { x: number; z: number }, wild: { x: number; y: number; z: number; r: number }[] = []): void {
     this.time.value += dt;
     let n = 0, m = 0;
     const block = (x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, tilt: number, tint: THREE.Color) => {
@@ -194,7 +194,7 @@ export class GroundLayer {
       this.spirits.setMatrixAt(m, this.o.matrix);
       this.spirits.setColorAt(m++, tint);
     };
-    const T = this.time.value, fires: PatchState[] = [];
+    const T = this.time.value, fires: { x: number; y: number; z: number; r: number }[] = [...wild];
     for (const [id, p] of this.laid) {
       const fade = p.gone ? 0 : p.s.left >= 0 && p.s.left < 1 ? p.s.left : 1;
       p.show.value += Math.sign(fade - p.show.value) * Math.min(Math.abs(fade - p.show.value), dt * 4);

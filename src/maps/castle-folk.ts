@@ -24,10 +24,12 @@ export function garrison(map: GameMap): void {
     // 북쪽: 예배당의 복사와, 탑에 갇힌 짐승
     ...band(6, "chapel", 48, 24, [["goblin", 45.6, 21.4], ["goblin", 51.4, 21.6]]),
     ...band(7, "beast", 30, 74, [["owlbear", 24.4, 74]]),
+    // 무너진 서쪽 벽 밑: 황야에서 온 오크들. 성으로 떠난 뒤 사흘째에는 싸움이 끝나 있다
+    ...band(8, "siege", 24, 50, ([["orc", 12.4, 56.8], ["orc", 15.4, 58.4], ["hurler", 10.4, 64.4], ["orc", 18, 56.4], ["hurler", 13.4, 61.4]] as const).map(([k, x, z]) => [k, x, z, { when: { flag: "orcs_march", not: "siege_done" } }])),
   ];
-  for (const f of map.foes) if (["gate", "crown", "chapel", "beast"].includes(f.band!)) f.tame = true;
+  for (const f of map.foes) if (["gate", "crown", "chapel", "beast", "siege"].includes(f.band!)) f.tame = true;
   // 무리마다의 레벨. 일행을 따라 오르지 않는다
-  const lv: Record<string, number> = { gate: 5, yard: 6, winch: 5, barracks: 6, kennel: 6, crown: 7, chapel: 6, beast: 7 };
+  const lv: Record<string, number> = { gate: 5, yard: 6, winch: 5, barracks: 6, kennel: 6, crown: 7, chapel: 6, beast: 7, siege: 5 };
   for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     at("vog", 59, 87, 59, 96),
@@ -36,13 +38,14 @@ export function garrison(map: GameMap): void {
     at("zra", 48.4, 21, 48, 26),
     at("pella", 110.6, 72.2, 109.6, 74),
     at("otto", 114.6, 73.4, 116, 71.4),
-    at("valen", 87, 22.8, 84, 28),
-    at("hanel", 72.6, 29.4, 68, 34),
-    at("kol", 64.6, 32.6, 62, 38),
-    at("isra", 78.6, 31.4, 74, 36),
-    at("den", 102.4, 30.4, 98, 33),
+    at("valen", 87, 22.8, 84, 28, { not: "rowan_moved" }),
+    at("hanel", 72.6, 29.4, 68, 34, { not: "rowan_moved" }),
+    at("kol", 64.6, 32.6, 62, 38, { not: "rowan_moved" }),
+    at("isra", 78.6, 31.4, 74, 36, { not: "rowan_moved" }),
+    at("den", 102.4, 30.4, 98, 33, { not: "rowan_moved" }),
     at("adan", 90, 40, 90, 44, { sits: true, hurt: true }),
-    at("rowan", 110, 27.6, 104, 30),
+    at("rowan", 110, 27.6, 104, 30, { not: "rowan_moved" }),
+    at("karga", 14.6, 55.6, 22, 50, { if: "orcs_march", not: "siege_done", back: true }),
     at("gureum", 140.6, 77.4, 130, 66),
   ];
   map.tells = [
@@ -53,6 +56,9 @@ export function garrison(map: GameMap): void {
     { id: "rockrope", x: 62.8, z: 88.4, r: 1.5 },
     { id: "gureumhail", x: 139, z: 78, r: 5 },
     { id: "westfall", x: 15, z: 52.6, r: 3 },
+    { id: "warpathend", x: 10, z: 62, r: 3.4 },
+    { id: "siegefield", x: 14, z: 57, r: 5 },
+    { id: "emptytower", x: 101, z: 31, r: 3 },
     // ---- 남쪽
     { id: "castleyard", x: 59.4, z: 78, r: 4 },
     { id: "wager", x: 60.4, z: 73.4, r: 2.4 },
@@ -98,6 +104,7 @@ export function garrison(map: GameMap): void {
     { id: "guestroom", name: "손님방", x: 84, z: 21, icon: "tent" },
     { id: "chapel", name: "예배당", x: 48, z: 21, icon: "shrine" },
     { id: "tower", name: "로완의 탑", x: 110, z: 27, icon: "tower" },
+    { id: "westwall", name: "무너진 서쪽 벽", x: 14, z: 53, icon: "sign" },
     { id: "gureum", name: "물가의 야영", x: 142, z: 77, icon: "tent" },
   ];
   map.exit = { x: 16, z: 103.6 };
@@ -114,6 +121,7 @@ export function garrison(map: GameMap): void {
     { x: 111.6, z: 30.8, r: 1.1, to: "castle", at: { x: 112.6, z: 34, yaw: Math.PI }, if: "tower_rope", label: "창으로 내려가기" },
     { x: 9.6, z: 104, r: 2, to: "phandalin", at: { x: 172.6, z: 49.6, yaw: Math.PI / 2 }, if: "phandalin_in", way: true, label: "판달린으로 떠나기 (사흘 걸리는 길)" },
     { x: 63, z: 41.4, r: 1.6, to: "forest", at: { x: 231.4, z: 87.6, yaw: Math.PI / 2 }, if: "warden_way", way: true, label: "숲지기의 길로 떠나기 (네버윈터 숲)" },
+    { x: 8, z: 61.8, r: 1.6, to: "tor", at: { x: 291.6, z: 105.6, yaw: Math.PI / 2 }, label: "전쟁길로 떠나기 (와이번 토르 황야)" },
   ];
   map.works = {
     post: { band: "gate", z: 88 },

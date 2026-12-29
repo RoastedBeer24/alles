@@ -222,6 +222,13 @@ const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food:
   blight: { gold: null, potion: 0, food: 0 },
   drake: { gold: [6, 6], potion: 1, food: 0 },
   stag: { gold: null, potion: 0, food: 1 },
+  orc: { gold: [2, 6], potion: 0.2, food: 0.6 },
+  hurler: { gold: [2, 6], potion: 0.2, food: 0.6 },
+  chief: { gold: [6, 6], potion: 1, food: 1 },
+  ogre: { gold: [3, 6], potion: 0, food: 1 },
+  wyvern: { gold: null, potion: 1, food: 1 },
+  rothe: { gold: null, potion: 0, food: 1 },
+  sheep: { gold: null, potion: 0, food: 1 },
 };
 export function rollLoot(kind: Kind, carry: ItemId[], dice: Dice): Loot | null {
   const p = PURSE[kind], loot = { gold: p.gold ? dice.roll(...p.gold) : 0, potions: p.potion && dice.next() < p.potion ? 1 : 0, flasks: 0, food: p.food && dice.next() < p.food ? rollFood(isBeast(kind) ? "beast" : kind === "boss" || kind === "king" ? "chief" : "goblin", 1, dice) : {}, items: [...carry] };

@@ -22,7 +22,7 @@ export function poses(name: string, length: number, loop: AnimDef["loop"], list:
 /** 두 묶음을 합친다. 이름이 같으면 뒤의 것이 이긴다. */
 export const merged = (a: AnimDef[], b: AnimDef[]): AnimDef[] => [...a.filter((q) => !b.some((r) => r.name === q.name)), ...b];
 
-export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver" | "staff"; lie: number; by?: "boss" | "king" | "skeleton" }): AnimDef[] {
+export function fightMoves(o: { weapon: "sword" | "scimitar" | "bow" | "cleaver" | "staff"; lie: number; by?: "boss" | "king" | "skeleton" | "orc" | "chief" | "ogre" }): AnimDef[] {
   const guard: AnimDef =
     o.weapon === "bow"
       ? poses("guard", 1.2, "loop", [0, 0.6, 1.2].map((t, i) => [t, { armL: [48 + (i % 2) * 4, 0, -8], armR: [30, 0, 8], body: [-4, -14, 0], head: [2, 14, 0], legR: [-12, 0, 0], legL: [12, 0, 0] }]))

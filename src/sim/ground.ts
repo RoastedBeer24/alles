@@ -62,6 +62,7 @@ export class Ground {
     this.tell(kind === "fire" ? "ignite" : "spill", p, by);
     if (kind === "water") {
       for (const q of this.list) if (q.kind === "fire" && near(q, p)) this.douse(q, by);
+      this.world.works.heath.quench(x, z, r);
     } else if (kind === "oil" || kind === "poison") {
       const f = this.list.find((q) => (q.kind === "fire" || q.kind === "ember") && near(q, p));
       if (f) p.fuse = 6;
@@ -80,6 +81,7 @@ export class Ground {
   touch(type: DmgType, x: number, z: number, r: number, by: number): void {
     const at = { x, z, r }, m = this.world.map;
     if (type === "불") {
+      this.world.works?.heath.light(x, z, r, by);
       for (const p of this.list) {
         if (!near(p, at) || p.left === 0) continue;
         if (p.kind === "oil" && !p.fuse) this.light(p, by);
@@ -92,6 +94,7 @@ export class Ground {
       for (const t of this.world.things.all.values()) if (Math.hypot(t.x - x, t.z - z) < r + 0.35) this.world.things.ignite(t, by);
     } else if (type === "냉기") {
       let made = false;
+      this.world.works.heath.quench(x, z, r);
       for (const p of this.list) {
         if (!near(p, at) || p.left === 0) continue;
         if (p.kind === "water" || p.kind === "shock") (p.kind = "ice"), (p.left = SURFACE.ice), (p.by = by), this.tell("freeze", p, by), (made = true);
@@ -125,13 +128,13 @@ export class Ground {
 
   /** 밟으면 다치는 자리인가. 적은 제 발로 들어가지 않는다. */
   hot(x: number, z: number, y: number, e?: Ent): boolean {
-    return this.list.some((p) => HOT.includes(p.kind) && !(e && proof(e, p.kind)) && this.inside(p, x, z, y, 0.1));
+    return this.world.works.heath.burns(x, z) || this.list.some((p) => HOT.includes(p.kind) && !(e && proof(e, p.kind)) && this.inside(p, x, z, y, 0.1));
   }
 
   /** 다치는 자리에 서 있으면 빠져나갈 방향. */
   flee(e: Ent): [number, number] | null {
     const p = this.list.find((q) => HOT.includes(q.kind) && !proof(e, q.kind) && this.inside(q, e.x, e.z, e.y));
-    if (!p) return null;
+    if (!p) return this.world.works.heath.burns(e.x, e.z) ? this.world.works.heath.away(e.x, e.z) : null;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     return d > 0.05 ? [(e.x - p.x) / d, (e.z - p.z) / d] : [1, 0];
   }

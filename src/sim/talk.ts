@@ -289,6 +289,11 @@ export class Talks {
       else if ("leave" in e) to.away = 1;
       else if ("walk" in e) (to.home = { x: e.walk[0], z: e.walk[1], yaw: Math.PI, sits: false }), (to.resting = 0), (to.soreAt = w.tick);
       else if ("part" in e) this.part(to);
+      else if ("duel" in e) {
+        this.cut(p);
+        w.works.heath.challenge(to, p);
+        return;
+      }
       else if ("turn" in e) {
         this.cut(p);
         w.fight.turn(to, p);
@@ -353,7 +358,7 @@ export class Talks {
         if (to && !to.mind) to.yaw = turnTo(to.yaw, yawOf(e.x - to.x, e.z - to.z), 0.16);
       }
       if (e.npc && e.away) this.wander(e);
-      else if (e.npc && !e.asleep && !w.manners.back(e)) this.heed(e);
+      else if (e.npc && !e.asleep && !e.soar && !w.manners.back(e)) this.heed(e);
     }
   }
 

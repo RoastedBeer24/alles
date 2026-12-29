@@ -184,6 +184,9 @@ export interface MapWorks {
   /** 투석기에서 날아간 돌이 떨어지는 자리. */
   shots?: { flag: string; x: number; z: number; r: number }[];
   /** 재바람이 부는 잿빛 땅 (ashes.ts): 바람을 피하는 자리, 무리마다 하루에 도는 자리들, 말 상대인데도 걸어 다니는 사람의 자리들. */
+  /** 마른 황야 (heath.ts): 오크의 진과 떠나는 길, 도전하는 돌 자리, 와이번과 둥지, 털소가 도는 풀밭, 봉화마다 무리가 달려가는 길. */
+  moor?: { camp: { x: number; z: number; r: number; bands: string[]; leave: [number, number][] }; ring: { x: number; z: number; r: number }; wyvern: Npc; nest: [number, number];
+    graze: [number, number][]; beacon: Record<string, Record<string, [number, number][]>> };
   ash?: { lee: { x: number; z: number; r: number }[]; walks: Record<string, [number, number][]>; pace?: Partial<Record<Npc, [number, number][]>> };
 }
 export interface Cave {
@@ -257,7 +260,7 @@ export interface GameMap {
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */
-  sky?: "night" | "cave" | "eve" | "late" | "wood";
+  sky?: "night" | "cave" | "eve" | "late" | "wood" | "moor";
   /** 밖에 켜 둔 불빛. 굴속이면 cave.lamps에 적는다. */
   lamps?: Lamp[];
   /** 굴속이다. 하늘이 없고, 바위(rock이 양수인 곳)는 천장까지 막혀 있다. */
@@ -281,7 +284,9 @@ export interface GameMap {
     /** 재가 덮은 정도 (0..1). */
     ash?: Field;
     /** 암벽에 늘어진 풀도 재를 뒤집어썼다. */
-    dusty?: boolean;
+    dusty?: boolean | "straw";
+    /** 황야의 바닥 (0..1): 마른 풀, 히스, 발이 빠지는 늪, 타 버린 땅. 풀불은 dry를 태우고, 늪은 mire에서 몸을 삼킨다 (moor.ts). */
+    moor?: { dry: Field; heath: Field; mire: Field; char?: Field };
     /** 그을린 자리. */
     scorch: { x: number; z: number; r: number }[];
     /** 바닥을 깐 방. round면 네모에 꼭 드는 원이다. */

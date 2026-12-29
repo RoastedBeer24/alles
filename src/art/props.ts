@@ -39,6 +39,36 @@ export function tuft(seed = 1, kind = 0, dead = false): Sprite {
   }, hex("#0c1814"));
 }
 
+/** 바싹 마른 풀포기. 끝이 바람에 눕는다. */
+export function straw(seed = 1): Sprite {
+  const R = new Rng(seed * 137 + 3);
+  return sprite(22, 20, 10, 18, (p) => {
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8, a = (u - 0.5) * 1.5 + 0.22 + R.range(-0.14, 0.14), len = 11 * (1 - Math.abs(u - 0.5) * 0.7) + R.range(-1.5, 2.5), x0 = R.range(-2, 2), tone = 0.4 + (0.5 - u) * 0.24;
+      p.line(x0, 0, x0 + Math.sin(a) * len, -Math.cos(a) * len * 0.95, (t: number) => at(C.straw, clamp(tone + t * 0.44)));
+      if (i % 3 === 1) p.px(x0 + Math.sin(a) * (len + 1), -Math.cos(a) * (len + 1), at(C.straw, 0.96));
+    }
+  }, hex("#1c140e"));
+}
+/** 히스 한 포기. */
+export function heather(seed = 1): Sprite {
+  const R = new Rng(seed * 149 + 5);
+  return sprite(24, 17, 12, 15, (p) => {
+    for (let i = 0; i < 12; i++) {
+      const u = i / 11, a = (u - 0.5) * 2.1 + R.range(-0.1, 0.1), len = 8.5 * (1 - Math.abs(u - 0.5) * 0.5) + R.range(-1, 2), x1 = Math.sin(a) * len, y1 = -Math.cos(a) * len;
+      p.line(R.range(-3, 3), 0, x1, y1, (t: number) => (t > 0.45 ? at(C.heath, clamp(0.5 + t * 0.34 - u * 0.12)) : at(C.moss, 0.36)));
+      if (i % 2) p.px(x1, y1 - 1, at(C.heath, 0.95));
+    }
+  }, hex("#170f18"));
+}
+/** 타고 남은 그루. */
+export function stubble(seed = 1): Sprite {
+  const R = new Rng(seed * 151 + 7);
+  return sprite(16, 10, 8, 8, (p) => {
+    for (let i = 0; i < 6; i++) p.line(-5 + i * 2, 0, -5 + i * 2 + R.range(-1.6, 1.6), -R.range(2, 6), at(C.char, R.range(0.5, 1)));
+  }, hex("#08070a"));
+}
+
 /** 물가의 부들과 갈대. 길고 곧은 잎 사이로 갈색 이삭이 선다. */
 export function reed(seed = 1): Sprite {
   const R = new Rng(seed * 211 + 5);
