@@ -7,7 +7,7 @@ import { PROP_RADIUS } from "../sim/world";
 import { SKILLS } from "../sim/classes";
 import { sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
-import { lockOf, STATS, THROW } from "../sim/rules";
+import { eyeOf, lockOf, STATS, THROW } from "../sim/rules";
 import type { DmgType } from "../sim/classes";
 import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
@@ -205,15 +205,15 @@ export class GameView {
     return this.site.whole();
   }
 
-  private sightCone(kind: Kind): THREE.LineLoop {
-    const { range, half } = STATS[kind].sight, pts = [0, 0, 0];
+  private sightCone(e: EntityState): THREE.LineLoop {
+    const { range, half } = eyeOf(e.kind, e.foe || !!e.npc), pts = [0, 0, 0];
     for (let i = 0; i <= 24; i++) {
       const a = -half + (2 * half * i) / 24;
       pts.push(Math.sin(a) * range, 0, -Math.cos(a) * range);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    const l = new THREE.LineLoop(g, STATS[kind].foe ? this.foeLine : this.myLine);
+    const l = new THREE.LineLoop(g, e.foe || e.npc ? this.foeLine : this.myLine);
     l.renderOrder = 10;
     this.scene.add(l);
     return l;
@@ -257,7 +257,7 @@ export class GameView {
       } else {
         const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol, (e.who && PERSONAL[e.who]) ?? null);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, glint: null, cone: this.sightCone(e.kind) });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, glint: null, cone: this.sightCone(e) });
       }
     }
     for (const [id, a] of this.actors)
@@ -542,8 +542,9 @@ export class GameView {
         !a.curr.foe || (fighting && a.curr.hp > 0), seen);
       (a.x = x), (a.y = y), (a.z = z);
       const st = STATS[a.curr.kind];
-      // 숨어 다닐 때는 보이는 적마다 시야가 바닥에 깔린다
-      if (sneaking && a.curr.foe && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, st.sight.range * a.curr.sightK, st.sight.half, a.curr.wary);
+      // 숨어 다닐 때는 보이는 적과 사람마다 시야가 바닥에 깔린다
+      const eye = eyeOf(a.curr.kind, a.curr.foe || !!a.curr.npc);
+      if (sneaking && (a.curr.foe || (a.curr.npc && !a.curr.stunned)) && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, eye.range * a.curr.sightK, eye.half, a.curr.wary);
       else this.marks.endSight(id);
       if (!seen) this.marks.endDanger(id);
       else if (a.curr.foe) {

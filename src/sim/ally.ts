@@ -2,12 +2,25 @@
 // 어느 클래스든 맡을 수 있게, 기술은 이름이 아니라 모양(form)을 보고 고른다.
 
 import { SKILLS, type SkillId } from "./classes";
-import type { Fight, Group } from "./fight";
+import type { Fight, Group, Spot } from "./fight";
+import type { Legs } from "./legs";
 import type { Bot, Order } from "./party";
 import { ALLY, STAMINA, STATS } from "./rules";
 import { yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** 싸움에서 맡는 몫. front 앞에서 막고, heal 다친 사람 곁에 서고, far 떨어져서 쏘고, flank 상대의 뒤로 돈다. */
+type Part = "front" | "heal" | "far" | "flank";
+const partOf = (e: Ent): Part => {
+  if (e.sheet.shot) return "far";
+  const cls = e.hero!.cls;
+  if (cls === "rogue" || cls === "monk") return "flank";
+  if (cls === "fighter" || cls === "paladin" || cls === "barbarian") return "front";
+  return e.sheet.skills.concat(e.sheet.bonus ?? []).some((q) => SKILLS[q].form.kind === "heal") ? "heal" : "front";
+};
+/** 이만큼 지나도록 아무도 보거나 듣지 못한 적은 마지막으로 본 자리만 안다 (틱). */
+const FORGET = 60;
 
 /** 누구와 함께, 어떤 지시를 받고 싸우는가. */
 interface Side {
@@ -22,7 +35,7 @@ interface Side {
 }
 
 export class Allies {
-  constructor(private world: World, private fight: Fight) {}
+  constructor(private world: World, private fight: Fight, private legs: Legs) {}
 
   think(e: Ent): void {
     const b = e.bot!, w = this.world, L = w.party.lead(e);
@@ -30,8 +43,10 @@ export class Allies {
     if (b.rest > 0) b.rest--;
     if (b.think > 0) b.think--;
     if (e.hp <= 0 || e.lifted || e.stop > 0) return;
-    const foes = this.fight.foesOf(e);
-    if (foes.length && w.map.camp) e.resting = 0;
+    // 일행이 보거나 들은 적만 안다. 놓쳤으면 마지막으로 본 자리를 살핀다
+    const all = this.fight.foesOf(e), foes = all.filter((f) => !f.mind!.eyed || w.tick - f.mind!.eyed.tick < FORGET);
+    if (all.length && w.map.camp) e.resting = 0;
+    if (all.length && !foes.length && !e.hold && w.party.order !== "hold" && w.party.order !== "guard" && !b.stay && gap(e, L) < 8) return this.hunt(e, all.map((f) => f.mind!.eyed!));
     if (foes.length && !e.hold) return this.battle(e, b, { lead: L, mates: w.party.all(), order: w.party.order, mark: w.party.mark, thrift: w.party.thrift, harms: w.party.friendly }, foes);
     if (e.hold) w.things.putDown(e, true);
     // 싸움이 없으면 쓰러진 일행부터 일으킨다
@@ -44,24 +59,16 @@ export class Allies {
     if (b.rest > 0) b.rest--;
     if (b.think > 0) b.think--;
     if (e.lifted || e.stop > 0 || e.hurt > 0) return;
-    const foes = [...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p && p.hp > 0 && !p.lifted);
+    const all = [...g.with].map((id) => this.world.ents.get(id)).filter((p): p is Ent => !!p && p.hp > 0 && !p.lifted), foes = all.filter((p) => this.fight.trace(g, p).live);
+    if (!foes.length && all.length) return this.hunt(e, all.map((p) => this.fight.trace(g, p)));
     if (foes.length) this.battle(e, b, { lead: e, mates: g.foes, order: "free", mark: 0, thrift: false, harms: false }, foes);
   }
 
   // ---- 걷기
 
   /** 길을 찾아 걷는다. 갈 길이 없으면 false. */
-  private walk(e: Ent, b: Bot, x: number, z: number, y: number, run: boolean, key: number): boolean {
-    const d = this.fight.nav.toward(key, e.x, e.z, e.y, x, z, y);
-    if (!d) return b.stuck++, false;
-    b.stuck = e.speed < 0.4 ? b.stuck + 1 : Math.max(0, b.stuck - 2);
-    if (b.stuck > 18 && b.stuck % 18 === 0) (b.dodge = 12), (b.side = -b.side);
-    if (b.dodge > 0) {
-      // 막혔으면 옆으로 비켜 본다
-      b.dodge--;
-      return this.head(e, d[0] * 0.3 - d[1] * b.side, d[1] * 0.3 + d[0] * b.side, run), true;
-    }
-    return this.head(e, d[0], d[1], run), true;
+  private walk(e: Ent, x: number, z: number, y: number, run: boolean, key: number): boolean {
+    return !!this.legs.go(e, x, z, y, run, key, key);
   }
 
   private head(e: Ent, mx: number, mz: number, run: boolean): void {
@@ -75,28 +82,37 @@ export class Allies {
     if (seat) {
       // 야영지에서는 불가의 제 자리에 앉는다
       const away = gap(e, seat);
-      if (away < 0.35 || (e.resting > 0 && away < 0.8) || b.stuck > 60) return void ((e.resting = 1), (e.yaw = seat.yaw), (e.sneak = false));
+      if (away < 0.35 || (e.resting > 0 && away < 0.8) || e.jam > 60) return void ((e.resting = 1), (e.yaw = seat.yaw), (e.sneak = false));
       e.resting = 0;
-      this.walk(e, b, seat.x, seat.z, w.floor(seat.x, seat.z), false, 3000 + e.id);
+      this.walk(e, seat.x, seat.z, w.floor(seat.x, seat.z), false, 3000 + e.id);
       return;
     }
     if (b.stay) {
-      if (gap(e, b.stay) > 0.6) this.walk(e, b, b.stay.x, b.stay.z, w.floor(b.stay.x, b.stay.z), false, 2000 + e.id);
+      if (gap(e, b.stay) > 0.6) this.walk(e, b.stay.x, b.stay.z, w.floor(b.stay.x, b.stay.z), false, 2000 + e.id);
       return;
     }
     // 은신도 따라 한다
     if (e.sneak !== L.sneak && e.mode !== "combat" && L.mode !== "combat" && e.grounded) this.fight.sneak(e);
     if (L.hp <= 0) return;
-    const lost = d > ALLY.lost || (b.stuck > 80 && d > 3);
+    const lost = d > ALLY.lost || (e.jam > 80 && d > 3);
     if (lost && L.grounded && !L.lifted) {
-      b.stuck = 0;
+      e.jam = 0;
       if (w.standBy(e, L, n ? 0.5 : -0.5)) return;
     }
     // 멈췄다 걷기를 되풀이하지 않게, 멀어지면 따라가고 가까워지면 선다
     const near = ALLY.near + n * 0.7;
     b.going = d > near + 0.9 || (b.going && d > near);
-    if (!b.going) return void (b.stuck = 0);
-    this.walk(e, b, L.x, L.z, L.y, !L.sneak && (d > 4.5 || (L.speed > 4 && d > near + 0.6)), L.id);
+    if (!b.going) return void (e.jam = 0);
+    this.walk(e, L.x, L.z, L.y, !L.sneak && (d > 4.5 || (L.speed > 4 && d > near + 0.6)), L.id);
+  }
+
+  /** 놓친 상대를 마지막으로 본 자리로 가서 둘러본다. */
+  private hunt(e: Ent, at: Spot[]): void {
+    if (e.swing || e.task || e.roll > 0 || e.prone > 0 || !e.grounded) return;
+    const s = at.sort((p, q) => gap(e, p) - gap(e, q))[0];
+    if (gap(e, s) > 1.2 && this.walk(e, s.x, s.z, s.y, true, 4000 + e.id)) return;
+    e.eyes = true;
+    if ((this.world.tick + e.id * 7) % 26 === 0) e.yaw += this.fight.dice.range(0.8, 1.6);
   }
 
   // ---- 쓰러진 일행
@@ -109,7 +125,7 @@ export class Allies {
     if (w.party.all().some((q) => q !== e && q.task?.kind === "aid" && q.task.to === down.id)) return false;
     if (e.task?.kind === "aid") return true;
     if (gap(e, down) < ALLY.aid) return this.fight.aid(e, down), true;
-    return this.walk(e, b, down.x, down.z, down.y, true, down.id);
+    return this.walk(e, down.x, down.z, down.y, true, down.id);
   }
 
   // ---- 싸움
@@ -124,11 +140,11 @@ export class Allies {
     // 바로 곁에 적이 없으면 쓰러진 일행을 일으킨다
     if (!e.mind && side.order !== "hold" && foes.every((f) => gap(f, e) > 2.4 || f.stunned) && this.rescue(e, b, 2)) return;
 
-    const shot = !!e.sheet.shot, t = this.choose(e, side, foes);
+    const shot = !!e.sheet.shot, part = partOf(e), t = this.choose(e, b, side, foes, part);
     if (!t) {
       // 노릴 것이 멀다. 자리를 지킨다
       const at = b.stay ?? L;
-      if (gap(e, at) > 2) this.walk(e, b, at.x, at.z, w.floor(at.x, at.z), true, b.stay ? 2000 + e.id : L.id);
+      if (gap(e, at) > 2) this.walk(e, at.x, at.z, w.floor(at.x, at.z), true, b.stay ? 2000 + e.id : L.id);
       return;
     }
     const d = gap(e, t), see = this.fight.sees(e, t), dx = (t.x - e.x) / (d || 1), dz = (t.z - e.z) / (d || 1);
@@ -139,43 +155,104 @@ export class Allies {
       b.think = (side.thrift ? 75 : 40) + this.fight.dice.d(40);
       return;
     }
+    if (part === "heal" && !e.swing && !b.stay && side.order !== "hold" && this.tend(e, side, foes)) return;
     // 세 번 휘두르면 숨을 고른다
     if (e.swing) return void ((e.input.attack = !shot && e.swing.n < 2 && e.stamina > 20 && d < e.sheet.reach * 1.1), (b.rest = shot ? 8 + ((w.tick + e.id) % 14) : ALLY.rest + ((w.tick * 7 + e.id) % 18)));
     const reach = shot ? 8 : e.sheet.reach * 0.88;
     if (shot) {
-      if (!see || d > 7.4) return void (b.stay ? 0 : this.walk(e, b, t.x, t.z, t.y, true, t.id));
-      const close = foes.filter((f) => gap(f, e) < 2.4 && !f.stunned)[0];
-      if (close && !b.stay) {
-        const l = gap(close, e) || 1, mx = (e.x - close.x) / l, mz = (e.z - close.z) / l;
-        if (w.free(e, e.x + mx * 0.3, e.z + mz * 0.3) && b.rest > 0) return this.head(e, mx + mz * 0.4 * b.side, mz - mx * 0.4 * b.side, false);
-      }
+      const near = foes.filter((f) => gap(f, e) < 2.4 && !f.stunned).sort((p, q) => gap(p, e) - gap(q, e))[0];
+      if (!b.stay && side.order !== "hold") {
+        if (b.spot && gap(e, b.spot) < 0.4) b.spot = null;
+        if (!see || d > 7.4) {
+          // 쏠 자리를 찾아간다. 없으면 길을 따라 다가간다
+          if (w.tick >= b.spotTil) (b.spotTil = w.tick + 26 + (e.id % 5)), (b.spot = this.legs.perch(e, t, side.mates, foes));
+          if (b.spot && this.walk(e, b.spot.x, b.spot.z, b.spot.y, true, -e.id)) return;
+          if (this.walk(e, t.x, t.z, t.y, true, t.id)) return;
+          return this.hide(e, b, t);
+        }
+        if (near && b.rest > 0) {
+          const l = gap(near, e) || 1, to = this.legs.open(e, (e.x - near.x) / l, (e.z - near.z) / l);
+          if (to) return this.head(e, to[0], to[1], gap(near, e) < 1.6 && e.stamina > 30);
+        }
+        b.spot = null;
+      } else if (!see) return;
       if (b.rest <= 0) e.input.attack = true;
       return;
     }
     if (d < reach && Math.abs(t.y - e.y) < 0.8) {
       if (b.rest <= 0 && e.stamina > 14) e.input.attack = true;
       // 숨을 고르는 동안에는 반걸음 물러나 옆으로 돈다
-      else if (!b.stay) this.head(e, -dx * 0.5 - dz * b.side, -dz * 0.5 + dx * b.side, false), (e.input.mx *= 0.5), (e.input.mz *= 0.5);
+      else if (!b.stay) {
+        const l = Math.hypot(-dx * 0.5 - dz * b.side, -dz * 0.5 + dx * b.side) || 1, to = this.legs.open(e, (-dx * 0.5 - dz * b.side) / l, (-dz * 0.5 + dx * b.side) / l, 0.4);
+        if (to) this.head(e, to[0], to[1], false), (e.input.mx *= 0.5), (e.input.mz *= 0.5);
+        else b.side = -b.side;
+      }
       return;
     }
     if (b.stay && gap(t, b.stay) > e.sheet.reach + 0.6) return;
-    this.walk(e, b, t.x, t.z, t.y, d > 2.6 && e.stamina > 30, t.id);
+    const run = d > 2.6 && e.stamina > 30;
+    // 날랜 사람은 제 편이 붙은 반대쪽으로 돌아 들어간다
+    if (part === "flank" && d > 1.3 && d < 5) {
+      const q = side.mates.filter((q) => q !== e && q.hp > 0 && gap(q, t) < 2).sort((p, q) => gap(p, t) - gap(q, t))[0];
+      if (q) {
+        const l = gap(q, t) || 1, x = t.x + ((t.x - q.x) / l) * 1.1, z = t.z + ((t.z - q.z) / l) * 1.1, y = w.floor(x, z);
+        if (gap(e, { x, z }) > 0.4 && Math.abs(y - t.y) < 0.6 && w.clear(x, z, y) && this.walk(e, x, z, y, run, -e.id)) return;
+      }
+    }
+    if (this.walk(e, t.x, t.z, t.y, run, t.id)) return;
+    // 닿을 길이 없다. 다른 적을 고르게 하고, 그동안 화살이 닿지 않는 데로 물러난다
+    b.foeTil = 0;
+    this.hide(e, b, t);
   }
 
-  /** 노릴 적. 지시를 따른다. */
-  private choose(e: Ent, side: Side, foes: Ent[]): Ent | null {
-    const { lead: L, order } = side, shot = !!e.sheet.shot, marked = order === "focus" ? foes.find((f) => f.id === side.mark) : null;
+  /** 닿을 길이 없는 적이 이쪽을 보고 있으면 몸을 숨긴다. */
+  private hide(e: Ent, b: Bot, t: Ent): void {
+    const w = this.world;
+    if (b.stay || !this.fight.sees(t, e)) return;
+    if (!b.spot && w.tick >= b.spotTil) (b.spotTil = w.tick + 45), (b.spot = this.legs.cover(e, t));
+    if (b.spot && gap(e, b.spot) > 0.3) this.walk(e, b.spot.x, b.spot.z, b.spot.y, true, -e.id);
+  }
+
+  /** 돌보는 사람은 손이 닿는 데 다친 일행을 둔다. 다가가야 하면 true. */
+  private tend(e: Ent, side: Side, foes: Ent[]): boolean {
+    const can = this.fight.cast.arts(e).map(({ id, left }) => ({ s: SKILLS[id], left })).filter(({ s, left }) => s.form.kind === "heal" && left !== 0 && (s.cost !== "slot" || e.slots > 0));
+    if (!can.length || foes.some((f) => gap(f, e) < 1.6 && !f.stunned)) return false;
+    const far = Math.max(1.2, ...can.map(({ s }) => (s.form.kind === "heal" ? s.form.range : 0)));
+    const hurt = side.mates.filter((q) => q !== e && q.hp > 0 && q.hp < q.maxHp * 0.55 && gap(q, e) > far * 0.9 && gap(q, e) < 12).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+    return !!hurt && this.walk(e, hurt.x, hurt.z, hurt.y, true, hurt.id);
+  }
+
+  /** 노릴 적. 지시를 따른다. 한 번 고르면 잠시 바꾸지 않는다. */
+  private choose(e: Ent, b: Bot, side: Side, foes: Ent[], part: Part): Ent | null {
+    const { lead: L, order } = side, w = this.world, shot = !!e.sheet.shot, marked = order === "focus" ? foes.find((f) => f.id === side.mark) : null;
     if (marked) return marked;
-    let best: Ent | null = null, score = 1e9;
-    for (const f of foes) {
+    const fit = (f: Ent) => {
+      const own = gap(e, f);
+      return !(order === "guard" && L.hp > 0 && gap(L, f) > ALLY.guard && !(shot && own < 8)) && !(order === "hold" && own > (shot ? 9 : 2.8));
+    };
+    const old = foes.find((f) => f.id === b.foe);
+    if (old && w.tick < b.foeTil && !old.lifted && fit(old)) return old;
+    const frail = side.mates.filter((q) => q !== e && q.hp > 0 && (q.sheet.shot || q.hp < q.maxHp * 0.45));
+    const list = foes.filter(fit).map((f) => {
       const own = gap(e, f), his = gap(L, f);
-      if (order === "guard" && L.hp > 0 && his > ALLY.guard && !(shot && own < 8)) continue;
-      if (order === "hold" && own > (shot ? 9 : 2.8)) continue;
       // 가깝고, 이끄는 사람을 위협하고, 거의 쓰러진 적부터
-      const v = own + (order === "guard" ? his * 1.5 : his * 0.35) + (f.hp / f.maxHp) * 1.2 - (f.aim ? 0.5 : 0) - (shot && STATS[f.kind].ranged ? 1.5 : 0) + (f.lifted ? 6 : 0);
-      if (v < score) (score = v), (best = f);
+      let v = own + (order === "guard" ? his * 1.5 : his * 0.35) + (f.hp / f.maxHp) * 1.2 - (f.aim ? 0.5 : 0) - (shot && STATS[f.kind].ranged ? 1.5 : 0) + (f.lifted ? 6 : 0) - (f === old ? 1 : 0);
+      // 앞에 서는 사람은 약한 일행에게 붙은 적부터 떼어 낸다
+      if (part === "front" && frail.some((q) => gap(q, f) < 2.2)) v -= 2.5;
+      if (part === "flank" && STATS[f.kind].ranged) v -= 1.5;
+      return { f, v, own };
+    }).sort((p, q) => p.v - q.v);
+    // 걸어가서 쳐야 하는 사람은 돌아가는 길까지 셈한다
+    if (!shot) {
+      for (const o of list.slice(0, 4)) {
+        const way = o.own < 1.5 ? null : this.fight.nav.way(o.f.id, e.x, e.z, e.y, o.f.x, o.f.z, o.f.y);
+        if (o.own >= 1.5) o.v += way ? Math.max(0, way.left - o.own) : 30;
+      }
+      list.sort((p, q) => p.v - q.v);
     }
-    return best;
+    b.foe = list[0]?.f.id ?? 0;
+    b.foeTil = w.tick + 18;
+    return list[0]?.f ?? null;
   }
 
   /** 불길과 내려찍는 자리에서 벗어나고, 때때로 받아친다. */
@@ -194,7 +271,7 @@ export class Allies {
         return true;
       }
       // 저를 겨눈 근접 공격이 닿기 직전. 언제나 막지는 못한다
-      if (!k.shot && !k.cry && !k.ring && k.hit - s.t === 5 && e.react <= 0 && !e.swing && gap(e, f) < 1.5 && (e.x - f.x) * s.dx + (e.z - f.z) * s.dz > 0 && this.fight.dice.next() < ALLY.parry) return this.fight.parry(e), true;
+      if (!k.shot && !k.cry && !k.ring && this.fight.senses.inCone(e, f) && k.hit - s.t === 5 && e.react <= 0 && !e.swing && gap(e, f) < 1.5 && (e.x - f.x) * s.dx + (e.z - f.z) * s.dz > 0 && this.fight.dice.next() < ALLY.parry) return this.fight.parry(e), true;
     }
     return false;
   }

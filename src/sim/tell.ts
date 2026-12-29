@@ -62,7 +62,7 @@ export class Tells {
         const who = TELLS[s.id].hail;
         if (who) {
           // 말을 걸 사람이 자리에 없으면 다음을 기다린다
-          const e = [...w.ents.values()].find((q) => q.npc === who && q.hp > 0 && !q.away && Math.hypot(q.x - p.x, q.z - p.z) < TELL.hail);
+          const e = [...w.ents.values()].find((q) => q.npc === who && q.hp > 0 && !q.away && Math.hypot(q.x - p.x, q.z - p.z) < TELL.hail && w.fight.senses.notices(q, p));
           if (!e || !w.talks.opens(p, who as SceneId)) continue;
           w.party.done.add(`~${s.id}`);
           w.party.done.add(this.mine(s.id, p));

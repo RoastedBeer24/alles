@@ -2,6 +2,7 @@
 
 import { BARKS } from "../story/cast";
 import type { Pal } from "../story/types";
+import type { Spot } from "./fight";
 import type { ItemId } from "./items";
 import type { SavedHero } from "./save";
 import { TALK } from "./rules";
@@ -17,16 +18,19 @@ export interface Bot {
   /** 다음 공격, 다음 기술까지 남은 틱. */
   rest: number;
   think: number;
-  /** 걸으려는데 나아가지 못한 틱과, 비켜 가 보는 남은 틱. */
-  stuck: number;
-  dodge: number;
   side: number;
+  /** 노리는 적과, 바꾸지 않고 노리는 마지막 틱. */
+  foe: number;
+  foeTil: number;
+  /** 가려는 자리 (쏠 자리나 숨을 자리)와, 다시 고를 수 있는 틱. */
+  spot: Spot | null;
+  spotTil: number;
   /** 따라 걷는 중이다. */
   going: boolean;
   /** 제자리를 지키라는 지시를 받은 자리. */
   stay: { x: number; z: number } | null;
 }
-export const newBot = (leader: number): Bot => ({ leader, rest: 0, think: 30, stuck: 0, dodge: 0, side: 1, going: false, stay: null });
+export const newBot = (leader: number): Bot => ({ leader, rest: 0, think: 30, side: 1, foe: 0, foeTil: 0, spot: null, spotTil: 0, going: false, stay: null });
 
 export interface Purse {
   gold: number;

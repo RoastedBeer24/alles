@@ -28,7 +28,7 @@ export function settle(map: GameMap, low: boolean): void {
     at("surina", 52.6, 174.2, 53, 178, { sits: true, hurt: true }),
     at("nib", 80, 153, 79, 158, { hurt: true }),
     at("vistra", 134, 181.4, 134, 178),
-    at("cora", 120.6, 126.8, 118, 129, { if: "cora_out" }),
+    at("cora", 120.6, 126.8, 118, 125, { if: "cora_out" }),
     at("naivara", 91.6, 78, 92, 84),
     at("callista", 305, 138.8, 304, 142, { sits: true }),
     at("grik", 125.8, 56, 121, 57.4),

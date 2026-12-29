@@ -68,6 +68,14 @@ export const PEOPLE: Record<Npc, Person> = {
   nib: { name: "니브", title: "다친 고블린", hero: null, side: "cragmaw", brave: false, cries: { turn: ["산 놈이다! 산 놈이 니브 죽인다!"], flee: ["니브 못 봤다! 니브 아무것도 못 봤다!"] } },
 };
 
+/** 이름 없는 고블린들이 싸움터에서 지르는 소리. */
+export const SHOUTS = {
+  pry: ["누구냐?", "킁. 뭔가 있다.", "소리 났다. 보고 온다."],
+  call: ["이쪽이다! 이쪽!", "산 놈들이다! 다 나와!", "나와라! 싸움이다!"],
+  flee: ["싫다! 죽기 싫다!", "나 간다! 너희끼리 해라!", "아프다! 아프다!"],
+  help: ["저기다! 저놈들이 쫓아온다!", "도와라! 빨리!"],
+};
+
 /** 싸움터와 길에서 불쑥 하는 말. */
 export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise" | "focus" | "boss", string[]>> = {
   surina: {

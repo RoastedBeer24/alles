@@ -66,7 +66,7 @@ npm run rules         # 데이터베이스 규칙 뽑기 (tools/rules.mjs → da
 ## 구조
 
 ```
-src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 길 찾기는 nav.ts,
+src/sim/      게임 로직 (맵, 이동, 충돌, 틱. 전투는 fight.ts, 숫자는 rules.ts, 적의 머리는 brute.ts, 눈과 귀는 sense.ts (알아채는 일은 모두 여기에 묻는다), 길 찾기는 nav.ts, 걸음은 legs.ts,
               캐릭터는 hero.ts, 외형의 목록은 appearance.ts, 클래스와 기술은 classes.ts와 cast.ts, 소품은 things.ts, 바닥 효과는 ground.ts,
               대화는 talk.ts, 일행은 party.ts, 동료 AI는 ally.ts, 기술 겨누기는 aim.ts, 지난 대화는 log.ts, 걸어 다닐 때의 내레이션은 tell.ts, 이어하기에 담는 것은 save.ts, 함께하는 손님은 guests.ts, 야영지와 긴 휴식은 camp.ts)
 src/story/    인물과 대본 (장면의 목록은 index.ts, 걸어 다닐 때의 내레이션은 tells.ts, 습격 현장과 수리나·비스트라·니브는 ambush.ts, 첫 지역의 동료 후보는 wilds-pals.ts, 사람들은 wilds-road.ts, 살피는 물건은 wilds-things.ts, 야영지의 밤은 camp.ts)

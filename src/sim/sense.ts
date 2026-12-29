@@ -1,0 +1,62 @@
+// 눈과 귀: 살아 있는 것은 모두 저마다의 시야와 청각으로만 남을 알아챈다. 적, 주민, 동료 후보, 짐승, 함께 싸우는 동료가 같은 계산을 쓴다.
+// 보지도 듣지도 못한 것에는 누구도 반응하지 않는다. 반응을 새로 넣을 때는 거리만 재지 말고 여기에 묻는다.
+
+import { heightAt } from "./map";
+import { eyeOf, HEAR, SNEAK, type Sight } from "./rules";
+import { topAt, turnGap, yawOf, type Ent, type World } from "./world";
+
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** 덤불 속에 있으면 이 안에서만 보인다. */
+const BUSH_SIGHT = 2.2;
+
+export class Senses {
+  constructor(private world: World) {}
+
+  eye(e: Ent): Sight {
+    return eyeOf(e.kind, !!e.npc || !!e.mind);
+  }
+
+  /** b가 a의 시야 각도 안에 있는가. */
+  inCone(a: Ent, b: Spot): boolean {
+    return Math.abs(turnGap(a.yaw, yawOf(b.x - a.x, b.z - a.z))) < this.eye(a).half;
+  }
+
+  /** a의 자리에서 b의 자리가 보이는가. 땅과 물건이 가린다. 방향은 따지지 않는다. */
+  clear(a: Spot, b: Spot): boolean {
+    const d = gap(a, b), n = Math.ceil(d / 0.3), y0 = a.y + 0.75, y1 = b.y + 0.7;
+    for (let i = 1; i < n; i++) {
+      const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, y = y0 + (y1 - y0) * k;
+      if (heightAt(this.world.map, x, z) > y) return false;
+      if (this.world.blocks(x, z)?.some((q) => !q.shape.soft && topAt(q, x, z) > y)) return false;
+    }
+    return true;
+  }
+
+  /** a의 눈에 b가 들어온다. k는 숨어 다니는 상대에게 줄어드는 거리. */
+  sees(a: Ent, b: Ent, k = 1): boolean {
+    const d = gap(a, b), r = (this.world.inBush(b.x, b.z, b.y) ? Math.min(BUSH_SIGHT, this.eye(a).range) : this.eye(a).range) * k;
+    return d < r && this.inCone(a, b) && this.clear(a, b);
+  }
+
+  /** b가 내는 소리가 a에게 들린다. quiet면 숨죽이는 데 성공했다. 싸우는 소리는 멀리 간다. */
+  hears(a: Ent, b: Ent, quiet = false): boolean {
+    const eye = this.eye(a), loud = b.swing || b.task ? HEAR.fight : b.speed < 0.3 ? 0 : b.speed > 4.2 ? HEAR.run : HEAR.walk;
+    return gap(a, b) < (b.sneak ? eye.near * (quiet ? 0.6 : 1) : Math.max(eye.near, loud * (eye.ears ?? 1)));
+  }
+
+  /** 멀리서 다가오는 사람을 알아보고 말을 걸 만한가. 숨어 다니는 사람은 부르지 않는다. */
+  notices(a: Ent, b: Ent): boolean {
+    return !b.sneak && !a.stunned && (this.hears(a, b) || (this.inCone(a, b) && this.clear(a, b)));
+  }
+
+  /** a가 b를 보거나 들어 알아챌 수 있는가. quiet는 은신 판정의 결과 (숨지 않았으면 false). */
+  aware(a: Ent, b: Ent, quiet = false): boolean {
+    return this.hears(a, b, quiet) || this.sees(a, b, !b.sneak ? 1 : quiet ? SNEAK.sight : SNEAK.fail);
+  }
+}

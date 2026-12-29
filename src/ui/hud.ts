@@ -232,7 +232,7 @@ export class Hud {
     this.root.classList.toggle("sneaking", me.sneak);
     if (me.sneak) {
       let wary = 0;
-      for (const e of foes) if (e.foe && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
+      for (const e of foes) if ((e.foe || e.npc) && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
       this.eyeFill.style.width = `${100 * wary}%`;
       this.eye.classList.toggle("hot", wary > 0.5);
     }

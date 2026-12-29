@@ -7,7 +7,7 @@ import type { SkillName } from "./hero";
 import { type ItemId, skillBonus } from "./items";
 import { stamp } from "./log";
 import { newBot } from "./party";
-import { CAMP, TALK } from "./rules";
+import { CAMP, HEED, SNEAK, TALK } from "./rules";
 import type { TalkOpt, TalkState } from "./types";
 import { turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -301,12 +301,30 @@ export class Talks {
         if (to && !to.mind) to.yaw = turnTo(to.yaw, yawOf(e.x - to.x, e.z - to.z), 0.16);
       }
       if (e.npc && e.away) this.wander(e);
-      else if (e.npc && !e.resting) {
-        // 가까이 온 사람을 돌아본다
-        const p = w.party.all().find((q) => q.hp > 0 && !q.bot && Math.hypot(q.x - e.x, q.z - e.z) < 3.2);
-        if (p && w.tick % 2 === 0) e.yaw = turnTo(e.yaw, yawOf(p.x - e.x, p.z - e.z), 0.12);
-      }
+      else if (e.npc && !e.asleep) this.heed(e);
     }
+  }
+
+  /** 가까이 온 사람을 보거나 들으면 돌아본다. 등 뒤로 숨죽여 다가가면 모른다. 쓰러져 정신을 잃은 사람은 알아채지 못한다. */
+  private heed(e: Ent): void {
+    const w = this.world, h = (e.heed ??= { yaw: e.yaw, until: 0, at: null, veil: new Map() });
+    if (e.stunned) return;
+    // 알아챈 쪽을 잠시 보다가 제 볼일로 돌아간다. 앉아 쉬는 사람은 몸을 돌리지 않는다
+    if (!e.resting) e.yaw = turnTo(e.yaw, h.at && w.tick < h.until ? yawOf(h.at.x - e.x, h.at.z - e.z) : h.yaw, h.at && w.tick < h.until ? 0.14 : 0.05);
+    if ((w.tick + e.id) % 3) return;
+    if (w.party.all().some((q) => q.talk?.to === e.id)) return void ((h.until = w.tick + HEED.ticks), (e.wary = 0));
+    let gain = -0.08, best: Ent | null = null, near = HEED.range;
+    e.sightK = 1;
+    for (const q of w.party.all()) {
+      const d = Math.hypot(q.x - e.x, q.z - e.z);
+      if (q.hp <= 0 || q.bot || d > (q.sneak ? 9 : HEED.range)) continue;
+      const quiet = q.sneak && w.fight.hush(q, h.veil, () => 10 + e.sheet.seek);
+      if (q.sneak) e.sightK = Math.min(e.sightK, quiet ? SNEAK.sight : SNEAK.fail);
+      if (d > near || !w.fight.senses.aware(e, q, quiet)) continue;
+      (near = d), (best = q), (gain = q.sneak ? 0.16 : 1);
+    }
+    e.wary = Math.max(0, Math.min(1, e.wary + gain));
+    if (best && e.wary >= 1) (h.until = w.tick + HEED.ticks), (h.at = { x: best.x, z: best.z });
   }
 
   /** 자리를 떠난다. 멀어지면 사라진다. */

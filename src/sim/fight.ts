@@ -8,6 +8,9 @@ import { canUse, gearFor, ITEMS, levelFor, levelHp, LOOT_REACH, maxHpOf, type Ge
 import { heightAt } from "./map";
 import { Nav } from "./nav";
 import { Allies } from "./ally";
+import { Brutes } from "./brute";
+import { Legs } from "./legs";
+import { Senses } from "./sense";
 import { type Bot, newBot } from "./party";
 import { PEOPLE } from "../story/cast";
 import type { Thing } from "./things";
@@ -15,7 +18,7 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, CAMP, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, liftOf, TALK, WEIGHT, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, MASS, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -27,10 +30,6 @@ const SWING_TALL = 0.9;
 /** 캐릭터끼리 겹치지 않는 거리. */
 const APART = 0.5;
 
-/** 덤불 속에 있으면 이 안에서만 보인다. */
-const BUSH_SIGHT = 2.2;
-/** 걸을 때, 뛸 때 소리가 들리는 거리. */
-const HEAR = { walk: 1.7, run: 4.5 };
 /** 싸움에 휘말리는 거리와, 놓쳤다고 보는 거리. */
 const JOIN = 9, LOSE = 15;
 const LOSE_TICKS = 150;
@@ -38,10 +37,6 @@ const LOSE_TICKS = 150;
 const WITNESS = 14;
 /** 제자리에서 이보다 멀리는 쫓지 않는다. */
 const LEASH = 24;
-/** 한 사람에게 동시에 달려드는 근접병의 수. */
-const CROWD = 3;
-/** 늑대는 한 마리씩만 달려들고 나머지는 둘레를 돈다. */
-const WOLF_CROWD = 1;
 const ARROW_SPEED = 11;
 const ARROW_STAY = 240;
 
@@ -59,6 +54,18 @@ interface Swing {
   /** 이어서 또 휘두르려고 눌러 두었다. */
   more: boolean;
 }
+
+export interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+/** 마지막으로 보거나 들은 자리와 그때. */
+export interface Trace extends Spot {
+  tick: number;
+}
+/** 한 무리가 은신한 사람을 알아챘는지 굴린 결과. */
+export type Veil = Map<number, { ok: boolean; tick: number }>;
 
 export interface Mind {
   group: Group;
@@ -84,8 +91,23 @@ export interface Mind {
   hidden: number;
   /** 숨은 적을 다시 찾아볼 수 있는 틱. */
   search: number;
-  /** 걸으려는데 나아가지 못한 틱. */
-  stuck: number;
+  /** 노리는 상대와, 바꾸지 않고 노리는 마지막 틱. */
+  foe: number;
+  foeTil: number;
+  /** barFrom에게 갈 길이 없다. 이 틱이 지나면 다시 찾아본다. */
+  barred: number;
+  barFrom: number;
+  /** 가려는 자리 (쏠 자리, 숨을 자리, 달아날 자리)와, 다시 고를 수 있는 틱. */
+  spot: Spot | null;
+  spotTil: number;
+  /** 겁을 먹은 남은 틱과, 이 싸움에서 이미 굴렸는지. */
+  fear: number;
+  feared: boolean;
+  /** 수상한 기척이 있던 자리와, 그것을 보러 가는 중. */
+  hint: Spot | null;
+  pry: (Spot & { until: number; there: boolean; yaw: number }) | null;
+  /** 일행 가운데 누가 마지막으로 보거나 들은 자리. */
+  eyed: Trace | null;
   /** 사람이면 동료와 같은 머리로 싸운다 (ally.ts). */
   wits: Bot | null;
 }
@@ -96,7 +118,11 @@ export interface Group {
   /** 싸움에 든 플레이어들. */
   with: Set<number>;
   /** 플레이어 id → 이 무리에게 굴린 은신 판정. */
-  veil: Map<number, { ok: boolean; tick: number }>;
+  veil: Veil;
+  /** 상대마다, 무리 가운데 누가 마지막으로 보거나 들은 자리. 서로 소리쳐 알린다. */
+  known: Map<number, Trace>;
+  /** 이 틱이 되면 다른 무리를 부른다. 0이면 부르지 않는다. */
+  call: number;
   lost: number;
   /** 맵에 적힌 무리의 이름과, 건드리기 전에는 덤비지 않는지. */
   band?: string;
@@ -203,12 +229,19 @@ export interface Body {
   away: number;
   /** 들고 있거나 던진 사람의 id. 제 발로 서 있으면 0. */
   lifted: number;
+  /** 걸으려는데 나아가지 못한 틱과, 비켜 가 보는 남은 틱 (부호가 방향). */
+  jam: number;
+  veer: number;
+  /** 뛰어 내려설 자리. */
+  hopTo: { x: number; z: number } | null;
+  /** 어느 편도 아닌 인물이 둘레를 살피는 상태 (talk.ts). */
+  heed: { yaw: number; until: number; at: { x: number; z: number } | null; veil: Veil } | null;
 }
 
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, sheet = sheetOf(kind, 1, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
   return {
-    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? CAMP.start : 0, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, asleep: false,
+    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? CAMP.start : 0, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, jam: 0, veer: 0, hopTo: null, heed: null, asleep: false,
     level: 1, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, wary: 0, seenBy: [], stunned: false, eyes: false, mind: null,
@@ -272,13 +305,18 @@ export class Fight {
   private shots: Shot[] = [];
   private nextShot = 1;
   readonly nav: Nav;
+  readonly senses: Senses;
   private allies: Allies;
+  private brutes: Brutes;
 
   constructor(private world: World, seed: number) {
     this.dice = new Dice(seed);
     this.cast = new Cast(world, this);
     this.nav = new Nav(world);
-    this.allies = new Allies(world, this);
+    this.senses = new Senses(world);
+    const legs = new Legs(world, this);
+    this.allies = new Allies(world, this, legs);
+    this.brutes = new Brutes(world, this, legs);
     this.spawnFoes();
   }
 
@@ -370,7 +408,7 @@ export class Fight {
   }
 
   private newGroup(): Group {
-    const g: Group = { state: "calm", foes: [], with: new Set(), veil: new Map(), lost: 0 };
+    const g: Group = { state: "calm", foes: [], with: new Set(), veil: new Map(), known: new Map(), call: 0, lost: 0 };
     this.groups.push(g);
     return g;
   }
@@ -393,7 +431,7 @@ export class Fight {
 
   /** 적의 머리를 달아 무리에 넣는다. */
   private arm(e: Ent, g: Group, hide = false): void {
-    e.mind = { group: g, homeX: e.x, homeZ: e.z, homeYaw: e.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120), hidden: hide ? Math.max(12, Math.min(18, 6 + this.dice.d(20))) : 0, search: 0, stuck: 0, wits: e.hero ? newBot(e.id) : null };
+    e.mind = { group: g, homeX: e.x, homeZ: e.z, homeYaw: e.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120), foe: 0, foeTil: 0, barred: 0, barFrom: 0, spot: null, spotTil: 0, fear: 0, feared: false, hint: null, pry: null, eyed: null, hidden: hide ? Math.max(12, Math.min(18, 6 + this.dice.d(20))) : 0, search: 0, wits: e.hero ? newBot(e.id) : null };
     g.foes.push(e);
   }
 
@@ -434,7 +472,7 @@ export class Fight {
   private rally(e: Ent, p: Ent): void {
     const w = this.world, side = PEOPLE[e.who!].side;
     for (const q of [...w.ents.values()]) {
-      if (!q.npc || q === e || q.away || q.stunned || gap(q, e) > WITNESS || (gap(q, e) > 4 && !this.sees(q, e) && !this.sees(q, p))) continue;
+      if (!q.npc || q === e || q.away || q.stunned || gap(q, e) > WITNESS || (gap(q, e) > HEAR.fight && !this.senses.sees(q, e) && !this.senses.sees(q, p))) continue;
       const mate = !!side && PEOPLE[q.who!].side === side, brave = PEOPLE[q.who!].brave;
       if (mate && brave) this.against(q, e.mind!.group);
       else if (!brave) this.flee(q);
@@ -484,7 +522,7 @@ export class Fight {
     this.shots = [];
   }
 
-  private players(): Ent[] {
+  players(): Ent[] {
     return [...this.world.ents.values()].filter((e) => !e.mind && !e.npc);
   }
 
@@ -893,7 +931,7 @@ export class Fight {
     if (p.stamina >= STAMINA.again) p.winded = false;
   }
 
-  private strikeAt(e: Ent, dx: number, dz: number, n: number): void {
+  strikeAt(e: Ent, dx: number, dz: number, n: number): void {
     const l = Math.hypot(dx, dz);
     if (l < 1e-4) (dx = -Math.sin(e.yaw)), (dz = -Math.cos(e.yaw));
     else (dx /= l), (dz /= l);
@@ -973,7 +1011,7 @@ export class Fight {
   }
 
   /** 막 굴러서 눈으로 따라가지 못하는 상대인가. */
-  private slipped(t: Ent): boolean {
+  slipped(t: Ent): boolean {
     return t.cool > ROLL_COOLDOWN_TICKS - LOSE_TRACK_TICKS;
   }
 
@@ -1484,17 +1522,7 @@ export class Fight {
   // ---- 적
 
   private targetOf(e: Ent): Ent | null {
-    let best: Ent | null = null;
-    for (const id of e.mind!.group.with) {
-      const p = this.world.ents.get(id);
-      if (p && p.hp > 0 && !p.lifted && (!best || gap(e, p) < gap(e, best))) best = p;
-    }
-    return best;
-  }
-
-  /** b가 a의 시야 각도 안에 있는가. */
-  private inCone(a: Ent, b: Ent): boolean {
-    return Math.abs(turnGap(a.yaw, yawOf(b.x - a.x, b.z - a.z))) < STATS[a.kind].sight.half;
+    return this.brutes.targetOf(e);
   }
 
   /** 플레이어에게 보이는 적을 가린다. 적과 같은 계산이다: 거리, 각도, 그 사이를 가리는 것. */
@@ -1512,7 +1540,7 @@ export class Fight {
             const d = gap(p, e);
             if (m.hidden) {
               // 숨은 적: 보고 있는 쪽이면 이따금 지각을 굴린다. 코앞이면 바로 보인다.
-              if (p.hp <= 0 || d > SEARCH.range || !this.inCone(p, e) || !this.sees(p, e)) continue;
+              if (p.hp <= 0 || d > SEARCH.range || !this.senses.inCone(p, e) || !this.sees(p, e)) continue;
               if (d < SEARCH.close) this.reveal(e, p);
               else if (tick >= m.search) {
                 m.search = tick + ROUND_TICKS;
@@ -1521,9 +1549,11 @@ export class Fight {
               }
               continue;
             }
+            // 동료는 일행이 보거나 들은 적만 쫓는다
+            if (g.state === "fight" && p.hp > 0 && this.senses.aware(p, e)) m.eyed = { x: e.x, y: e.y, z: e.z, tick };
             // 맞붙어 싸우는 상대는 등 뒤에 있거나 가려져도 어디 있는지 안다
             const known = g.state === "fight" && g.with.has(p.id);
-            if (d < eye.range + (known ? 4 : 0) && (known || ((open || d < eye.near || this.inCone(p, e)) && this.sees(p, e)))) m.spotted.set(p.id, tick);
+            if (d < eye.range + (known ? 4 : 0) && (known || ((open || d < eye.near || this.senses.inCone(p, e)) && this.sees(p, e)))) m.spotted.set(p.id, tick);
           }
         }
         let by = [...m.spotted].filter(([, t]) => tick - t <= REMEMBER_TICKS).map(([id]) => id);
@@ -1545,26 +1575,42 @@ export class Fight {
   }
 
   /** 숨어 다니는 플레이어가 이 무리의 눈을 속였는가. 무리마다 한 번 굴리고, 한동안 그 결과를 쓴다. */
-  private veiled(g: Group, who: Ent): boolean {
+  veiled(g: Group, who: Ent): boolean {
+    return this.hush(who, g.veil, () => Math.max(...g.foes.filter((e) => e.hp > 0).map((e) => (e.hero ? 10 + e.sheet.seek : WITS[e.kind]))));
+  }
+
+  /** 숨죽여 다니는 사람이 눈을 속였는가. 결과는 veil에 적어 두고 한동안 쓴다. */
+  hush(who: Ent, veil: Veil, wits: () => number): boolean {
     // 동료는 따로 굴리지 않고 이끄는 사람을 따른다
-    const p = this.world.party.lead(who);
-    const old = g.veil.get(p.id), tick = this.world.tick;
+    const p = this.world.party.lead(who), old = veil.get(p.id), tick = this.world.tick;
     if (old && tick - old.tick < SNEAK.again) return old.ok;
-    const die = this.d20(p), bonus = p.sheet.stealth, dc = Math.max(...g.foes.filter((e) => e.hp > 0).map((e) => (e.hero ? 10 + e.sheet.seek : WITS[e.kind]))), ok = die + bonus >= dc;
-    g.veil.set(p.id, { ok, tick });
+    const die = this.d20(p), bonus = p.sheet.stealth, dc = wits(), ok = die + bonus >= dc;
+    veil.set(p.id, { ok, tick });
     this.world.events.push({ kind: "stealth", tick, by: p.id, die, bonus, dc, ok, x: p.x, y: p.y, z: p.z });
     return ok;
   }
 
-  /** a의 눈에 b가 보이는가. 땅과 물건이 가린다. 방향은 따지지 않는다. */
-  sees(a: Ent, b: Ent): boolean {
-    const d = gap(a, b), n = Math.ceil(d / 0.3), y0 = a.y + 0.75, y1 = b.y + 0.7;
-    for (let i = 1; i < n; i++) {
-      const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, y = y0 + (y1 - y0) * k;
-      if (heightAt(this.world.map, x, z) > y) return false;
-      if (this.world.blocks(x, z)?.some((q) => !q.shape.soft && topAt(q, x, z) > y)) return false;
+  /** a의 자리에서 b가 보이는가. 땅과 물건이 가린다. 방향은 따지지 않는다. */
+  sees(a: Spot, b: Spot): boolean {
+    return this.senses.clear(a, b);
+  }
+
+  /** 무리 g가 아는 p의 자리. live면 지금 보거나 듣고 있다. 놓쳤으면 마지막으로 알던 자리다. */
+  trace(g: Group, p: Ent): Spot & { id: number; live: boolean } {
+    let k = g.known.get(p.id);
+    if (!k) g.known.set(p.id, (k = { x: p.x, y: p.y, z: p.z, tick: this.world.tick }));
+    const live = this.world.tick - k.tick <= KEEN, at = live ? p : k;
+    return { id: p.id, x: at.x, y: at.y, z: at.z, live };
+  }
+
+  /** 싸움터의 소리나 북소리가 r칸까지 퍼진다. 들은 무리는 그 자리를 보러 온다. */
+  alarm(at: Spot, r: number, from: Group | null = null): void {
+    for (const g of this.groups) {
+      if (g === from || g.state !== "calm" || this.truce(g) || !g.foes.some((e) => e.hp > 0 && !e.hero && e.kind !== "wolf" && gap(e, at) < r)) continue;
+      // 불려 온 무리는 또 부르지 않는다
+      g.call = -1;
+      for (const e of g.foes) if (e.hp > 0 && !e.mind!.hidden) e.mind!.pry = { x: at.x, y: at.y, z: at.z, until: this.world.tick + CALL.look, there: false, yaw: e.yaw };
     }
-    return true;
   }
 
   /** 싸움이 시작된다. 우선권 주사위를 굴린다. */
@@ -1575,6 +1621,7 @@ export class Fight {
     const you = this.d20(p) + p.sheet.mods.dex, foe = this.dice.d(20) + (g.foes[0].hero ? g.foes[0].sheet.mods.dex : STATS[g.foes[0].kind].dex), ambush = !surprise && g.foes.some((e) => e.hp > 0 && e.mind!.hidden > 0), first = surprise || (!ambush && you >= foe);
     g.state = "fight";
     g.lost = 0;
+    if (g.call >= 0) g.call = this.world.tick + CALL.after * (surprise ? 2 : 1);
     g.with.add(p.id);
     this.rouse(p);
     const lead = this.world.party.lead(p);
@@ -1599,7 +1646,9 @@ export class Fight {
     const xp = won ? g.foes.reduce((n, e) => n + (e.hero ? 50 * e.level : STATS[e.kind].xp), 0) : 0;
     g.state = won ? "calm" : "back";
     g.with.clear();
-    for (const e of g.foes) (e.wary = 0), (e.stunned = false), (e.eyes = false);
+    g.known.clear();
+    g.call = 0;
+    for (const e of g.foes) (e.wary = 0), (e.stunned = false), (e.eyes = false), Object.assign(e.mind!, { fear: 0, feared: false, spot: null, foe: 0, eyed: null, pry: null, hint: null });
     if (won) {
       party.flags.add("won");
       if (g.band) party.flags.add(`beat_${g.band}`);
@@ -1621,7 +1670,7 @@ export class Fight {
     for (const e of g.foes) e.input = { mx: 0, mz: 0, run: false };
     if (g.state !== "fight") {
       if (!alive.length) return;
-      for (const e of alive) if (!e.asleep) this.watch(g, e);
+      for (const e of alive) if (!e.asleep) this.brutes.watch(g, e);
       return;
     }
     if (!alive.length) return this.finish(g, true);
@@ -1637,135 +1686,18 @@ export class Fight {
       g.lost = held ? 0 : g.lost + 5;
       if (g.lost > LOSE_TICKS) return this.finish(g, false);
     }
-    for (const e of alive) this.battle(g, e, alive);
-  }
-
-  /** 싸우지 않을 때: 제자리를 지키며 둘레를 살핀다. */
-  private watch(g: Group, e: Ent): void {
-    if (e.lifted) return;
-    const m = e.mind!, w = this.world, away = Math.hypot(e.x - m.homeX, e.z - m.homeZ);
-    e.eyes = false;
-    if (away > 0.6) this.walk(e, m.homeX, m.homeZ, this.world.floor(m.homeX, m.homeZ), false, -e.id);
-    else {
-      if (g.state === "back" && g.foes.every((q) => q.hp <= 0 || Math.hypot(q.x - q.mind!.homeX, q.z - q.mind!.homeZ) <= 0.6)) g.state = "calm";
-      // 이따금 고개를 돌린다
-      if (--m.idle <= 0) {
-        m.idle = 70 + this.dice.d(130);
-        e.yaw = m.homeYaw + this.dice.range(-0.6, 0.6);
-      }
+    // 보거나 들은 것만 안다. 한 사람이 알아채면 무리가 함께 안다
+    if (w.tick % 4 === 0) for (const p of inIt) if (alive.some((e) => !e.stunned && this.senses.aware(e, p))) g.known.set(p.id, { x: p.x, y: p.y, z: p.z, tick: w.tick });
+    if (g.call > 0 && w.tick >= g.call) {
+      const e = alive.find((q) => !q.hero && q.kind !== "wolf" && q.hurt <= 0 && !q.stunned && q.prone <= 0 && !q.lifted);
+      g.call = 0;
+      if (e) this.brutes.call(e, g);
     }
-    if ((w.tick + e.id) % 3) return;
-    if (this.truce(g)) return void (e.wary = 0);
-    const eye = STATS[e.kind].sight;
-    let gain = -0.04;
-    e.sightK = 1;
-    for (const p of this.players()) {
-      const d = gap(e, p);
-      if (p.hp <= 0 || d > eye.range) continue;
-      const ok = p.sneak && this.veiled(g, p), k = !p.sneak ? 1 : ok ? SNEAK.sight : SNEAK.fail;
-      e.sightK = Math.min(e.sightK, k);
-      const sight = w.inBush(p.x, p.z, p.y) ? BUSH_SIGHT * k : eye.range * k, hear = p.sneak ? eye.near * (ok ? 0.6 : 1) : p.speed < 0.3 ? eye.near : (p.speed > 4.2 ? HEAR.run : HEAR.walk) * (eye.ears ?? 1);
-      const seen = d < sight && this.inCone(e, p) && this.sees(e, p);
-      if (!seen && d > hear) continue;
-      // 가까울수록 빨리 알아챈다
-      gain = Math.max(gain, (seen ? 0.09 + 0.22 * (1 - d / eye.range) : 0.12) * (ok ? SNEAK.gain : 1));
-      if (e.wary > 0.35) e.yaw = turnTo(e.yaw, yawOf(p.x - e.x, p.z - e.z), TURN.free * 3);
-      if (e.wary + gain >= 1) return this.engage(g, p, false);
+    for (const e of alive) {
+      const m = e.mind!;
+      if (!m.wits || m.delay > 0) this.brutes.battle(g, e, alive);
+      else if (!e.lifted) this.allies.duel(e, m.wits, g), this.think1(e);
     }
-    e.wary = Math.max(0, Math.min(1, e.wary + gain));
-  }
-
-  private walk(e: Ent, x: number, z: number, y: number, run: boolean, key: number): void {
-    const d = this.nav.toward(key, e.x, e.z, e.y, x, z, y);
-    if (!d) return;
-    e.input = { mx: d[0], mz: d[1], run };
-    // 상자나 통에 막혀 나아가지 못하면 걷어찬다
-    const m = e.mind!, th = this.world.things;
-    m.stuck = e.speed < 0.4 ? m.stuck + 1 : 0;
-    if (m.stuck < 24) return;
-    m.stuck = 0;
-    const t = th.near(e.x + d[0] * 0.5, e.z + d[1] * 0.5, e.y, 0.8, e.x, e.z);
-    if (!t) return;
-    const l = gap(e, t) || 1;
-    th.hurt(t, 4, e.id, (t.x - e.x) / l, (t.z - e.z) / l);
-    if (th.all.has(t.id)) th.push(t, (t.x - e.x) / l, (t.z - e.z) / l, 0.9, e.id);
-  }
-
-  private battle(g: Group, e: Ent, alive: Ent[]): void {
-    const m = e.mind!, st = STATS[e.kind], t = this.targetOf(e);
-    if (!t || e.lifted) return;
-    if (m.wits && m.delay <= 0) {
-      this.allies.duel(e, m.wits, g);
-      return this.think1(e);
-    }
-    const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz) || 1;
-    if (m.delay > 0) {
-      m.delay--;
-      if (!e.stunned && !e.swing) e.yaw = turnTo(e.yaw, yawOf(dx, dz), TURN.free);
-      if (m.delay === 0) e.stunned = false;
-      return;
-    }
-    if (m.wait > 0) m.wait--;
-    if (m.hop > 0) m.hop--;
-    if (e.swing || e.hurt > 0 || e.stop > 0 || !e.grounded || e.prone > 0) return;
-    // 불길 속이면 우선 빠져나온다
-    const out = this.world.ground.flee(e);
-    if (out && !e.buffs.has("held")) return void ((e.eyes = false), (e.input = { mx: out[0], mz: out[1], run: true }));
-    if (--m.sideFor <= 0) {
-      m.sideFor = 30 + this.dice.d(50);
-      m.side = this.dice.d(2) === 1 ? 1 : -1;
-    }
-    const see = this.sees(e, t);
-    e.eyes = false;
-    const face = () => {
-      e.eyes = true;
-      if (!this.slipped(t)) e.yaw = turnTo(e.yaw, yawOf(dx, dz), TURN.free);
-    };
-    /** 상대를 똑바로 보고 있는가. 등을 돌린 채로는 공격을 시작하지 않고 먼저 돌아선다. */
-    const facing = Math.abs(turnGap(e.yaw, yawOf(dx, dz))) < 0.35;
-    /** 상대를 보며 옆으로 돈다. out이 양수면 물러서면서. */
-    const circle = (out: number, speed: number) => {
-      face();
-      const mx = (-dz * m.side - dx * out) / d, mz = (dx * m.side - dz * out) / d, l = Math.hypot(mx, mz) || 1;
-      // 막혔으면 다음 틱부터 반대로 돈다
-      if (!this.world.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) (m.side = -m.side), (m.sideFor = 40);
-      e.input = { mx: (mx / l) * speed, mz: (mz / l) * speed, run: false };
-    };
-    /** 이 거리에서 지금 쓸 수 있는 기술. 다시 쓰기까지 오래 걸리는 것을 먼저 쓴다. */
-    const pick = (): number => {
-      let best = -1;
-      if (e.buffs.has("daze")) return best;
-      st.blows.forEach((b, n) => {
-        if (!b.use || d < b.use[0] || d > b.use[1] || (m.ready[n] ?? 0) > this.world.tick) return;
-        if (!see || (!b.shot && Math.abs(t.y - e.y) > SWING_TALL)) return;
-        // 부릴 졸개가 없으면 호령하지 않는다
-        if (b.cry === "order" && !alive.some((q) => q !== e && gap(q, e) < ORDER_RUSH.range)) return;
-        if (best < 0 || (b.cool ?? 0) > (st.blows[best].cool ?? 0)) best = n;
-      });
-      return best;
-    };
-    const go = (n: number) => {
-      this.strikeAt(e, -Math.sin(e.yaw), -Math.cos(e.yaw), n);
-      const next = e.swing!.more ? st.blows[st.blows[n].then![0]] : null, [lo, more] = st.rest!;
-      m.wait = st.blows[n].len + (next ? next.len + (next.then ? st.blows[next.then[0]].len : 0) : 0) + lo + this.dice.d(more);
-    };
-    if (st.ranged) {
-      if (!see || d > 7.2) return this.walk(e, t.x, t.z, t.y, d > 9, t.id);
-      const n = m.wait <= 0 || d < 0.95 ? pick() : -1;
-      // 붙은 상대는 기다리지 않고 밀쳐 낸다
-      if (n >= 0 && (m.wait <= 0 || st.blows[n].away)) return facing ? go(n) : face();
-      return d < 3.4 ? circle(1.6, 0.95) : circle(0, 0.4);
-    }
-    const wolf = e.kind === "wolf", busy = alive.filter((q) => q !== e && q.swing && !STATS[q.kind].ranged && (!wolf || q.kind === "wolf") && this.targetOf(q) === t).length;
-    if (m.wait <= 0 && busy < (wolf ? WOLF_CROWD : CROWD)) {
-      const n = pick();
-      if (n >= 0) return facing ? go(n) : face();
-      // 늑대는 뛰어들 틈을 기다리며 맴돈다
-      if (!(wolf && see && d < 3 && (d < 1.1 || (m.ready[0] ?? 0) > this.world.tick))) return this.walk(e, t.x, t.z, t.y, d > 4 || e.rushing > 0, t.id);
-    }
-    if (wolf && see && d < 5) circle(d < 2.6 ? 1.2 : d > 3.6 ? -0.7 : 0, 0.8);
-    else if (d > 3.2 || !see) this.walk(e, t.x, t.z, t.y, false, t.id);
-    else circle(d < 1.7 ? 1.1 : d > 2.4 ? -0.5 : 0, 0.6);
   }
 
   // ---- 틱의 뒷부분

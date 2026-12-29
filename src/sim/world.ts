@@ -18,6 +18,7 @@ import { Party } from "./party";
 import { Talks } from "./talk";
 import { Tells } from "./tell";
 import { Ground } from "./ground";
+import { HOP } from "./nav";
 import { Things } from "./things";
 import { DT, type Action, type EntityState, type Facing, type InputCmd, type Kind, type SimEvent, type Snapshot } from "./types";
 
@@ -486,6 +487,23 @@ export class World {
     return true;
   }
 
+  /** (x, z) 둘레에 물건이나 암벽이 있는가. 길 찾기는 이런 자리만 꼼꼼히 밟아 본다. */
+  rough(x: number, z: number): boolean {
+    for (let k = 0; k < 4; k++) if (this.blocks(x + (k & 1 ? 0.6 : -0.6), z + (k & 2 ? 0.6 : -0.6))?.some((b) => !b.shape.soft)) return true;
+    return this.map.cliffs.some((c) => wallHeight(c, x, z) > MAX_STEP && Math.abs(c.f.at(x, z)) < 1.6);
+  }
+
+  /** (x, z)로 뛴다: 떠 있는 동안 그 자리로 나아간다. low면 턱에서 가볍게 내려선다. */
+  leap(e: Ent, x: number, z: number, low: boolean): void {
+    if (!e.grounded || e.roll > 0 || e.prone > 0 || e.hurt > 0 || e.hold) return;
+    e.vy = low ? HOP.low : HOP.high;
+    e.grounded = false;
+    e.peak = e.y;
+    e.hopTo = { x, z };
+    e.yaw = yawOf(x - e.x, z - e.z);
+    this.events.push({ kind: "jump", tick: this.tick, by: e.id, x: e.x, y: e.y, z: e.z });
+  }
+
   /** e가 (x, z)로 옮겨 갈 수 있는가. */
   free(e: Ent, x: number, z: number): boolean {
     if (!this.clear(x, z, e.y)) return false;
@@ -582,6 +600,14 @@ export class World {
           if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y) && !this.ground.hot(e.x, e.z, e.y)) dx = dz = 0;
           e.facing = faceOf(mx, mz);
           if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
+        }
+      }
+      // 겨눈 자리로 뛰는 중. 맞거나 밀쳐지면 그만둔다
+      if (e.hopTo) {
+        if (e.grounded || e.hurt > 0 || e.tossed || e.hp <= 0) e.hopTo = null;
+        else {
+          const x = e.hopTo.x - e.x, z = e.hopTo.z - e.z, l = Math.hypot(x, z), d = Math.min(l, HOP.pace * DT);
+          (dx = l > 1e-6 ? (x / l) * d : 0), (dz = l > 1e-6 ? (z / l) * d : 0);
         }
       }
       // 뛰어드는 중: 정해 둔 만큼 곧게 나아간다

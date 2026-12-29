@@ -181,6 +181,19 @@ export const POTIONS = 2;
 export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
 /** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
 export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10 };
+/** 사람(주민, 동료 후보, 적으로 돌아선 인물)의 눈과 귀. 조종하는 캐릭터의 넓은 시야는 화면을 보는 사람을 위한 것이다. */
+const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
+export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
+/** 걸을 때, 달릴 때, 싸울 때 소리가 들리는 거리. */
+export const HEAR = { walk: 1.7, run: 4.5, fight: 6 };
+/** 보거나 들은 뒤 이만큼까지는 상대의 움직임을 놓치지 않는다 (틱). 그 뒤로는 마지막으로 본 자리만 안다. */
+export const KEEN = 24;
+/** 인물이 다가온 사람을 돌아보는 거리와, 눈에서 놓친 뒤 제 볼일로 돌아가는 틱. */
+export const HEED = { range: 4.2, ticks: 75 };
+/** 겁: 체력이 이보다 적으면 d20을 굴려 dc 이하면 ticks 동안 달아난다. help 안에 다른 무리가 있으면 그리로 간다. */
+export const FEAR = { hp: 0.4, dc: 8, ticks: 90, help: 15 };
+/** 고함: 싸움이 시작되고 이만큼 지나면 고블린이 이 거리 안의 다른 무리를 부른다. */
+export const CALL = { after: 80, range: 14, look: 420 };
 /** 숨어 있는 적을 찾는다. 이 거리 안을 보고 있으면 한 라운드에 한 번 d20 + bonus를 굴리고, close 안이면 굴리지 않아도 보인다. */
 export const SEARCH = { range: 9, bonus: 1, close: 2.6 };
 /**
