@@ -7,6 +7,7 @@ import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { settle } from "./forest-folk";
 import { GLADES, HUSKS, raise, SQUARE, THUNDER } from "./forest-places";
+import { hem } from "./hem";
 import { Planter } from "./plant";
 import { curve, dist, inside, lengthOf, nearest, smooth, type Pt } from "./shape";
 
@@ -96,7 +97,7 @@ export function createForest(mood: Mood = "forest"): GameMap {
     id: mood, name: "네버윈터 숲", site: "forest", mark: "forest_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "wood",
     props: [], spawn: { x: 111, z: 157 }, ambient: [], lamps: [], houses: HUSKS.map((h) => ({ name: h.name, ...h.box })),
     paint: { path, road: Field.constant(W, H, 9), forest, rock: Field.constant(W, H, 0), ash, dusty: mood === "forest" || mood === "drift", flow: { along: F((x, z) => nearest(STREAM, x, z, near).along), across: F((x, z) => ((n) => n.d * n.side)(nearest(STREAM, x, z, near))) }, scorch: [], floors: [] },
-    view: { x0: 17, x1: W - 16, z0: 12, z1: H - 10 },
+    view: { x0: 12, x1: W - 12, z0: 12, z1: H - 10 },
   };
   const plant = new Planter(map, (x, z) => Math.min(road.at(x, z) - 0.7, -path.at(x, z) - 0.3, open(x, z), gap(SQUARE, x, z) - 0.8, Math.min(...HUSKS.map((h) => Math.min(gap(h.box, x, z) - 1.4, x > h.box.x0 - 1 && x < h.box.x1 + 1 && z > h.box.z1 ? z - h.box.z1 - 5 : 9)))));
   raise(map, plant, mood);
@@ -104,5 +105,6 @@ export function createForest(mood: Mood = "forest"): GameMap {
   plant.cover();
   map.props = map.props.filter((p) => p.kind !== "tuft" || !HUSKS.some((h) => gap(h.box, p.x, p.z) < 0.3));
   settle(map, mood);
+  hem(map, plant);
   return map;
 }

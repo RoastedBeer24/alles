@@ -101,6 +101,11 @@ export const MODELS: Record<string, Kind> = {
   voices: { models: ["voices"], tall: true },
   bramble: { models: ["bramble-0", "bramble-1"], tall: true },
   stillfolk: { models: ["stillfolk-0", "stillfolk-1", "stillfolk-2"], turn: 0.3, tall: true },
+  // 맵의 가장자리를 두르는 것 (hem.ts)
+  thicket: { models: ["thicket-0", "thicket-1", "thicket-2"], tall: true },
+  windfall: { models: ["windfall-0", "windfall-1"], tall: true },
+  ashbank: { models: ["ashbank-0", "ashbank-1"], tall: true },
+  crag: { models: ["crag-0", "crag-1"], tall: true },
   // 재를 맞은 숲: 타고 남은 나무와, 시드는 나무
   snag: { models: ["snag-0", "snag-1"], turn: Math.PI, grow: 0.3, back: 0.14, tall: true },
   fade: { models: ["fade-0", "fade-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },

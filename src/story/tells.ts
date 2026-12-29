@@ -869,10 +869,19 @@ export const TELLS: Record<string, Tell> = {
   voicejars: { look: "단지 살피기", scene: "voicejars" },
   // ---- 숲의 일이 바깥에 남긴 것
   highmark: {
-    if: { cls: ["druid", "ranger"] },
+    if: { cls: ["druid", "ranger"], not: "high_way" },
     lines: [{ text: "나무껍질의 숯 발자국 가운데 하나가 북동쪽을 가리킨다. 짐승길이다. 숲지기들은 이 길로 다친 것들을 날랐다. 네버윈터 숲까지." }],
     do: [{ flag: "high_way" }],
   },
+  barkmark: { look: "나무껍질의 자국 살피기", scene: "barkmark", if: { not: "high_way" } },
+  westroad: { look: "쓰러진 나무 살피기", scene: "westroad" },
+  // ---- 가장자리: 더 나아가지 못하는 까닭 (tell.ts의 brink가 부른다)
+  rimwild: { lines: [{ text: "가시덤불이 사람 키로 엉켜 있다. 칼로 한나절을 베어도 열 걸음이다. 이 숲에서는 사람이 낸 길만이 길이다." }] },
+  rimforest: { lines: [{ text: "덤불이 서로 깍지를 꼈다. 저절로 자란 것이 아니다. 숲지기들이 여러 대에 걸쳐 엮은 울타리다." }] },
+  rimash: { lines: [{ text: "재가 언덕을 이루었다. 한 걸음에 무릎까지, 두 걸음에 허리까지 빠진다. 세 걸음째를 디딘 사람의 지팡이가 저기 꽂혀 있다." }] },
+  rimtown: { lines: [{ text: "마을의 산울타리다. 늑대를 막으려고 가시나무를 촘촘히 심었다. 드나드는 데는 길뿐이다." }] },
+  rimcastle: { lines: [{ text: "벼랑에서 굴러 내린 바위 사이를 가시나무가 메웠다. 크래그모의 고블린들도 이쪽으로는 다니지 않는다." }] },
+  rimwater: { lines: [{ text: "한 걸음 앞에서 바닥이 사라진다. 물은 차고 빠르다. 갑옷을 입고 헤엄칠 물이 아니다." }] },
   ashtown: {
     if: { flag: "ash_loosed" },
     lines: [

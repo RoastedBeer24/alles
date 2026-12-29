@@ -13,10 +13,10 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 export const dither = (px: number, py: number) => BAYER[(py & 3) * 4 + (px & 3)];
 
 const cl = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
-const TREES: Record<string, { ramp: number[]; r: number }> = { broadleaf: { ramp: C.leaf, r: 1.15 }, pine: { ramp: C.pine, r: 0.95 }, autumn: { ramp: C.autumn, r: 1.15 }, fade: { ramp: C.fade, r: 1.05 }, snag: { ramp: C.char, r: 0.5 }, bush: { ramp: C.leaf, r: 0.5 }, deadtree: { ramp: C.bark, r: 0.8 } };
+const TREES: Record<string, { ramp: number[]; r: number }> = { broadleaf: { ramp: C.leaf, r: 1.15 }, pine: { ramp: C.pine, r: 0.95 }, autumn: { ramp: C.autumn, r: 1.15 }, fade: { ramp: C.fade, r: 1.05 }, snag: { ramp: C.char, r: 0.5 }, thicket: { ramp: C.moss, r: 1.3 }, windfall: { ramp: C.bark, r: 1.2 }, bush: { ramp: C.leaf, r: 0.5 }, deadtree: { ramp: C.bark, r: 0.8 } };
 /** 지붕을 얹어 그리는 집들. */
 const ROOFS: Record<string, number[]> = { inn: C.autumn, mill: C.autumn, cabin: C.bark, barn: C.autumn, tomb: C.rock, tent: C.cloth, cave: C.rock, "cave-low": C.rock };
-const STONE = ["rock", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem", "turret", "gatearch", "cwall", "rwall", "heap", "pillar", "altar", "oven", "toppled", "toll", "spire", "buried"];
+const STONE = ["rock", "crag", "ashbank", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem", "turret", "gatearch", "cwall", "rwall", "heap", "pillar", "altar", "oven", "toppled", "toll", "spire", "buried"];
 /** 지도에 그릴 만큼 크지 않거나, 옮겨 다니는 것. */
 const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow", "brazier", "banner", "ladder", "bridge-up", "bridge-down", "lid", "stilt", "flag", "barrier", "dune", "voices", "stillfolk"];
 const FLOOR = ["bridge", "pier", "hangbridge", "deck", "toppled"];

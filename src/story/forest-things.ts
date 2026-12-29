@@ -146,9 +146,13 @@ export const vinegate: Scene = {
       lines: [n("덩굴이 길을 막고 있다. 아무렇게나 엉킨 것 같지만, 매듭이 모두 한 방향이다. 손으로 엮은 것이다.")],
       opts: [
         { text: "매듭을 따라가며 푼다.", check: { skill: "생존", dc: 15, adv: { cls: ["druid", "ranger"] }, ok: "opened", no: "tight", react: { naivara: [["숲지기의 매듭이다. 살아 있는 채로 묶는다.", "smile"], ["힘으로는 안 된다. 덩굴은 고집이 세다.", "calm"]] } } },
+        { text: "칼로 끊으며 길을 낸다. 가시가 만만치 않다.", to: "hack" },
+        { text: "불을 붙인다.", if: { cls: ["wizard", "sorcerer", "warlock"] }, to: "scorch" },
         { text: "다른 길을 찾는다." },
       ],
     },
+    hack: { lines: [n("덩굴은 끊어질 때마다 휘둘러 온다. 백 번쯤 베자 팔이 온통 피투성이다. 백 번쯤 더 벤다."), n("동쪽으로 난 오솔길이 드러난다. 바람에서 돌과 물의 냄새가 난다. 성 쪽이다."), n("등 뒤에서 잘린 매듭들이 천천히 시든다. 누군가 여러 해를 들여 엮은 것이었다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { flag: "vines_cut" }, { wear: 0.35 }, { xp: 50 }] },
+    scorch: { lines: [n("산 덩굴은 잘 타지 않는다. 타지 않는 만큼 오래 비명을 지른다. 나무가 비명을 지를 리 없는데도."), n("검은 줄기 사이로 동쪽 오솔길이 드러난다. 돌과 물의 냄새. 성 쪽이다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { flag: "vines_cut" }, { xp: 50 }] },
     tight: { lines: [n("풀수록 조인다. 덩굴이 당신을 가늠하고, 아직은 아니라고 정한 것 같다. 이 길을 아는 사람에게 물어야겠다.")] },
     opened: { lines: [n("마지막 매듭이 풀리자 덩굴이 스스로 양옆으로 물러난다. 그 너머로 동쪽으로 난 오솔길이 있다. 발자국은 짐승의 것과, 맨발의 것뿐이다."), n("바람에서 돌과 물의 냄새가 난다. 성 쪽이다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { xp: 100 }] },
   },

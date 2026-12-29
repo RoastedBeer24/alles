@@ -7,6 +7,7 @@ import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { garrison } from "./castle-folk";
 import { BRIDGE, FALLEN, PAVED, raise, ROOMS } from "./castle-places";
+import { hem } from "./hem";
 import { Planter } from "./plant";
 import { curve, dist, inside, lengthOf, nearest, smooth, type Pt } from "./shape";
 
@@ -95,7 +96,7 @@ export function createCastle(): GameMap {
     id: "castle", name: "크래그모 성", mark: "castle_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "eve",
     props: [], spawn: { x: 15, z: 104 }, ambient: [], lamps: [],
     paint: { path, road: Field.constant(W, H, 9), forest, rock, flow: { along: F((x, z) => nearest(STREAM, x, z, near).along), across: F((x, z) => ((n) => n.d * n.side)(nearest(STREAM, x, z, near))) }, scorch: [{ x: 60, z: 74, r: 1.6 }], floors: [...ROOMS, ...PAVED] },
-    view: { x0: 15, x1: W - 10, z0: 12, z1: H - 9 },
+    view: { x0: 13, x1: W - 10, z0: 12, z1: H - 9 },
   };
   // 길과 성 안, 틈 바닥에는 숲이 자라지 않는다
   const built = (x: number, z: number) => ROOMS.some((r) => x > r.x0 - 1.4 && x < r.x1 + 1.4 && z > r.z0 - 1.4 && z < r.z1 + 1.8);
@@ -110,5 +111,6 @@ export function createCastle(): GameMap {
   const laid = (x: number, z: number, worn: boolean) => map.paint.floors!.some((r) => !!r.worn === worn && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
   map.props = map.props.filter((p, i) => p.kind !== "tuft" || !(laid(p.x, p.z, false) ? i % 13 : laid(p.x, p.z, true) ? i % 3 : 0));
   garrison(map);
+  hem(map, plant, () => 0.42);
   return map;
 }

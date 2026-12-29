@@ -16,13 +16,13 @@ import { bell, cedricbox, coalbin, gnomedesk, guardgrave, hatch, notice, payroll
 import type { Scene } from "./types";
 import { boat, callista, cora, naivara } from "./wilds-pals";
 import { brum, doran, dorrin, eilda, fibs, gort, greyjaw, grik, morgan, pike, rask, sela, tomben, wren } from "./wilds-road";
-import { coffer, ledger, nest, offering, sluice, stake, stones, sunk, tomb } from "./wilds-things";
+import { barkmark, westroad, coffer, ledger, nest, offering, sluice, stake, stones, sunk, tomb } from "./wilds-things";
 
 export const SCENES = {
   wake, surina, vistra, nib, dream, tally, stakes, firewatch,
   cora, naivara, callista, boat,
   grik, greyjaw, tomben, eilda, doran, brum, fibs, dorrin, rask, sela, gort, morgan, pike, wren,
-  sluice, coffer, stones, tomb, offering, ledger, nest, sunk, stake,
+  sluice, coffer, stones, tomb, offering, ledger, nest, sunk, stake, barkmark, westroad,
   pockets, whistle, verse,
   vog, rockrope, tik, barrackbar, winch, beastden, catapult, urg, kingcoffer, pella, otto, stewpot,
   adan, valen, hanel, kol, isra, den, envoychest, zra, altar, towerdoor, towerwall, rowan, gureum,

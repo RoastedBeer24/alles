@@ -43,6 +43,7 @@ export const QUESTS: Record<string, Quest> = {
       { id: "boots", if: (h) => h("boots"), text: "고블린의 발자국 사이에 사람의 장화 자국이 하나 섞여 있었다. 서두른 기색이 없었다." },
       { id: "coffer", if: (h) => h("saw_coffer"), text: "숲에 버려진 '채굴 장비' 상자를 찾았다. 안에는 광석이 아니라 사람이 지낸 흔적이 있었다." },
       { id: "person", if: (h) => h("surina_truth"), text: "상단이 나르던 짐은 살아 있는 사람이었다." },
+      { id: "felled", if: (h) => h("felled_hint"), text: "서쪽 큰길에는 나무 스무 그루가 가지런히 찍혀 넘어가 있다. 고블린의 도끼가 아니다. 상단의 뒤를 미리 끊어 둔 사람들이 있다." },
       { id: "cave", if: (h) => h("cave"), text: "고블린들은 상자 속 사람을 북쪽의 크래그모 굴로 끌고 갔다." },
       { id: "hired", if: (h) => h("hired_blades"), text: "우연한 습격이 아니다. 누군가 네버윈터에서 갓 찍은 금화를 주고 고블린을 샀다." },
       { id: "noble", if: (h) => h("noble_hint"), text: "시킨 쪽은 붉은 봉랍에 반지를 찍는다. 네버윈터의 귀족이 쓰는 방식이다. 이름은 어디에도 없다." },

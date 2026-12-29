@@ -5,6 +5,7 @@
 import { fbm, noise2, rand } from "pixelfx";
 import { Field } from "../sim/field";
 import { heightAt, touches, type Cliff, type GameMap } from "../sim/map";
+import { hem } from "./hem";
 import { Planter } from "./plant";
 import { settle } from "./wilds-folk";
 import { dress, type Span } from "./wilds-places";
@@ -254,7 +255,7 @@ export function createWilds(low = false): GameMap {
     spawn: { x: 52, z: 176.5 },
     ambient: [],
     paint: { path, road, forest, rock: Field.constant(W, H, 0), flow, scorch: [] },
-    view: { x0: 20, x1: W - 18, z0: 10, z1: H - 13 },
+    view: { x0: 14, x1: W - 12, z0: 10, z1: H - 13 },
   };
   // 길, 빈터, 시작하는 자리의 앞은 비워 둔다
   const plant = new Planter(map, (x, z) => Math.min(road.at(x, z) - 2.6, trail.at(x, z) - 1.6, 0.5 - glade.at(x, z)));
@@ -268,6 +269,15 @@ export function createWilds(low = false): GameMap {
   // 수문을 열면 이 문으로 저절로 옮긴다. 걸어서 나가는 문은 아직 없다 (소굴과 판달린은 다음 맵이다)
   if (!low) map.gates = [{ x: 227.4, z: 139.8, r: 0, to: "low", at: { x: 227.4, z: 139.8, yaw: 0 }, label: "호수의 물이 빠진다", stay: true }];
   settle(map, low);
+  // 습격자들이 상단의 뒤를 끊으려고 길에 넘긴 나무들
+  for (const [x, z, v, t] of [[11.4, 182.6, 0, 1.4], [11, 185.6, 1, 1.75], [8.4, 184, 0, 1.2], [6.4, 183, 1, 1.7], [5.8, 186, 0, 1.35]] as const) plant.put("windfall", x, z, v, false, true, t);
+  // 그 둘레에 서 있던 나무는 그루터기만 남았다. 번호가 밀리지 않게 제자리에서 바꾼다
+  map.props.forEach((p, i) => {
+    if (!["pine", "broadleaf", "autumn"].includes(p.kind) || p.x < 7 || p.x > 20 || p.z < 180 || p.z > 192) return;
+    const cut = plant.put("stump", p.x, p.z, 0, false, true, rand(i, 5, 43) * 6);
+    if (cut) map.props.pop(), (map.props[i] = cut);
+  });
+  hem(map, plant);
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z)) || !touches(cliffs[0], 200, 45)) throw new Error("맵의 높이를 구할 수 없다");
   return map;
 }

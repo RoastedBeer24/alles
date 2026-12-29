@@ -12,7 +12,7 @@ import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR }
 
 const FILES = import.meta.glob<string>("../art/model/*.gltf", { query: "?raw", import: "default", eager: true });
 /** 나무, 덤불, 바위는 nature-models.ts가 한꺼번에 그린다. */
-const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat"];
+const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat", "snag", "fade", "thicket", "windfall", "ashbank", "crag"];
 /** 종류와 변형마다의 모델. 목록과 놓는 자리, 각도는 src/maps/solids.ts가 정한다. */
 const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
 

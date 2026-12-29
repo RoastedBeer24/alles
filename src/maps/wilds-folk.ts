@@ -54,6 +54,8 @@ export function settle(map: GameMap, low: boolean): void {
     { id: "fork", x: 88.8, z: 165.6, r: 2.4 },
     { id: "deadtree", x: 50, z: 128.2, r: 2 },
     { id: "highmark", x: 50, z: 128.2, r: 3 },
+    { id: "barkmark", x: 50, z: 128.6, r: 2 },
+    { id: "westroad", x: 14, z: 184.4, r: 3 },
     { id: "cartear", x: 80, z: 150, r: 3 },
     { id: "coffer", x: 79.6, z: 142.6, r: 1.6 },
     { id: "boat", x: 118.2, z: 125.2, r: 2 },
@@ -118,6 +120,7 @@ export function settle(map: GameMap, low: boolean): void {
     { id: "cabin", name: "빈 오두막", x: 322, z: 180, icon: "house" },
     { id: "stones", name: "속삭이는 선돌", x: 322, z: 63, icon: "stone" },
     { id: "tower", name: "무너진 파수탑", x: 313, z: 28, icon: "tower" },
+    { id: "westroad", name: "끊긴 큰길", x: 13, z: 184, icon: "sign" },
   ];
   // 절벽 위와 아래를 잇는 밧줄. 이미 있는 문의 번호는 바꾸지 않는다 (shift가 0번이다)
   map.gates = [

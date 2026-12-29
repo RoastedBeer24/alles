@@ -39,6 +39,7 @@ export const reshana: Scene = {
         re("그 손. 언제 다쳤어?"),
         a("…사슴이 말을 듣는군. 사람 말을 말이야.", "surprise", { with: "naivara" }),
         v("이끼래. 이름이 이끼야!", "laugh", { with: "vistra" }),
+        re("덩굴 진 냄새가 나. 동쪽 울타리를 벤 손이구나. …여러 해 걸려 엮은 건데.", "sad", { flag: "vines_cut" }),
       ],
       do: [{ flag: "reshana_met" }],
       opts: [

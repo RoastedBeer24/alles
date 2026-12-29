@@ -7,6 +7,7 @@ import type { Cond } from "../story/types";
 import { CLASSES } from "./classes";
 import { BACKS, type Hero, RACES, ROLES } from "./hero";
 import { skillBonus } from "./items";
+import { inBounds, waterDepth } from "./map";
 import { TELL } from "./rules";
 import type { SceneId } from "../story";
 import { yawOf, type Ent, type World } from "./world";
@@ -16,8 +17,25 @@ export function reason(c: Cond | undefined, h: Hero): string {
   return c?.cls ? CLASSES[h.cls].name : c?.race ? RACES[h.race].name : c?.back ? BACKS[h.back].name : c?.role ? ROLES[h.role].name : "";
 }
 
+/** 땅마다 가장자리를 막고 있는 것. */
+const RIMS: Record<string, string> = { wilds: "rimwild", forest: "rimforest", phandalin: "rimtown", castle: "rimcastle" };
+
 export class Tells {
   constructor(private world: World) {}
+  /** 가장자리를 밀고 있는 동안 (사람마다). */
+  private press = new Map<number, number>();
+
+  /** 맵의 끝을 밀고 있으면 더 나아가지 못하는 까닭을 한 번 말한다. */
+  private brink(p: Ent): void {
+    const m = this.world.map, { mx, mz } = p.input, l = Math.hypot(mx, mz), x = p.x + (mx / l) * 1.6, z = p.z + (mz / l) * 1.6;
+    if (l < 0.5 || m.cave || inBounds(m, x, z) || m.gates?.some((g) => g.r > 0 && Math.hypot(g.x - p.x, g.z - p.z) < g.r + 2)) return void this.press.delete(p.id);
+    const n = (this.press.get(p.id) ?? 0) + 1;
+    this.press.set(p.id, n);
+    if (n !== 5) return;
+    const wet = [0, 1.4].some((d) => waterDepth(m, x + (mx / l) * d, z + (mz / l) * d) > 0.25), site = RIMS[m.site ?? m.id];
+    const id = wet ? "rimwater" : (m.paint.ash?.at(p.x, p.z) ?? 0) > 0.45 ? "rimash" : site;
+    if (id && !this.world.party.done.has(this.mine(id, p))) this.tell(p, id);
+  }
 
   private get spots() {
     return this.world.map.tells ?? [];
@@ -57,6 +75,7 @@ export class Tells {
     if (!this.spots.length || w.tick % 5) return;
     for (const p of w.party.all()) {
       if (p.bot || p.hp <= 0 || p.mode === "combat" || p.talk || p.abed || p.lifted) continue;
+      this.brink(p);
       for (const s of this.spots) {
         if (Math.hypot(s.x - p.x, s.z - p.z) > s.r || TELLS[s.id].look || w.party.done.has(this.mine(s.id, p)) || !w.talks.meets(p, TELLS[s.id].if)) continue;
         const who = TELLS[s.id].hail;

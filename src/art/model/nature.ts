@@ -177,7 +177,53 @@ function cinderbush(name: string, seed: number): ModelDef {
   return model(name, clumps(name, [0, 4, 0], [13, 7.6, 8.4], 9, 4.4, seed, (t) => (t.ny > 0.5 ? tone(C.ash, 0.7 + rand(fl(t.x), fl(t.z), seed) * 0.16) : leaf(t))));
 }
 
+// ---- 맵의 가장자리: 지나갈 수 없다는 것이 눈에 보이는 것들. 저마다 세 칸 남짓을 막는다 (놓는 곳은 src/maps/hem.ts)
+
+/** 사람 키로 엉킨 가시덤불. */
+function thicket(name: string, seed: number): ModelDef {
+  const R = (i: number, k: number) => rand(seed, i, k), thorn: Paint = (t) => tone(C.bark, 0.24 + noise2(t.x * 0.2 + seed, t.y * 0.2 + t.z * 0.13, seed) * 0.16 + (t.ny > 0.4 ? 0.12 : 0) + (rand(fl(t.x + t.z), fl(t.y / 2), seed) > 0.9 ? 0.24 : 0)), out: BoxDef[] = [];
+  // 줄기: 양쪽에서 휘어 나와 서로 걸린다
+  for (let i = 0; i < 9; i++) {
+    const x = -44 + i * 11 + (R(i, 201) - 0.5) * 6, h = 38 + R(i, 202) * 22, r = 1.7 + R(i, 203) * 1.1, z = (i % 3) * 7 - 7;
+    out.push({ name: `cane_${i}`, bone: "root", from: [x - r, -SINK, z - r], to: [x + r, h, z + r], rot: [(R(i, 204) - 0.5) * 40, 0, (i % 2 ? -1 : 1) * (18 + R(i, 205) * 26)], pivot: [x, 0, z], paint: thorn });
+  }
+  const leaf = leafy(C.moss, seed, -6, 62), dark = leafy(C.pine, seed + 3, -8, 58, seed % 2 === 1);
+  return model(name, [...out, ...clumps(`${name}_l`, [-27, 17, 2], [23, 20, 14], 9, 7, seed, leaf), ...clumps(`${name}_m`, [2, 24, -4], [25, 25, 14], 11, 7.6, seed + 1, dark), ...clumps(`${name}_r`, [29, 15, 3], [22, 19, 13], 9, 6.8, seed + 2, leaf)]);
+}
+/** 찍어 넘긴 나무: 줄기 셋이 얽혀 길을 막는다. */
+function windfall(name: string, seed: number): ModelDef {
+  const out: BoxDef[] = [], cut: Paint = (t) => (Math.abs(t.nx) > 0.6 ? tone(C.wood, 0.62 + (fl(Math.hypot(t.fy - 0.5, t.fz - 0.5) * 14) % 2 ? 0.1 : -0.06)) : tone(C.bark, 0.46 + noise2(t.x * 0.05 + seed, (t.y + t.z) * 0.3, seed) * 0.24 + (t.ny > 0.4 ? 0.12 : 0)));
+  const log = (i: number, x: number, y: number, z: number, len: number, r: number, yaw: number, tilt: number) => {
+    out.push({ name: `log_${i}`, bone: "root", from: [x - len, y - r, z - r], to: [x + len, y + r, z + r], rot: [0, yaw, tilt], paint: cut }, { name: `turn_${i}`, bone: "root", from: [x - len + 1, y - r * 0.93, z - r * 0.93], to: [x + len - 1, y + r * 0.93, z + r * 0.93], rot: [45, yaw, tilt], paint: cut });
+  };
+  log(0, -2, 8, 9, 54, 9, 4, 1); log(1, 4, 9, -11, 50, 8.4, -7, -3); log(2, 0, 25, 0, 46, 8, 13, 7);
+  // 부러진 가지
+  for (let i = 0; i < 7; i++) {
+    const x = -40 + i * 13, z = i % 2 ? 8 : -9, h = 26 + rand(seed, i, 211) * 22;
+    out.push({ name: `limb_${i}`, bone: "root", from: [x - 1.5, 8, z - 1.5], to: [x + 1.5, 8 + h, z + 1.5], rot: [(i % 2 ? 1 : -1) * (12 + rand(seed, i, 212) * 30), 0, (rand(seed, i, 213) - 0.5) * 60], pivot: [x, 8, z], paint: (t) => tone(C.bark, 0.36 + noise2(t.x, t.y * 0.2, seed) * 0.16) });
+  }
+  return model(name, [...out, ...clumps(`${name}_a`, [32, 34, 2], [19, 14, 17], 10, 6.4, seed, leafy(C.autumn, seed, 14, 52)), ...clumps(`${name}_b`, [46, 14, 12], [13, 13, 12], 7, 5.4, seed + 4, leafy(C.leaf, seed + 4, -2, 30))]);
+}
+/** 바람이 산처럼 쌓은 재. 삼켜진 나무의 끝이 삐져나와 있다. */
+function ashbank(name: string, seed: number): ModelDef {
+  const drift: Paint = (t) => tone(C.ash, 0.58 + (t.ny > 0.4 ? 0.1 : -0.08) + noise2(t.x * 0.06 + seed, t.z * 0.08 + t.y * 0.1, seed) * 0.16 + (Math.sin((t.x * 0.24 + t.y * 0.6 + t.z * 0.3) + noise2(t.x * 0.05, t.z * 0.05, seed) * 5) > 0.8 ? 0.08 : 0)), wood = cindered(seed);
+  const b = (tag: string, from: V3, to: V3, rot: V3): BoxDef => ({ name: `${name}_${tag}`, bone: "root", from, to, rot, paint: drift });
+  const out: BoxDef[] = [
+    b("a", [-50, -SINK * 4, -15], [44, 25, 15], [0, 5, -4]), b("b", [-38, -SINK * 4, -13], [48, 30, 11], [6, -8, 5]), b("c", [-24, -SINK * 4, -12], [22, 42, 9], [-5, 12, 3]), b("d", [-52, -SINK * 6, 2], [50, 15, 25], [14, 3, 0]), b("e", [-20, 10, -8], [34, 37, 8], [4, 22, -9]),
+  ];
+  for (let i = 0; i < 4; i++) {
+    const x = -34 + i * 22 + rand(seed, i, 221) * 8, h = 52 + rand(seed, i, 222) * 16;
+    out.push({ name: `stick_${i}`, bone: "root", from: [x - 2, 6, -2], to: [x + 2, h, 2], rot: [(rand(seed, i, 223) - 0.5) * 30, 0, (rand(seed, i, 224) - 0.5) * 44], pivot: [x, 6, 0], paint: wood });
+  }
+  return model(name, out);
+}
+
 export const nature: ModelDef[] = [
+  thicket("thicket-0", 21), thicket("thicket-1", 34), thicket("thicket-2", 47),
+  windfall("windfall-0", 12), windfall("windfall-1", 29),
+  ashbank("ashbank-0", 9), ashbank("ashbank-1", 23),
+  // 굴러 내려와 박힌 큰 바위
+  rock("crag-0", 88, 46, 50, 31, true), rock("crag-1", 74, 40, 62, 42, false),
   rock("rock-0", 30, 18, 13, 1, true),
   rock("rock-1", 38, 22, 16, 2, false),
   rock("rock-2", 26, 16, 11, 3, true),

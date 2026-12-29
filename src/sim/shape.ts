@@ -21,7 +21,7 @@ export interface Shape {
   give?: number;
   /** 납작한 그림이다. 위에 선 몸은 그림보다 앞에 그려야 한다. */
   flat?: boolean;
-  /** 집처럼 큰 모양은 상자를 한 칸짜리 통에 나눠 담아, 그 자리에 걸린 것만 잰다. */
+  /** 상자가 많은 모양(집, 가시덤불)은 상자를 한 칸짜리 통에 나눠 담아, 그 자리에 걸린 것만 잰다. */
   bins?: Map<number, Box[]>;
 }
 
@@ -42,7 +42,7 @@ export function makeShape(boxes: Box[], opt: Omit<Shape, "boxes" | "reach"> = {}
     }
     return true;
   });
-  return { boxes: low, reach, ...(low.length > 12 && reach > 3 ? { bins: binned(low) } : {}), ...opt };
+  return { boxes: low, reach, ...(low.length > 12 && reach > 0.9 ? { bins: binned(low) } : {}), ...opt };
 }
 const binKey = (x: number, z: number) => (Math.floor(z) + 512) * 1024 + Math.floor(x) + 512;
 function binned(boxes: Box[]): Map<number, Box[]> {

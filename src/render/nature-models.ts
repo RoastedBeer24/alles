@@ -22,6 +22,15 @@ import rock3 from "../art/model/rock-3.gltf?raw";
 import rock4 from "../art/model/rock-4.gltf?raw";
 import snag0 from "../art/model/snag-0.gltf?raw";
 import snag1 from "../art/model/snag-1.gltf?raw";
+import ashbank0 from "../art/model/ashbank-0.gltf?raw";
+import ashbank1 from "../art/model/ashbank-1.gltf?raw";
+import crag0 from "../art/model/crag-0.gltf?raw";
+import crag1 from "../art/model/crag-1.gltf?raw";
+import thicket0 from "../art/model/thicket-0.gltf?raw";
+import thicket1 from "../art/model/thicket-1.gltf?raw";
+import thicket2 from "../art/model/thicket-2.gltf?raw";
+import windfall0 from "../art/model/windfall-0.gltf?raw";
+import windfall1 from "../art/model/windfall-1.gltf?raw";
 import wheat0 from "../art/model/wheat-0.gltf?raw";
 import wheat1 from "../art/model/wheat-1.gltf?raw";
 import { heightAt, type GameMap } from "../sim/map";
@@ -40,10 +49,14 @@ const GLTF: Record<string, string[]> = {
   autumn: [autumn0, autumn1],
   snag: [snag0, snag1],
   fade: [fade0, fade1],
+  thicket: [thicket0, thicket1, thicket2],
+  windfall: [windfall0, windfall1],
+  ashbank: [ashbank0, ashbank1],
+  crag: [crag0, crag1],
 };
 
 /** 바람에 꼭대기가 밀리는 거리와 꼭대기의 높이 (칸). 바위는 움직이지 않는다. */
-const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6], snag: [0.02, 2.8], fade: [0.045, 2.6] };
+const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6], snag: [0.02, 2.8], thicket: [0.012, 1.4], fade: [0.045, 2.6] };
 
 /** 한 모델로 한꺼번에 그릴 수 있는 수. 화면 둘레의 숲이 아무리 빽빽해도 이만큼은 넘지 않는다. */
 const MOST = 1600;

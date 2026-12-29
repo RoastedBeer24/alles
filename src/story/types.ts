@@ -58,6 +58,8 @@ export type Effect =
   /** 말하던 상대가 일행이 된다. */
   | { join: true }
   | { heal: true }
+  /** 몸을 써서 해낸다: 일행 저마다 최대 체력의 이만큼이 깎인다. 쓰러지지는 않는다. */
+  | { wear: number }
   | { xp: number }
   | { potion: number }
   | { gold: number }
