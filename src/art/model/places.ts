@@ -265,16 +265,17 @@ function totem(): ModelDef {
     ...[-1, 1].map((q) => box(`horn${q}`, [q < 0 ? -11 : 5, 86, -1.5], [q < 0 ? -5 : 11, 89, 1.5], plain(C.cloth, 0.6), [0, 0, q * 24])),
   ]);
 }
-/** 나무 우리. 문이 열려 있다. */
-function cage(): ModelDef {
+/** 나무 우리. 문이 열려 있거나, 빗장과 자물쇠로 잠겨 있다. */
+function cage(name: string, shut = false): ModelDef {
   const out: BoxDef[] = [box("floor", [-22, -SINK, -18], [22, 4, 18], boards(C.wood, 0.36, 141, 6)), box("top", [-23, 44, -19], [23, 48, 19], boards(C.wood, 0.42, 142, 6))];
   for (let i = 0; i < 7; i++) {
     const x = -20.5 + i * 6.8;
     out.push(box(`b${i}`, [x - 1.2, 4, -18], [x + 1.2, 44, -15.6], plain(C.wood, 0.4)));
-    if (i < 2 || i > 4) out.push(box(`f${i}`, [x - 1.2, 4, 15.6], [x + 1.2, 44, 18], plain(C.wood, 0.5)));
+    if (shut || i < 2 || i > 4) out.push(box(`f${i}`, [x - 1.2, 4, 15.6], [x + 1.2, 44, 18], plain(C.wood, 0.5)));
     if (i < 5) for (const q of [-1, 1]) out.push(box(`s${i}${q}`, [q * 20.8 - 1.2, 4, -11 + i * 5.6], [q * 20.8 + 1.2, 44, -8.6 + i * 5.6], plain(C.wood, 0.44)));
   }
-  return model("cage", out);
+  if (shut) out.push(box("bar", [-14, 22, 18], [14, 26, 20.4], plain(C.wood, 0.56)), box("lock", [-3.6, 15, 18.4], [3.6, 23, 21.6], (t) => (t.nz > 0.5 && Math.hypot(t.x, t.y - 18.6) < 1.4 ? tone(C.char, 0.1) : tone(C.iron, 0.6 + (t.y > 21.6 ? 0.16 : 0)))));
+  return model(name, out);
 }
 /** 목재 울타리 (폭 2칸). */
 function fence(): ModelDef {
@@ -384,6 +385,159 @@ function cave(name: string, w: number, h: number, seed: number): ModelDef {
   return model(name, out);
 }
 
+// ---- 소굴
+
+/** 경보를 울리는 큰 북. 가죽 면이 앞을 본다. */
+function drum(): ModelDef {
+  const c: V3 = [0, 27, 0];
+  return model("drum", [
+    ...prism("shell", "root", 2, c, 18, 24, (t) => {
+      const q = around(t, 2, c), hide = 0.8 - q.rad * 0.012 + noise2(t.x * 0.2, t.y * 0.2, 501) * 0.1;
+      if (q.cap) return q.rad > 15.4 ? tone(C.wood, 0.3) : Math.abs(q.rad - 9.5) < 1 || (q.rad < 9 && Math.abs(Math.abs(t.x) - 3.4) < 1.3 && t.y > 22 - Math.abs(t.x) * 0.4 && t.y < 32) ? [122, 34, 30, 255] : tone(C.cloth, hide);
+      // 가죽을 당겨 맨 끈
+      return Math.abs(wrap(q.ang * 5 + t.z * 0.16, 2) - 1) < 0.24 ? tone(C.cloth, 0.62) : Math.abs(t.z) > 9.4 ? tone(C.cloth, 0.52) : tone(C.bark, 0.42 + noise2(t.x * 0.3, t.z * 0.1, 502) * 0.12);
+    }),
+    ...[-1, 1].flatMap((q) => [post(`leg${q}`, q * 21, 0, 36, 2.6), box(`foot${q}`, [q * 21 - 3, -SINK, -12], [q * 21 + 3, 4, 12], plain(C.wood, 0.34))]),
+    box("axle", [-22, 25.4, -1.6], [22, 28.6, 1.6], plain(C.iron, 0.4)),
+    // 기대 둔 북채
+    box("stick", [24, 0, 8], [26.4, 26, 10.4], plain(C.wood, 0.6), [0, 0, 8]), box("knob", [19.4, 25, 6.4], [25.6, 31, 12.4], plain(C.cloth, 0.6)),
+  ]);
+}
+/** 고블린이 냇물을 막은 둑: 통나무를 겹쳐 쌓고 돌과 진흙으로 메웠다. */
+function dam(): ModelDef {
+  const out: BoxDef[] = [];
+  for (let i = 0; i < 5; i++) {
+    const c: V3 = [(i % 2 ? 3 : -4), 4 + i * 7.4, (i % 2 ? 2.4 : -1.2)];
+    out.push(...prism(`log${i}`, "root", 0, c, 4.6, 106 - i * 5, (t) => {
+      const q = around(t, 0, c);
+      return q.cap ? tone(C.wood, 0.62 - 0.08 * Math.cos(q.rad * 2.2)) : i > 1 && noise2(t.x * 0.12, q.ang, 511 + i) > 0.35 ? tone(C.moss, 0.4) : tone(C.bark, 0.46 + noise2(t.x * 0.09, q.ang * 2, 511 + i) * 0.2);
+    }));
+  }
+  for (const [i, x] of [-41, -14, 16, 43].entries()) out.push(box(`stake${i}`, [x - 2.6, -SINK * 3, 6], [x + 2.6, 34 + rand(512, i) * 12, 11], plain(C.wood, 0.44)));
+  for (let i = 0; i < 7; i++) {
+    const x = -45 + i * 15, s = 5 + rand(513, i) * 4;
+    out.push(box(`stone${i}`, [x - s, -SINK, 8], [x + s, s * 1.5, 11 + s], stones(0.42, 514 + i, 9, 11, C.rock, 0.25), [0, (rand(513, i, 2) - 0.5) * 40, 0]));
+  }
+  return model("dam", [...out, box("mud", [-50, -SINK * 2, -12], [50, 32, -3], (t) => tone(C.mud, 0.5 + noise2(t.x * 0.2, t.y * 0.3, 515) * 0.26))]);
+}
+/** 우두머리의 자리: 빼앗은 상자와 방패로 쌓고 가죽을 덮었다. */
+function throne(): ModelDef {
+  const hide: Paint = (t) => tone(C.dirt, 0.5 + noise2(t.x * 0.2, t.z * 0.2 + t.y * 0.2, 521) * 0.26 + (rand(Math.floor(t.x), Math.floor(t.y), Math.floor(t.z)) - 0.5) * 0.14);
+  return model("throne", [
+    box("base", [-26, -SINK, -18], [26, 9, 20], stones(0.44, 522, 9, 13)),
+    box("seat", [-18, 9, -13], [18, 22, 13], boards(C.wood, 0.42, 523, 6)),
+    box("hide", [-15, 22, -11], [15, 24, 15], hide), box("drape", [-13, 6, 13], [13, 23, 14.4], hide),
+    box("back", [-19, 9, -18], [19, 60, -12], boards(C.wood, 0.36, 524, 6)),
+    box("pelt", [-14, 24, -12], [14, 56, -10.6], hide),
+    ...[-1, 1].flatMap((q) => [
+      box(`arm${q}`, [q * 21 - 3.4, 9, -14], [q * 21 + 3.4, 31, 13], plain(C.wood, 0.46)),
+      box(`horn${q}`, [q * 18 - 2.4, 56, -17], [q * 18 + 2.4, 78, -12.6], (t) => tone(C.cloth, 0.52 + (t.y - 56) * 0.014), [0, 0, q * -14]),
+      box(`skull${q}`, [q * 21 - 4, 31, 5], [q * 21 + 4, 38.4, 13], (t) => (t.nz > 0.5 && Math.abs(Math.abs(t.x - q * 21) - 2) < 1.1 && Math.abs(t.y - 35.4) < 1.2 ? tone(C.char, 0.2) : tone(C.cloth, 0.76))),
+    ]),
+    // 상단의 문장이 남은 방패
+    box("shield", [-9, 58, -16], [9, 78, -13], (t) => (Math.abs(t.x) > 7.4 || t.y < 59.6 || t.y > 76.4 ? tone(C.iron, 0.58) : Math.abs(t.x) < 1.3 || Math.abs(t.y - 68) < 1.3 ? tone(C.gold, 0.6) : [52, 70, 104, 255])),
+  ]);
+}
+/** 흔들다리 한 칸 (길이 2칸). 원점의 높이가 널의 윗면이다. */
+function hangbridge(): ModelDef {
+  const L = 64, half = 29, out: BoxDef[] = [], rope: Paint = (t) => tone(C.cloth, 0.42 + (wrap(t.x + t.y, 4) < 1.4 ? -0.14 : 0.06));
+  for (let i = 0; i < 9; i++) out.push(box(`plank${i}`, [-L / 2 + i * 7.1 + 0.5, -3, -half + rand(531, i) * 3], [-L / 2 + i * 7.1 + 6.9, rand(531, i, 2) * -0.7, half - rand(531, i, 3) * 3], (t) => tone(C.wood, 0.42 + (rand(531, i, 4) - 0.5) * 0.22 + noise2(t.z * 0.1, i * 5, 531) * 0.14)));
+  for (const q of [-1, 1]) {
+    out.push(box(`under${q}`, [-L / 2, -5, q * 19 - 1.3], [L / 2, -2.6, q * 19 + 1.3], rope), box(`rail${q}`, [-L / 2, 23, q * half - 1.1], [L / 2, 25.2, q * half + 1.1], rope));
+    for (const x of [-26, -9, 9, 26]) out.push(box(`tie${q}${x}`, [x - 0.8, -2, q * half - 0.8], [x + 0.8, 23, q * half + 0.8], rope));
+  }
+  return model("hangbridge", out);
+}
+/** 다리의 양 끝에서 줄을 맨 말뚝 둘. */
+function bridgepost(): ModelDef {
+  return model("bridgepost", [-1, 1].flatMap((q) => [post(`p${q}`, 0, q * 30, 40, 3.4), box(`knot${q}`, [-4.4, 21, q * 30 - 4.4], [4.4, 28, q * 30 + 4.4], (t) => tone(C.cloth, 0.44 + (wrap(t.y, 2.4) < 0.9 ? -0.16 : 0.06)))]));
+}
+/** 턱 위의 말뚝에 매어 아래로 늘어뜨린 밧줄. 원점은 턱 끝이고, +Z가 아래쪽이다. */
+function rope(): ModelDef {
+  const line: Paint = (t) => tone(C.cloth, 0.5 + (wrap(t.y + t.x + t.z, 4) < 1.4 ? -0.18 : 0.06));
+  return model("rope", [
+    post("stake", 0, -20, 20, 3.4), box("knot", [-4.6, 8, -24.6], [4.6, 13, -15.4], line),
+    box("lie", [-1.3, 1, -16], [1.3, 3.6, 9], line), box("hang", [-1.3, -98, 8], [1.3, 3, 10.6], line),
+    ...[0, 1, 2, 3, 4].map((i) => box(`k${i}`, [-2.5, -18 - i * 17, 6.8], [2.5, -13.4 - i * 17, 11.8], line)),
+  ]);
+}
+/** 받침에 눕힌 큰 술통 둘. 앞에 꼭지가 달렸다. */
+function casks(): ModelDef {
+  return model("casks", [
+    box("rack_f", [-37, -SINK, 7], [37, 6, 11], plain(C.wood, 0.34)), box("rack_b", [-37, -SINK, -11], [37, 6, -7], plain(C.wood, 0.3)),
+    ...[-1, 1].flatMap((q) => {
+      const c: V3 = [q * 18.4, 22, 0];
+      return [
+        ...prism(`cask${q}`, "root", 2, c, 16.4, 36, (t) => {
+          const e = around(t, 2, c);
+          if (e.cap) return e.rad > 14 ? tone(C.iron, 0.42) : tone(C.wood, 0.5 - (wrap(t.x - c[0], 6) < 1 ? 0.18 : 0) + noise2(t.x * 0.2, t.y * 0.06, 541 + q) * 0.1);
+          return Math.abs(Math.abs(t.z) - 11) < 1.8 ? tone(C.iron, 0.44) : tone(C.wood, 0.42 - (wrap(e.ang * 6, 1) < 0.14 ? 0.16 : 0) + noise2(e.ang * 3, t.z * 0.1, 541 + q) * 0.1);
+        }),
+        box(`tap${q}`, [q * 18.4 - 1.6, 11, 18], [q * 18.4 + 1.6, 14.4, 23], plain(C.gold, 0.5)),
+      ];
+    }),
+  ]);
+}
+/** 굴 끝에서 나온 옛 드워프의 돌벽: 반듯한 돌에 이음매가 거의 없고, 가운데에 닫힌 문의 윤곽이 새겨져 있다. */
+function dwarfwall(): ModelDef {
+  const W = 73, H = 84, face: Paint = (t) => {
+    const row = Math.floor(t.y / 14), u = t.x + (row % 2) * 11, i = Math.floor(u / 22), ax = Math.abs(t.x), arch = Math.max(ax - 21, t.y < 44 ? -9 : Math.hypot(ax, t.y - 44) - 21);
+    let l = 0.52 + (rand(551, row, i) - 0.5) * 0.08 + noise2(t.x * 0.2, t.y * 0.2, 551) * 0.05 - (wrap(u, 22) < 0.9 || wrap(t.y, 14) < 0.9 ? 0.16 : 0);
+    if (t.nz > 0.5) {
+      if (Math.abs(arch) < 1.2) return tone(C.iron, 0.2);
+      // 문틀을 따라 새긴 룬
+      if (arch > 2.6 && arch < 8) return wrap(Math.atan2(t.y - 44, t.x) * 9, 1.6) < 0.7 && rand(552, Math.floor(t.x / 1.6), Math.floor(t.y / 1.6)) < 0.72 ? [122, 190, 214, 255] : tone(C.rock, 0.44);
+      if (arch < -2) {
+        // 문 한가운데의 망치와 모루
+        const y = t.y - 40;
+        if ((ax < 1.7 && y > -10 && y < 7) || (ax < 7 && y >= 7 && y < 12) || (ax < 9 - (y + 16) * 0.5 && y > -16 && y <= -10)) return tone(C.gold, 0.46);
+        l -= ax < 0.6 ? 0.2 : 0.03;
+      }
+    }
+    return tone(C.rock, l + (t.ny > 0.5 ? 0.12 : 0));
+  };
+  return model("dwarfwall", [box("wall", [-W, -SINK * 2, -10], [W, H, 8], face), box("plinth", [-W - 1, -SINK * 2, -11], [W + 1, 6, 12], stones(0.46, 553, 6, 24)), box("cornice", [-W - 1, H, -11], [W + 1, H + 7, 11], stones(0.58, 554, 7, 30)),
+    ...[-1, 1].map((q) => box(`pillar${q}`, [q * 38 - 7, 6, 8], [q * 38 + 7, H, 12], (t) => tone(C.rock, 0.56 - (Math.abs(Math.abs(t.x - q * 38) - 4) < 0.8 ? 0.16 : 0) + noise2(t.x * 0.3, t.y * 0.2, 555) * 0.06)))]);
+}
+/** 바닥에서 자란 돌기둥. */
+function stalagmite(k: number): ModelDef {
+  const h = [26, 52, 84][k], w = [8, 11, 14][k], out: BoxDef[] = [], stone: Paint = (t) => tone(C.rock, 0.36 + noise2(t.x * 0.4 + t.z * 0.4, t.y * 0.08, 561 + k) * 0.18 + (t.y / h) * 0.2 + (t.ny > 0.5 ? 0.1 : 0));
+  const stack = (tag: string, x: number, z: number, r: number, tall: number, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const s = r * (1 - (i / n) * 0.86), dx = x + (rand(562, k, i) - 0.5) * r * 0.24, dz = z + (rand(563, k, i) - 0.5) * r * 0.24;
+      out.push(box(`${tag}${i}`, [dx - s, i ? (tall * i) / n - 1 : -SINK * 3, dz - s], [dx + s, (tall * (i + 1)) / n, dz + s], stone, [0, rand(564, k, i) * 50, 0]));
+    }
+  };
+  stack("a", 0, 0, w, h, 5 + k);
+  stack("b", w * 1.1, w * 0.4, w * 0.6, h * 0.42, 4);
+  if (k) stack("c", -w * 1.05, w * 0.55, w * 0.5, h * 0.27, 3);
+  return model(`stalagmite-${k}`, out);
+}
+/** 못가에서 스스로 빛나는 버섯. */
+function glowcap(k: number): ModelDef {
+  const n = [5, 3][k];
+  return model(`glowcap-${k}`, Array.from({ length: n }, (_, i): BoxDef[] => {
+    const a = i * 2.4 + k, d = i ? 5 + rand(571, k, i) * 5 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 5 + rand(572, k, i) * 9 + (i ? 0 : 4), r = 2.6 + h * 0.2;
+    return [box(`stem${i}`, [x - 1, -SINK, z - 1], [x + 1, h, z + 1], plain(C.cloth, 0.6)), box(`cap${i}`, [x - r, h, z - r], [x + r, h + 2.6, z + r], (t) => [70 + Math.round(t.fy * 60), 200 + Math.round(rand(573, Math.floor(t.x), Math.floor(t.z)) * 40), 180, 255]), box(`tip${i}`, [x - r * 0.55, h + 2.6, z - r * 0.55], [x + r * 0.55, h + 4.4, z + r * 0.55], () => [150, 246, 214, 255])];
+  }).flat());
+}
+/** 바닥에 세운 횃불. 불꽃은 이펙트(alles/flame)가 그린다. */
+function torch(): ModelDef {
+  return model("torch", [
+    box("foot", [-5, -SINK, -5], [5, 4, 5], stones(0.44, 591, 5, 6)), box("pole", [-1.6, 4, -1.6], [1.6, 33, 1.6], plain(C.wood, 0.4)),
+    box("head", [-3.4, 31, -3.4], [3.4, 39, 3.4], (t) => (t.ny > 0.5 ? [255, 190, 70, 255] : rand(Math.floor(t.x), Math.floor(t.y), Math.floor(t.z) + 592) < (t.y - 31) * 0.05 ? [226, 96, 34, 255] : tone(C.char, 0.3 + (wrap(t.y + t.x * 0.4, 3) < 1 ? 0.18 : 0)))),
+  ]);
+}
+/** 뼈 무더기. */
+function bones(): ModelDef {
+  const bone: Paint = (t) => tone(C.cloth, 0.64 + noise2(t.x * 0.4, t.z * 0.4, 581) * 0.16), out: BoxDef[] = [];
+  for (let i = 0; i < 9; i++) {
+    const x = (rand(582, i) - 0.5) * 26, z = (rand(583, i) - 0.5) * 18, l = 5 + rand(584, i) * 6;
+    out.push(box(`b${i}`, [x - l, i * 0.35, z - 0.9], [x + l, i * 0.35 + 1.8, z + 0.9], bone, [0, rand(585, i) * 180, 0]));
+  }
+  return model("bones", [...out, box("skull", [-3.6, 1, 1], [3.6, 7.6, 8], (t) => (t.nz > 0.5 && Math.abs(Math.abs(t.x) - 1.8) < 1 && Math.abs(t.y - 4.8) < 1.1 ? tone(C.char, 0.2) : bone(t)))]);
+}
+
 // ---- 자잘한 것
 
 /** 긴 탁자와 걸상 둘. */
@@ -484,6 +638,7 @@ function coffer(): ModelDef {
 }
 
 export const places: ModelDef[] = [
-  inn(), mill(), millwheel(), cabin(), barn(), bridge(), pier(), sluice(false), sluice(true), boat("boat-over", true), boat("boat", false), palisade(), watchtower(), totem(), cage(), fence(), barrier(),
+  inn(), mill(), millwheel(), cabin(), barn(), bridge(), pier(), sluice(false), sluice(true), boat("boat-over", true), boat("boat", false), palisade(), watchtower(), totem(), cage("cage"), cage("cage-shut", true), fence(), barrier(),
   menhir(0), menhir(1), menhir(2), shrine(), grave(), cairn(), tomb(), ruin(), rubble(), cave("cave", 34, 74, 341), cave("cave-low", 30, 40, 342), table(), lamp(), hay(), scarecrow(), wheat("wheat-0", 1), wheat("wheat-1", 2), vent(), deadtree(), trap(), well(), coffer(),
+  drum(), dam(), throne(), hangbridge(), bridgepost(), rope(), casks(), dwarfwall(), stalagmite(0), stalagmite(1), stalagmite(2), glowcap(0), glowcap(1), bones(), torch(),
 ];

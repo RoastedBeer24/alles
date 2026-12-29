@@ -14,7 +14,7 @@ import { makeShape, uprightBox, type Box, type Shape } from "../sim/shape";
 const PX = 1 / 32;
 
 /** 밀고 들고 부술 수 있는 것. */
-export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water"];
+export const LOOSE = ["crate", "barrel", "barrelDown", "oil", "water", "drum", "dam", "cell"];
 
 interface Kind {
   /** 변형마다의 모델. */
@@ -48,8 +48,12 @@ export const MODELS: Record<string, Kind> = {
   bedroll: { models: ["bedroll", "bedroll-red"] },
   cookpot: { models: ["cookpot"], tall: true },
   // 건물과 장소의 소품 (src/art/model/places.ts)
-  ...Object.fromEntries(["inn", "mill", "millwheel", "cabin", "barn", "palisade", "watchtower", "totem", "cage", "barrier", "shrine", "tomb", "ruin", "cave", "cave-low", "lamp", "scarecrow", "deadtree", "well", "fence"].map((n) => [n, { models: [n], tall: true }])),
-  ...Object.fromEntries(["bridge", "pier", "boat", "boat-over", "grave", "cairn", "rubble", "table", "hay", "trap", "coffer", "vent"].map((n) => [n, { models: [n] }])),
+  ...Object.fromEntries(["inn", "mill", "millwheel", "cabin", "barn", "palisade", "watchtower", "totem", "cage", "barrier", "shrine", "tomb", "ruin", "cave", "cave-low", "lamp", "scarecrow", "deadtree", "well", "fence", "drum", "dam", "throne", "bridgepost", "casks", "dwarfwall", "torch"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["bridge", "pier", "boat", "boat-over", "grave", "cairn", "rubble", "table", "hay", "trap", "coffer", "vent", "hangbridge", "rope", "bones"].map((n) => [n, { models: [n] }])),
+  // 잠긴 우리. 열리면 둘째 모습이 된다
+  cell: { models: ["cage-shut", "cage"], tall: true },
+  stalagmite: { models: ["stalagmite-0", "stalagmite-1", "stalagmite-2"], turn: 1.5, tall: true },
+  glowcap: { models: ["glowcap-0", "glowcap-1"], turn: 1.5 },
   sluice: { models: ["sluice", "sluice-open"] },
   menhir: { models: ["menhir-0", "menhir-1", "menhir-2"], tall: true },
   wheat: { models: ["wheat-0", "wheat-1"], soft: true, turn: 0.4 },

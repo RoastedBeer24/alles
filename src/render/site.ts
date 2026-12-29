@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, type GameMap, type PropInst, type Solid } from "../sim/map";
+import { CaveLayer } from "./cave";
 import type { FxLayer } from "./fx";
 import { FallingLeaves } from "./leaves";
 import { Bins, type Frame } from "./near";
@@ -22,6 +23,8 @@ export class Site {
   readonly terrain: Terrain;
   readonly models: PropModels;
   readonly nature: NatureModels;
+  /** 굴속이면 그 불빛과 냇물. */
+  readonly cave: CaveLayer | null;
   private props: PropLayer;
   private leaves: FallingLeaves;
   private solids: Bins<PropInst>;
@@ -38,6 +41,8 @@ export class Site {
     this.leaves = new FallingLeaves(map);
     this.solids = new Bins(map.props.filter((p) => p.solid), (p) => p.solid!);
     this.group.add(this.terrain.group, this.props.group, this.models.group, this.nature.group, this.leaves.mesh);
+    this.cave = map.cave ? new CaveLayer(map) : null;
+    if (this.cave) this.group.add(this.cave.group);
     // 움직이는 물건의 선은 물건에 붙여 함께 움직인다
     const known = new Set<string>();
     for (const { solid: s, loose: l, kind, variant } of map.props) {
@@ -48,7 +53,8 @@ export class Site {
   }
 
   /** 옮겨진 돌과 통나무를 본래 자리에서 지운다. things는 움직이는 물건들. */
-  moved(things: { from: number }[]): void {
+  moved(things: { from: number; kind: string }[]): void {
+    if (this.cave) this.cave.full = !things.some((t) => t.kind === "dam");
     const gone = things.filter((t) => t.from >= 0).map((t) => t.from), key = gone.join();
     if (key === this.movedKey) return;
     this.movedKey = key;
@@ -130,6 +136,7 @@ export class Site {
     this.terrain.dispose();
     this.props.dispose();
     this.leaves.dispose();
+    this.cave?.dispose();
     this.group.removeFromParent();
   }
 }

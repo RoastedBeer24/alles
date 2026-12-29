@@ -5,7 +5,7 @@ import type { ItemId } from "../sim/items";
 import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
 
 /** 말을 걸 수 있는 인물. */
-export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren";
+export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren" | "skab" | "mok" | "gurz" | "maren" | "tam";
 /** 일행이 될 수 있는 사람. */
 export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista";
 
@@ -26,6 +26,8 @@ export interface Cond {
   food?: number;
   /** 이 인물이 같은 맵에 있다 (일행이 아니어도). */
   here?: Npc;
+  /** 이 인물이 같은 맵에 없다 (쓰러졌거나 떠났다). */
+  none?: Npc;
   /** 일행에 자리가 남아 있다. */
   room?: boolean;
 }
@@ -53,10 +55,14 @@ export type Effect =
   | { item: ItemId }
   /** 이름 붙은 무리에서 n만큼이 쓰러진다. 싸움이 다른 곳에서 벌어졌다. */
   | { rout: string; n: number }
+  /** 이름 붙은 무리가 자리를 떠난다. */
+  | { gone: string }
   /** 말하던 상대가 아닌 동료가 야영지로 떠난다. */
   | { send: Npc }
   /** 말하던 상대가 소리를 질러 가까운 무리와 함께 덤빈다. */
   | { turn: true }
+  /** 이 인물이 곧바로 자리에서 사라진다. 떠나는 모습은 지문이 말한다. */
+  | { off: Npc }
   /** 말하던 상대가 자리를 떠난다. */
   | { leave: true }
   /** 말하던 동료가 일행에서 빠져 야영지에 머문다. */

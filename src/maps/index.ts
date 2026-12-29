@@ -3,12 +3,14 @@
 import type { GameMap } from "../sim/map";
 import { createAmbushSite } from "./ambush-site";
 import { createCamp } from "./camp";
+import { createLair } from "./lair";
 import { createWilds } from "./wilds";
 
 const MAPS = {
   ambush: { name: "습격 현장", make: createAmbushSite },
   camp: { name: "야영지", make: createCamp },
   wilds: { name: "트라이보어 길 외곽", make: () => createWilds(), later: { flag: "sluice_open", to: "low" } },
+  lair: { name: "크래그모 소굴", make: createLair },
   /** 수문을 연 뒤의 같은 땅. 저장에서는 wilds와 한자리를 쓴다. */
   low: { name: "트라이보어 길 외곽", make: () => createWilds(true) },
 };

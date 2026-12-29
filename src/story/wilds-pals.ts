@@ -101,6 +101,7 @@ export const cora: Scene = {
       lines: [c("왜? 나 아무것도 안 훔쳤어. 오늘은.", "blink")],
       opts: [
         { text: "젠타림에 진 빚이 얼마나 돼요?", if: { flag: "cora_zhent" }, once: true, to: "debt" },
+        { text: "차용증이야. 서른 닢이라고 적혀 있더라.", if: { flag: "cora_paper" }, once: true, to: "paper" },
         { text: "그 남자를 다시 보면 어떻게 할 거예요?", if: { flag: "cora_face" }, once: true, to: "face" },
         { text: "칼리스타를 어떻게 생각해요?", if: { with: "callista" }, once: true, to: "ofCallista" },
         { text: "표도 없이 상단에 탄 진짜 이유는요?", if: { not: "cora_zhent" }, check: { skill: "설득", dc: 12, adv: { flag: "cora_fed" }, ok: "tell", no: "dodge", react: { vistra: [["말하고 나니까 가볍지? 나도 헌금함 얘기할 때 그랬어.", "smile"], ["나중에 하자. 주머니처럼 억지로 뒤지면 안 돼.", "wink"]], surina: [["이제야 명단이 채워졌군요.", "blink"], ["묻는 건 나중에 하지요. 도망갈 데도 없습니다.", "calm"]] } } },
@@ -110,6 +111,7 @@ export const cora: Scene = {
     tell: { lines: [n("그녀가 모자를 벗어 두 손으로 구긴다."), c("젠타림한테 빚이 있어. 상자 안을 보고 오면 지워 준댔고. 봤더니 사람이었어. 살아 있는 여자.", "sad"), c("보고하러 가는 길이었는데… 뭐라고 하지? '채굴 장비가 말을 걸었어요'?")], do: [{ flag: "cora_zhent" }, { flag: "surina_truth" }, { xp: 25 }], to: "camp" },
     dodge: { lines: [c("관광이라니까. 봐, 나무도 있고. 나무도 있고.", "smile")], to: "camp" },
     debt: { lines: [c("이백 닢. 원래는 서른 닢이었어. 이자라는 게 있더라고.", "sad"), c("근데 말이야, 상자 속 그 사람한테 밤이라고 대답해 준 게 나야. 그 사람한테는 내가 마지막으로 말한 사람일지도 몰라."), c("그 생각을 하면 이백 닢이 좀 작아 보여. 좀만.", "blink")], do: [{ flag: "cora_debt" }], to: "camp" },
+    paper: { lines: [n("그녀는 불빛에 종이를 비춰 본다. 재가 된 것은 재가 되었다는 말만 듣고도 한참 고개를 끄덕인다."), c("나 이거 없앨 생각만 삼 년 했거든. 방법을 열일곱 개쯤 세워 놨어.", "smile"), c("근데 네가 그냥 들고 오더라. 열여덟 번째는 생각도 못 했지.", "shy")], do: [{ xp: 50 }], to: "camp" },
     face: { lines: [c("도망갈 거야. 당연하지.", "smile"), n("잠시 뒤, 그녀가 덧붙인다."), c("너희한테 저놈이라고 말해 준 다음에.", "fight")], to: "camp" },
     ofCallista: { lines: [c("노래는 좋아. 근데 저 악사, 연주하면서 문을 세. 창문도 세고. 그건 도둑이 하는 짓이거든?", "blink"), k("어머, 도둑이 그걸 어떻게 알까?", "smile"), c("…관광하다 배웠어.", "shy")], do: [{ flag: "cora_callista" }], to: "camp" },
     ...partings("cora", "코라가", {

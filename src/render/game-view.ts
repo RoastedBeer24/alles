@@ -72,7 +72,11 @@ const SKY = {
   dusk: { far: "#141a2c", air: "#8a94d6", earth: "#3a2c3e", fill: 2.1, sun: "#ffb07a", key: 3.3 },
   night: { far: "#080d1c", air: "#5f74cc", earth: "#1c1a34", fill: 1.55, sun: "#93acff", key: 1.15 },
   dawn: { far: "#39405a", air: "#aab4e6", earth: "#54424a", fill: 2.3, sun: "#ffcf9c", key: 2.9 },
+  /** 굴속: 빛은 불에서만 온다. 위에서 드는 희미한 빛은 발밑의 그림자와 벽의 굴곡을 알아볼 만큼만 준다. */
+  cave: { far: "#05060b", air: "#6a78b8", earth: "#2a2030", fill: 1.3, sun: "#8a98d0", key: 0.7 },
 };
+/** 굴속에서 빛이 드는 쪽. 거의 바로 위다. */
+const ABOVE = new THREE.Vector3(-3, 16, 6);
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -445,6 +449,15 @@ export class GameView {
       case "knock":
         this.debris.burst(ev.x, ev.y + 0.3, ev.z, ev.dx, ev.dz, 6, 2, ev.what === "rock" ? STONE : WOOD);
         return true;
+      case "drum":
+        this.fx.spawn("alles/dust", ev.x, ev.y, ev.z + 0.4, { seed });
+        this.jolt = Math.max(this.jolt, 0.05);
+        return true;
+      case "flood":
+        this.site.cave?.surge();
+        this.jolt = Math.max(this.jolt, 0.22);
+        this.punch = 1;
+        return true;
       case "splash":
         this.fx.spawn("alles/splash", ev.x, ev.y + 0.02, ev.z, { seed });
         return true;
@@ -641,7 +654,8 @@ export class GameView {
     // 그림자 범위는 카메라를 따라가되, 한 칸 단위로만 옮겨 그림자가 떨리지 않게 한다
     const sx = Math.round(this.target.x), sz = Math.round(this.target.z) - 5;
     this.sun.target.position.set(sx, 0, sz);
-    this.sun.position.set(sx + SUN.x * 2.4, SUN.y * 2.4, sz + SUN.z * 2.4);
+    const from = this.map.cave ? ABOVE : SUN;
+    this.sun.position.set(sx + from.x * 2.4, from.y * 2.4, sz + from.z * 2.4);
 
     // 하늘빛
     if (this.lit !== this.sky) {
@@ -659,6 +673,7 @@ export class GameView {
     this.busts.dim = this.talkTo !== null ? 0.34 : 0;
     this.busts.update(dt);
     this.fx.update(dt);
+    this.site.cave?.update(dt, this.target.x, this.target.z);
     this.marks.update(dt);
     this.debris.update(dt);
     this.marks.shots(this.shots, alpha);

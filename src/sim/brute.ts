@@ -5,7 +5,7 @@
 import { SHOUTS } from "../story/cast";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
-import { CALL, FEAR, ORDER_RUSH, SNEAK, STATS, tough, TURN } from "./rules";
+import { CALL, FEAR, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
 import { turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -53,13 +53,13 @@ export class Brutes {
     else {
       if (g.state === "back" && g.foes.every((q) => q.hp <= 0 || Math.hypot(q.x - q.mind!.homeX, q.z - q.mind!.homeZ) <= 0.6)) g.state = "calm";
       // 이따금 고개를 돌린다
-      if (--m.idle <= 0) {
+      if (--m.idle <= 0 && !m.doze) {
         m.idle = 70 + f.dice.d(130);
         e.yaw = m.homeYaw + f.dice.range(-0.6, 0.6);
       }
     }
     if ((w.tick + e.id) % 3) return;
-    if (f.truce(g)) return void (e.wary = 0);
+    if (f.truce(g) || m.doze) return void (e.wary = 0);
     const eye = f.senses.eye(e);
     let gain = -0.04;
     e.sightK = 1;
@@ -93,7 +93,7 @@ export class Brutes {
     if (!way) return false;
     if (e.jam < 24 || e.jam % 24) return true;
     const th = this.world.things, t = th.near(e.x + way.dx * 0.5, e.z + way.dz * 0.5, e.y, 0.8, e.x, e.z);
-    if (!t || tough(t.kind)) return true;
+    if (!t || tough(t.kind) || fixed(t.kind)) return true;
     const l = gap(e, t) || 1;
     th.hurt(t, 4, e.id, (t.x - e.x) / l, (t.z - e.z) / l);
     if (th.all.has(t.id)) th.push(t, (t.x - e.x) / l, (t.z - e.z) / l, 0.9, e.id);
@@ -189,6 +189,7 @@ export class Brutes {
     if (m.wait > 0) m.wait--;
     if (m.hop > 0) m.hop--;
     if (e.swing || e.hurt > 0 || e.stop > 0 || !e.grounded || e.prone > 0) return;
+    if (w.works.duty(g, e)) return;
     // 불길 속이면 우선 빠져나온다
     const out = w.ground.flee(e);
     if (out && !e.buffs.has("held")) return void ((e.eyes = false), (e.input = { mx: out[0], mz: out[1], run: true }));

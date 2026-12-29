@@ -4,7 +4,7 @@
 import { DT } from "./types";
 import type { Fight, Spot } from "./fight";
 import type { Way } from "./nav";
-import { tough } from "./rules";
+import { fixed, tough } from "./rules";
 import { RUN_SPEED, type Ent, type World } from "./world";
 
 /** 곧장 갈 수 없을 때 틀어 보는 각도. */
@@ -40,7 +40,7 @@ export class Legs {
     let box = null, near = 1.15;
     for (const t of w.things.all.values()) {
       const d = Math.hypot(t.x - e.x, t.z - e.z);
-      if (t.state === "rest" && !tough(t.kind) && d < near && Math.abs(t.y - e.y) < 0.9 && ((t.x - e.x) * cut.dx + (t.z - e.z) * cut.dz) / (d || 1) > 0.5) (box = t), (near = d);
+      if (t.state === "rest" && !tough(t.kind) && !fixed(t.kind) && d < near && Math.abs(t.y - e.y) < 0.9 && ((t.x - e.x) * cut.dx + (t.z - e.z) * cut.dz) / (d || 1) > 0.5) (box = t), (near = d);
     }
     if (box) return f.smash(e, box), cut;
     if (cut.leap) {

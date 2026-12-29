@@ -15,6 +15,7 @@ const SPOTS = {
     mill: [262, 189], field: [247, 206], bridge: [266, 171], sluice: [228, 139], landing: [193, 148], isle: [183, 110], inn: [303, 138], gate: [334, 121], cabin: [322, 181], cairn: [268, 109], stones: [322, 62], tower: [314, 25],
     lair: [229, 52], creek: [200, 53], ford: [190, 63], chimney: [236, 22],
   },
+  lair: { door: [76, 86], guard: [76, 78], pond: [52, 69], bridge: [66, 62], fall: [56, 51], wolves: [101, 73], feast: [106, 45], captives: [17, 64], ramp: [26, 48], ledge: [60, 41], deputy: [19, 29], boss: [80, 16], loot: [109, 20], dig: [43, 10], creek: [18, 82] },
   camp: { fire: [24, 21], beds: [19, 19], pond: [30, 25] },
   ambush: { wreck: [22.4, 24.6], stream: [45.5, 27.4] },
 };
@@ -37,15 +38,17 @@ try {
   if (process.env.TOUR_SOLIDS) await page.evaluate(() => window.__game.set({ post: false, solids: true }));
   let first = true;
   for (const [name, [x, z]] of spots) {
-    const r = await page.evaluate(async ([id, x, z]) => {
+    const r = await page.evaluate(async ([id, x, z, live]) => {
       const g = window.__game, t = performance.now();
       if (g.map.id !== id) g.go(id, x, z);
       else g.teleport(x, z);
+      // 맵을 옮기면 적이 다시 서 있다. 풍경만 볼 때는 말도 걸지 않게 한다
+      if (!live) { g.peace(); for (const t of g.map.tells ?? []) g.world.party.done.add(`~${t.id}/me`); }
       g.step(40);
       await g.whole();
       const s = g.step(3);
       return { ...s, ms: Math.round(performance.now() - t) };
-    }, [id, x, z]);
+    }, [id, x, z, !!process.env.TOUR_LIVE]);
     await page.waitForTimeout(first ? 1600 : 350);
     first = false;
     await page.screenshot({ path: `${OUT}/${name}.png` });

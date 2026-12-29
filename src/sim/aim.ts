@@ -4,7 +4,7 @@ import { type Form, SKILLS, type SkillId } from "./classes";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
 import { type GameMap, heightAt, inBounds, solidTop } from "./map";
-import { FALL_UNIT, heft, HOIST, liftOf, massOf, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
+import { FALL_UNIT, fixed, heft, HOIST, liftOf, massOf, PHYS, SHOVE, THROW, WEIGHT } from "./rules";
 import type { EntityState, Kind, ThingKind, ThingState } from "./types";
 
 export interface AimShape {
@@ -296,7 +296,7 @@ export function planShove(me: EntityState, ax: number, az: number, all: EntitySt
 export function planGrab(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[]): HandPlan {
   const out = blank(), far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
   out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: THROW.reach, yaw: 0, arc: 4 });
-  const thing = pickThing(me, ax, az, THROW.reach, things.filter((t) => !t.by && t.kind !== "flask")), body = pickBody(me, ax, az, HOIST.reach, all.filter((e) => e.id !== me.id && !e.lifted && canHoist(e, me.id)));
+  const thing = pickThing(me, ax, az, THROW.reach, things.filter((t) => !t.by && t.kind !== "flask" && !fixed(t.kind))), body = pickBody(me, ax, az, HOIST.reach, all.filter((e) => e.id !== me.id && !e.lifted && canHoist(e, me.id)));
   const t = thing && (!body || far(thing) <= far(body)) ? thing : body;
   if (!t) return (out.lost = true), out;
   const load = t === thing ? massOf(thing) : weighOf(body!);

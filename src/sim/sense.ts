@@ -1,7 +1,7 @@
 // 눈과 귀: 살아 있는 것은 모두 저마다의 시야와 청각으로만 남을 알아챈다. 적, 주민, 동료 후보, 짐승, 함께 싸우는 동료가 같은 계산을 쓴다.
 // 보지도 듣지도 못한 것에는 누구도 반응하지 않는다. 반응을 새로 넣을 때는 거리만 재지 말고 여기에 묻는다.
 
-import { heightAt } from "./map";
+import { heightAt, inRock } from "./map";
 import { eyeOf, HEAR, SNEAK, type Sight } from "./rules";
 import { topAt, turnGap, yawOf, type Ent, type World } from "./world";
 
@@ -32,7 +32,7 @@ export class Senses {
     const d = gap(a, b), n = Math.ceil(d / 0.3), y0 = a.y + 0.75, y1 = b.y + 0.7;
     for (let i = 1; i < n; i++) {
       const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, y = y0 + (y1 - y0) * k;
-      if (heightAt(this.world.map, x, z) > y) return false;
+      if (heightAt(this.world.map, x, z) > y || inRock(this.world.map, x, z)) return false;
       if (this.world.blocks(x, z)?.some((q) => !q.shape.soft && topAt(q, x, z) > y)) return false;
     }
     return true;

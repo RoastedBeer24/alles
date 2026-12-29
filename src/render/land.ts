@@ -2,6 +2,7 @@
 // 잘린 자리에 벽을 세운다. 그래서 절벽이 격자가 아니라 곡선을 따라 선다.
 // 숫자만 만든다: 화면(Three.js)을 모르므로 다른 스레드에서도 돈다 (land-worker.ts). 화면에 올리는 일은 terrain.ts가 한다.
 
+import { paintCave } from "../art/cave";
 import { CLIFF, FRINGE, nearCliffs, paintGround, SKIRT, type Soil } from "../art/ground";
 import { type Box, Field, STEP } from "../sim/field";
 import { heightAt, wallHeight, waterDepth, type Cliff, type GameMap } from "../sim/map";
@@ -30,7 +31,7 @@ export interface Piece {
 
 /** 맵에서 바닥을 그리는 데 드는 값만 추린다. */
 export const soilOf = (m: GameMap): Soil => ({
-  w: m.w, h: m.h, base: m.base, cliffs: m.cliffs, waterLevel: m.waterLevel, paint: m.paint,
+  w: m.w, h: m.h, base: m.base, cliffs: m.cliffs, waterLevel: m.waterLevel, paint: m.paint, cave: m.cave,
   stones: m.props.filter((p) => p.kind === "rock" && waterDepth(m, p.x, p.z) >= 0.03).map((p) => ({ x: p.x, z: p.z, r: p.solid ? 0.42 : 0.3 })),
 });
 
@@ -143,7 +144,7 @@ export function pieceOf(soil: Soil, box: Box): Piece {
         water.tri(q(x0, z0), q(x1, z1), q(x1, z0));
       }
     }
-  const pix = paintGround(soil, area);
+  const pix = soil.cave ? paintCave(soil, area) : paintGround(soil, area);
   return { pix: new Uint8Array(pix.data.buffer as ArrayBuffer, pix.data.byteOffset, pix.data.byteLength), w: pix.w, h: pix.h, top: top.mesh(), water: water.mesh() };
 }
 
@@ -213,7 +214,7 @@ export function wallsOf(map: GameMap): Map<string, Walls> {
           s0: [sx, sy, sz, su, 1, 0, 0.8, 0.6],
           s1: [sx, sy + SH, sz, su, 0, 0, 0.8, 0.6],
           tall,
-          grassy: map.paint.rock.at(p.x + nx * 0.3, p.z + nz * 0.3) < 0.5,
+          grassy: !map.cave && map.paint.rock.at(p.x + nx * 0.3, p.z + nz * 0.3) < 0.5,
           t: [p.x, yTop, p.z, u, 0, ...N],
           f: [fx, yFoot, fz, u, (yTop - yFoot) * WALL_V, ...N],
           g0: [gx, yTop - 0.02, gz, gu, 1, 0, 0.8, 0.6],

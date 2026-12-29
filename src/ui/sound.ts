@@ -32,6 +32,11 @@ const THROAT: Record<Npc, { pitch: number; wave: OscillatorType; size: number; l
   grik: { pitch: 262, wave: "square", size: 1.4, len: 0.06 },
   greyjaw: { pitch: 70, wave: "sawtooth", size: 0.7, len: 0.12 },
   nib: { pitch: 236, wave: "square", size: 1.42, len: 0.055 },
+  skab: { pitch: 206, wave: "square", size: 1.3, len: 0.072 },
+  mok: { pitch: 178, wave: "triangle", size: 1.22, len: 0.064 },
+  gurz: { pitch: 68, wave: "sawtooth", size: 0.66, len: 0.11 },
+  maren: { pitch: 176, wave: "sawtooth", size: 0.96, len: 0.08 },
+  tam: { pitch: 316, wave: "square", size: 1.32, len: 0.054 },
 };
 /** 표정에 따라 달라지는 [높이, 크기]. */
 const TEMPER: Partial<Record<Mood, [number, number]>> = { laugh: [1.14, 1.1], smile: [1.05, 1], surprise: [1.2, 1.1], shout: [1.16, 1.4], fight: [0.95, 1.15], sad: [0.88, 0.75], shy: [1.04, 0.7], hurt: [1.08, 0.8] };
@@ -174,6 +179,8 @@ export class Synth {
       case "notice": return [660, 990].forEach((f, i) => this.tone(to, at + i * 0.1, "sine", f, f, 0.13, 0.02, 0.5));
       case "heal": return [523, 659, 784, 1047].forEach((f, i) => this.tone(to, at + i * 0.06, "sine", f, f, 0.2, 0.01, 0.3));
       case "alarm": return this.tone(to, at, "sine", 82, 55, 0.3, 0.004, 0.45), this.tone(to, at + 0.16, "sine", 82, 50, 0.36, 0.004, 0.6), this.tone(to, at + 0.16, "sawtooth", 147, 145, 0.08, 0.05, 0.6);
+      case "drum": return this.tone(to, at, "sine", 96, 44, 1.5, 0.003, 0.7), this.tone(to, at, "triangle", 150, 60, 0.6, 0.001, 0.2), this.hiss(to, at, "lowpass", 700, 120, 0.8, 0.5, 0.002, 0.16);
+      case "flood": return this.hiss(to, at, "lowpass", 300, 1500, 0.6, 1.5, 0.5, 3.4), this.hiss(to, at + 0.3, "bandpass", 700, 300, 0.7, 0.9, 0.4, 3), this.tone(to, at, "sine", 60, 34, 1.1, 0.1, 2);
       case "win": return [392, 494, 587, 784].forEach((f, i) => this.tone(to, at + i * 0.11, "triangle", f, f, 0.24, 0.01, i === 3 ? 0.9 : 0.28));
       case "shove": return this.hiss(to, at, "lowpass", 800, 260, 0.8, 0.7, 0.02, 0.12), this.tone(to, at + 0.02, "sine", 120, 50, 0.6, 0.003, 0.14);
       case "grab": return this.hiss(to, at, "bandpass", 700 * r, 400, 1.2, 0.4, 0.02, 0.1), this.tone(to, at + 0.05, "triangle", 170 * r, 130, 0.4, 0.004, 0.08);
@@ -277,6 +284,7 @@ export class Sound {
         setTimeout(() => this.at(ev.ok ? "save-ok" : "save-bad", null, ear), 1400);
         return true;
       }
+      case "drum": case "flood": return this.at(ev.kind, ev, ear), true;
       case "splash": return this.at("splash", ev, ear), true;
       case "smack": return this.at("drop", ev, ear), true;
       case "putDown": return this.at("land", ev, ear), true;

@@ -17,6 +17,7 @@ import type { Npc } from "../story/types";
 import { Party } from "./party";
 import { Talks } from "./talk";
 import { Tells } from "./tell";
+import { Works } from "./works";
 import { Ground } from "./ground";
 import { HOP } from "./nav";
 import { Things } from "./things";
@@ -130,6 +131,7 @@ export class World {
   readonly tells: Tells;
   readonly things: Things;
   readonly ground: Ground;
+  readonly works: Works;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
   private grid = new Map<number, Block[]>();
   /** 맵에 박힌 돌과 통나무의 블록. 번호는 몇 번째 소품인가다 (boulders.ts). */
@@ -148,6 +150,7 @@ export class World {
     this.things = new Things(this);
     this.things.spawn();
     this.ground = new Ground(this);
+    this.works = new Works(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
     this.camp = new Camp(this);
@@ -211,6 +214,7 @@ export class World {
       const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[f.who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
       e.who = f.who;
       e.npc = f.who;
+      if (PEOPLE[f.who].hp) e.hp = e.maxHp = PEOPLE[f.who].hp!;
       if (f.sits) e.resting = 1;
       if (f.hurt) hero ? (e.hp = Math.ceil(e.maxHp / 2)) : ((e.hp = 3), (e.stunned = true), (e.pace = 0.6));
       this.ents.set(e.id, e);
@@ -691,6 +695,7 @@ export class World {
       for (const b of this.blocks(e.x, e.z) ?? []) if (b.shape.flat && e.y > b.baseY + 0.1 && Math.hypot(e.x - b.x, e.z - b.z) < b.shape.reach + FOOT_RADIUS) e.front = Math.max(e.front, b.z + b.shape.reach - e.z + 0.05);
     }
     this.things.step();
+    this.works.step();
     this.ground.step();
     this.talks.step();
     this.camp.step();
@@ -725,9 +730,9 @@ export class World {
       // 드러누운 채로 버둥거린다
       e.act = "prone";
       e.actT = 0.86 + 0.1 * Math.sin(this.tick * 0.9);
-    } else if (e.abed) {
+    } else if (e.abed || e.mind?.doze) {
       e.act = "sleep";
-      e.actT = 0;
+      e.actT = e.mind ? 1 : 0;
     } else if (e.talk?.scene === "wake") {
       e.act = "rest";
       e.actT = 0;

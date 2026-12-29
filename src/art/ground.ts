@@ -42,7 +42,7 @@ const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood,
 const green = (m: number) => m === M.Grass || m === M.Litter;
 
 /** 바닥을 그리는 데 드는 값만 추린 맵. 다른 스레드로 보낼 수 있다. */
-export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "paint"> & {
+export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "paint" | "cave"> & {
   /** 물에 잠긴 돌. 둘레를 얕은 것으로 적는다. */
   stones: { x: number; z: number; r: number }[];
 };
@@ -240,9 +240,9 @@ export const CLIFF = { w: 256, h: 128 };
 /**
  * 암벽의 벽면: 256 x 128. 가로로 이어 붙고, 위에서부터 벽의 높이만큼만 쓴다 (낮은 벽은 윗부분만 보인다).
  * 반듯한 돌담이 아니라 금이 가서 조각난 바위다: 세로로 길쭉한 조각들이 제각각의 각도로 빛을 받는다.
- * 맨 위에는 풀이 늘어진다.
+ * 맨 위에는 풀이 늘어진다. bare면 풀도 이끼도 없는 굴속의 벽이다.
  */
-export function paintCliff(): Pix {
+export function paintCliff(bare = false): Pix {
   const { w: W, h: H } = CLIFF, pix = makePix(W, H);
   // 조각의 씨앗: 흩뜨린 격자. 가로로는 한 바퀴 돌아 이어진다.
   const GX = 9, GY = 3, cw = W / GX, ch = H / GY;
@@ -280,10 +280,12 @@ export function paintCliff(): Pix {
       else if (rand(x, y, 58) < 0.02) t += 0.09;
       let cc = at(C.rock, cl(t));
       // 위를 향한 턱에는 이끼와 풀이 앉는다
-      if (deep && gap < 3 && ny < -10 && Math.abs(nx) < -ny * 0.5 && tileNoise(x / 12.8, y / 10, 20, 0, 58) > 0.1) cc = at(gap < 1.5 ? C.grass : C.moss, 0.34 + rand(x, y, 59) * 0.4);
+      if (!bare && deep && gap < 3 && ny < -10 && Math.abs(nx) < -ny * 0.5 && tileNoise(x / 12.8, y / 10, 20, 0, 58) > 0.1) cc = at(gap < 1.5 ? C.grass : C.moss, 0.34 + rand(x, y, 59) * 0.4);
       // 맨 위로 늘어진 풀
       const hang = 3 + Math.floor(rand(x >> 1, 60) * 4) + (rand(x >> 2, 61) < 0.3 ? 3 : 0);
-      if (y < hang) cc = at(C.grass, cl(0.66 - (y / hang) * 0.42 + (rand(x, y, 62) - 0.5) * 0.16));
+      if (bare) {
+        if (y < 2) cc = at(C.rock, cl(t + 0.2));
+      } else if (y < hang) cc = at(C.grass, cl(0.66 - (y / hang) * 0.42 + (rand(x, y, 62) - 0.5) * 0.16));
       else if (y <= hang + 1) cc = at(C.rock, y === hang ? 0.08 : 0.2); // 풀 밑의 그늘
       set(pix, (y * W + x) * 4, cc);
     }
@@ -310,17 +312,17 @@ export const SKIRT = { w: 256, h: 14 };
  * 암벽 밑동에 쌓인 돌무더기와 그 사이로 자란 풀. 벽 앞에 세워서, 벽과 땅이 만나는 반듯한 선을 덮는다.
  * 돌은 크기가 제각각인 둥근 덩어리이고, 사이사이가 비어 벽이 들여다보인다.
  */
-export function paintSkirt(): Pix {
+export function paintSkirt(bare = false): Pix {
   const { w: W, h: H } = SKIRT, pix = makePix(W, H);
   // 풀: 포기를 이루어 낮게 깔린다
-  for (let x = 0; x < W; x++) {
+  if (!bare) for (let x = 0; x < W; x++) {
     const k = tileNoise(x / 16, 0, 16, 0, 101) * 0.5 + 0.5, tall = Math.round(1 + k * 5 + rand(x, 102) * 3);
     for (let j = 0; j < tall && j < H; j++) set(pix, ((H - 1 - j) * W + x) * 4, at(C.grass, cl(0.26 + (j / Math.max(1, tall - 1)) * 0.36 + (rand(x, 103) - 0.5) * 0.18)));
   }
   // 돌: 위는 밝고 아래와 오른쪽은 어둡다. 가로로 한 바퀴 돌아 이어진다.
   for (let n = 0, x0 = 3; x0 < W - 4; n++) {
     const r = rand(n, 104), rw = r < 0.2 ? 9 + Math.floor(rand(n, 105) * 5) : 3 + Math.floor(rand(n, 105) * 5), rh = Math.min(H - 1, Math.max(2, Math.round(rw * (0.55 + rand(n, 106) * 0.3))));
-    const mossy = rand(n, 107) < 0.3;
+    const mossy = !bare && rand(n, 107) < 0.3;
     for (let j = 0; j < rh; j++) {
       // 위로 갈수록 좁아지는 둥근 윤곽
       const v = j / rh, half = (rw / 2) * Math.sqrt(1 - v * v * 0.85), skew = (rand(n, 108) - 0.5) * 2 * v;

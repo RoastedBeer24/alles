@@ -65,6 +65,9 @@ export interface PropInst {
   solid?: Solid;
   /** 밀고 들고 부술 수 있다. 시작한 뒤로는 things.ts가 맡는다. */
   loose?: boolean;
+  /** 부서지거나 열리면 서는 깃발과, 열린 뒤의 모양 (things.ts). */
+  flag?: string;
+  ajar?: Shape;
 }
 
 export interface FxSpot {
@@ -92,6 +95,37 @@ export interface Gate {
   label: string;
   /** 있던 자리 그대로 옮긴다: 같은 땅이 바뀐 맵으로 갈 때. label은 어두워질 때의 글이 된다. */
   stay?: boolean;
+}
+
+/** 한자리에 켜져 있는 불빛. y는 바닥에서 띄운 높이, r은 닿는 거리. still이면 흔들리지 않는다. */
+export interface Lamp {
+  x: number;
+  z: number;
+  y: number;
+  color: string;
+  power: number;
+  r: number;
+  still?: boolean;
+}
+/** 장치의 자리와 이름. */
+export interface MapWorks {
+  /** 경보의 북: 치는 무리, 울리면 서는 깃발, 달려오는 무리와 거쳐 오는 길. */
+  drum?: { band: string; flag: string; calls: Record<string, [number, number][]> };
+  /** 초병: 허락 없이 z보다 안쪽으로 들어서면 무리가 덤빈다. */
+  post?: { band: string; z: number };
+  /** 둑이 터지면 물살이 흐르는 길(끝에서 떨어진다)과, 휩쓸리는 물가. */
+  flood?: { line: [number, number][]; pool: { x: number; z: number; rx: number; rz: number } };
+  /** 술에 취해 잠드는 무리: 이만큼 가까이서 ticks틱이 지나면 깃발이 서고 잠든다. */
+  nap?: { band: string; flag: string; near: number; ticks: number };
+  /** 경보가 울리면 사나워지는 묶인 짐승의 무리. */
+  kennel?: string;
+}
+export interface Cave {
+  /** 바위 속으로 들어간 거리. 방과 굴 안은 음수. */
+  rock: Field;
+  lamps: Lamp[];
+  /** 수면과 따로 흐르는 냇물. 끝에서 턱 아래로 떨어진다. */
+  stream?: { line: [number, number][]; w: number; fall: { x: number; z: number } };
 }
 
 export interface GameMap {
@@ -141,7 +175,11 @@ export interface GameMap {
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */
-  sky?: "night";
+  sky?: "night" | "cave";
+  /** 굴속이다. 하늘이 없고, 바위(rock이 양수인 곳)는 천장까지 막혀 있다. */
+  cave?: Cave;
+  /** 맵에 딸린 장치 (works.ts). */
+  works?: MapWorks;
   /** 떠나는 인물이 향하는 곳. */
   exit?: { x: number; z: number };
   /** 항상 켜져 있는 이펙트. */
@@ -208,6 +246,9 @@ export function waterDepth(m: GameMap, x: number, z: number): number {
 }
 
 export const inBounds = (m: GameMap, x: number, z: number) => x >= 0 && z >= 0 && x <= m.w && z <= m.h && m.bounds.at(x, z) > 0;
+
+/** 굴의 바위 속인가. 천장까지 막혀 있어 눈길도 화살도 지나지 못한다. */
+export const inRock = (m: GameMap, x: number, z: number) => !!m.cave && m.cave.rock.at(x, z) > 0.15;
 
 /** 그 자리의 바닥 종류. */
 export function groundAt(m: GameMap, x: number, z: number): Ground {

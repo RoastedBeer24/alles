@@ -2,7 +2,7 @@
 // 같은 자리에는 언제나 같은 것이 난다. 사람 손이 닿은 것은 맵마다 따로 놓는다.
 
 import { fbm, noise2, rand } from "pixelfx";
-import { Ground, groundAt, inBounds, solidTop, waterDepth, wallHeight, type GameMap, type Solid } from "../sim/map";
+import { Ground, groundAt, inBounds, solidTop, waterDepth, wallHeight, type GameMap, type PropInst, type Solid } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { walk, type Pt } from "./shape";
 import { LOOSE, placeFor, solidFor } from "./solids";
@@ -14,15 +14,17 @@ export class Planter {
   constructor(private map: GameMap, private open: (x: number, z: number) => number) {}
 
   /** solid가 false면 부딪히지 않는 장식으로 둔다. turn은 놓는 각도 (없으면 저절로 정해진다). */
-  put(kind: string, x: number, z: number, variant = 0, flip = false, solid = true, turn?: number, y?: number): void {
+  put(kind: string, x: number, z: number, variant = 0, flip = false, solid = true, turn?: number, y?: number): PropInst | null {
     const m = this.map;
-    if (!(x > 0.5 && z > 0.5 && x < m.w - 0.5 && z < m.h - 0.5)) return;
+    if (!(x > 0.5 && z > 0.5 && x < m.w - 0.5 && z < m.h - 0.5)) return null;
     const place = placeFor(kind, variant, x, z, flip);
     if (place && turn !== undefined) place.yaw = turn;
     if (place && y !== undefined) place.y = y;
     const body = solid ? solidFor(kind, variant, x, z, place) : undefined;
     if (turn !== undefined && body && body.shape.reach > 0.6) this.placed.push(body);
-    m.props.push({ kind, x, z, variant, flip, place, solid: body, loose: solid && LOOSE.includes(kind) });
+    const p: PropInst = { kind, x, z, variant, flip, place, solid: body, loose: solid && LOOSE.includes(kind) };
+    m.props.push(p);
+    return p;
   }
 
   /** 손으로 놓은 것이 차지한 자리인가. pad만큼 넉넉히 잰다. */

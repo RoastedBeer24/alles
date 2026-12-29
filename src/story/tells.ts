@@ -281,4 +281,100 @@ export const TELLS: Record<string, Tell> = {
     found: [{ text: "바닥에 은화가 가지런히 놓여 있다. 달의 여신 셀루네에게 길을 묻던 사람들의 것이다. 하나도 줄지 않았다." }],
     win: [{ xp: 25 }],
   },
+
+  // ---- 크래그모 소굴
+  lairin: {
+    lines: [
+      { text: "빛이 등 뒤에서 멀어진다. 굴은 숨을 쉰다. 들숨에는 연기 냄새가, 날숨에는 물 냄새가 난다." },
+      { text: "벽의 정 자국이 두 가지다. 하나는 며칠, 하나는 몇백 년 되었다. 오래된 쪽이 훨씬 곧다.", if: { race: ["dwarf", "gnome"] } },
+      { text: "당신은 어둠이 불편하지 않다. 어둠 쪽에서도 그럴지는 모르겠다.", if: { race: ["elf", "halfelf", "halforc", "tiefling"] } },
+    ],
+  },
+  skabhail: { hail: "skab" },
+  drum: { look: "북 살피기", scene: "drum", if: { not: "drum_out" } },
+  guardtable: {
+    look: "탁자 살피기",
+    lines: [{ text: "손가락뼈로 하는 놀이판이다. 판돈은 단추와 이빨, 그리고 상단의 납봉인 하나. 단추를 건 쪽이 이기고 있었다." }],
+    check: { skill: "조사", dc: 11 },
+    found: [{ text: "탁자 밑에 술 심부름 순번이 새겨져 있다. 다섯이 마시면 한 시간이면 모두 잠든다는 불평도 함께." }],
+    win: [{ flag: "feast_hint" }, { xp: 25 }],
+  },
+  kennel: {
+    if: { not: "wolves_loose" },
+    lines: [{ text: "사슬 끄는 소리. 어둠 속에서 초록 눈 여섯이 켜진다. 짖지 않는다. 굶은 개는 짖고, 굶은 늑대는 기다린다." }],
+  },
+  wolfpen: { look: "늑대 살피기", scene: "wolfpen", if: { not: ["wolves_loose", "beat_kennel", "lair_alarm"] } },
+  lairpond: {
+    lines: [
+      { text: "굴이 갑자기 하늘만큼 넓어진다. 검은 못이 있고, 못 위로 다리 하나가 흔들리고, 건너편 턱에서 물이 떨어진다." },
+      { text: "숨을 곳이 없다. 턱 위에 활이 있다면, 다리를 건너는 사람은 처음부터 끝까지 보일 것이다.", if: { cls: ["ranger", "rogue", "fighter"] } },
+      { text: "물속의 푸른빛은 버섯이다. 먹으면 죽지는 않는다. 다만 하루쯤 죽고 싶어진다.", if: { cls: ["druid"] } },
+    ],
+    check: { skill: "지각", dc: 13 },
+    found: [{ text: "턱 가운데에 밧줄이 하나 걸려 있다. 다리를 건너면 곧장 위로 오를 수 있다." }],
+    win: [{ xp: 25 }],
+  },
+  bridge: { lines: [{ text: "널빤지가 발밑에서 저마다 다른 소리를 낸다. 물이 그 소리를 하나도 돌려주지 않는다." }] },
+  fallfoot: {
+    if: { not: "dam_broken" },
+    lines: [{ text: "폭포치고는 물이 적다. 바위에 남은 물길은 이보다 다섯 배는 넓다. 위에서 무언가가 물을 붙들고 있다." }],
+    do: [{ flag: "dam_hint" }],
+  },
+  creekin: { lines: [{ text: "물 빠진 굴은 미끄럽다. 벽의 이끼가 당신 키보다 높은 데까지 젖어 있다. 어제까지 여기는 물고기의 길이었다." }] },
+  cells: {
+    lines: [
+      { text: "우리가 셋 있다. 둘은 잠겨 있고, 셋째는 비었다. 잠긴 쪽에서 누군가 숨을 죽인다. 고블린은 숨을 죽이지 않는다." },
+      { text: "당신은 저 우리의 크기를 안다. 안에서 몇 걸음인지도 안다.", if: { back: ["criminal"] } },
+    ],
+  },
+  cellmaren: { look: "우리 살피기", scene: "cellmaren", if: { not: "maren_out" } },
+  celltam: { look: "우리 살피기", scene: "celltam", if: { not: "tam_out" } },
+  emptycage: { look: "빈 우리 살피기", scene: "emptycage" },
+  feast: {
+    if: { not: "feast_asleep" },
+    lines: [{ text: "노래가 들린다. 가사는 하나뿐이고, 상단을 몇이나 죽였는지 세는 노래다. 절마다 숫자가 는다." }],
+    check: { skill: "통찰", dc: 12 },
+    found: [{ text: "혀가 이미 꼬였다. 가까이서 조용히 기다리기만 하면, 이 잔치는 스스로 끝난다." }],
+    win: [{ flag: "feast_hint" }, { xp: 25 }],
+  },
+  feastnap: { if: { flag: "feast_asleep" }, lines: [{ text: "불은 타고 고블린은 잔다. 하나는 웃는 얼굴로, 하나는 남의 발을 베고. 잠든 얼굴은 누구나 조금 어려 보인다." }] },
+  casks: { look: "술통 살피기", scene: "casks", if: { not: ["feast_asleep", "beat_feast", "lair_alarm", "casks_done"] } },
+  westramp: { lines: [{ text: "비탈의 흙에 맨발 자국이 어지럽다. 오르는 자국은 깊고 내려오는 자국은 얕다. 위로 무엇을 많이 날랐다는 뜻이다." }] },
+  ledge: { lines: [{ text: "턱 끝에 서면 못 전체가 손바닥처럼 보인다. 아래에서 올려다볼 때보다 훨씬 가깝다. 활잡이들이 이 자리를 좋아하는 까닭을 알겠다." }] },
+  dam: { look: "둑 살피기", scene: "dam", if: { not: "dam_broken" } },
+  mokhail: { hail: "mok" },
+  abacus: { look: "셈판 살피기", scene: "abacus", if: { none: "mok" } },
+  bosshall: {
+    lines: [
+      { text: "공기가 다르다. 고기 냄새, 쇠 냄새, 그리고 오래 이긴 자의 냄새. 천장의 틈으로 연기가 빠져나간다." },
+      { text: "기둥이 셋, 모두 새것이다. 받치는 것이 없다. 위엄을 세우려고 세운 기둥이다.", if: { back: ["noble"] } },
+    ],
+  },
+  gurzhail: { hail: "gurz" },
+  chimney: { lines: [{ text: "재가 허리까지 쌓여 있다. 올려다보면 별만 한 하늘이 보인다. 다시 올라갈 수는 없다. 내려온 사람은 이 방의 문으로 나가야 한다." }] },
+  letter: { look: "방석 밑 살피기", scene: "letter", if: { not: "saw_letter", none: "gurz" } },
+  hoard: {
+    lines: [
+      { text: "당신이 아는 물건들이 모르는 모양으로 쌓여 있다. 짐칸에서는 가지런했다." },
+      { text: "당신이 적은 꼬리표들이다. 물건은 줄었는데 글씨는 그대로다. 장부의 마지막 줄을 당신은 아직 비워 두었다.", if: { role: ["clerk"] } },
+      { text: "저 매듭은 당신이 묶었다. 풀지 못해 자른 것이다. 조금 뿌듯하고, 많이 슬프다.", if: { role: ["porter"] } },
+    ],
+    check: { skill: "조사", dc: 12 },
+    found: [{ text: "짚 속에 주머니 하나가 남아 있다. 부두목의 셈에서 빠진 것이 틀림없다." }],
+    win: [{ gold: 22 }, { xp: 25 }],
+  },
+  coracrate: { look: "작은 상자 살피기", scene: "coracrate", if: { not: "saw_debt" } },
+  doranchest: { look: "궤짝 살피기", scene: "doranchest" },
+  digpath: { lines: [{ text: "여기부터는 새 굴이다. 흙이 아직 축축하고, 곡괭이 자루가 부러진 채 버려져 있다. 고블린은 까닭 없이 파지 않는다. 누가 시켰다." }] },
+  dwarfwall: {
+    lines: [
+      { text: "굴이 돌벽에서 끊긴다. 자연의 것이 아니다. 종이 한 장 들어가지 않게 맞춘 돌에, 망치와 물결 무늬가 끝없이 되풀이된다." },
+      { text: "당신의 할머니가 부르던 노래에 이 무늬가 나온다. 파도 메아리. 마법을 두드려 넣던 대장간. 그 노래의 끝은 늘 문을 닫는 소리였다.", if: { race: ["dwarf"] } },
+      { text: "노움이 놓은 돌이 드워프의 돌 사이에 섞여 있다. 함께 짓고, 함께 닫았다. 다시 열 때 필요한 것은 열쇠가 아니라고 적혀 있다.", if: { race: ["gnome"] } },
+    ],
+    check: { skill: "역사", dc: 13 },
+    found: [{ text: "무늬 사이에 왕관이 하나 새겨져 있다. 네버윈터의 옛 왕가의 것이다. 왕관 아래의 홈에는 오래전에 말라붙은 검은 얼룩이 있다. 누가 피를 부었다." }],
+    do: [{ flag: "saw_dwarfwall" }, { xp: 50 }],
+    win: [{ flag: "wall_blood" }, { xp: 50 }],
+  },
 };

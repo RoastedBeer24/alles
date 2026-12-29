@@ -12,9 +12,13 @@ export interface Person {
   /** 사람 몸을 한 인물의 능력. 고블린은 비워 둔다. */
   hero: Hero | null;
   /** 사람 몸이 아니면 무엇인가. 적지 않으면 고블린이다. */
-  kind?: "wolf";
+  kind?: "wolf" | "boss";
   /** 같은 편이 당하면 함께 나선다. */
   side?: string;
+  /** 같은 종류보다 튼튼하면 그 체력. */
+  hp?: number;
+  /** 이 이름의 적 무리와 한패다. 어느 쪽이 싸우든 함께 나선다. */
+  band?: string;
   /** 칼을 뽑아 들 사람인가. 아니면 싸움을 보고 달아난다. */
   brave: boolean;
   /** 돌아설 때, 편을 들 때, 달아날 때 외치는 말. */
@@ -66,6 +70,12 @@ export const PEOPLE: Record<Npc, Person> = {
   grik: { name: "그릭", title: "길세를 걷는 고블린", hero: null, side: "goblin", brave: true, cries: { turn: ["길세 없다! 그럼 피로 낸다!"] } },
   greyjaw: { name: "회색턱", title: "덫에 걸린 우두머리 늑대", hero: null, kind: "wolf", side: "wolf", brave: true },
   nib: { name: "니브", title: "다친 고블린", hero: null, side: "cragmaw", brave: false, cries: { turn: ["산 놈이다! 산 놈이 니브 죽인다!"], flee: ["니브 못 봤다! 니브 아무것도 못 봤다!"] } },
+  // ---- 크래그모 소굴
+  skab: { name: "스캅", title: "정문의 초병", hero: null, band: "guard", brave: true, cries: { turn: ["북! 북! 북 쳐라!"] } },
+  mok: { name: "모크", title: "셈이 밝은 부두목", hero: null, hp: 14, band: "abacus", brave: true, cries: { turn: ["셈이 끝났다. 너희가 빠진다."] } },
+  gurz: { name: "구르즈", title: "크래그모의 우두머리", hero: null, kind: "boss", hp: 46, band: "throne", brave: true, cries: { turn: ["구르즈가 간다! 전부 비켜라!"] } },
+  maren: { name: "마렌", title: "상단의 마부", side: "caravan", brave: false, cries: { flee: ["탐! 뛰어!"] }, hero: local("마렌", "human", "f", "monk", "wounded", { hair: "tail", hairColor: 8, eyes: "keen", eyeColor: 2, main: 7, accent: 1 }, abil(12, 13, 13, 11, 14, 10)) },
+  tam: { name: "탐", title: "상단의 짐꾼", side: "caravan", brave: false, cries: { flee: ["아줌마아!"] }, hero: local("탐", "halfling", "m", "monk", "wounded", { hair: "crop", hairColor: 3, eyes: "round", eyeColor: 1, mark: "freckles", main: 4, accent: 8 }, abil(11, 14, 12, 10, 11, 12)) },
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */

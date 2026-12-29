@@ -1,0 +1,136 @@
+// 굴속에만 있는 것: 자리마다 켜 둔 불빛과, 바위틈에서 나와 턱 아래로 떨어지는 냇물.
+// 불빛은 스무 개가 넘지만 카메라 가까운 몇 개만 켠다. 멀어지면 스러지고, 다음 것이 천천히 켜진다.
+
+import * as THREE from "three";
+import { heightAt, type GameMap, type Lamp } from "../sim/map";
+import { GHOST_LAYER } from "./ghosts";
+import { WATER } from "./terrain";
+
+/** 한꺼번에 켜는 불빛의 수. */
+const LIT = 7;
+
+const NOISE = /* glsl */ `
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }`;
+
+export class CaveLayer {
+  readonly group = new THREE.Group();
+  private pool: { light: THREE.PointLight; lamp: Lamp | null; k: number }[] = [];
+  private time = { value: 0 };
+  /** 폭포가 불어난 정도 (0..1). */
+  private swell = { value: 0 };
+
+  constructor(private map: GameMap) {
+    for (let i = 0; i < LIT; i++) {
+      const light = new THREE.PointLight(0xffffff, 0, 10, 1.7);
+      light.layers.enable(GHOST_LAYER);
+      this.pool.push({ light, lamp: null, k: 0 });
+      this.group.add(light);
+    }
+    if (map.cave?.stream) this.water(map.cave.stream);
+  }
+
+  private water({ line, w, fall }: NonNullable<NonNullable<GameMap["cave"]>["stream"]>): void {
+    const m = this.map, pos: number[] = [], uv: number[] = [], ledge = m.cliffs[0];
+    const quad = (a: number[], b: number[], c: number[], d: number[]) => {
+      for (const p of [a, b, c, a, c, d]) pos.push(p[0], p[1], p[2]), uv.push(p[3], p[4], p[5]);
+    };
+    // 위층의 냇물: 선을 따라 난 띠. 가운데 높이에 수평으로 놓아 물이 고르게 찬다
+    let along = 0;
+    const ring = line.map(([x, z], i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+      if (i) along += Math.hypot(x - line[i - 1][0], z - line[i - 1][1]);
+      return { x, z, nx, nz, along, y: heightAt(m, x, z) + 0.09, up: ledge.f.at(x, z) > -0.05 && m.cave!.rock.at(x, z) < 0.25 };
+    }).filter((r) => r.up);
+    for (let i = 0; i + 1 < ring.length; i++) {
+      const a = ring[i], b = ring[i + 1], q = (r: typeof a, s: number) => [r.x - r.nx * w * s, r.y, r.z - r.nz * w * s, r.along, s, 0];
+      quad(q(a, -1), q(b, -1), q(b, 1), q(a, 1));
+    }
+    // 폭포: 턱 끝에서 아래 바닥까지. 앞으로 조금 나오며 떨어진다
+    const end = ring[ring.length - 1], foot = heightAt(m, fall.x, fall.z + 1.6), n = 7;
+    const at = (k: number, s: number) => {
+      const t = k / n;
+      return [end.x + s * w * (1 - 0.12 * t), end.y + (foot + 0.05 - end.y) * t * (0.35 + 0.65 * t), end.z + 1.05 * Math.sqrt(t), end.along + t * 5, s, Math.min(1, k * 0.6)];
+    };
+    for (let k = 0; k < n; k++) quad(at(k, -1), at(k + 1, -1), at(k + 1, 1), at(k, 1));
+    // 아래층: 떨어진 물이 못까지 흐른다
+    let z = end.z + 0.9, run = 0;
+    // 떨어진 자리는 거품이 인다
+    const churn = (r: number) => Math.max(0, 1 - r / 2.2);
+    while (m.waterLevel !== null && heightAt(m, end.x + 0.1, z) > m.waterLevel - 0.02 && run < 14) {
+      const y0 = heightAt(m, end.x, z) + 0.05, y1 = Math.max(m.waterLevel + 0.01, heightAt(m, end.x, z + 0.5) + 0.05), wide = (r: number) => w * (0.95 + 0.12 * Math.sin(r * 0.8) + r * 0.03);
+      quad([end.x - wide(run), y0, z, run, -1, churn(run)], [end.x - wide(run + 0.5), y1, z + 0.5, run + 0.5, -1, churn(run + 0.5)], [end.x + wide(run + 0.5), y1, z + 0.5, run + 0.5, 1, churn(run + 0.5)], [end.x + wide(run), y0, z, run, 1, churn(run)]);
+      (z += 0.5), (run += 0.5);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("aFlow", new THREE.Float32BufferAttribute(uv, 3));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: this.time, uSwell: this.swell, uDeep: { value: new THREE.Color(WATER.deep) }, uShallow: { value: new THREE.Color(WATER.shallow) }, uLight: { value: new THREE.Color(WATER.light) }, uFoam: { value: new THREE.Color(WATER.foam) } },
+      vertexShader: `uniform float uSwell; attribute vec3 aFlow; varying vec3 vF; void main() { vF = aFlow; vec3 p = position; p.x += aFlow.y * uSwell * 1.3; p.y += uSwell * 0.16; p.z += aFlow.z * uSwell * 0.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uSwell; uniform vec3 uDeep, uShallow, uLight, uFoam; varying vec3 vF;
+        ${NOISE}
+        void main() {
+          // 게임 픽셀에 맞춰 뚝뚝 끊는다
+          float s = (floor(vF.x * 24.0) + 0.5) / 24.0, d = (floor(vF.y * 34.0) + 0.5) / 34.0, t = floor(uTime * 10.0) / 10.0, drop = vF.z;
+          float edge = 1.0 - abs(d) + (noise(vec2(s * 1.6 - t * 0.6, 3.0 + sign(d))) - 0.5) * 0.34 + uSwell * 0.1;
+          if (edge < 0.1) discard;
+          float speed = mix(1.6, 5.0, drop);
+          float n = noise(vec2((s - t * speed) * mix(1.4, 0.8, drop), d * mix(7.0, 11.0, drop))) * 0.6 + noise(vec2((s - t * speed * 1.4) * mix(3.0, 1.7, drop) + 5.0, d * 15.0)) * 0.4;
+          vec3 col = mix(uShallow, uDeep, 0.55 - drop * 0.35);
+          float a = mix(0.6, 0.82, drop);
+          if (n > mix(0.66, 0.5, drop)) { col = mix(col, uLight, mix(0.4, 0.7, drop)); a = 0.86; }
+          if (n > mix(0.8, 0.68, drop) ) { col = mix(uLight, uFoam, 0.4); a = 0.9; }
+          else if (edge < 0.2) { col = mix(col, uLight, 0.35); a = 0.5; }
+          // 굴속은 어둡다. 물만 스스로 빛나 보이지 않게 가라앉힌다
+          gl_FragColor = vec4(col * 0.42, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.renderOrder = 2;
+    this.group.add(mesh);
+  }
+
+  /** 둑이 터졌다: 냇물이 한꺼번에 불었다가 가라앉는다. */
+  surge(): void {
+    this.gush = 7;
+  }
+  private gush = 0;
+  /** 둑이 없는 동안에는 물이 넉넉히 흐른다. */
+  full = false;
+
+  update(dt: number, x: number, z: number): void {
+    this.time.value += dt;
+    this.gush = Math.max(0, this.gush - dt);
+    this.swell.value += (Math.max(this.full ? 0.4 : 0, Math.min(1, this.gush / 2)) - this.swell.value) * Math.min(1, dt * 3);
+    // 화면은 북쪽으로 더 멀리 보인다
+    const far = (l: Lamp) => Math.hypot(l.x - x, (l.z - z + 3) * (l.z < z ? 0.85 : 1.2)) - l.r * 0.3;
+    const want = [...(this.map.cave?.lamps ?? [])].sort((a, b) => far(a) - far(b)).slice(0, LIT);
+    for (const p of this.pool) {
+      const keep = p.lamp && want.includes(p.lamp);
+      p.k = Math.max(0, Math.min(1, p.k + (keep ? dt : -dt) * 2.5));
+      if (!keep && p.k === 0) {
+        p.lamp = want.find((l) => !this.pool.some((q) => q.lamp === l)) ?? null;
+        if (p.lamp) p.light.position.set(p.lamp.x, heightAt(this.map, p.lamp.x, p.lamp.z) + p.lamp.y, p.lamp.z), p.light.color.set(p.lamp.color), (p.light.distance = p.lamp.r);
+      }
+      const l = p.lamp, t = this.time.value, waver = l && !l.still ? 1 + 0.07 * Math.sin(t * 9.1 + l.x) + 0.06 * Math.sin(t * 14.3 + l.z) + 0.04 * Math.sin(t * 23.7 + l.x * 2) : 1;
+      p.light.intensity = l ? l.power * p.k * waver : 0;
+    }
+  }
+
+  dispose(): void {
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose();
+    });
+    this.group.removeFromParent();
+  }
+}

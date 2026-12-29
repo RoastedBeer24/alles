@@ -2,6 +2,7 @@
 
 import { nib, surina, vistra, wake } from "./ambush";
 import { dream, firewatch, pockets, stakes, tally, verse, whistle } from "./camp";
+import { abacus, casks, cellmaren, celltam, coracrate, dam, doranchest, drum, emptycage, gurz, letter, maren, mok, skab, tam, wolfpen } from "./lair";
 import type { Scene } from "./types";
 import { boat, callista, cora, naivara } from "./wilds-pals";
 import { brum, doran, dorrin, eilda, fibs, gort, greyjaw, grik, morgan, pike, rask, sela, tomben, wren } from "./wilds-road";
@@ -13,5 +14,6 @@ export const SCENES = {
   grik, greyjaw, tomben, eilda, doran, brum, fibs, dorrin, rask, sela, gort, morgan, pike, wren,
   sluice, coffer, stones, tomb, offering, ledger, nest, sunk, stake,
   pockets, whistle, verse,
+  skab, mok, gurz, maren, tam, drum, wolfpen, cellmaren, celltam, emptycage, casks, dam, abacus, letter, coracrate, doranchest,
 } as const satisfies Record<string, Scene>;
 export type SceneId = keyof typeof SCENES;

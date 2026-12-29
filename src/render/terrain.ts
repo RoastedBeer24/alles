@@ -25,13 +25,16 @@ const geometry = (m: Mesh) => {
 };
 
 /** 벽 그림들. 맵이 바뀌어도 그대로 쓴다. */
-let wallMats: THREE.Material[] | null = null;
-const wallMaterials = () =>
-  (wallMats ??= [
-    new THREE.MeshLambertMaterial({ map: pixTexture(paintCliff(), { repeat: true }), shadowSide: THREE.DoubleSide }),
+const wallMats = new Map<boolean, THREE.Material[]>();
+const wallMaterials = (bare: boolean): THREE.Material[] => {
+  let list = wallMats.get(bare);
+  if (!list) wallMats.set(bare, (list = [
+    new THREE.MeshLambertMaterial({ map: pixTexture(paintCliff(bare), { repeat: true }), shadowSide: THREE.DoubleSide }),
     new THREE.MeshLambertMaterial({ map: pixTexture(paintFringe(), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
-    new THREE.MeshLambertMaterial({ map: pixTexture(paintSkirt(), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
-  ]);
+    new THREE.MeshLambertMaterial({ map: pixTexture(paintSkirt(bare), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
+  ]));
+  return list;
+};
 
 interface Chunk {
   key: string;
@@ -171,7 +174,7 @@ export class Terrain {
       return mesh;
     };
     add(geometry(p.top), mat, true);
-    const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials();
+    const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials(!!this.map.cave);
     if (w) {
       if (w.cliff.pos.length) add(geometry(w.cliff.mesh()), cliff, true);
       if (w.fringe.pos.length) add(geometry(w.fringe.mesh()), fringe, false);
@@ -207,6 +210,8 @@ export class Terrain {
         uLight: { value: new THREE.Color(WATER.light) },
         uFoam: { value: new THREE.Color(WATER.foam) },
         uGlint: { value: new THREE.Color(WATER.glint) },
+        // 물은 빛을 따로 받지 않는다. 굴속에서는 혼자 밝아 보이지 않게 가라앉힌다
+        uDim: { value: this.map.cave ? 0.4 : 1 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vW;
@@ -215,7 +220,7 @@ export class Terrain {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime;
+        uniform float uTime, uDim;
         uniform sampler2D tGround, tFlow;
         uniform vec4 uArea;
         uniform vec3 uGrid, uDeep, uShallow, uLight, uFoam, uGlint;
@@ -256,7 +261,7 @@ export class Terrain {
           if (streak > 0.72) { col = mix(col, uLight, 0.36); a = min(1.0, a + 0.1); }
           else if (streak < 0.3) { col *= 0.84; }
           // 저녁 햇빛이 깊은 물 위에서 드문드문 반짝인다
-          if (depth > 0.35 && n2 > 0.84 && n1 > 0.62) { col = uGlint; a = 0.95; }
+          if (uDim > 0.9 && depth > 0.35 && n2 > 0.84 && n1 > 0.62) { col = uGlint; a = 0.95; }
 
           // 얕은 여울과 돌 둘레에서는 물이 부서져 희게 인다
           float rough = noise(vec2((s - t * 1.8) * 3.2, d * 9.0 + 1.7));
@@ -265,7 +270,7 @@ export class Terrain {
           // 물가: 테를 두르지 않고, 들고 나는 잔물결이 군데군데 닿는다
           float lap = 0.028 + 0.022 * sin(t * 1.9 + s * 2.3) + (noise(p * 5.0) - 0.5) * 0.03;
           if (depth < lap && noise(vec2(s * 1.7 + t * 0.4, d * 2.0)) > 0.42) { col = mix(uShallow, uFoam, 0.6); a = 0.55; }
-          gl_FragColor = vec4(col, a);
+          gl_FragColor = vec4(col * uDim, a);
           #include <colorspace_fragment>
         }`,
     });

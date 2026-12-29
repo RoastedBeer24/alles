@@ -54,7 +54,7 @@ export class Talks {
     const h = p.hero!, party = this.world.party, f = new Set(party.flags);
     if (this.world.map.camp) f.add("camp");
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
-      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && p.food >= (c.food ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
+      && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && p.food >= (c.food ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
 
   /** 곁에 서 있는 일행 who. */
@@ -229,7 +229,12 @@ export class Talks {
       else if ("gold" in e) (p.gold = Math.max(0, p.gold + e.gold)), e.gold > 0 && spoil({ gold: e.gold });
       else if ("food" in e) (p.food = Math.max(0, p.food + e.food)), e.food > 0 && spoil({ food: e.food });
       else if ("item" in e) party.purse.bag.includes(e.item) || (party.purse.bag.push(e.item), spoil({ items: [e.item] }));
-      else if ("rout" in e) w.fight.rout(e.rout, e.n);
+      else if ("gone" in e) w.fight.dismiss(e.gone);
+      else if ("off" in e) {
+        const q = [...w.ents.values()].find((r) => r.npc === e.off);
+        party.flags.add(`${e.off}_gone`);
+        if (q && q !== to) w.ents.delete(q.id);
+      } else if ("rout" in e) w.fight.rout(e.rout, e.n);
       else if ("send" in e) {
         const q = party.all().find((r) => r.who === e.send);
         if (q) this.part(q), party.flags.delete(`${e.send}_in`);

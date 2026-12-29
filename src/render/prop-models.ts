@@ -172,7 +172,12 @@ export class LooseModels {
     for (const t of list) {
       seen.add(t.id);
       const o = this.all.get(t.id);
-      if (o) {
+      // 열린 우리는 모델을 갈아 끼운다
+      if (o && o.curr.variant !== t.variant) {
+        if (o.holder) this.group.remove(o.holder);
+        o.body?.dispose();
+        this.all.delete(t.id);
+      } else if (o) {
         o.prev = o.curr;
         o.curr = t;
         continue;

@@ -30,6 +30,7 @@ import * as zapHit from "pixelfx/fx/lightning/zap-hit";
 import * as bluntHit from "pixelfx/fx/impacts/blunt-hit";
 import * as critHit from "pixelfx/fx/impacts/crit-hit";
 import * as dustPuff from "../art/fx/dust-puff";
+import * as flame from "../art/fx/flame";
 import * as leafBurst from "../art/fx/leaf-burst";
 import { ripple, splash } from "../art/fx/splash";
 import { PITCH, PX, STAND } from "./view";
@@ -40,6 +41,7 @@ const REGISTRY: Record<string, FxModule> = {
   "alles/leaves": leafBurst as unknown as FxModule,
   "alles/dust": dustPuff as unknown as FxModule,
   "alles/dust-big": { ...dustPuff, meta: { ...dustPuff.meta, options: { seed: 1, power: 2 } } } as unknown as FxModule,
+  "alles/flame": flame as unknown as FxModule,
   "alles/splash": splash as unknown as FxModule,
   "alles/ripple": ripple as unknown as FxModule,
   "fire/flame-pillar": flamePillar,
