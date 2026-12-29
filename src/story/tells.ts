@@ -723,4 +723,161 @@ export const TELLS: Record<string, Tell> = {
   crevicepath: { lines: [{ text: "쌓은 벽이 끝나고 갈라진 바위가 이어진다. 누군가 이 길을 자주 오간다. 버섯이 한 줄로만 밟혔다. 불을 든 사람의 걸음은 아니다." }] },
   tallishail: { hail: "tallis", if: { not: "tallis_met" } },
   sunkdoor: { if: { flag: "door_buried" }, lines: [{ text: "먼지가 가라앉는다. 문이 있던 자리에는 돌뿐이다. 이백 년 전에 문을 닫은 사람이 보았다면 고개를 끄덕였을 것이다." }] },
+  // ---- 네버윈터 숲
+  forestview: {
+    lines: [
+      { text: "하루를 걸어 숲에 들었다. 빛이 줄기마다 비스듬히 걸리고, 새가 운다. 아직은 숲이다." },
+      { text: "다만 바람이 북쪽에서 올 때마다 화덕 냄새가 난다. 오래전에 꺼진 화덕이다." },
+      { text: "나무들이 모두 남쪽으로 조금씩 기울었다. 등을 돌린 사람들처럼.", if: { cls: ["druid", "ranger"] } },
+    ],
+  },
+  forestsign: {
+    look: "이정표 읽기",
+    lines: [{ text: "'선더트리, 하루.' 누군가 그 밑에 재 묻은 손가락으로 덧붙였다. '가지 마시오.' 다른 손이 또 덧붙였다. '늦었음.'" }],
+    check: { skill: "생존", dc: 12 },
+    found: [{ text: "이정표 둘레의 발자국은 모두 숲을 나가는 것이다. 하나만 되돌아갔다. 활을 멘 사람의, 급한 걸음이다." }],
+    do: [{ flag: "forest_sign" }],
+    win: [{ flag: "pirn_track" }, { xp: 25 }],
+  },
+  leftcart: { lines: [{ text: "버리고 간 짐수레다. 이불과 솥과 아이의 목마. 가장 무거운 것부터 내려놓고, 마지막에 가장 아끼는 것을 내려놓았다." }] },
+  calling: {
+    if: { flag: "irsas_pact", not: ["irsas_gone", "irsas_hush"] },
+    lines: [{ text: "뒤에서 누가 부른다. 돌아보면 아무도 없다. 다시 부른다. 당신의 목소리다. 당신보다 조금 더 다정하게 부른다." }],
+  },
+  highpath: {
+    lines: [
+      { text: "길은 서쪽 높은 데로 이어진다. 나무마다 허리 높이에 숯으로 작은 발자국이 그려져 있다. 짐승들도 읽는 이정표다." },
+      { text: "발자국 하나는 말라 죽은 나무를 가리킨다. 속이 비고, 벼락을 맞은 나무. 본 적이 있다.", if: { flag: "wilds" } },
+    ],
+    do: [{ flag: "high_way" }],
+  },
+  burrowyard: {
+    lines: [
+      { text: "뿌리와 이끼로 엮은 움막이다. 문은 짐승의 키에 맞춰 낮다. 마당에는 다친 것들이 저마다 자리를 정해 누워 있다. 여우와 토끼가 등을 맞댔다." },
+      { text: "뒤쪽 덤불에서 쇠 긁는 소리가 난다. 덫이다.", if: { not: "limp_free" } },
+    ],
+    do: [{ flag: "burrow_seen" }],
+  },
+  burrowmap: { look: "벽의 그림 살피기", scene: "burrowmap" },
+  valeview: {
+    if: { not: ["vale_washed", "beat_vale"] },
+    lines: [
+      { text: "골짜기로 내려가는 길이다. 덤불이 이쪽을 보고 있다. 덤불에 눈이 있어서가 아니라, 모두 이쪽으로 기울어서 그렇다." },
+      { text: "마른 덤불이다. 재를 마시고 자랐다. 불에는 한순간도 못 버틸 것이다.", if: { cls: ["druid", "ranger", "wizard", "sorcerer"] } },
+    ],
+    check: { skill: "지각", dc: 13 },
+    found: [{ text: "바람이 없는데 덤불 셋이 움직였다. 하나는 숨을 쉬었다." }],
+    win: [{ unveil: true }, { xp: 25 }],
+  },
+  valespring: { look: "돌무더기 살피기", scene: "cairn" },
+  pirnrocks: {
+    if: { not: ["pirn_home", "pirn_dead", "pirn_met"] },
+    lines: [{ text: "바위 틈에 불을 피웠던 자리가 있다. 재가 아니라 진짜 숯이다. 누군가 여기서 여러 밤을 지냈고, 아직 있다." }, { text: "되돌아간 발자국이 여기서 끝난다.", if: { flag: "pirn_track" } }],
+  },
+  vinegate: { look: "덩굴 살피기", scene: "vinegate" },
+  ashline: {
+    lines: [
+      { text: "여기서 숲이 바뀐다. 한 걸음은 풀이고, 다음 걸음은 재다. 누가 자로 그은 것 같다.", if: { not: ["bell_tolled", "village_rooted", "ash_loosed"] } },
+      { text: "눈이 내린다. 혀끝에 닿은 것은 차갑지 않다.", if: { not: ["bell_tolled", "village_rooted", "ash_loosed"] } },
+      { text: "금이 있던 자리다. 이제는 어디까지가 어디였는지 알아보기 어렵다.", if: { flag: "bell_tolled" } },
+    ],
+  },
+  thunderhail: { hail: "reshana", if: { not: "reshana_met" } },
+  thunderdead: {
+    if: { flag: "reshana_dead", not: ["bell_tolled", "village_rooted", "ash_loosed"] },
+    lines: [
+      { text: "나무가 낮게 운다. 붙들고 있던 손이 없어졌다는 것을, 이제야 안 것 같다." },
+      { text: "발밑의 금이 무너진다. 풀이 하얘진다. 당신을 지나, 남쪽으로." },
+    ],
+    do: [{ flag: "ash_loosed" }],
+  },
+  thunderleaf: {
+    if: { flag: "bell_tolled" },
+    lines: [{ text: "천둥나무의 죽은 쪽 가지에 새잎이 하나 났다. 벼락이 내린 뒤로 처음이라고, 나무가 자랑하는 것 같다." }],
+  },
+  // ---- 선더트리
+  villageview: {
+    if: { not: ["bell_tolled", "village_rooted"] },
+    lines: [
+      { text: "선더트리다. 지붕들이 재 위에 섬처럼 떠 있다. 그 사이로 사람들이 오간다. 장을 보고, 문을 두드리고, 손을 흔든다." },
+      { text: "모두 잿빛이고, 모두 눈을 감고 있다." },
+      { text: "하루에 끼어들지 않으면 해치지 않을 것이다. 산 사람도 대개 그렇다.", if: { cls: ["cleric", "paladin"] } },
+    ],
+    do: [{ flag: "ash_seen" }],
+  },
+  villagegreen: {
+    if: { flag: "bell_tolled" },
+    lines: [{ text: "광장에 풀이 자랐다. 앉은 사람 모양으로 자란 풀이 군데군데 있다. 밟지 않으려고 하면, 저절로 그날의 길을 따라 걷게 된다." }],
+  },
+  ashsquare: {
+    if: { not: ["bell_tolled", "village_rooted"] },
+    lines: [
+      { text: "장이 서 있다. 좌판에는 아무것도 없고, 손님들은 값을 깎고, 장사꾼은 고개를 젓는다. 한 푼도 깎아 주지 않는 모양이다." },
+      { text: "아무도 하늘을 보지 않는다. 북쪽을 등지고 선 사람들의 어깨가 조금씩 올라가 있다." },
+    ],
+    check: { skill: "통찰", dc: 12 },
+    found: [{ text: "이들은 기다리고 있다. 해가 기울면 일제히 종루를 본다. 그리고 아무 소리도 나지 않으면, 처음부터 다시 한다." }],
+    win: [{ flag: "bell_word" }, { xp: 50 }],
+  },
+  ashwell: {
+    look: "우물 들여다보기",
+    lines: [{ text: "물이 있다. 마을에서 재에 묻히지 않은 것은 이 우물뿐이다." }, { text: "안쪽 돌에 작은 손자국이 있다. 다섯 살쯤. 두레박에 탄 채로 벽을 짚은 높이다." }],
+    check: { skill: "조사", dc: 11 },
+    found: [{ text: "우물가의 재만 단단하게 굳어 있다. 물이 튄 자리다. 물에 젖으면 재는 돌이 된다." }],
+    win: [{ flag: "water_hint" }, { xp: 25 }],
+  },
+  lastbell: { look: "종루 살피기", scene: "lastbell" },
+  midwifein: {
+    lines: [
+      { text: "산파의 집이다. 솥은 화덕에 걸려 있고, 깨끗한 천이 접혀 있다. 가장 깨끗한 것이 맨 위다." },
+      { text: "벽에 작은 발도장이 줄지어 있다. 백 개가 넘는다. 받은 아이마다 하나씩이다." },
+    ],
+  },
+  midwifebox: { look: "침대 밑 살피기", scene: "midwifebox" },
+  innsupper: {
+    lines: [
+      { text: "저녁상이 차려진 채다. 의자는 모두 상 쪽으로 당겨져 있다. 아무도 일어서지 못했다." },
+      { text: "숙박부의 마지막 줄. '산이 시끄러움. 말들이 안 잠. 내일은 맑겠음.'" },
+    ],
+  },
+  wheelin: { lines: [{ text: "수레 고치는 집이다. 바퀴살을 하나 남기고 다 끼운 바퀴가 벽에 걸려 있다. 하나만 끼우면 굴러갔을 것이다." }] },
+  bakeryin: { lines: [{ text: "화덕의 재는 이 마을에서 유일하게 제자리에 있는 재다. 창턱에 동그란 자국이 하나 있다. 작은 빵만 한 크기다." }] },
+  herbshelf: {
+    look: "약초꾼의 선반 뒤지기",
+    lines: [{ text: "마른 약초는 모두 재가 되었지만, 밀랍으로 봉한 병 둘은 멀쩡하다. 이름표의 글씨는 단정하다. '많이 아플 때.' '아주 많이 아플 때.'" }],
+    do: [{ potion: 2 }],
+  },
+  shrinepews: { lines: [{ text: "사당지기의 집이다. 의자에 앉은 채 굳은 사람이 하나 있다. 이 사람은 걷지 않는다. 그날 할 일을 다 마쳤던 모양이다." }] },
+  wardengraves: { lines: [{ text: "사당 뒤의 무덤들이다. 재가 내리기 전에 죽은 사람들이다. 이 마을에서 가장 편히 잔다." }] },
+  roofonly: { if: { not: "bell_tolled" }, lines: [{ text: "용마루만 재 위로 나와 있다. 굴뚝에 귀를 대면 안에서 바람이 돈다. 누군가 콧노래를 부르는 소리와 구분되지 않는다." }] },
+  // ---- 재꾼과 망루
+  digcamp: {
+    if: { not: ["diggers_left", "doret_mother"] },
+    lines: [
+      { text: "천막 셋에 모닥불 하나. 천으로 입을 가린 사람들이 재를 체로 친다. 한쪽에는 파낸 것들이 쌓여 있다. 숟가락, 촛대, 아이의 신발." },
+      { text: "삽과 천막이 모두 새것이다. 파낸 것을 다 팔아도 이 값은 안 나온다. 돈을 대는 사람이 따로 있다.", if: { back: ["artisan", "criminal", "noble"] } },
+    ],
+    do: [{ flag: "digcamp_seen" }],
+  },
+  mimic: {
+    if: { not: ["irsas_gone", "irsas_dead", "irsas_met", "irsas_hush"] },
+    lines: [{ text: "언덕 위에서 누가 부른다. '피른, 저녁 먹어.' 다정한 목소리다. 새들도 그 말을 따라 한다. 아니다. 새가 아니다." }, { text: "아샤의 목소리다. 아샤는 판달린에 있다.", if: { flag: "asha_met" } }],
+    do: [{ flag: "irsas_word" }],
+  },
+  irsashail: { hail: "irsas", if: { not: "irsas_met" } },
+  spireroot: { look: "망루의 밑돌 살피기", scene: "spireroot" },
+  voicejars: { look: "단지 살피기", scene: "voicejars" },
+  // ---- 숲의 일이 바깥에 남긴 것
+  highmark: {
+    if: { cls: ["druid", "ranger"] },
+    lines: [{ text: "나무껍질의 숯 발자국 가운데 하나가 북동쪽을 가리킨다. 짐승길이다. 숲지기들은 이 길로 다친 것들을 날랐다. 네버윈터 숲까지." }],
+    do: [{ flag: "high_way" }],
+  },
+  ashtown: {
+    if: { flag: "ash_loosed" },
+    lines: [
+      { text: "천막이 있던 자리에 재가 발목까지 쌓였다. 줄에 널린 빨래가 모두 같은 색이다. 솥은 엎어져 있다. 두 번째로 쫓겨난 사람들은 솥도 챙기지 않는다." },
+      { text: "당신은 이 재가 어디서 왔는지 안다.", if: { flag: "reshana_met" } },
+    ],
+  },
 };

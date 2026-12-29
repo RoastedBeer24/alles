@@ -12,6 +12,20 @@ const VOICE: Record<string, string> = { sweep: "heavy", heart: "", rage: "surge"
 
 /** 인물의 목소리: 높이(Hz), 파형, 울림의 높이, 한 음절의 길이. */
 const THROAT: Record<Npc, { pitch: number; wave: OscillatorType; size: number; len: number }> = {
+  reshana: { pitch: 218, wave: "triangle", size: 1.04, len: 0.088 },
+  irsas: { pitch: 262, wave: "sawtooth", size: 0.7, len: 0.082 },
+  mossy: { pitch: 92, wave: "sawtooth", size: 0.6, len: 0.13 },
+  limp: { pitch: 74, wave: "sawtooth", size: 0.56, len: 0.14 },
+  doret: { pitch: 186, wave: "sawtooth", size: 0.92, len: 0.078 },
+  hask: { pitch: 78, wave: "sawtooth", size: 0.7, len: 0.1 },
+  willa: { pitch: 250, wave: "sawtooth", size: 1.1, len: 0.066 },
+  juno: { pitch: 236, wave: "square", size: 1.3, len: 0.052 },
+  tolm: { pitch: 90, wave: "sawtooth", size: 0.8, len: 0.09 },
+  reeve: { pitch: 288, wave: "square", size: 1.24, len: 0.056 },
+  orsa: { pitch: 150, wave: "triangle", size: 0.8, len: 0.15 },
+  maud: { pitch: 164, wave: "triangle", size: 0.84, len: 0.14 },
+  brann: { pitch: 88, wave: "triangle", size: 0.72, len: 0.15 },
+  pirn: { pitch: 122, wave: "triangle", size: 0.9, len: 0.086 },
   surina: { pitch: 196, wave: "sawtooth", size: 0.95, len: 0.085 },
   vistra: { pitch: 300, wave: "sawtooth", size: 1.18, len: 0.07 },
   cora: { pitch: 342, wave: "square", size: 1.3, len: 0.056 },
@@ -235,6 +249,9 @@ export class Synth {
       case "alarm": return this.tone(to, at, "sine", 82, 55, 0.3, 0.004, 0.45), this.tone(to, at + 0.16, "sine", 82, 50, 0.36, 0.004, 0.6), this.tone(to, at + 0.16, "sawtooth", 147, 145, 0.08, 0.05, 0.6);
       case "drum": return this.tone(to, at, "sine", 96, 44, 1.5, 0.003, 0.7), this.tone(to, at, "triangle", 150, 60, 0.6, 0.001, 0.2), this.hiss(to, at, "lowpass", 700, 120, 0.8, 0.5, 0.002, 0.16);
       case "flood": return this.hiss(to, at, "lowpass", 300, 1500, 0.6, 1.5, 0.5, 3.4), this.hiss(to, at + 0.3, "bandpass", 700, 300, 0.7, 0.9, 0.4, 3), this.tone(to, at, "sine", 60, 34, 1.1, 0.1, 2);
+      case "hush": return this.tone(to, at, "sine", 1760, 1300, 0.1, 0.01, 0.12), this.tone(to, at + 0.16, "sine", 1500, 900, 0.07, 0.01, 0.1), this.hiss(to, at + 0.5, "lowpass", 180, 420, 0.7, 0.25, 0.9, 2.2);
+      case "gale": return this.hiss(to, at, "lowpass", 240, 900, 0.8, 0.9, 1.4, 5.5), this.hiss(to, at + 0.8, "bandpass", 420, 760, 2.4, 0.4, 1.2, 5), this.hiss(to, at + 2.4, "bandpass", 900, 500, 3, 0.2, 1, 4);
+      case "breath": return this.hiss(to, at, "bandpass", 700 * r, 2400, 0.8, 1, 0.08, 0.7), this.hiss(to, at + 0.1, "highpass", 2600, 1400, 0.6, 0.4, 0.1, 0.7), this.tone(to, at, "sawtooth", 110, 52, 0.4, 0.05, 0.6);
       case "win": return [392, 494, 587, 784].forEach((f, i) => this.tone(to, at + i * 0.11, "triangle", f, f, 0.24, 0.01, i === 3 ? 0.9 : 0.28));
       case "shove": return this.hiss(to, at, "lowpass", 800, 260, 0.8, 0.7, 0.02, 0.12), this.tone(to, at + 0.02, "sine", 120, 50, 0.6, 0.003, 0.14);
       case "grab": return this.hiss(to, at, "bandpass", 700 * r, 400, 1.2, 0.4, 0.02, 0.1), this.tone(to, at + 0.05, "triangle", 170 * r, 130, 0.4, 0.004, 0.08);
@@ -340,6 +357,8 @@ export class Sound {
         return true;
       }
       case "drum": case "flood": return this.at(ev.kind, ev, ear), true;
+      case "gale": return ev.by === me && this.at(ev.on ? "gale" : "hush", null, ear), true;
+      case "breath": return this.at("breath", ev, ear), true;
       case "splash": return this.at("splash", ev, ear), true;
       case "smack": return this.at("drop", ev, ear), true;
       case "putDown": return this.at("land", ev, ear), true;
@@ -362,12 +381,12 @@ export class Sound {
     if (this.craft(ev, me, ear)) return;
     if (ev.kind === "swing") {
       const k = kindOf(ev.by);
-      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "owlbear" ? (ev.blow === 2 ? "slam" : "claw") : k === "nothic" ? (ev.blow === 2 ? "" : "claw") : k === "horse" ? "slam" : (k === "boss" || k === "king") && ev.blow === 2 ? "slam" : (k === "archer" && ev.blow !== 1) || (k === "shaman" && ev.blow === 0) ? "" : k === "boss" || k === "king" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
+      this.at(k === "wolf" ? (ev.blow === 1 ? "claw" : "snap") : k === "owlbear" ? (ev.blow === 2 ? "slam" : "claw") : k === "nothic" ? (ev.blow === 2 ? "" : "claw") : k === "drake" ? (ev.blow === 2 ? "" : ev.blow > 2 ? "slam" : "claw") : k === "blight" ? "claw" : k === "horse" || k === "stag" ? "slam" : (k === "boss" || k === "king") && ev.blow === 2 ? "slam" : (k === "archer" && ev.blow !== 1) || (k === "shaman" && ev.blow === 0) ? "" : k === "boss" || k === "king" ? "heavy" : k !== "player" ? "foe-swing" : ev.blow === 2 ? "heavy" : "swing", ev, ear);
     }
     else if (ev.kind === "hit") {
       this.at(ev.to === me && ev.quality !== "graze" ? "hurt" : ev.quality === "hit" ? (ev.blow === 2 ? "hit-heavy" : "hit") : ev.quality, ev, ear);
       const k = kindOf(ev.to);
-      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" ? "wolf-" : k === "boss" || k === "king" || k === "owlbear" || k === "nothic" || k === "horse" ? "boss-" : "") + (ev.kill ? "die" : "yelp"), ev, ear);
+      if (foe(ev.to) && (ev.kill || ev.quality !== "graze")) this.at((k === "wolf" ? "wolf-" : k === "boss" || k === "king" || k === "owlbear" || k === "nothic" || k === "horse" || k === "drake" || k === "stag" ? "boss-" : "") + (ev.kill ? "die" : "yelp"), ev, ear);
     } else if (ev.kind === "loose" || ev.kind === "thunk" || ev.kind === "dodge" || ev.kind === "roll" || ev.kind === "heal") this.at(ev.kind, ev, ear);
     else if (ev.kind === "trip") this.at("drop", ev, ear);
     else if (ev.kind === "shield") this.at("graze", ev, ear);

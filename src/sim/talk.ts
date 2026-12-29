@@ -286,6 +286,7 @@ export class Talks {
         to.hp = to.maxHp;
       } else if ("join" in e) this.join(p, to);
       else if ("leave" in e) to.away = 1;
+      else if ("walk" in e) (to.home = { x: e.walk[0], z: e.walk[1], yaw: Math.PI, sits: false }), (to.resting = 0), (to.soreAt = w.tick);
       else if ("part" in e) this.part(to);
       else if ("turn" in e) {
         this.cut(p);

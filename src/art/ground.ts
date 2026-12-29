@@ -38,8 +38,9 @@ const enum M {
   Char,
   Bed,
   Red,
+  Ash,
 }
-const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood, C.char, C.bed, C.rug];
+const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood, C.char, C.bed, C.rug, C.ash];
 const green = (m: number) => m === M.Grass || m === M.Litter;
 
 /** 바닥을 그리는 데 드는 값만 추린 맵. 다른 스레드로 보낼 수 있다. */
@@ -91,7 +92,7 @@ export function paintGround(map: Soil, box: Box): Pix {
   const gradX = grid((x, z) => (sideAt(x, z), (heightAt(land, x + E, z, side) - heightAt(land, x - E, z, side)) / (2 * E)));
   const gradZ = grid((x, z) => (sideAt(x, z), (heightAt(land, x, z + E, side) - heightAt(land, x, z - E, side)) / (2 * E)));
 
-  const fields = [read(map.base), read(map.paint.path), read(map.paint.road), read(map.paint.forest), read(map.paint.rock), hgt, gradX, gradZ];
+  const fields = [read(map.base), read(map.paint.path), read(map.paint.road), read(map.paint.forest), read(map.paint.rock), hgt, gradX, gradZ, grid((x, z) => map.paint.ash?.at(x, z) ?? 0)];
   const CF = fields.length;
   // 벽이 닿지 않는 자리는 벽이 없는 것으로 적는다
   for (const c of near) fields.push(read(c.f), grid((x, z) => (touches(c, x, z) ? c.rise.at(x, z) : -1)));
@@ -208,6 +209,18 @@ export function paintGround(map: Soil, box: Box): Pix {
             if (speck > 0.995 - forest * 0.012) (m = M.Litter), (t = 0.3 + rand(px, py, 2) * 0.4); // 낙엽
             else if (p > -0.9 && speck < 0.01 + (p + 0.9) * 0.09) (m = M.Dirt), (t = 0.4 + rand(px, py, 2) * 0.12); // 길가로 갈수록 풀이 성기고 흙이 드러난다
           }
+          // 재: 풀과 낙엽을 덩어리째 덮는다. 길은 밟혀 다져진 재가 되고, 군데군데 흙이 드러난다
+          const ash = val[8];
+          if (ash > 0.02 && !laid && wd <= -0.03 && m !== M.Rock) {
+            const cover = ash * 1.5 - 0.25 + pa * 0.34 + (cm - 0.5) * 0.5, trod = m === M.Dirt || m === M.Pebble || m === M.Mud;
+            if (trod ? cover > 0.62 + (cm > 0.6 ? 0.5 : 0) : cover > 0.5) {
+              // 바람이 쓸고 간 결이 비스듬히 눕는다
+              const drift = Math.sin((px * 0.32 + py * 0.95) * 0.16 + pb * 5 + wob * 2.2);
+              t = trod ? 0.4 + pb * 0.16 + (speck < 0.04 ? -0.12 : speck > 0.97 ? 0.1 : 0) : 0.62 + pa * 0.13 + (drift > 0.86 ? 0.09 : drift < -0.86 ? -0.09 : 0) + (speck < 0.02 ? -0.2 : speck > 0.975 ? 0.12 : (speck - 0.5) * 0.05);
+              m = M.Ash;
+            } else if (cover > 0 && speck < cover * 0.5) (t = 0.5 + rand(px, py, 2) * 0.2), (m = M.Ash); // 풀잎에 앉은 재
+            else if (m === M.Grass) t -= cl(cover) * 0.1;
+          }
           // 비탈의 명암: 해를 받는 비탈은 밝고 등진 비탈은 어둡다. 이게 있어야 땅의 높낮이가 눈에 읽힌다.
           if (m !== M.Bed) t += lit;
           // 암벽 밑동의 그늘. 벽에 바짝 붙은 좁은 자리에만 점점이 흩어진다.
@@ -267,9 +280,9 @@ export const CLIFF = { w: 256, h: 128 };
 /**
  * 암벽의 벽면: 256 x 128. 가로로 이어 붙고, 위에서부터 벽의 높이만큼만 쓴다 (낮은 벽은 윗부분만 보인다).
  * 반듯한 돌담이 아니라 금이 가서 조각난 바위다: 세로로 길쭉한 조각들이 제각각의 각도로 빛을 받는다.
- * 맨 위에는 풀이 늘어진다. bare면 풀도 이끼도 없는 굴속의 벽이다.
+ * 맨 위에는 풀이 늘어진다. bare면 풀도 이끼도 없는 굴속의 벽이고, dusty면 풀 대신 재가 쌓였다.
  */
-export function paintCliff(bare = false): Pix {
+export function paintCliff(bare = false, dusty = false): Pix {
   const { w: W, h: H } = CLIFF, pix = makePix(W, H);
   // 조각의 씨앗: 흩뜨린 격자. 가로로는 한 바퀴 돌아 이어진다.
   const GX = 9, GY = 3, cw = W / GX, ch = H / GY;
@@ -307,12 +320,12 @@ export function paintCliff(bare = false): Pix {
       else if (rand(x, y, 58) < 0.02) t += 0.09;
       let cc = at(C.rock, cl(t));
       // 위를 향한 턱에는 이끼와 풀이 앉는다
-      if (!bare && deep && gap < 3 && ny < -10 && Math.abs(nx) < -ny * 0.5 && tileNoise(x / 12.8, y / 10, 20, 0, 58) > 0.1) cc = at(gap < 1.5 ? C.grass : C.moss, 0.34 + rand(x, y, 59) * 0.4);
+      if (!bare && deep && gap < 3 && ny < -10 && Math.abs(nx) < -ny * 0.5 && tileNoise(x / 12.8, y / 10, 20, 0, 58) > 0.1) cc = at(dusty ? C.ash : gap < 1.5 ? C.grass : C.moss, 0.34 + rand(x, y, 59) * 0.4);
       // 맨 위로 늘어진 풀
       const hang = 3 + Math.floor(rand(x >> 1, 60) * 4) + (rand(x >> 2, 61) < 0.3 ? 3 : 0);
       if (bare) {
         if (y < 2) cc = at(C.rock, cl(t + 0.2));
-      } else if (y < hang) cc = at(C.grass, cl(0.66 - (y / hang) * 0.42 + (rand(x, y, 62) - 0.5) * 0.16));
+      } else if (y < hang) cc = at(dusty ? C.ash : C.grass, cl(0.66 - (y / hang) * 0.42 + (rand(x, y, 62) - 0.5) * 0.16));
       else if (y <= hang + 1) cc = at(C.rock, y === hang ? 0.08 : 0.2); // 풀 밑의 그늘
       set(pix, (y * W + x) * 4, cc);
     }
@@ -321,14 +334,14 @@ export function paintCliff(bare = false): Pix {
 
 export const FRINGE = { w: 128, h: 12 };
 /** 벼랑 끝에 웃자란 풀. 벽 위에 세워서, 반듯한 벼랑선을 풀잎으로 흐트러뜨린다. */
-export function paintFringe(): Pix {
+export function paintFringe(dusty = false): Pix {
   const { w: W, h: H } = FRINGE, pix = makePix(W, H);
   for (let x = 0; x < W; x++) {
     // 풀은 포기를 이루어 자란다: 포기 가운데가 길다
     const clumpK = tileNoise(x / 10.667, 0, 12, 0, 91) * 0.5 + 0.5, tall = Math.round(1 + clumpK * 5 + rand(x, 92) * 4.5);
     for (let k = 0; k < tall && k < H; k++) {
       const y = H - 1 - k, tip = k / Math.max(1, tall - 1);
-      set(pix, (y * W + x) * 4, at(C.grass, cl(0.4 + tip * 0.36 + (rand(x, 93) - 0.5) * 0.2)));
+      set(pix, (y * W + x) * 4, at(dusty ? C.fade : C.grass, cl(0.4 + tip * 0.36 + (rand(x, 93) - 0.5) * 0.2)));
     }
   }
   return pix;
@@ -339,12 +352,12 @@ export const SKIRT = { w: 256, h: 14 };
  * 암벽 밑동에 쌓인 돌무더기와 그 사이로 자란 풀. 벽 앞에 세워서, 벽과 땅이 만나는 반듯한 선을 덮는다.
  * 돌은 크기가 제각각인 둥근 덩어리이고, 사이사이가 비어 벽이 들여다보인다.
  */
-export function paintSkirt(bare = false): Pix {
+export function paintSkirt(bare = false, dusty = false): Pix {
   const { w: W, h: H } = SKIRT, pix = makePix(W, H);
   // 풀: 포기를 이루어 낮게 깔린다
   if (!bare) for (let x = 0; x < W; x++) {
     const k = tileNoise(x / 16, 0, 16, 0, 101) * 0.5 + 0.5, tall = Math.round(1 + k * 5 + rand(x, 102) * 3);
-    for (let j = 0; j < tall && j < H; j++) set(pix, ((H - 1 - j) * W + x) * 4, at(C.grass, cl(0.26 + (j / Math.max(1, tall - 1)) * 0.36 + (rand(x, 103) - 0.5) * 0.18)));
+    for (let j = 0; j < tall && j < H; j++) set(pix, ((H - 1 - j) * W + x) * 4, at(dusty ? C.ash : C.grass, cl(0.26 + (j / Math.max(1, tall - 1)) * 0.36 + (rand(x, 103) - 0.5) * 0.18)));
   }
   // 돌: 위는 밝고 아래와 오른쪽은 어둡다. 가로로 한 바퀴 돌아 이어진다.
   for (let n = 0, x0 = 3; x0 < W - 4; n++) {
@@ -360,7 +373,7 @@ export function paintSkirt(bare = false): Pix {
         let t = 0.3 + v * 0.3 - (i / rw) * 0.16 + (rand(x, y, 109) - 0.5) * 0.08;
         if (j === 0) t -= 0.16;
         let c = at(C.rock, cl(edge && i > 0 ? t - 0.14 : t));
-        if (mossy && v > 0.6 && rand(x, y, 110) < 0.7) c = at(C.moss, 0.35 + rand(x, y, 111) * 0.35);
+        if (mossy && v > 0.6 && rand(x, y, 110) < 0.7) c = at(dusty ? C.ash : C.moss, 0.35 + rand(x, y, 111) * 0.35);
         set(pix, (y * W + x) * 4, c);
       }
     }

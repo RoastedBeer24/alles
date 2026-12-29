@@ -13,15 +13,15 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 export const dither = (px: number, py: number) => BAYER[(py & 3) * 4 + (px & 3)];
 
 const cl = (v: number, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
-const TREES: Record<string, { ramp: number[]; r: number }> = { broadleaf: { ramp: C.leaf, r: 1.15 }, pine: { ramp: C.pine, r: 0.95 }, autumn: { ramp: C.autumn, r: 1.15 }, bush: { ramp: C.leaf, r: 0.5 }, deadtree: { ramp: C.bark, r: 0.8 } };
+const TREES: Record<string, { ramp: number[]; r: number }> = { broadleaf: { ramp: C.leaf, r: 1.15 }, pine: { ramp: C.pine, r: 0.95 }, autumn: { ramp: C.autumn, r: 1.15 }, fade: { ramp: C.fade, r: 1.05 }, snag: { ramp: C.char, r: 0.5 }, bush: { ramp: C.leaf, r: 0.5 }, deadtree: { ramp: C.bark, r: 0.8 } };
 /** 지붕을 얹어 그리는 집들. */
 const ROOFS: Record<string, number[]> = { inn: C.autumn, mill: C.autumn, cabin: C.bark, barn: C.autumn, tomb: C.rock, tent: C.cloth, cave: C.rock, "cave-low": C.rock };
-const STONE = ["rock", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem", "turret", "gatearch", "cwall", "rwall", "heap", "pillar", "altar", "oven", "toppled"];
+const STONE = ["rock", "menhir", "ruin", "rubble", "cairn", "grave", "well", "dwarfwall", "stalagmite", "throne", "vent", "shrine", "totem", "turret", "gatearch", "cwall", "rwall", "heap", "pillar", "altar", "oven", "toppled", "toll", "spire", "buried"];
 /** 지도에 그릴 만큼 크지 않거나, 옮겨 다니는 것. */
-const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow", "brazier", "banner", "ladder", "bridge-up", "bridge-down", "lid", "stilt", "flag", "barrier"];
+const SKIP = ["tuft", "reed", "arrow", "sack", "lamp", "torch", "bones", "glowcap", "rope", "trap", "crate", "barrel", "barrelDown", "oil", "water", "drum", "stump", "bedroll", "cookpot", "signpost", "scarecrow", "brazier", "banner", "ladder", "bridge-up", "bridge-down", "lid", "stilt", "flag", "barrier", "dune", "voices", "stillfolk"];
 const FLOOR = ["bridge", "pier", "hangbridge", "deck", "toppled"];
 /** 들어갈 수 있는 집의 지붕 빛깔 (HOMES의 이름). */
-const TOWN: Record<string, number[]> = { inn: C.autumn, hall: C.autumn, shrine: C.pine, exchange: C.rock, smith: C.rock, tavern: C.bark, farm: C.cloth, "cot-0": C.cloth };
+const TOWN: Record<string, number[]> = { inn: C.autumn, hall: C.autumn, shrine: C.pine, exchange: C.rock, smith: C.rock, tavern: C.bark, farm: C.cloth, "cot-0": C.cloth, burrow: C.moss, ...Object.fromEntries([0, 1, 2, 3].map((k) => [`husk-${k}`, C.fade])) };
 /** 깐 바닥의 빛깔. */
 const LAID: Record<Floor["floor"], [ramp: number[], tone: number]> = { wood: [C.bark, 0.62], red: [C.autumn, 0.34], tile: [C.rock, 0.66], stone: [C.rock, 0.56] };
 
@@ -110,8 +110,10 @@ export class Atlas {
     if (wet > -0.09) return at(C.bed, 0.8 + d * 0.1);
     const lit = cl(slope * -0.22, -0.2, 0.2) + cl((y - 0.6) * 0.035, -0.08, 0.14), path = m.paint.path.at(x, z);
     const dim = out > 0 ? 0 : -0.16;
+    if (path > -0.3 && (m.paint.ash?.at(x, z) ?? 0) > 0.6) return at(C.ash, (path > 0.05 ? 0.48 : 0.56) + d * 0.08 + dim);
     if (path > 0.05) return at(C.dirt, 0.72 + lit * 0.6 + d * 0.1 + n * 0.05 + dim);
     if (path > -0.3) return at(C.dirt, 0.4 + d * 0.1 + dim);
+    if ((m.paint.ash?.at(x, z) ?? 0) + d * 0.5 + n * 0.16 > 0.5) return at(C.ash, 0.68 + lit + d * 0.08 + n * 0.06 + dim);
     const rock = m.paint.rock.at(x, z), forest = m.paint.forest.at(x, z);
     if (m.cave) return at(C.rock, 0.5 + lit + d * 0.12 + n * 0.1);
     if (rock > 0.55 + d * 0.3) return at(C.rock, 0.58 + lit + d * 0.12 + n * 0.08 + dim);

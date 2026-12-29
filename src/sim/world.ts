@@ -397,8 +397,9 @@ export class World {
   /** 이야기에서 땅의 모습이 바뀌었으면, 숨을 돌린 순간에 바뀐 맵으로 옮긴다. */
   private turned = 0;
   private turnOver(): void {
-    const s = this.map.shift;
-    if (!s || this.tick < this.turned || this.tick % 30 || !this.party.flags.has(s.flag)) return;
+    if (!this.map.shift || this.tick < this.turned || this.tick % 30) return;
+    const s = this.map.shift.find((q) => this.party.flags.has(q.flag));
+    if (!s) return;
     const all = this.party.all();
     if (!all.some((e) => !e.bot) || !this.fight.calm() || !this.things.still() || all.some((e) => e.talk || e.hp <= 0 || !e.grounded || e.lifted || e.fly > 0 || e.mode === "combat")) return;
     for (const e of all) if (e.hold) this.things.putDown(e, true);
@@ -579,7 +580,7 @@ export class World {
   private doze(): void {
     const ps = this.party.all();
     for (const e of this.ents.values())
-      e.asleep = (!!e.mind || !!e.npc) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
+      e.asleep = (!!e.mind || !!e.npc) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && !(e.npc && e.home) && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
   }
 
   step(): void {
@@ -632,7 +633,7 @@ export class World {
           dx = mx * sp * DT;
           dz = mz * sp * DT;
           // 적은 제 발로 불길에 들어가지 않는다
-          if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y) && !this.ground.hot(e.x, e.z, e.y)) dx = dz = 0;
+          if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y, e) && !this.ground.hot(e.x, e.z, e.y, e)) dx = dz = 0;
           e.facing = faceOf(mx, mz);
           if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
@@ -807,6 +808,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: this.ground.states(), drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20 }, book: this.tale.state, chart: this.chart.text, log: this.party.log, events };
   }
 }

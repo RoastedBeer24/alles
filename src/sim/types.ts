@@ -18,7 +18,7 @@ export const DT = 1 / TICK_HZ;
 export type Facing = 0 | 1 | 2 | 3;
 
 /** 캐릭터의 종류. 능력치(rules.ts)와 모델이 이것을 따른다. */
-export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse";
+export type Kind = "player" | "goblin" | "archer" | "wolf" | "boss" | "king" | "shaman" | "owlbear" | "skeleton" | "nothic" | "horse" | "ashen" | "blight" | "drake" | "stag";
 
 /** 캐릭터마다 따로 갖는 상태. */
 export type Mode = "adventure" | "combat";
@@ -244,6 +244,8 @@ export interface PartyState {
   night: NightState | null;
   /** 이 맵의 소품을 바꾸어 놓은 깃발들 (PropInst의 if와 not). */
   set: string[];
+  /** 재바람의 세기 (0..1). 스물로 나눈 단계로 보낸다. */
+  gale: number;
 }
 /** 야영지의 하늘과 잠자리. */
 export interface NightState {
@@ -394,6 +396,10 @@ export type SimEvent =
   /** 큰 돌이 떨어졌다. */
   | { kind: "boulder"; tick: number; by: number; x: number; y: number; z: number; r: number }
   | { kind: "drum" | "flood"; tick: number; by: number; x: number; y: number; z: number }
+  /** 재바람: 새소리가 그쳤다(on이 false), 불어온다. */
+  | { kind: "gale"; tick: number; by: number; on: boolean; x: number; y: number; z: number }
+  /** 독의 숨결을 부채꼴로 뿜었다. */
+  | { kind: "breath"; tick: number; by: number; x: number; y: number; z: number; yaw: number; r: number; arc: number }
   /** 물건이 물에 빠졌다. */
   | { kind: "splash"; tick: number; by: number; x: number; y: number; z: number }
   /** 밀려나던 몸이 무엇에 세게 부딪혔다. */

@@ -22,6 +22,11 @@ import owlbearGltf from "../art/model/owlbear.gltf?raw";
 import skeletonGltf from "../art/model/skeleton.gltf?raw";
 import nothicGltf from "../art/model/nothic.gltf?raw";
 import horseGltf from "../art/model/horse.gltf?raw";
+import ashenGltf from "../art/model/ashen.gltf?raw";
+import blightGltf from "../art/model/blight.gltf?raw";
+import drakeGltf from "../art/model/drake.gltf?raw";
+import stagGltf from "../art/model/stag.gltf?raw";
+import reshanaGltf from "../art/model/reshana.gltf?raw";
 import tallisGltf from "../art/model/tallis.gltf?raw";
 import { type Look, lookKey, lookOf, repaint } from "./looks";
 import { CLASSES } from "../sim/classes";
@@ -42,9 +47,9 @@ const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
 
-const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf };
+const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf };
 /** 제 모델이 따로 있는 인물. 외형은 갈아입지 않고, 무기만 바꿔 든다. */
-export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf, roywyn: roywynGltf, westra: westraGltf, tallis: tallisGltf };
+export const PERSONAL: Partial<Record<Npc, string>> = { surina: surinaGltf, vistra: vistraGltf, cora: coraGltf, naivara: naivaraGltf, callista: callistaGltf, rowan: rowanGltf, gureum: gureumGltf, roywyn: roywynGltf, westra: westraGltf, tallis: tallisGltf, reshana: reshanaGltf };
 const templates = new Map<string, Promise<Model>>();
 function load(source: string): Promise<Model> {
   let t = templates.get(source);

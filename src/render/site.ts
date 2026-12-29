@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, type GameMap, type PropInst, type Solid } from "../sim/map";
+import { Ashfall } from "./ashfall";
 import { CaveLayer } from "./cave";
 import type { FxLayer } from "./fx";
 import { FallingLeaves } from "./leaves";
@@ -25,6 +26,8 @@ export class Site {
   readonly nature: NatureModels;
   /** 굴속이면 그 불빛과 냇물. */
   readonly cave: CaveLayer | null;
+  /** 잿빛 땅이 있는 맵이면 내리는 재. */
+  readonly ash: Ashfall | null;
   private props: PropLayer;
   private leaves: FallingLeaves;
   private solids: Bins<PropInst>;
@@ -43,6 +46,8 @@ export class Site {
     this.group.add(this.terrain.group, this.props.group, this.models.group, this.nature.group, this.leaves.mesh);
     this.cave = map.cave || map.lamps ? new CaveLayer(map) : null;
     if (this.cave) this.group.add(this.cave.group);
+    this.ash = map.paint.ash ? new Ashfall(map) : null;
+    if (this.ash) this.group.add(this.ash.mesh);
     // 움직이는 물건의 선은 물건에 붙여 함께 움직인다
     const known = new Set<string>();
     for (const { solid: s, loose: l, kind, variant } of map.props) {
@@ -138,6 +143,7 @@ export class Site {
     this.terrain.dispose();
     this.props.dispose();
     this.leaves.dispose();
+    this.ash?.dispose();
     this.cave?.dispose();
     this.group.removeFromParent();
   }

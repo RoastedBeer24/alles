@@ -66,6 +66,8 @@ describe("맵 사이의 길", () => {
   it("나가는 자리와 도착하는 자리에 설 수 있다", () => {
     for (const id of MAP_IDS) for (const g of mapOf(id).gates ?? []) {
       const from = new World(mapOf(id)), to = new World(mapOf(g.to as MapId));
+      // 이야기가 여는 문은 열린 채로 잰다
+      if (g.if) from.party.flags.add(g.if), from.addPlayer(), from.step();
       for (const [q, x, z] of [[from, g.x, g.z], [to, g.at.x, g.at.z]] as const) expect(q.clear(x, z, q.floor(x, z)), `${id} → ${g.to} (${x}, ${z})`).toBe(true);
     }
   });

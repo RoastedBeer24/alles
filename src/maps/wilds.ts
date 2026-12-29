@@ -247,7 +247,7 @@ export function createWilds(low = false): GameMap {
     site: "wilds",
     rev: 1,
     mark: "wilds",
-    ...(low ? { dry: true } : { shift: { flag: "sluice_open", gate: 0 } }),
+    ...(low ? { dry: true } : { shift: [{ flag: "sluice_open", gate: 0 }] }),
     w: W, h: H, base, cliffs, bounds,
     waterLevel: low ? EBB : WATER,
     props: [],

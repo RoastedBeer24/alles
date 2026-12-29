@@ -58,7 +58,7 @@ function rock(name: string, w: number, d: number, h: number, seed: number, mossy
 // ---- 잎
 
 /** 잎 덩어리의 칠. lo..hi는 수관의 아래와 위 높이: 위가 밝고 아래와 안쪽이 어둡다. */
-const leafy = (ramp: number[], seed: number, lo: number, hi: number, berries = false): Paint => (t) => {
+export const leafy = (ramp: number[], seed: number, lo: number, hi: number, berries = false): Paint => (t) => {
   const up = clamp((t.y - lo) / (hi - lo));
   let l = 0.24 + up * 0.34 - t.x * 0.004 + noise2(t.x * 0.17 + seed, t.y * 0.21 + t.z * 0.15, seed) * 0.2;
   if (t.ny > 0.5) l += 0.1;
@@ -79,7 +79,7 @@ const bark = (seed: number): Paint => (t) => {
  * 잎 덩어리의 무리. 타원체의 겉을 따라 작은 블록들을 고르게 흩어 놓고 저마다 다른 축으로 돌려서, 둥근 뭉치로 보이게 한다.
  * c는 한가운데, r은 반지름, n은 덩어리 수, size는 덩어리의 반폭.
  */
-function clumps(name: string, c: V3, r: V3, n: number, size: number, seed: number, paint: Paint): BoxDef[] {
+export function clumps(name: string, c: V3, r: V3, n: number, size: number, seed: number, paint: Paint): BoxDef[] {
   const out: BoxDef[] = [{ name: `${name}_core`, bone: "root", from: [c[0] - r[0] * 0.72, c[1] - r[1] * 0.7, c[2] - r[2] * 0.72], to: [c[0] + r[0] * 0.72, c[1] + r[1] * 0.7, c[2] + r[2] * 0.72], rot: [0, 45, 0], paint }];
   for (let i = 0; i < n; i++) {
     // 황금각으로 겉면에 고르게 흩는다. 맨 아래는 줄기 자리라 비운다.
@@ -137,6 +137,46 @@ function pine(name: string, seed: number): ModelDef {
   return model(name, boxes);
 }
 
+/** 윗면에 재가 앉은 껍질. */
+const cindered = (seed: number): Paint => (t) => {
+  if (t.ny > 0.35 || (t.ny > -0.5 && t.fy > 0.8 && noise2(t.x * 0.5 + seed, t.z * 0.5, seed) > 0)) return tone(C.ash, 0.66 + noise2(t.x * 0.4, t.z * 0.4 + t.y * 0.2, seed) * 0.16);
+  return tone(C.bark, 0.2 + noise2(t.x * 0.7 + t.z * 0.5, t.y * 0.14, seed) * 0.16 + (rand(fl(t.x + t.z), fl(t.y / 3), seed) > 0.86 ? 0.16 : 0));
+};
+/** 타고 남은 나무. 잎은 없고, 가지마다 재가 얹혀 있다. */
+function snag(name: string, seed: number, tall: number): ModelDef {
+  const paint = cindered(seed), R = (i: number, k: number) => rand(seed, i, k), out: BoxDef[] = [
+    ...prism("trunk", "root", 1, [0, (tall * 0.6 - SINK) / 2, 0], 3.4, tall * 0.6 + SINK, paint),
+    { name: "upper", bone: "root", from: [-2.3, tall * 0.58, -2.3], to: [2.3, tall * 0.9, 2.3], rot: [0, 0, seed % 2 ? 7 : -6], pivot: [0, tall * 0.58, 0], paint },
+    { name: "spike", bone: "root", from: [-1.3, tall * 0.84, -1.2], to: [1.3, tall * 1.06, 1.2], rot: [0, 0, seed % 2 ? 13 : -12], pivot: [seed % 2 ? -2 : 2, tall * 0.84, 0], paint },
+  ];
+  for (let i = 0; i < 4; i++) out.push({ name: `root_${i}`, bone: "root", from: [-1.5, -SINK, 2.4], to: [1.5, 3 - (i % 2), 6.4], rot: [0, 40 + i * 88 + R(i, 70) * 20, 0], pivot: [0, 0, 0], paint });
+  // 가지: 좌우와 앞뒤로 번갈아 뻗고, 끝에서 한 번 더 꺾인다
+  for (let i = 0; i < 6; i++) {
+    const y = tall * (0.36 + i * 0.1), len = (15 - i * 1.4) * (0.8 + R(i, 71) * 0.5), s = i % 2 ? 1 : -1, lift = 18 + R(i, 72) * 26, w = 1.5 - i * 0.12, side = i % 3 !== 2;
+    const c = Math.cos((lift * Math.PI) / 180), n = Math.sin((lift * Math.PI) / 180);
+    if (side) out.push({ name: `limb_${i}`, bone: "root", from: [s > 0 ? 0 : -len, y - w, -w], to: [s > 0 ? len : 0, y + w, w], rot: [0, 0, s * lift], pivot: [0, y, 0], paint }, { name: `twig_${i}`, bone: "root", from: [s * len * c - w * 0.6, y + len * n - w, -w * 0.6], to: [s * len * c + w * 0.6, y + len * n + len * 0.55, w * 0.6], rot: [0, 0, -s * (10 + R(i, 73) * 24)], pivot: [s * len * c, y + len * n, 0], paint });
+    else out.push({ name: `limb_${i}`, bone: "root", from: [-w, y - w, s > 0 ? 0 : -len], to: [w, y + w, s > 0 ? len : 0], rot: [-s * lift, 0, 0], pivot: [0, y, 0], paint }, { name: `twig_${i}`, bone: "root", from: [-w * 0.6, y + len * n - w, s * len * c - w * 0.6], to: [w * 0.6, y + len * n + len * 0.5, s * len * c + w * 0.6], rot: [s * 14, 0, 0], pivot: [0, y + len * n, s * len * c], paint });
+  }
+  return model(name, out);
+}
+/** 재를 맞고 시드는 나무. 잎이 듬성하고 윗면마다 재가 앉아 있다. */
+function fading(name: string, seed: number): ModelDef {
+  const TRUNK = 58, leaf = leafy(C.fade, seed, 46, 100), paint: Paint = (t) => (t.ny > 0.5 && noise2(t.x * 0.3 + seed, t.z * 0.3 + t.y * 0.11, seed + 3) > -0.2 ? tone(C.ash, 0.72 + rand(fl(t.x), fl(t.z), seed) * 0.14) : leaf(t)), wood = cindered(seed);
+  return model(name, [
+    ...prism("trunk", "root", 1, [0, (TRUNK + 8 - SINK) / 2, 0], 3.1, TRUNK + 8 + SINK, wood),
+    ...[30, 150, 245, 330].map((deg, i): BoxDef => ({ name: `root_${i}`, bone: "root", from: [-1.3, -SINK, 2.4], to: [1.3, 2.6 - (i % 2), 5.6], rot: [0, deg, 0], pivot: [0, 0, 0], paint: wood })),
+    { name: "limb_a", bone: "root", from: [0, 44, -1.4], to: [22, 47, 1.4], rot: [0, 0, 34], pivot: [0, 45, 0], paint: wood },
+    { name: "limb_b", bone: "root", from: [-20, 40, -1.3], to: [0, 43, 1.3], rot: [0, 0, -38], pivot: [0, 41, 0], paint: wood },
+    ...clumps(`${name}_a`, [seed % 2 ? 10 : -9, 78, 2], [17, 14, 16], 10, 7.2, seed, paint),
+    ...clumps(`${name}_b`, [seed % 2 ? -13 : 13, 66, -2], [13, 11, 13], 8, 6.2, seed + 7, paint),
+  ]);
+}
+/** 재를 뒤집어쓴 마른 덤불. */
+function cinderbush(name: string, seed: number): ModelDef {
+  const leaf = leafy(C.fade, seed, -3, 13);
+  return model(name, clumps(name, [0, 4, 0], [13, 7.6, 8.4], 9, 4.4, seed, (t) => (t.ny > 0.5 ? tone(C.ash, 0.7 + rand(fl(t.x), fl(t.z), seed) * 0.16) : leaf(t))));
+}
+
 export const nature: ModelDef[] = [
   rock("rock-0", 30, 18, 13, 1, true),
   rock("rock-1", 38, 22, 16, 2, false),
@@ -152,4 +192,10 @@ export const nature: ModelDef[] = [
   broadleaf("leaf-1", 2, false),
   broadleaf("autumn-0", 5, true),
   broadleaf("autumn-1", 6, true),
+  snag("snag-0", 1, 88),
+  snag("snag-1", 4, 70),
+  fading("fade-0", 3),
+  fading("fade-1", 8),
+  cinderbush("bush-3", 11),
+  cinderbush("bush-4", 14),
 ];

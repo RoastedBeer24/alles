@@ -1,6 +1,7 @@
 // 눈과 귀: 살아 있는 것은 모두 저마다의 시야와 청각으로만 남을 알아챈다. 적, 주민, 동료 후보, 짐승, 함께 싸우는 동료가 같은 계산을 쓴다.
 // 보지도 듣지도 못한 것에는 누구도 반응하지 않는다. 반응을 새로 넣을 때는 거리만 재지 말고 여기에 묻는다.
 
+import { GALE } from "./ashes";
 import { heightAt, inRock } from "./map";
 import { eyeOf, HEAR, SNEAK, type Sight } from "./rules";
 import { topAt, turnGap, yawOf, type Ent, type World } from "./world";
@@ -19,7 +20,9 @@ export class Senses {
   constructor(private world: World) {}
 
   eye(e: Ent): Sight {
-    return eyeOf(e.kind, !!e.npc || !!e.mind);
+    const s = eyeOf(e.kind, !!e.npc || !!e.mind);
+    // 재바람 속에서는 멀리 보지 못한다
+    return this.world.works.ash.caught(e) ? { ...s, range: s.range * GALE.sight } : s;
   }
 
   /** b가 a의 시야 각도 안에 있는가. */

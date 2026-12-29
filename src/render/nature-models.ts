@@ -7,6 +7,10 @@ import autumn1 from "../art/model/autumn-1.gltf?raw";
 import bush0 from "../art/model/bush-0.gltf?raw";
 import bush1 from "../art/model/bush-1.gltf?raw";
 import bush2 from "../art/model/bush-2.gltf?raw";
+import bush3 from "../art/model/bush-3.gltf?raw";
+import bush4 from "../art/model/bush-4.gltf?raw";
+import fade0 from "../art/model/fade-0.gltf?raw";
+import fade1 from "../art/model/fade-1.gltf?raw";
 import leaf0 from "../art/model/leaf-0.gltf?raw";
 import leaf1 from "../art/model/leaf-1.gltf?raw";
 import pine0 from "../art/model/pine-0.gltf?raw";
@@ -16,6 +20,8 @@ import rock1 from "../art/model/rock-1.gltf?raw";
 import rock2 from "../art/model/rock-2.gltf?raw";
 import rock3 from "../art/model/rock-3.gltf?raw";
 import rock4 from "../art/model/rock-4.gltf?raw";
+import snag0 from "../art/model/snag-0.gltf?raw";
+import snag1 from "../art/model/snag-1.gltf?raw";
 import wheat0 from "../art/model/wheat-0.gltf?raw";
 import wheat1 from "../art/model/wheat-1.gltf?raw";
 import { heightAt, type GameMap } from "../sim/map";
@@ -27,15 +33,17 @@ import { blow, windTime } from "./wind";
 /** 종류와 변형마다의 모델. 놓는 자리와 각도, 크기는 src/maps/solids.ts가 정한다. */
 const GLTF: Record<string, string[]> = {
   rock: [rock0, rock1, rock2, rock3, rock4],
-  bush: [bush0, bush1, bush2],
+  bush: [bush0, bush1, bush2, bush3, bush4],
   wheat: [wheat0, wheat1],
   pine: [pine0, pine1],
   broadleaf: [leaf0, leaf1],
   autumn: [autumn0, autumn1],
+  snag: [snag0, snag1],
+  fade: [fade0, fade1],
 };
 
 /** 바람에 꼭대기가 밀리는 거리와 꼭대기의 높이 (칸). 바위는 움직이지 않는다. */
-const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6] };
+const SWAY: Record<string, [number, number]> = { bush: [0.014, 0.4], wheat: [0.06, 0.8], pine: [0.07, 3.6], broadleaf: [0.055, 2.6], autumn: [0.055, 2.6], snag: [0.02, 2.8], fade: [0.045, 2.6] };
 
 /** 한 모델로 한꺼번에 그릴 수 있는 수. 화면 둘레의 숲이 아무리 빽빽해도 이만큼은 넘지 않는다. */
 const MOST = 1600;

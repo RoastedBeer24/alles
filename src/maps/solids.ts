@@ -3,6 +3,7 @@
 // 그림과 충돌이 같은 각도와 크기를 쓰도록, 돌리고 키우는 값도 여기서 한 번만 정한다.
 // 고치면 `npm run shot -- solid`로 겹쳐 그려서 확인한다.
 
+import { ash } from "../art/model/ash";
 import { castle } from "../art/model/castle";
 import { cellar } from "../art/model/cellar";
 import { nature } from "../art/model/nature";
@@ -87,10 +88,22 @@ export const MODELS: Record<string, Kind> = {
   menhir: { models: ["menhir-0", "menhir-1", "menhir-2"], tall: true },
   wheat: { models: ["wheat-0", "wheat-1"], soft: true, turn: 0.4 },
   rock: { models: ["rock-0", "rock-1", "rock-2", "rock-3", "rock-4"], turn: 0.3, back: [0.25, 0.31, 0.22, 0.15, 0] },
-  bush: { models: ["bush-0", "bush-1", "bush-2"], turn: 0.5, soft: true },
+  bush: { models: ["bush-0", "bush-1", "bush-2", "bush-3", "bush-4"], turn: 0.5, soft: true },
   pine: { models: ["pine-0", "pine-1"], turn: Math.PI, grow: 0.2, back: 0.12, tall: true, give: 0.2 },
   broadleaf: { models: ["leaf-0", "leaf-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
   autumn: { models: ["autumn-0", "autumn-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
+  // 네버윈터 숲과 선더트리
+  thunder: { models: ["thunder-0", "thunder-1", "thunder-2"], tall: true },
+  buried: { models: ["buried-0", "buried-1"], tall: true },
+  dune: { models: ["dune-0", "dune-1", "dune-2"], soft: true, turn: 0.6 },
+  toll: { models: ["toll-0", "toll-1"], tall: true },
+  spire: { models: ["spire-0", "spire-1"], tall: true },
+  voices: { models: ["voices"], tall: true },
+  bramble: { models: ["bramble-0", "bramble-1"], tall: true },
+  stillfolk: { models: ["stillfolk-0", "stillfolk-1", "stillfolk-2"], turn: 0.3, tall: true },
+  // 재를 맞은 숲: 타고 남은 나무와, 시드는 나무
+  snag: { models: ["snag-0", "snag-1"], turn: Math.PI, grow: 0.3, back: 0.14, tall: true },
+  fade: { models: ["fade-0", "fade-1"], turn: Math.PI, grow: 0.2, back: 0.14, tall: true },
 };
 
 // ---- 모델의 블록 → 부딪히는 상자
@@ -128,7 +141,7 @@ function shapeOf(def: ModelDef, k: Kind): Shape {
   return makeShape(boxes, { tall: k.tall, give: k.give, soft: k.soft });
 }
 
-const DEFS = new Map([...props, ...places, ...castle, ...cellar, ...town, ...nature].map((d) => [d.name, d]));
+const DEFS = new Map([...props, ...ash, ...places, ...castle, ...cellar, ...town, ...nature].map((d) => [d.name, d]));
 const SHAPES: Record<string, Shape[]> = Object.fromEntries(Object.entries(MODELS).map(([kind, k]) => [kind, k.air ? [] : k.models.map((n) => shapeOf(DEFS.get(n)!, k))]));
 /** 자루는 납작한 그림이라 모델이 없다. */
 const SACK = makeShape([uprightBox(0.2, 0.26, 0.15), uprightBox(0.12, 0.36, 0.1)], { flat: true });

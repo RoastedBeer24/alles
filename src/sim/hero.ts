@@ -89,7 +89,7 @@ export interface Hero {
   garb?: Garb;
 }
 /** 농부, 방앗간 안주인, 여관 주인, 보따리장수, 젠타림 대원과 대장, 산적과 두목, 다친 호위병, 귀족의 심부름꾼, 돈 받고 싸우는 용병. */
-export type Garb = "farmer" | "wife" | "keeper" | "peddler" | "zhent" | "captain" | "bandit" | "chief" | "wounded" | "envoy" | "sellsword";
+export type Garb = "farmer" | "wife" | "keeper" | "peddler" | "zhent" | "captain" | "bandit" | "chief" | "wounded" | "envoy" | "sellsword" | "digger";
 
 // ---- 점수 배분: 5판의 27점
 

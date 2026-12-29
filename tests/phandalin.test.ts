@@ -93,7 +93,7 @@ describe("판달린의 땅", () => {
     const north = map.gates!.find((g) => g.to === "castle")!, back = mapOf("castle").gates!;
     expect(north.if).toBe("castle");
     expect(back[0].not).toBe("phandalin_in");
-    expect(back.at(-1)).toMatchObject({ to: "phandalin", if: "phandalin_in", x: back[0].x, z: back[0].z });
+    expect(back.filter((g) => g.to === "phandalin").at(-1)).toMatchObject({ to: "phandalin", if: "phandalin_in", x: back[0].x, z: back[0].z });
     const { w, p } = start();
     w.teleport(p.id, north.x, north.z);
     run(w, 3);

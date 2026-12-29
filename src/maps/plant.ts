@@ -32,6 +32,10 @@ export class Planter {
     return this.placed.some((s) => Math.hypot(s.x - x, s.z - z) < s.shape.reach * s.scale + pad && (pad > 0.5 || solidTop(s, x, z) > 0.02));
   }
 
+  private ash(x: number, z: number): number {
+    return this.map.paint.ash?.at(x, z) ?? 0;
+  }
+
   /** 가장 가까운 암벽까지의 거리. 벽 위쪽이면 양수, 밑동 쪽이면 벽이 앞으로 나온 만큼을 뺀다. */
   cliffGap(x: number, z: number): number {
     let m = 99;
@@ -55,6 +59,14 @@ export class Planter {
         if (rand(gx, gz, 3) > density || open(x, z) < 0 || waterDepth(map, x, z) > -0.3 || this.cliffGap(x, z) < 0.9 || this.taken(x, z, 1.2)) continue;
         // 숲마다 많은 나무가 다르다
         const mood = noise2(x * 0.03, z * 0.03, 62) * 0.35, pine = rand(gx, gz, 4) < 0.18 + high(x, z) * 0.6 + mood;
+        const ash = map.paint.ash?.at(x, z) ?? 0;
+        // 재가 깊은 데는 타고 남은 줄기만 드문드문 서 있고, 가장자리에서는 시들어 간다
+        if (ash > 0.3) {
+          const k = rand(gx, gz, 8), dead = ash > 0.55 + k * 0.3;
+          if (dead && k > 0.42) continue;
+          this.put(dead ? "snag" : "fade", x, z, Math.floor(rand(gx, gz, 6) * 4), rand(gx, gz, 7) < 0.5, inBounds(map, x, z));
+          continue;
+        }
         const kind = pine ? "pine" : rand(gx, gz, 5) < 0.26 + noise2(x * 0.04, z * 0.04, 63) * 0.4 ? "autumn" : "broadleaf";
         this.put(kind, x, z, Math.floor(rand(gx, gz, 6) * 4), rand(gx, gz, 7) < 0.5, inBounds(map, x, z));
       }
@@ -94,22 +106,23 @@ export class Planter {
         }
         const g = groundAt(map, x, z);
         if (g !== Ground.Grass && g !== Ground.Forest) continue;
+        const ash = map.paint.ash?.at(x, z) ?? 0, dead = ash > 0.35 + rand(tx, tz, 30) * 0.3;
         const f = map.paint.forest.at(x, z), gap = this.cliffGap(x, z), room = open(x, z);
         // 숲 가장자리에 덤불이 많다
         const edge = f > 0.08 && f < 0.6 ? 0.16 : 0.045;
         if (gap > 0.7 && room > 0.2 && !this.taken(x, z, 0.6)) {
           const r = rand(tx, tz, 38);
-          if (r < edge) this.put("bush", x, z, Math.floor(rand(tx, tz, 39) * 3), rand(tx, tz, 40) < 0.5);
-          else if (r > 0.992) this.put("rock", x, z, Math.floor(rand(tx, tz, 39) * 5), rand(tx, tz, 40) < 0.5);
+          if (r < edge * (dead ? 0.6 : 1)) this.put("bush", x, z, dead ? 3 + Math.floor(rand(tx, tz, 39) * 2) : Math.floor(rand(tx, tz, 39) * 3), rand(tx, tz, 40) < 0.5);
+          else if (r > 0.992 && !dead) this.put("rock", x, z, Math.floor(rand(tx, tz, 39) * 5), rand(tx, tz, 40) < 0.5);
         }
         // 풀은 고르게 나지 않고 우거진 데와 성긴 데가 있다. 꽃은 몰려 핀다.
         const lush = 0.36 + 0.34 * noise2(x * 0.14, z * 0.14, 64), bloom = noise2(x * 0.09, z * 0.09, 65);
         for (let k = 0; k < 2; k++) {
-          if (rand(tx, tz, 41 + k) > (g === Ground.Forest ? lush * 0.6 : lush)) continue;
+          if (rand(tx, tz, 41 + k) > (g === Ground.Forest ? lush * 0.6 : lush) * (dead ? 0.34 : 1)) continue;
           const fx = tx + 0.08 + rand(tx, tz, 43 + k) * 0.84, fz = tz + 0.08 + rand(tx, tz, 45 + k) * 0.84;
           if (path.at(fx, fz) > 0.02 || waterDepth(map, fx, fz) > -0.18 || this.cliffGap(fx, fz) < 0.25 || this.taken(fx, fz, 0)) continue;
           const v = rand(tx, tz, 47 + k), flower = 0.06 + Math.max(0, bloom) * 0.5;
-          this.put("tuft", fx, fz, v > flower ? Math.floor(((v - flower) / (1 - flower)) * 3.99) : v < flower * 0.6 ? 4 + (Math.floor(v * 997) % 2) : 6 + (Math.floor(v * 997) % 2), rand(tx, tz, 49 + k) < 0.5, false);
+          this.put("tuft", fx, fz, dead ? 8 + Math.floor(v * 2.99) : v > flower ? Math.floor(((v - flower) / (1 - flower)) * 3.99) : v < flower * 0.6 ? 4 + (Math.floor(v * 997) % 2) : 6 + (Math.floor(v * 997) % 2), rand(tx, tz, 49 + k) < 0.5, false);
         }
       }
   }
@@ -120,9 +133,9 @@ export class Planter {
       const x = tx + rand(tx, tz, 80 + k), z = tz + rand(tx, tz, 83 + k), d = waterDepth(map, x, z);
       if (d < -0.12 || d > 0.2 || map.paint.path.at(x, z) > -0.2 || this.taken(x, z, 0)) continue;
       if (rand(tx, tz, 86 + k) < 0.12 + Math.max(0, reedy) * 1.1) this.put("reed", x, z, Math.floor(rand(tx, tz, 89 + k) * 3), rand(tx, tz, 92 + k) < 0.5, false);
-      else if (k === 0 && rand(tx, tz, 95) < 0.1) this.put("rock", x, z, 3 + Math.floor(rand(tx, tz, 96) * 2), rand(tx, tz, 97) < 0.5);
+      else if (k === 0 && rand(tx, tz, 95) < 0.1 && this.ash(x, z) < 0.5) this.put("rock", x, z, 3 + Math.floor(rand(tx, tz, 96) * 2), rand(tx, tz, 97) < 0.5);
     }
-    if (wd > 0.1 && wd < 0.4 && rand(tx, tz, 98) < 0.03) this.put("rock", tx + 0.5, tz + 0.5, rand(tx, tz, 99) < 0.4 ? 3 : 4, false);
+    if (wd > 0.1 && wd < 0.4 && rand(tx, tz, 98) < 0.03 && this.ash(tx, tz) < 0.5) this.put("rock", tx + 0.5, tz + 0.5, rand(tx, tz, 99) < 0.4 ? 3 : 4, false);
   }
 }
 

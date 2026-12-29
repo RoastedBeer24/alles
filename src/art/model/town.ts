@@ -40,6 +40,8 @@ interface House {
   hearth?: number;
   sign?: { x: number; w: number; y?: number; art: (u: number, v: number) => RGBA | null };
   dormers?: number[];
+  /** 재에 묻힌 폐가: 불이 꺼지고, 벽마다 재가 밀려와 쌓였다. */
+  husk?: true;
 }
 type Seg = [number, number];
 /** 선분에서 문을 뺀 나머지. */
@@ -95,12 +97,12 @@ function build(o: House): ModelDef[] {
   });
   // 앞창: 불빛, 창살, 덧창
   o.wins.forEach((x, i) => {
-    lid.push(box(`win${i}`, [x - 11, 34, Z], [x + 11, 60, Z + 1], (t) => (Math.abs(t.x - x) < 1 || Math.abs(t.y - 47) < 1 ? tone(C.wood, 0.2) : [255, 200 + Math.round(noise2(t.x * 0.2, t.y * 0.2, i) * 24), 112, 255])));
+    lid.push(box(`win${i}`, [x - 11, 34, Z], [x + 11, 60, Z + 1], (t) => (Math.abs(t.x - x) < 1 || Math.abs(t.y - 47) < 1 ? tone(C.wood, 0.2) : o.husk ? tone(C.char, 0.16 + noise2(t.x * 0.1, t.y * 0.1, i) * 0.1) : [255, 200 + Math.round(noise2(t.x * 0.2, t.y * 0.2, i) * 24), 112, 255])));
     lid.push(box(`sill${i}`, [x - 14, 30, Z], [x + 14, 34, Z + 5], plain(C.wood, 0.36)), box(`cap${i}`, [x - 13, 60, Z], [x + 13, 63, Z + 3], plain(C.wood, 0.28)));
-    for (const q of [-1, 1]) lid.push(box(`shut${i}${q}`, [q < 0 ? x - 21 : x + 11, 34, Z], [q < 0 ? x - 11 : x + 21, 60, Z + 2], boards(C.moss, 0.45, seed + 9 + i, 5)));
+    for (const q of [-1, 1]) lid.push(box(`shut${i}${q}`, [q < 0 ? x - 21 : x + 11, 34, Z], [q < 0 ? x - 11 : x + 21, 60, Z + 2], o.husk ? boards(C.ash, 0.3, seed + 9 + i, 5) : boards(C.moss, 0.45, seed + 9 + i, 5)));
   });
   // 뒤창: 안에서 보이는 저녁 하늘
-  (o.back ?? []).forEach((x, i) => shell.push(box(`dusk${i}`, [x - 12, 38, -Z + T], [x + 12, 62, -Z + T + 1.4], (t) => (Math.abs(Math.abs(t.x - x) - 11) < 1.4 || Math.abs(Math.abs(t.y - 50) - 11) < 1.4 || Math.abs(t.x - x) < 1 || Math.abs(t.y - 50) < 1 ? tone(C.wood, 0.24) : [58 + (62 - t.y) * 1.6, 64 + (62 - t.y) * 0.7, 112, 255]))));
+  (o.back ?? []).forEach((x, i) => shell.push(box(`dusk${i}`, [x - 12, 38, -Z + T], [x + 12, 62, -Z + T + 1.4], (t) => (Math.abs(Math.abs(t.x - x) - 11) < 1.4 || Math.abs(Math.abs(t.y - 50) - 11) < 1.4 || Math.abs(t.x - x) < 1 || Math.abs(t.y - 50) < 1 ? tone(C.wood, 0.24) : o.husk ? tone(C.ash, 0.5 + (62 - t.y) * 0.012) : [58 + (62 - t.y) * 1.6, 64 + (62 - t.y) * 0.7, 112, 255]))));
 
   // 벽난로와 굴뚝
   if (o.hearth !== undefined) {
@@ -108,7 +110,7 @@ function build(o: House): ModelDef[] {
     shell.push(
       box("hearth", [x - 25, -SINK, z], [x + 25, 40, z + 20], (t) => {
         const a = Math.abs(t.x - x), arch = Math.max(a - 14, t.y < 14 ? -9 : Math.hypot(a, t.y - 14) - 14);
-        if (t.nz > 0.5 && arch < 0) return arch < -3 && t.y < 8 + rand(Math.floor(t.x / 2), seed) * 5 ? [246, 130, 44, 255] : tone(C.char, 0.14);
+        if (t.nz > 0.5 && arch < 0) return o.husk ? (t.y < 10 + noise2(t.x * 0.2, 1, seed) * 5 ? tone(C.ash, 0.6) : tone(C.char, 0.14)) : arch < -3 && t.y < 8 + rand(Math.floor(t.x / 2), seed) * 5 ? [246, 130, 44, 255] : tone(C.char, 0.14);
         return t.nz > 0.5 && arch < 3 ? tone(C.dirt, 0.58) : st(t);
       }),
       box("mantel", [x - 29, 40, z], [x + 29, 44, z + 23], plain(C.wood, 0.4)), box("breast", [x - 18, 44, z], [x + 18, H, z + 13], st),
@@ -132,7 +134,7 @@ function build(o: House): ModelDef[] {
     if (o.ridge === "x") for (const q of [-1, 1]) lid.push(box(`gable${i}${q}`, [q < 0 ? -X : X - 3, y0, -z], [q < 0 ? -X + 3 : X, y1, z], o.gable));
     else lid.push(box(`gable${i}`, [-z, y0, Z - 3], [z, y1, Z], o.gable));
   }
-  if (o.ridge === "z") lid.push(box("eye", [-9, H + o.rise * 0.3, Z], [9, H + o.rise * 0.3 + 16, Z + 1], (t) => (Math.abs(t.fx - 0.5) < 0.06 || Math.abs(t.fy - 0.5) < 0.07 ? tone(C.wood, 0.2) : [255, 204, 116, 255])), box("tie", [-X - 1, H - 3, Z - 1], [X + 1, H + 3, Z + 2.4], plain(C.wood, 0.28)));
+  if (o.ridge === "z") lid.push(box("eye", [-9, H + o.rise * 0.3, Z], [9, H + o.rise * 0.3 + 16, Z + 1], (t) => (Math.abs(t.fx - 0.5) < 0.06 || Math.abs(t.fy - 0.5) < 0.07 ? tone(C.wood, 0.2) : o.husk ? tone(C.char, 0.16) : [255, 204, 116, 255])), box("tie", [-X - 1, H - 3, Z - 1], [X + 1, H + 3, Z + 2.4], plain(C.wood, 0.28)));
   if (o.hearth !== undefined) {
     const x = o.hearth, z = -Z + T + 6, top = H + o.rise + 24;
     lid.push(box("stack", [x - 13, H, z - 10], [x + 13, top, z + 9], stones(0.44, seed + 13, 7, 11)), box("stack_top", [x - 15, top, z - 12], [x + 15, top + 5, z + 11], stones(0.54, seed + 14, 7, 11)), box("stack_hole", [x - 9, top + 5, z - 7], [x + 9, top + 5.6, z + 6], () => tone(C.char, 0.1)));
@@ -140,7 +142,7 @@ function build(o: House): ModelDef[] {
   // 지붕창
   (o.dormers ?? []).forEach((x, i) => {
     const z = R * 0.62, y = H + o.rise * (1 - z / R);
-    lid.push(box(`dorm${i}`, [x - 17, y - 8, z - 44], [x + 17, y + 25, z], (t) => (t.nz > 0.5 && Math.abs(t.x - x) < 9 && t.y > y + 2 && t.y < y + 20 ? (Math.abs(t.x - x) < 1 || Math.abs(t.y - y - 11) < 1 ? tone(C.wood, 0.2) : [255, 206, 116, 255]) : t.nz > 0.5 && (Math.abs(t.x - x) > 14 || t.y > y + 21) ? tone(C.wood, 0.28) : tone(C.cloth, 0.6))));
+    lid.push(box(`dorm${i}`, [x - 17, y - 8, z - 44], [x + 17, y + 25, z], (t) => (t.nz > 0.5 && Math.abs(t.x - x) < 9 && t.y > y + 2 && t.y < y + 20 ? (Math.abs(t.x - x) < 1 || Math.abs(t.y - y - 11) < 1 ? tone(C.wood, 0.2) : o.husk ? tone(C.char, 0.16) : [255, 206, 116, 255]) : t.nz > 0.5 && (Math.abs(t.x - x) > 14 || t.y > y + 21) ? tone(C.wood, 0.28) : tone(C.cloth, 0.6))));
     for (const q of [-1, 1]) lid.push(box(`droof${i}${q}`, [x + q * 11 - 14, y + 29, z - 52], [x + q * 11 + 14, y + 33, z + 6], (t) => o.roof({ ...t, x: t.z, fz: q > 0 ? t.fx * 0.17 : (1 - t.fx) * 0.17 }), [0, 0, -q * 32]));
   });
   if (o.sign) {
@@ -150,9 +152,37 @@ function build(o: House): ModelDef[] {
       return t.nz < 0.5 || Math.abs(u) > s.w / 2 - 2 || Math.abs(v) > 8.5 ? tone(C.wood, 0.26) : (s.art(u, v) ?? tone(C.pine, 0.3 + noise2(u * 0.2, v * 0.2, seed) * 0.08));
     }));
   }
+  if (o.husk) {
+    // 벽에 기대어 쌓인 재. 앞에서는 문을 비켜 쌓인다
+    const [gate] = at("s");
+    /** 벽을 따라 p에서 q까지 크고 작은 무더기를 겹쳐 놓는다. out은 벽에서 바깥쪽, tall은 가장 높은 데. */
+    const bank = (name: string, p: number, q: number, wall: number, out: 1 | -1, along: "x" | "z", tall: number, s: number) => {
+      for (let c = p, i = 0; c < q; i++) {
+        const w = 20 + rand(i, s, seed) * 22, h = tall * (0.45 + 0.55 * rand(i, s, seed + 1)), d = 12 + rand(i, s, seed + 2) * 16, yaw = (rand(i, s, seed + 3) - 0.5) * 34, m = Math.min(c + w / 2, q);
+        const put = (tag: string, k: number, lo: number, hi: number, off: number) => {
+          const mid = wall + out * (d * 0.36 * k + off), [cx, cz] = along === "x" ? [m, mid] : [mid, m], [hx, hz] = along === "x" ? [(w * k) / 1.6, (d * k) / 1.2] : [(d * k) / 1.2, (w * k) / 1.6];
+          shell.push(box(`${name}${i}${tag}`, [cx - hx, lo, cz - hz], [cx + hx, hi, cz + hz], drifted(seed + s * 9 + i, 0.6 + (hi / tall) * 0.12), [0, yaw * (k < 0.8 ? 1.7 : 1), 0]));
+        };
+        put("a", 1, -SINK * 4, h * 0.42, 0);
+        put("b", 0.76, h * 0.3, h * 0.72, -1);
+        put("c", 0.5, h * 0.6, h, -2);
+        c += w * (0.62 + rand(i, s, seed + 4) * 0.3);
+      }
+    };
+    bank("bank_n", -X - 6, X + 6, -Z, -1, "x", 34, 1);
+    bank("bank_w", -Z - 6, Z * 0.6, -X, -1, "z", 28, 2);
+    bank("bank_e", -Z - 6, Z * 0.8, X, 1, "z", 30, 3);
+    if (gate[0] + X > 70) bank("bank_s", -X, gate[0] - 34, Z + 2, 1, "x", 20, 4);
+    if (X - gate[1] > 70) bank("bank_t", gate[1] + 44, X, Z + 2, 1, "x", 22, 5);
+    // 바닥으로 흘러든 재
+    shell.push(box("spill", [gate[0] + 4, -SINK, Z - 40], [gate[1] - 6, 1.8, Z + 6], drifted(seed + 6), [0, 7, 0]));
+  }
   return [model(`shell-${o.name}`, shell), model(`lid-${o.name}`, lid)];
 }
 
+/** 재. 재에 묻힌 집의 벽 밑과 지붕에 앉는다 (ash.ts의 것과 같은 결). */
+const drifted = (seed: number, l = 0.66): Paint => (t) => step(tone(C.ash, l + noise2(t.x * 0.09 + seed, t.z * 0.09 + t.y * 0.05, seed) * 0.14 - (t.ny < 0.5 ? 0.12 : 0) + (rand(Math.floor(t.x), Math.floor(t.z + t.y * 3), seed) - 0.5) * 0.05));
+const greyed = (paint: Paint, seed: number, much = 0): Paint => (t) => (noise2(t.x * 0.045, t.fz * 9, seed) + noise2(t.x * 0.2, t.fz * 30, seed + 1) * 0.3 > -0.2 - much ? drifted(seed, 0.68)({ ...t, ny: 1 }) : paint(t));
 const gold = (l: number) => tone(C.gold, l), pale = (l: number) => tone(C.cloth, l);
 /** 널벽 위에 돌기단을 높게 두른 벽. */
 const stoneLow = (seed: number, top: number, up: Paint): Paint => { const st = stones(0.5, seed, 9, 15, C.rock, 0.2); return (t) => (t.y < top ? st(t) : up(t)); };
@@ -183,6 +213,17 @@ export const HOMES: House[] = [
     parts: [{ axis: "z", at: 76, from: -112, to: 112, door: 50 }] },
   { name: "cot-0", w: 288, d: 224, rise: 72, ridge: "x", out: timber(288, H, 1181, 36), gable: timber(224, 400, 1182, 32), roof: thatch(1183), doors: [{ side: "s", at: -30 }], wins: [-100, 60], back: [90], hearth: -70 },
   { name: "cot-1", w: 256, d: 224, rise: 92, ridge: "z", out: stoneLow(1191, 44, boards(C.wood, 0.46, 1192, 8)), gable: boards(C.wood, 0.5, 1193, 8), roof: shingle(1194, C.bark, 0.5), doors: [{ side: "s", at: 30 }], wins: [-60], back: [-60], hearth: 40 },
+  // 선더트리의 재에 묻힌 집
+  { name: "husk-0", w: 448, d: 256, rise: 78, ridge: "x", out: timber(448, H, 1401, 36), gable: timber(256, 400, 1402, 32), roof: greyed(thatch(1403, C.bark), 1404), doors: [{ side: "s", at: -20 }], wins: [-160, -90, 70, 150], back: [-110, 30], hearth: -40, husk: true,
+    parts: [{ axis: "z", at: 90, from: -120, to: 120, door: 50 }] },
+  { name: "husk-1", w: 480, d: 288, rise: 86, ridge: "x", out: stoneLow(1411, 40, timber(480, H, 1412, 34)), gable: timber(288, 400, 1413, 32), roof: greyed(shingle(1414, C.autumn, 0.3), 1415, -0.1), doors: [{ side: "s", at: 10, w: 60 }], wins: [-180, -100, 110, 190], back: [-160, 20], hearth: -70, husk: true, dormers: [90],
+    parts: [{ axis: "z", at: 120, from: -136, to: 136, door: 70 }],
+    sign: { x: 10, w: 66, art: (u, v) => ((v > -1 && v < 4 && Math.abs(u) < 10) || (u > 6 && u < 13 && v > 1 && v < 7) || (v <= -1 && v > -7 && (Math.abs(u - 7) < 1.4 || Math.abs(u + 8) < 1.4)) ? tone(C.wood, 0.66) : null) } },
+  { name: "husk-2", w: 416, d: 256, rise: 70, ridge: "x", out: stoneLow(1421, 50, boards(C.wood, 0.32, 1422, 9)), gable: boards(C.wood, 0.3, 1423, 8), roof: greyed(shingle(1424, C.rock, 0.36), 1425), doors: [{ side: "s", at: -50, w: 120, bare: true }], wins: [110], back: [120], hearth: -120, husk: true,
+    parts: [{ axis: "z", at: 60, from: -120, to: 120, door: 40 }] },
+  { name: "husk-3", w: 384, d: 224, rise: 72, ridge: "x", out: timber(384, H, 1431, 32), gable: timber(224, 400, 1432, 32), roof: greyed(thatch(1433), 1434, 0.06), doors: [{ side: "s", at: 40 }], wins: [-120, -40, 130], back: [90], hearth: -60, husk: true },
+  // 숲지기의 움막: 뿌리와 이끼로 엮었다
+  { name: "burrow", w: 288, d: 224, rise: 84, ridge: "z", out: boards(C.bark, 0.5, 1441, 7), gable: boards(C.bark, 0.44, 1442, 7), roof: (t) => (noise2(t.x * 0.08, t.fz * 14, 1443) > 0.2 ? tone(C.leaf, 0.4 + rand(Math.floor(t.x), Math.floor(t.fz * 160), 1444) * 0.3) : tone(C.moss, 0.42 + noise2(t.x * 0.2, t.fz * 30, 1445) * 0.16)), over: 16, doors: [{ side: "s", at: 20 }], wins: [-84], back: [-80], hearth: 50 },
 ];
 
 // ---- 살림

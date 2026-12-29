@@ -50,7 +50,7 @@ interface Actor {
 }
 
 /** 맞았을 때 튀는 조각의 색. */
-const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"], skeleton: ["#e0d2b0", "#b8a88c", "#84756a"], nothic: ["#5c2a5c", "#8a4a7a", "#847c96"], horse: ["#7a1c1c", "#b0302a", "#7c4630"] };
+const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"], skeleton: ["#e0d2b0", "#b8a88c", "#84756a"], nothic: ["#5c2a5c", "#8a4a7a", "#847c96"], horse: ["#7a1c1c", "#b0302a", "#7c4630"], ashen: ["#dcd4ce", "#8c858a", "#f0a050"], blight: ["#8a34a0", "#5e4440", "#a39c80"], drake: ["#4c1c3c", "#8a2a4a", "#349058"], stag: ["#7a1c1c", "#b0302a", "#8a5c3a"] };
 const STONE = ["#8d8f96", "#6a6c74", "#b0b2b8"];
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
@@ -79,6 +79,9 @@ const SKY = {
   eve: { far: "#121830", air: "#7f8cd8", earth: "#30263c", fill: 1.85, sun: "#ff9f78", key: 2 },
   /** 늦은 오후: 볕은 낮고 노랗고, 창마다 불이 들어오기 시작한다. */
   late: { far: "#3a3a52", air: "#a3a6da", earth: "#54424a", fill: 2.15, sun: "#ffbe86", key: 3.1 },
+  /** 흐린 낮의 산 숲과, 재가 내리는 잿빛 숲. 서 있는 자리에 따라 천천히 넘어간다. */
+  wood: { far: "#3c4a4e", air: "#bccbd6", earth: "#4c4c3c", fill: 2.35, sun: "#ffe6bc", key: 2.7 },
+  ashen: { far: "#5b5a62", air: "#c2c0ce", earth: "#5a5358", fill: 2.35, sun: "#eadfda", key: 1.7 },
   cave: { far: "#05060b", air: "#6a78b8", earth: "#2a2030", fill: 1.3, sun: "#8a98d0", key: 0.7 },
 };
 /** 굴속에서 빛이 드는 쪽. 거의 바로 위다. */
@@ -131,6 +134,9 @@ export class GameView {
   private waterCol = new THREE.Color(WATER.shallow);
   private foamCol = new THREE.Color(WATER.foam);
   private lines = false;
+  /** 재바람의 세기와, 지금 화면에 드리운 만큼. */
+  private blown = 0;
+  private gale = 0;
   private foeLine = new THREE.LineBasicMaterial({ color: 0xff7050, depthTest: false, transparent: true, fog: false });
   private myLine = new THREE.LineBasicMaterial({ color: 0x60e0ff, depthTest: false, transparent: true, fog: false });
   private bodyRing: THREE.LineLoop;
@@ -298,6 +304,7 @@ export class GameView {
     this.things = s.things;
     this.loose.push(s.things);
     this.site.moved(s.things, s.party.set);
+    this.blown = s.party.gale;
     this.ground.push(s.patches, s.drops);
     this.pouches = s.drops;
     for (const ev of s.events) {
@@ -329,7 +336,7 @@ export class GameView {
           this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 22, 3.4, DIRT);
           this.jolt = Math.max(this.jolt, 0.16);
           this.punch = Math.max(this.punch, 0.5);
-        } else if (!b.shot) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, b.trail === "left" ? 1 : b.trail === "right" ? 0 : ev.blow, reach, a.curr.foe, b.trail ? b.trail === "chop" : ev.blow === 2);
+        } else if (!b.shot && !b.spray) this.marks.slash(ev.x, ev.y, ev.z, ev.yaw, b.trail === "left" ? 1 : b.trail === "right" ? 0 : ev.blow, reach, a.curr.foe, b.trail ? b.trail === "chop" : ev.blow === 2);
         // 내려치기는 빗나가도 땅을 울린다
         if ((!st.foe && ev.blow === 2) || (isBig(a.curr.kind) && b.trail === "chop")) {
           this.fx.spawn("alles/dust-big", ev.x + fx * 0.9, ev.y, ev.z + fz * 0.9, { seed: ev.tick });
@@ -474,6 +481,17 @@ export class GameView {
         this.jolt = Math.max(this.jolt, 0.24);
         this.punch = 1;
         return true;
+      case "breath": {
+        // 목을 휘두르며 뿜은 독이 부채꼴로 번진다
+        const fx = -Math.sin(ev.yaw), fz = -Math.cos(ev.yaw);
+        for (let i = 0; i < 9; i++) {
+          const d = 0.9 + (i / 9) * (ev.r - 1), a = ((i * 0.618) % 1 - 0.5) * 2 * ev.arc * 0.9, x = ev.x + (fx * Math.cos(a) - fz * Math.sin(a)) * d, z = ev.z + (fz * Math.cos(a) + fx * Math.sin(a)) * d;
+          this.debris.burst(x, ev.y + 0.5, z, fx * 2.4, fz * 2.4, 9, 2.2, ["#c8e86a", "#8ad048", "#4c7a2c", "#e8f4a0"]);
+        }
+        this.jolt = Math.max(this.jolt, 0.12);
+        this.punch = Math.max(this.punch, 0.5);
+        return true;
+      }
       case "flood":
         this.site.cave?.surge();
         this.jolt = Math.max(this.jolt, 0.22);
@@ -663,6 +681,7 @@ export class GameView {
       this.hasTarget = true;
     }
     if (this.hasTarget) this.site.focus(this.target.x, this.target.z);
+    this.site.ash?.update(dt, this.target.x, this.target.y, this.target.z, home >= 0);
     this.site.models.turn(dt);
     const extent = this.canvas.height / (32 * this.zoom);
     // 전투 상태에 들면 0.5초쯤에 걸쳐 카메라가 살짝 당겨진다
@@ -690,9 +709,17 @@ export class GameView {
     const from = this.map.cave ? ABOVE : SUN;
     this.sun.position.set(sx + from.x * 2.4, from.y * 2.4, sz + from.z * 2.4);
 
+    // 재바람: 앞이 허옇게 지워진다. 집 안까지는 들지 않는다
+    const blown = (this.map.paint.ash?.at(this.target.x, this.target.z) ?? 0) > 0.4 && houseAt(this.map, this.target.x, this.target.z) < 0 ? this.blown : 0, haze = this.scene.fog as THREE.Fog;
+    this.gale += (blown - this.gale) * (1 - Math.exp(-dt * 1.4));
+    if (this.site.ash) this.site.ash.gale = this.gale;
+    haze.near = 30 + (dist * 0.72 - 30) * this.gale;
+    haze.far = 66 + (dist * 1.3 - 66) * this.gale;
+
     // 하늘빛
-    if (this.lit !== this.sky) {
-      const s = SKY[this.sky], k = this.lit ? 1 - Math.exp(-dt * 1.6) : 1, bg = this.scene.background as THREE.Color;
+    const sky = this.sky === "wood" && (this.map.paint.ash?.at(this.target.x, this.target.z) ?? 0) > 0.5 ? "ashen" : this.sky;
+    if (this.lit !== sky) {
+      const s = SKY[sky], k = this.lit ? 1 - Math.exp(-dt * 1.6) : 1, bg = this.scene.background as THREE.Color;
       bg.lerp(new THREE.Color(s.far), k);
       (this.scene.fog as THREE.Fog).color.copy(bg);
       this.air.color.lerp(new THREE.Color(s.air), k);
@@ -700,7 +727,7 @@ export class GameView {
       this.air.intensity += (s.fill - this.air.intensity) * k;
       this.sun.color.lerp(new THREE.Color(s.sun), k);
       this.sun.intensity += (s.key - this.sun.intensity) * k;
-      if (k === 1 || Math.abs(s.key - this.sun.intensity) < 0.004) this.lit = this.sky;
+      if (k === 1 || Math.abs(s.key - this.sun.intensity) < 0.004) this.lit = sky;
       else this.lit ||= "~";
     }
     this.busts.dim = this.talkTo !== null ? 0.34 : 0;

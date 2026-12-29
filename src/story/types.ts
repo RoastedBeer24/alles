@@ -11,9 +11,10 @@ import type { BackId, RaceId, RoleId, SkillName } from "../sim/hero";
 export type Npc = Pal | "nib" | "grik" | "greyjaw" | "tomben" | "eilda" | "doran" | "brum" | "fibs" | "rask" | "sela" | "gort" | "dorrin" | "morgan" | "pike" | "wren" | "skab" | "mok" | "gurz" | "maren" | "tam"
   | "urg" | "valen" | "hanel" | "kol" | "isra" | "den" | "zra" | "vog" | "tik" | "pella" | "otto" | "adan"
   | "hilde" | "barsen" | "dagna" | "harlan" | "cedric" | "yeva" | "mirna" | "bekk" | "edran" | "mila" | "grun" | "asha" | "nan" | "idris" | "torv" | "nils" | "pol" | "gemma" | "oda" | "sten" | "rik"
-  | "hester" | "gav" | "counter" | "corin" | "benna" | "ulf" | "dunya" | "osk" | "hodge" | "lisk" | "jory" | "petra" | "obb" | "pepper" | "bramble" | "honey";
+  | "hester" | "gav" | "counter" | "corin" | "benna" | "ulf" | "dunya" | "osk" | "hodge" | "lisk" | "jory" | "petra" | "obb" | "pepper" | "bramble" | "honey"
+  | "irsas" | "mossy" | "limp" | "doret" | "hask" | "willa" | "juno" | "tolm" | "reeve" | "orsa" | "maud" | "brann" | "pirn";
 /** 일행이 될 수 있는 사람. */
-export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum" | "roywyn" | "westra" | "tallis";
+export type Pal = "surina" | "vistra" | "cora" | "naivara" | "callista" | "rowan" | "gureum" | "roywyn" | "westra" | "tallis" | "reshana";
 
 /** 모두 맞아야 한다. 목록은 그 가운데 하나면 된다 (깃발의 목록은 모두 있어야 한다). */
 export interface Cond {
@@ -83,6 +84,8 @@ export type Effect =
   | { lodge: number }
   /** 일행이거나 야영지에 있던 이 사람이 아주 떠난다. */
   | { lose: Npc }
+  /** 말하던 상대가 이 맵의 다른 자리로 걸어가 거기 머문다. */
+  | { walk: [x: number, z: number] }
   /** 말하던 상대가 자리를 떠난다. */
   | { leave: true }
   /** 말하던 동료가 일행에서 빠져 야영지에 머문다. */

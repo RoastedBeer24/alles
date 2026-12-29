@@ -176,11 +176,15 @@ export interface MapWorks {
   /** 이 편이 물러난다: beat 가운데 하나라도 서면 flag가 서고, flag가 서면 side의 사람은 모두 떠난다. */
   rout?: { flag: string; beat: string[]; side: string;
     /** 함께 서는 깃발: 다른 맵의 제 편도 물러난다. */
-    also?: string[] };
+    also?: string[];
+    /** 이 깃발이 서 있으면 남는 사람. */
+    spare?: Partial<Record<Npc, string>> };
   /** 매단 돌무더기: 깃발이 서면 떨어진다. band의 무리는 싸울 때 밑에 온 일행에게 떨어뜨린다. */
   rocks?: { flag: string; band: string; x: number; z: number; r: number };
   /** 투석기에서 날아간 돌이 떨어지는 자리. */
   shots?: { flag: string; x: number; z: number; r: number }[];
+  /** 재바람이 부는 잿빛 땅 (ashes.ts): 바람을 피하는 자리, 무리마다 하루에 도는 자리들, 말 상대인데도 걸어 다니는 사람의 자리들. */
+  ash?: { lee: { x: number; z: number; r: number }[]; walks: Record<string, [number, number][]>; pace?: Partial<Record<Npc, [number, number][]>> };
 }
 export interface Cave {
   /** 바위 속으로 들어간 거리. 방과 굴 안은 음수. */
@@ -208,8 +212,8 @@ export interface GameMap {
   rev?: number;
   /** 이 맵에 들어서면 남는 깃발. */
   mark?: string;
-  /** flag가 서면 gates의 그 번호로 저절로 옮긴다. */
-  shift?: { flag: string; gate: number };
+  /** flag가 서면 gates의 그 번호로 저절로 옮긴다. 여럿이면 먼저 적은 것이 앞선다. */
+  shift?: { flag: string; gate: number }[];
   /** 물이 빠져 물레방아가 멎었다. */
   dry?: boolean;
   w: number;
@@ -251,7 +255,7 @@ export interface GameMap {
   /** 야영지면 불과, 동료들이 앉는 자리, 잠자리. yaw는 누웠을 때 머리가 향하는 쪽. */
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */
-  sky?: "night" | "cave" | "eve" | "late";
+  sky?: "night" | "cave" | "eve" | "late" | "wood";
   /** 밖에 켜 둔 불빛. 굴속이면 cave.lamps에 적는다. */
   lamps?: Lamp[];
   /** 굴속이다. 하늘이 없고, 바위(rock이 양수인 곳)는 천장까지 막혀 있다. */
@@ -272,6 +276,10 @@ export interface GameMap {
     forest: Field;
     /** 바위가 드러난 정도 (0..1). */
     rock: Field;
+    /** 재가 덮은 정도 (0..1). */
+    ash?: Field;
+    /** 암벽에 늘어진 풀도 재를 뒤집어썼다. */
+    dusty?: boolean;
     /** 그을린 자리. */
     scorch: { x: number; z: number; r: number }[];
     /** 바닥을 깐 방. round면 네모에 꼭 드는 원이다. */

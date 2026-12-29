@@ -41,8 +41,10 @@ export function settle(map: GameMap): void {
     at("bramble", 51.6, 123.6, 50, 128, { if: "horses_home", back: true }),
     at("honey", 49.8, 126, 49, 130, { if: "horses_home", back: true }),
     at("edran", 15.4, 64.6, 22, 60),
-    at("grun", 166.2, 107.4, 168, 109),
-    at("asha", 170.6, 106.8, 168, 109),
+    // 재가 흘러오면 천막촌은 다시 떠난다
+    at("grun", 166.2, 107.4, 168, 109, { not: "ash_loosed" }),
+    at("asha", 170.6, 106.8, 168, 109, { not: "ash_loosed" }),
+    at("pirn", 171.8, 108.4, 168, 109, { if: "pirn_home", not: "ash_loosed", back: true }),
     at("westra", 137.8, 46.6, 137, 44),
     // ---- 붉은 망토
     at("pol", 36.8, 114.4, 30, 116, free),
@@ -78,6 +80,7 @@ export function settle(map: GameMap): void {
     spot("tavernin", "tavern", 0, 2, 2.2),
     // ---- 낮은 밭
     { id: "haystack", x: 60.8, z: 128, r: 1.9 },
+    { id: "ashtown", x: 167, z: 110, r: 6 },
     { id: "campfolk", x: 164, z: 112, r: 4 },
     spot("emptyhouse", "hut", 0, 0.6, 2),
     spot("carterhome", "carter", -0.4, 0.4, 1.8),
@@ -132,6 +135,7 @@ export function settle(map: GameMap): void {
     { x: 96, z: 11.4, r: 1.8, to: "manor", at: { x: 62.5, z: 7.4, yaw: Math.PI }, if: "hatch_open", way: true, label: "뚜껑문 아래로 내려가기" },
     { x: 119.2, z: 39, r: 1.3, to: "manor", at: { x: 123.4, z: 47, yaw: Math.PI / 2 }, if: "culvert", way: true, label: "굴의 옆길로 기어들기" },
     { x: 171.6, z: 119.4, r: 2, to: "manor", at: { x: 123.4, z: 73.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "산길 끝의 마차굴로 들어가기" },
+    { x: 174, z: 44, r: 1.7, to: "forest", at: { x: 110.4, z: 155.6, yaw: 0 }, label: "네버윈터 숲으로 떠나기 (하룻길)" },
   ];
   const up: [number, number][] = [[89.4, 56], [92, 72], [90, 81]];
   map.works = {

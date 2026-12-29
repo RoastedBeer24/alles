@@ -34,6 +34,8 @@ export interface Blow {
   trip?: boolean;
   /** 때린 뒤 뒤로 물러난다. */
   away?: boolean;
+  /** 앞을 부채꼴로 휩쓴다: 그 안의 상대를 모두 맞히고, 독이면 구름이 남는다. */
+  spray?: DmgType;
   /** 때리지 않는다. 울부짖거나 졸개를 부린다. */
   cry?: "howl" | "order";
   /** 베인 자국의 모양. */
@@ -75,17 +77,17 @@ export interface Stat {
   rest?: [number, number];
   /** 쏘는 것의 모양과 종류. 적지 않으면 화살이다. */
   bolt?: { look: ShotLook; type: DmgType };
-  /** 치명타가 아니면 맞아도 하던 공격을 멈추지 않는다. */
+  /** 치명타가 아니면 맞아도 하던 공격을 멈추지 않는다. 용은 치명타에도 멈추지 않는다. */
   steady?: boolean;
   blows: Blow[];
 }
 
 /** 말도 못 하고 겁도 셈도 없는 짐승. */
 /** 말을 못 하는 것들: 고함을 질러 부르거나 겁에 질려 외치지 않는다. */
-export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || k === "nothic";
-export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear" || k === "horse";
+export const isMute = (k: Kind) => isBeast(k) || k === "skeleton" || k === "nothic" || k === "ashen" || k === "blight" || k === "drake";
+export const isBeast = (k: Kind): boolean => k === "wolf" || k === "owlbear" || k === "horse" || k === "stag";
 /** 이름을 걸고 버티는 큰 적: 밀거나 묶기 어렵고, 졸개가 그 앞에서는 달아나지 못한다. */
-export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear" || k === "nothic";
+export const isBig = (k: Kind): boolean => k === "boss" || k === "king" || k === "owlbear" || k === "nothic" || k === "drake";
 
 export const STATS: Record<Kind, Stat> = {
   // 플레이어의 숫자는 클래스와 장비가 정한다 (items.ts의 sheetOf). 여기 값은 아무것도 고르지 않은 파이터의 것이다.
@@ -194,6 +196,43 @@ export const STATS: Record<Kind, Stat> = {
     name: "말", foe: true, mods: { str: 4, dex: 0, con: 1, int: -4, wis: 1, cha: -2 }, hp: 19, ac: 10, dex: 0, hit: 5, dice: [2, 4], mod: 3, reach: 1.4, arc: 0.9, ranged: false, pace: 1.5, xp: 0, sight: { range: 10, half: deg(120), near: 1.6, ears: 1.4 }, rest: [40, 60],
     blows: [{ len: 40, hit: 20, chain: 40, push: 1.6, use: [0, 1.2], trip: true, trail: "slam" }],
   },
+  // 재가 된 사람. 느리고, 맞아도 멈추지 않고 끌어안으려 든다. 물에 젖으면 굳는다 (works.ts의 재)
+  ashen: {
+    name: "재가 된 사람", foe: true, mods: { str: 1, dex: -2, con: 2, int: -3, wis: -1, cha: -3 }, steady: true, hp: 20, ac: 9, dex: -2, hit: 4, dice: [1, 8], mod: 2, reach: 1.15, arc: 0.9, ranged: false, pace: 0.56, xp: 50, sight: { range: 6, half: deg(75), near: 1.2 }, rest: [20, 40],
+    blows: [
+      { len: 48, hit: 28, chain: 48, push: 0.1, use: [0, 1], trail: "chop" },
+      { len: 44, hit: 24, chain: 44, push: 0.5, use: [0.5, 1.25], cool: 150, dice: [1, 6], mod: 1, reach: 1.35, trail: "right" },
+    ],
+  },
+  // 덤불 마물. 작고 잽싸다. 덤불인 척 숨어 있다가 튀어 오르고, 불에는 두 배로 다친다
+  blight: {
+    name: "덤불 마물", foe: true, mods: { str: -1, dex: 2, int: -3, wis: -1, cha: -4 }, hp: 18, ac: 13, dex: 2, hit: 4, dice: [1, 6], mod: 2, reach: 1.05, arc: 0.8, ranged: false, pace: 0.98, xp: 25, sight: { range: 6, half: deg(80), near: 1.4, ears: 1.2 }, rest: [12, 34],
+    blows: [
+      { len: 28, hit: 15, chain: 19, push: 0.15, use: [0, 0.95], then: [1, 0.5], trail: "claw" },
+      { len: 26, hit: 9, chain: 26, push: 0.2, dice: [1, 4], mod: 0, trail: "claw" },
+      { len: 52, hit: 26, chain: 52, push: 0.35, use: [1.4, 2.7], cool: 170, leap: { dist: 2, air: 8, keep: 0.5 }, reach: 0.95, arc: 0.6, trail: "thrust" },
+    ],
+  },
+  // 어린 녹룡. 물고 할퀴고, 독을 뿜고, 날아올라 덮치고, 둘러싸이면 꼬리로 휩쓴다. 반쯤 다치면 날아가 버린다 (works.ts의 용)
+  drake: {
+    name: "어린 녹룡", foe: true, mods: { str: 4, dex: 1, con: 3, int: 3, wis: 1, cha: 2 }, steady: true, hp: 380, ac: 17, dex: 1, hit: 7, dice: [2, 8], mod: 4, reach: 1.9, arc: 0.7, ranged: false, pace: 1.1, xp: 900, sight: { range: 12, half: deg(80), near: 2.4, ears: 1.6 }, rest: [6, 14],
+    blows: [
+      { len: 40, hit: 23, chain: 31, push: 0.6, use: [0, 1.8], then: [1, 0.6], trail: "bite" },
+      { len: 38, hit: 17, chain: 38, push: 0.9, dice: [1, 10], trail: "claw" },
+      // 목을 젖히고 날개를 편 다음에야 뿜는다. 옆이나 뒤로 돌면 닿지 않는다
+      { len: 76, hit: 44, chain: 76, push: 0.3, use: [1.2, 4.6], cool: 210, dice: [5, 6], mod: 0, reach: 5, arc: 0.5, spray: "독" },
+      { len: 80, hit: 46, chain: 80, push: 1.4, use: [3, 6.5], cool: 200, leap: { dist: 6, air: 18, keep: 0.6 }, ring: 1.9, trip: true, trail: "slam" },
+      { len: 50, hit: 26, chain: 50, push: 1.6, use: [0, 1.1], cool: 200, dice: [1, 8], ring: 2.1, trail: "slam" },
+    ],
+  },
+  // 숲지기의 사슴. 겁이 많지만 레샤나의 앞은 막아선다. 뿔로 받고, 붙으면 앞발로 찍는다
+  stag: {
+    name: "사슴", foe: true, mods: { str: 3, dex: 1, con: 1, int: -3, wis: 2, cha: 0 }, hp: 30, ac: 12, dex: 1, hit: 5, dice: [1, 8], mod: 3, reach: 1.35, arc: 0.7, ranged: false, pace: 1.35, xp: 50, sight: { range: 11, half: deg(130), near: 1.8, ears: 1.6 }, rest: [30, 50],
+    blows: [
+      { len: 56, hit: 30, chain: 56, push: 1.4, use: [1.4, 3.6], cool: 130, leap: { dist: 2.8, air: 9, keep: 0.6 }, trip: true, trail: "slam" },
+      { len: 40, hit: 20, chain: 40, push: 0.6, use: [0, 1.2], dice: [1, 6], trail: "slam" },
+    ],
+  },
 };
 
 /** 스침: 방어도를 못 넘은 공격. 닿기는 했으므로 절반이 들어간다. */
@@ -244,7 +283,7 @@ export const POTIONS = 2;
  */
 export const SNEAK = { bonus: 1, pace: 0.55, sight: 0.45, gain: 0.45, fail: 0.8, again: 900 };
 /** 수동 지각: 가만히 있어도 이만큼은 알아챈다. */
-export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11 };
+export const WITS: Record<Kind, number> = { player: 11, goblin: 9, archer: 9, wolf: 13, boss: 10, king: 13, shaman: 13, owlbear: 13, skeleton: 9, nothic: 12, horse: 11, ashen: 8, blight: 10, drake: 14, stag: 13 };
 /** 사람(주민, 동료 후보, 적으로 돌아선 인물)의 눈과 귀. 조종하는 캐릭터의 넓은 시야는 화면을 보는 사람을 위한 것이다. */
 const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
 export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
@@ -295,8 +334,10 @@ export const ALLY = { near: 1.6, lost: 14, guard: 5, shield: 10, loop: 40, aid: 
  */
 export const HOIST = { reach: 1.25, point: 0.75, power: 0.9, rage: 1.4, every: 60, daze: 30, dice: [2, 4] as [number, number], heavy: [2, 6] as [number, number], huge: [3, 6] as [number, number] };
 /** 사람에게 손대기: 몇 번째에 참지 못하는가, 잊는 데 걸리는 틱, 일행이 다시 투덜댈 때까지, 제자리로 돌아가기 전에 서 있는 틱과 걷는 데 쓰는 틱, 걸음. */
+/** 숨결의 건강 내성과, 독구름이 머무는 틱. */
+export const BREATH = { dc: 12, linger: 110 };
 export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7 };
-export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000 };
+export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000, ashen: 40, blight: 25, drake: 1500, stag: 330 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */

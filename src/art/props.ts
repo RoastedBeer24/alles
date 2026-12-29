@@ -14,9 +14,9 @@ const sprite = (w: number, h: number, ax: number, ay: number, draw: (p: Painter)
 
 // ---- 풀
 
-/** 풀포기. kind 0: 풀, 1: 고사리, 2: 꽃. */
-export function tuft(seed = 1, kind = 0): Sprite {
-  const R = new Rng(seed * 131 + kind * 7 + 1);
+/** 풀포기. kind 0: 풀, 1: 고사리, 2: 꽃. dead면 재를 맞아 말라 죽은 것이다. */
+export function tuft(seed = 1, kind = 0, dead = false): Sprite {
+  const R = new Rng(seed * 131 + kind * 7 + 1), blades = dead ? C.fade : C.grass;
   return sprite(18, 16, 9, 14, (p) => {
     const n = kind === 1 ? 5 : 7;
     for (let i = 0; i < n; i++) {
@@ -24,11 +24,11 @@ export function tuft(seed = 1, kind = 0): Sprite {
       const len = (kind === 1 ? 8 : 6.5) * (1 - Math.abs(u - 0.5) * 0.7) + R.range(-1, 1.5);
       const x1 = Math.sin(a) * len, y1 = -Math.cos(a) * len * 0.95;
       const tone = 0.42 + (0.5 - u) * 0.3;
-      p.line(R.range(-1.5, 1.5), 0, x1, y1, (t: number) => at(C.grass, clamp(tone + t * 0.38)));
+      p.line(R.range(-1.5, 1.5), 0, x1, y1, (t: number) => at(blades, clamp(tone + t * 0.38)));
       if (kind === 1) for (let s = 0.35; s < 1; s += 0.22) {
         const bx = x1 * s, by = y1 * s;
-        p.px(bx + 1, by, at(C.grass, clamp(tone + 0.2)));
-        p.px(bx - 1, by + 0.6, at(C.grass, clamp(tone)));
+        p.px(bx + 1, by, at(blades, clamp(tone + 0.2)));
+        p.px(bx - 1, by + 0.6, at(blades, clamp(tone)));
       }
     }
     if (kind === 2) for (let i = 0; i < 3; i++) {

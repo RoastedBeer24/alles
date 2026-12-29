@@ -12,7 +12,7 @@ export interface Person {
   /** 사람 몸을 한 인물의 능력. 고블린은 비워 둔다. */
   hero: Hero | null;
   /** 사람 몸이 아니면 무엇인가. 적지 않으면 고블린이다. */
-  kind?: "wolf" | "boss" | "king" | "shaman" | "nothic" | "horse";
+  kind?: "wolf" | "boss" | "king" | "shaman" | "nothic" | "horse" | "ashen" | "drake" | "stag";
   /** 같은 편이 당하면 함께 나선다. */
   side?: string;
   /** 같은 종류보다 튼튼하면 그 체력. */
@@ -156,6 +156,25 @@ export const PEOPLE: Record<Npc, Person> = {
   pepper: { name: "후추", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
   bramble: { name: "가시", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
   honey: { name: "꿀", title: "상단의 말", hero: null, kind: "horse", side: "horse", brave: false, cries: {} },
+  // ---- 네버윈터 숲과 선더트리
+  reshana: {
+    name: "레샤나", title: "숲지기", side: "warden", brave: true,
+    cries: { turn: ["이끼. 물러서지 마.", "숲은 두 번 묻지 않아."], join: ["그 손, 거기서 멈춰.", "내 숲에서 피를 내지 마."] },
+    hero: { name: "레샤나", race: "halfelf", cls: "druid", sex: "f", back: "hermit", role: "guard", abil: abil(10, 14, 14, 11, 17, 9), looks: firstLooks("halfelf", "f") },
+  },
+  mossy: { name: "이끼", title: "뿔이 부러진 사슴", hero: null, kind: "stag", side: "warden", brave: true, cries: {} },
+  limp: { name: "절름이", title: "덫에 다친 늑대", hero: null, kind: "wolf", side: "warden", brave: true, stuck: true, cries: {} },
+  irsas: { name: "이르사스", title: "망루의 어린 녹룡", hero: null, kind: "drake", side: "drake", band: "drake", brave: true, cries: { turn: ["지루해졌어. 너희 비명은 어떤 소리일까?", "좋아. 마지막 목소리는 공짜로 받을게."] } },
+  doret: { name: "도레트", title: "재꾼들의 우두머리", side: "digger", band: "diggers", hp: 28, brave: true, cries: { turn: ["삽 놓고 칼 들어! 구덩이는 이미 파 놨다!"], join: ["우리 애들한테서 떨어져!"] }, hero: local("도레트", "human", "f", "ranger", "digger", { hair: "short", bangs: "swept", hairColor: 8, eyes: "keen", eyeColor: 5, mark: "scar", main: 13, accent: 5 }, abil(13, 16, 14, 12, 14, 13)) },
+  hask: { name: "하스크", title: "삽을 멘 재꾼", side: "digger", band: "diggers", hp: 18, brave: true, cries: { turn: ["묻을 게 늘었군."] }, hero: local("하스크", "halforc", "m", "fighter", "digger", { hair: "bald", hairColor: 1, eyes: "sleepy", build: "heavy", height: 4, main: 13, accent: 8 }, abil(14, 10, 12, 8, 11, 9)) },
+  willa: { name: "윌라", title: "기침하는 재꾼", side: "digger", band: "diggers", brave: false, cries: { flee: ["콜록, 나, 난 품삯만 받으러…!"] }, hero: local("윌라", "human", "f", "monk", "digger", { hair: "braid", hairColor: 3, eyes: "round", eyeColor: 3, mark: "freckles", main: 13, accent: 14 }, abil(10, 12, 9, 11, 13, 12)) },
+  juno: { name: "주노", title: "재꾼들의 감정사", side: "digger", band: "diggers", brave: false, cries: { flee: ["유물은 놓고 가요! 아니, 하나만!"] }, hero: local("주노", "gnome", "m", "wizard", "digger", { hair: "crop", hairColor: 5, beard: "goatee", eyes: "round", eyeColor: 8, charm: "glasses", main: 3, accent: 6 }, abil(8, 13, 12, 16, 12, 10)) },
+  tolm: { name: "톨름", title: "갱을 받치던 재꾼", side: "digger", band: "diggers", hp: 18, brave: true, cries: { turn: ["곡괭이 자루가 근질근질했지."] }, hero: local("톨름", "dwarf", "m", "fighter", "digger", { hair: "short", hairColor: 5, beard: "braided", eyes: "droop", eyeColor: 1, build: "strong", main: 13, accent: 4 }, abil(13, 10, 13, 10, 12, 9)) },
+  reeve: { name: "리브", title: "망을 보는 재꾼", side: "digger", band: "diggers", hp: 14, brave: true, cries: { turn: ["그럴 줄 알았어! 활 이미 걸어 놨지!"] }, hero: local("리브", "halfling", "f", "ranger", "digger", { hair: "bob", hairColor: 6, eyes: "sharp", eyeColor: 4, main: 13, accent: 12 }, abil(9, 16, 12, 11, 15, 11)) },
+  orsa: { name: "오르사", title: "재가 된 산파", hero: null, kind: "ashen", side: "orsa", brave: false, cries: {} },
+  maud: { name: "모드", title: "재가 된 빵집 안주인", hero: null, kind: "ashen", side: "maud", brave: false, cries: {} },
+  brann: { name: "브란", title: "재가 된 여관 주인", hero: null, kind: "ashen", side: "brann", brave: false, cries: {} },
+  pirn: { name: "피른", title: "돌아가지 못한 사냥꾼", side: "warden", hp: 28, brave: true, cries: { turn: ["아샤한테는… 말하지 마."], join: ["이봐! 그만둬!"] }, hero: local("피른", "human", "m", "ranger", "wounded", { hair: "tail", bangs: "wild", hairColor: 3, eyes: "droop", eyeColor: 4, beard: "goatee", mark: "scar", main: 4, accent: 14 }, abil(13, 16, 13, 10, 14, 11)) },
 };
 
 /** 이름 없는 고블린들이 싸움터에서 지르는 소리. */
@@ -257,5 +276,14 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
     rise: ["…아직 여기네요. 다행이에요.", "별인 줄 알았는데, 당신 눈이었어요."],
     focus: ["네. 저 사람이죠.", "겨눴어요."],
     boss: ["발소리가 커요. 아주 커요."],
+  },
+  reshana: {
+    fight: ["발밑을 봐. 뿌리가 내 편이야.", "숲이 화났어. 나도 조금.", "물러서. 지금은 부탁이야."],
+    hurt: ["…팔은 괜찮아. 원래 이래.", "피 냄새를 맡으면 짐승들이 와. 빨리 끝내자."],
+    down: ["눈 감지 마. 숨 쉬어, 천천히.", "누가 쓰러졌어! 덮어 줄게, 버텨!"],
+    win: ["묻어 주자. 까마귀 말고 우리가.", "끝났어. 새들이 다시 울잖아."],
+    rise: ["…흙냄새. 아직 위쪽이네.", "고마워. 내 상처는 내가 볼게."],
+    focus: ["저거지. 묶어 둘게.", "응. 뿌리가 먼저 갈 거야."],
+    boss: ["큰 짐승은 옆구리가 약해. 돌아가."],
   },
 };

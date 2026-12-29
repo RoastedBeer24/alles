@@ -3,7 +3,7 @@
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum"), rw = voice("roywyn"), we = voice("westra"), ta = voice("tallis");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan"), gu = voice("gureum"), rw = voice("roywyn"), we = voice("westra"), ta = voice("tallis"), re = voice("reshana");
 
 /** 첫날 밤의 꿈: 따뜻하던 상자. */
 export const dream: Scene = {
@@ -315,8 +315,33 @@ export const skylight: Scene = {
   },
 };
 
+/** 레샤나가 나무 밑에 무언가를 심는다. */
+export const seedling: Scene = {
+  title: "나무 밑의 흙",
+  start: [{ to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("불빛이 닿지 않는 나무 밑에서 흙 파는 소리가 난다. 레샤나가 맨손으로 작은 구멍을 파고 있다."),
+        re("천둥나무 씨야. 하나 가져왔어. 원래는 안 되는데.", "shy"),
+        re("그 나무는 벼락을 맞아야 싹이 터. 백 년에 한 번쯤. 그러니까 이건 그냥… 바보짓이야.", "smile"),
+      ],
+      opts: [
+        { text: "같이 흙을 덮는다.", to: "cover" },
+        { text: "벼락이 필요하면, 어떻게든 구해 볼게요.", tag: "마법사", if: { cls: ["wizard", "sorcerer", "warlock"] }, to: "spark" },
+        { text: "팔은 정말 괜찮아요?", to: "arm" },
+        { text: "혼자 있게 둔다.", to: "leave" },
+      ],
+    },
+    cover: { lines: [n("두 사람의 손이 흙을 다진다. 그녀의 왼손이 당신의 손보다 조금 차다."), re("백 년 뒤에 누가 이 밑에서 비를 피하겠지. 우리가 심은 줄은 모르고."), re("그게 좋아.", "smile")], do: [{ flag: "reshana_seed" }, { xp: 50 }] },
+    spark: { lines: [n("손끝에서 튄 작은 불꽃 하나가 흙 속으로 스며든다. 벼락이라기에는 너무 작다."), re("…방금 움직였어. 아니, 봤어? 움직였어!", "surprise"), n("아무것도 움직이지 않았는지도 모른다. 그녀는 새벽까지 그 자리를 지킨다.")], do: [{ flag: "reshana_seed" }, { flag: "reshana_spark" }, { xp: 50 }] },
+    arm: { lines: [n("그녀는 소매를 걷어 보인다. 이번에는 망설이지 않는다."), re("여기까지는 느껴져. 여기부터는 잘 모르겠고. 근데 흙은 알겠어. 이상하지."), re("물어봐 줘서 고마워. 짐승들은 핥기만 하거든.", "smile")], do: [{ flag: "reshana_seed" }] },
+    leave: { lines: [n("등 뒤에서 나직한 말소리가 들린다. 흙에게 하는 말이다. '춥지. 조금만 참아.'")] },
+  },
+};
+
 /** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
-export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil" | "skylight"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil" | "skylight" | "seedling"; who?: Npc; dark?: boolean; if?: Cond }[] = [
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },
   { scene: "stakes", who: "vistra" },
@@ -329,6 +354,7 @@ export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pock
   { scene: "tapping", who: "roywyn" },
   { scene: "vigil", who: "westra" },
   { scene: "skylight", who: "tallis" },
+  { scene: "seedling", who: "reshana" },
 ];
 
 /** 아무 일도 없는 밤. */

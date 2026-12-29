@@ -20,7 +20,8 @@ import type { SavedFoe } from "./save";
 import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
-import { ALLY, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { GALE } from "./ashes";
+import { ALLY, BREATH, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -529,6 +530,15 @@ export class Fight {
     e.npc = e.who;
     e.wary = 0;
     e.seenBy = [];
+  }
+
+  /** 홀로 싸우던 이가 싸움을 버리고 떠난다. 쫓아낸 것도 이긴 것이다. */
+  yields(e: Ent): void {
+    const g = e.mind!.group;
+    e.swing = null;
+    e.aim = null;
+    if (g.foes.every((q) => q === e || q.hp <= 0)) this.finish(g, true);
+    this.pacify(e);
   }
 
   /** 이름 붙은 무리. 없으면 새로 만든다. */
@@ -1105,7 +1115,7 @@ export class Fight {
   private breathe(p: Ent): void {
     const calm = p.mode !== "combat";
     if (p.rest > 0) p.rest--;
-    if (calm || p.rest === 0) p.stamina = Math.min(STAMINA.max, p.stamina + (calm ? STAMINA.calm : STAMINA.regen) * DT);
+    if (calm || p.rest === 0) p.stamina = Math.min(STAMINA.max, p.stamina + (calm ? STAMINA.calm : STAMINA.regen) * (this.world.works.ash.caught(p) ? GALE.breath : 1) * DT);
     if (p.stamina >= STAMINA.again) p.winded = false;
   }
 
@@ -1245,6 +1255,7 @@ export class Fight {
     }
     w.events.push({ kind: "swing", tick: w.tick, by: e.id, blow: s.n, ...at, yaw: e.yaw });
     if (b.shot) return this.shoot(e, s);
+    if (b.spray) return this.spray(e, s, b);
     if (b.ring) {
       // 둘레의 상대를 모두 맞힌다. 가운데에서 바깥으로 밀어낸다.
       for (const t of [...w.ents.values()]) {
@@ -1262,6 +1273,14 @@ export class Fight {
     const t = this.reached(e, s);
     if (t) this.strike(e, t, s.dx, s.dz, s.n, false);
     else this.chop(e, s.dx, s.dz, b.reach ?? e.sheet.reach, b.dice ?? e.sheet.dice, b.mod ?? e.sheet.mod);
+  }
+
+  /** 앞을 부채꼴로 휩쓰는 숨결. 지나간 자리에 독구름이 남는다. */
+  private spray(e: Ent, s: Swing, b: (typeof STATS)["player"]["blows"][number]): void {
+    const w = this.world, r = b.reach!, arc = b.arc!;
+    w.events.push({ kind: "breath", tick: w.tick, by: e.id, x: e.x, y: e.y, z: e.z, yaw: e.yaw, r, arc });
+    this.blast(e.id, e.x, e.z, r, b.dice!, b.spray!, { save: "con", dc: BREATH.dc, spare: e.id, cone: { dx: s.dx, dz: s.dz, arc } });
+    if (b.spray === "독") for (const [d, side] of [[0.42, 0], [0.8, -0.3], [0.8, 0.3]]) w.ground.add("poison", e.x + (s.dx - s.dz * side) * r * d, e.z + (s.dz + s.dx * side) * r * d, 0.9 + d * 0.4, BREATH.linger, e.id);
   }
 
   /** 아무도 닿지 않았으면 앞의 물건을 친다. */
@@ -1407,7 +1426,7 @@ export class Fight {
     if (t.mind) {
       // 제대로 맞으면 하던 공격이 끊긴다. 스치면 버틴다.
       // 이미 뛰어오른 우두머리는 멈추지 않는다
-      const flying = (isBig(t.kind) && t.fly > 0) || (!!STATS[t.kind].steady && quality !== "crit");
+      const flying = (isBig(t.kind) && t.fly > 0) || (!!STATS[t.kind].steady && (quality !== "crit" || t.kind === "drake"));
       if (quality !== "graze" && !flying) (t.swing = null), (t.aim = null), (t.fly = 0), (t.hurt = HURT_TICKS - 2), (t.mind.wait = Math.max(t.mind.wait, 18));
     } else {
       t.mercy = MERCY_TICKS;
@@ -1428,6 +1447,9 @@ export class Fight {
   private wound(t: Ent, dmg: number, type: DmgType): number {
     const race = t.hero?.race;
     if ((race === "tiefling" && type === "불") || (race === "dwarf" && type === "독") || (type === "물리" && t.buffs.has("rage"))) dmg = Math.max(1, Math.floor(dmg / 2));
+    // 마른 덤불은 잘 타고, 재와 녹룡은 독을 모른다
+    if (t.kind === "blight" && type === "불") dmg *= 2;
+    if ((t.kind === "drake" || t.kind === "ashen") && type === "독") dmg = 0;
     t.hp = Math.max(0, t.hp - dmg);
     if (t.hp <= 0 && race === "halforc" && t.endure) {
       t.endure = false;
@@ -1771,7 +1793,7 @@ export class Fight {
             if (g.state === "fight" && p.hp > 0 && this.senses.aware(p, e)) m.eyed = { x: e.x, y: e.y, z: e.z, tick };
             // 맞붙어 싸우는 상대는 등 뒤에 있거나 가려져도 어디 있는지 안다
             const known = g.state === "fight" && g.with.has(p.id);
-            if (d < eye.range + (known ? 4 : 0) && (known || ((open || d < eye.near || this.senses.inCone(p, e)) && this.sees(p, e)))) m.spotted.set(p.id, tick);
+            if (d < eye.range * (known || !this.world.works.ash.caught(p) ? 1 : GALE.sight) + (known ? 4 : 0) && (known || ((open || d < eye.near || this.senses.inCone(p, e)) && this.sees(p, e)))) m.spotted.set(p.id, tick);
           }
         }
         let by = [...m.spotted].filter(([, t]) => tick - t <= REMEMBER_TICKS).map(([id]) => id);
@@ -1852,7 +1874,7 @@ export class Fight {
       e.stunned = surprise;
     }
     // 눈을 뜬 채 맞닥뜨린 늑대 하나가 울부짖는다
-    const wolf = surprise ? undefined : g.foes.find((e) => isBeast(e.kind) && e.hp > 0 && !e.swing);
+    const wolf = surprise ? undefined : g.foes.find((e) => STATS[e.kind].blows.some((b) => b.cry === "howl") && e.hp > 0 && !e.swing);
     if (wolf) this.strikeAt(wolf, p.x - wolf.x, p.z - wolf.z, STATS[wolf.kind].blows.findIndex((b) => b.cry === "howl"));
     this.world.events.push({ kind: "initiative", tick: this.world.tick, by: lead.id, you, foe, surprise, first, ambush });
   }

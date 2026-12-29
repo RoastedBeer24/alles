@@ -110,6 +110,7 @@ export function garrison(map: GameMap): void {
     { x: 112.6, z: 33.8, r: 1.5, to: "castle", at: { x: 110.4, z: 30.2, yaw: 0 }, if: "tower_rope", label: "창으로 올라가기" },
     { x: 111.6, z: 30.8, r: 1.1, to: "castle", at: { x: 112.6, z: 34, yaw: Math.PI }, if: "tower_rope", label: "창으로 내려가기" },
     { x: 9.6, z: 104, r: 2, to: "phandalin", at: { x: 172.6, z: 49.6, yaw: Math.PI / 2 }, if: "phandalin_in", way: true, label: "판달린으로 떠나기 (사흘 걸리는 길)" },
+    { x: 63, z: 41.4, r: 1.6, to: "forest", at: { x: 231.4, z: 87.6, yaw: Math.PI / 2 }, if: "warden_way", way: true, label: "숲지기의 길로 떠나기 (네버윈터 숲)" },
   ];
   map.works = {
     post: { band: "gate", z: 88 },

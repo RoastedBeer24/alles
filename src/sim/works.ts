@@ -7,6 +7,7 @@ import { heightAt, type MapWorks } from "./map";
 import type { Thing } from "./things";
 import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 import type { Group } from "./fight";
+import { Ashes } from "./ashes";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -39,7 +40,11 @@ export class Works {
   /** 맵에 막 들어섰다. 이미 있었던 일은 소리 없이 맞춰 둔다. */
   private fresh = true;
 
-  constructor(private world: World) {}
+  /** 재바람과 재가 된 사람들, 용. */
+  readonly ash: Ashes;
+  constructor(private world: World) {
+    this.ash = new Ashes(world);
+  }
 
   private get data() {
     return this.world.map.works;
@@ -92,6 +97,7 @@ export class Works {
 
   reset(): void {
     this.fresh = true;
+    this.ash.reset();
     this.rope = this.sagging = 0;
     this.spilled = false;
     this.herd.clear();
@@ -107,6 +113,7 @@ export class Works {
   step(): void {
     const w = this.world, d = this.data, flags = w.party.flags;
     if (this.fresh || w.tick % 5 === 0) this.swap();
+    this.ash.step();
     if (!d) return void (this.fresh = false);
     if (this.fresh || w.tick % 5 === 0) for (const t of [...w.things.all.values()]) if (t.flag && flags.has(t.flag) && !t.open) w.things.give(t, this.fresh);
     if (d.flood?.flag) this.spill(d.flood.flag);
@@ -269,7 +276,7 @@ export class Works {
     const w = this.world, flags = w.party.flags;
     if (!flags.has(r.flag) && r.beat.some((f) => flags.has(f)) && !this.fraying) for (const f of [r.flag, ...(r.also ?? [])]) flags.add(f);
     if (!flags.has(r.flag)) return;
-    for (const e of [...w.ents.values()]) if (e.npc && !e.away && PEOPLE[e.npc].side === r.side && !w.party.all().some((p) => p.talk?.to === e.id)) (e.away = 1), (e.resting = 0), flags.add(`${e.npc}_gone`), this.fresh || (w.tick + e.id) % 2 || this.bark(e, "튀어! 짐은 두고 튀어!");
+    for (const e of [...w.ents.values()]) if (e.npc && !e.away && PEOPLE[e.npc].side === r.side && !flags.has(r.spare?.[e.npc] ?? "") && !w.party.all().some((p) => p.talk?.to === e.id)) (e.away = 1), (e.resting = 0), flags.add(`${e.npc}_gone`), this.fresh || (w.tick + e.id) % 2 || this.bark(e, "튀어! 짐은 두고 튀어!");
   }
 
   /** 풀려난 짐승이 덤벼들면, 곁에 있던 사람들도 무기를 든다. */
@@ -416,6 +423,7 @@ export class Works {
   }
   /** 내달리는 말의 한 걸음. 내달리는 말이 아니면 false. */
   gallop(e: Ent): boolean {
+    if (this.ash.rise(e)) return true;
     const w = this.world, s = this.data?.stampede, run = this.herd.get(e.id);
     if (!s || !run || !e.npc) return false;
     // 앞의 말이 길목을 비울 때까지 조금씩 늦게 나선다

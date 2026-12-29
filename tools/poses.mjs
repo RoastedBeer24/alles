@@ -27,9 +27,9 @@ try {
   await page.goto(`http://localhost:${PORT}/?shot`);
   await page.waitForFunction(() => window.__game);
   await page.evaluate(() => window.__game.ready);
-  const who = want.length ? want : ["surina", "vistra", "cora", "naivara", "callista", "rowan", "gureum", "roywyn", "westra", "tallis"], name = who.join("-").slice(0, 60);
+  const who = want.length ? want : ["surina", "vistra", "cora", "naivara", "callista", "rowan", "gureum", "roywyn", "westra", "tallis", "reshana"], name = who.join("-").slice(0, 60);
   await page.evaluate(async (who) => {
-    const g = window.__game, KINDS = ["goblin", "archer", "wolf", "boss", "king", "shaman", "owlbear", "skeleton", "nothic", "horse"];
+    const g = window.__game, KINDS = ["goblin", "archer", "wolf", "boss", "king", "shaman", "owlbear", "skeleton", "nothic", "horse", "ashen", "blight", "drake", "stag"];
     g.play(); g.peace(); g.go("wilds", 303, 141); g.step(30); await g.whole(); g.set({ post: false });
     const w = g.world;
     const at = (k) => ({ x: 303 + (k - (who.length - 1) / 2) * (who.some((n) => ["owlbear", "horse", "king"].includes(n)) ? 1.9 : 1.15), z: 138.4 });

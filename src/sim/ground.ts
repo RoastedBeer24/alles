@@ -21,6 +21,9 @@ const near = (a: { x: number; z: number; r: number }, b: { x: number; z: number;
 /** 밟으면 다치는 것들. */
 const HOT: PatchKind[] = ["fire", "ember", "shock", "poison"];
 
+/** 재와 녹룡은 독에 다치지 않는다. */
+const proof = (e: Ent, k: PatchKind) => k === "poison" && (e.kind === "drake" || e.kind === "ashen");
+
 export class Ground {
   list: Patch[] = [];
   private nextId = 1;
@@ -121,13 +124,13 @@ export class Ground {
   }
 
   /** 밟으면 다치는 자리인가. 적은 제 발로 들어가지 않는다. */
-  hot(x: number, z: number, y: number): boolean {
-    return this.list.some((p) => HOT.includes(p.kind) && this.inside(p, x, z, y, 0.1));
+  hot(x: number, z: number, y: number, e?: Ent): boolean {
+    return this.list.some((p) => HOT.includes(p.kind) && !(e && proof(e, p.kind)) && this.inside(p, x, z, y, 0.1));
   }
 
   /** 다치는 자리에 서 있으면 빠져나갈 방향. */
   flee(e: Ent): [number, number] | null {
-    const p = this.list.find((q) => HOT.includes(q.kind) && this.inside(q, e.x, e.z, e.y));
+    const p = this.list.find((q) => HOT.includes(q.kind) && !proof(e, q.kind) && this.inside(q, e.x, e.z, e.y));
     if (!p) return null;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     return d > 0.05 ? [(e.x - p.x) / d, (e.z - p.z) / d] : [1, 0];
@@ -162,7 +165,7 @@ export class Ground {
       for (const p of this.list) {
         if (!this.inside(p, e.x, e.z, e.y)) continue;
         if (HOT.includes(p.kind)) {
-          if (w.tick >= e.sting && !e.safe) f.scald(e, p.kind as "fire", p.by);
+          if (w.tick >= e.sting && !e.safe && !proof(e, p.kind)) f.scald(e, p.kind as "fire", p.by);
         } else if ((p.kind === "ice" || p.kind === "oil") && e.speed > 4 && w.tick >= e.slipAt && e.roll <= 0) f.slip(e);
       }
     }

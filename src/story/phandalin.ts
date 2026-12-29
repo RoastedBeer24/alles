@@ -667,8 +667,12 @@ export const grun: Scene = {
 };
 
 export const asha: Scene = {
-  start: [{ if: { flag: "asha_met" }, to: "again" }, { to: "meet" }],
+  start: [{ if: { flag: ["asha_met", "pirn_home"], not: "asha_joy" }, to: "joy" }, { if: { flag: ["asha_met", "pirn_dead"], not: "asha_told" }, to: "loss" }, { if: { flag: ["asha_met", "reshana_met"], not: ["asha_news", "reshana_dead"] }, to: "news" }, { if: { flag: "asha_met" }, to: "again" }, { to: "meet" }],
   beats: {
+    joy: { lines: [as("때렸어. 두 대.", "fight"), n("그녀의 눈이 부어 있다. 웃고 있어서 더 부어 보인다."), as("그러고 나서 안았고. 네가 보낸 거라며. …숲에서 뭘 주워 오는 사람은 많은데, 사람을 주워 온 건 네가 처음이야.", "laugh"), as("이거 받아. 활은 하나면 돼. 이제 둘이서 하나만 쓰거든. 저쪽 손이 나을 때까지.", "smile")], do: [{ flag: "asha_joy" }, { item: "yewbow" }, { xp: 100 }], to: "ask" },
+    loss: { lines: [n("그녀는 당신의 얼굴을 보고, 묻지 않는다. 대신 활시위를 푼다."), as("재 냄새가 나.", "sad"), as("말 안 해도 돼. 창가 자리를 하나만 달라고 할게. 이제.", "sad")], do: [{ flag: "asha_told" }], to: "ask" },
+    news: { lines: [as("숲에 다녀왔구나. 신발에 묻었어.", "surprise"), as("레샤나는? 살아 있어?")], opts: [{ text: "살아 있어요. '잘 있다'고는 하지 말래요.", if: { flag: "asha_word" }, to: "newsgood" }, { text: "살아 있어요.", to: "newsgood" }] },
+    newsgood: { lines: [n("그녀가 소리 내어 웃는다. 천막촌의 몇 사람이 돌아본다."), as("다행이다. 진짜로. 거기 하나 더 있을지도 몰라. 피른이라고. 떠난 걸로 돼 있는데, 그 바보가 말이 되나.", "sad", ), as("보면… 저녁 먹으러 오라고 해.", "shy")], do: [{ flag: "asha_news" }, { flag: "pirn_track" }, { xp: 75 }], to: "ask" },
     meet: {
       lines: [
         as("숲에서 왔어. 네버윈터 숲. 이제 숲이라고 불러도 되는지는 모르겠지만."),
@@ -690,7 +694,7 @@ export const asha: Scene = {
         { text: "쉬어요." },
       ],
     },
-    forest: { lines: [as("선더트리라고, 화산재에 묻힌 마을이 있어. 거기 재가 요새 일어나서 걸어. 사람 모양으로."), as("숲지기 한 분이 막고 있어. 레샤나라고. 우리를 내보내고 혼자 남았어. 나중에 거기 갈 일 있으면… 살아 있는지만 봐 줘.", "sad")], do: [{ flag: "forest_word" }, { xp: 50 }], to: "ask" },
+    forest: { lines: [as("선더트리라고, 화산재에 묻힌 마을이 있어. 거기 재가 요새 일어나서 걸어. 사람 모양으로."), as("숲지기 한 분이 막고 있어. 레샤나라고. 우리를 내보내고 혼자 남았어. 북쪽 숲길로 하루면 닿아. 거기 갈 일 있으면… 살아 있는지만 봐 줘.", "sad")], do: [{ flag: "forest_word" }, { xp: 50 }], to: "ask" },
     castle: { lines: [as("우린 그 밑으로 지나왔어. 숲지기 길이야. 물가를 따라가면 성벽 밑으로 물이 들어가는 데가 있어."), as("북쪽 숲길로 나가서 동쪽으로 사흘. 밤에는 불 켜지 마. 탑에서 누가 켜거든. 안 보고 싶을 거야.")], do: [...FOUND, { flag: "edran_ways" }], to: "ask" },
     bell: { lines: [as("또 싸움이구나. …이번엔 도망칠 데도 없네."), n("그녀는 활시위를 튕겨 본다. 소리가 맑다. 숲을 떠나는 내내 손질한 활이다."), as("알았어. 지붕 위는 내가 맡을게.", "fight")], do: [{ flag: "asha_ally" }], to: "ask" },
     safe: { lines: [as("거기서도 그랬어."), n("그녀는 곧 고개를 젓는다."), as("미안. 고맙다고 하려던 거야.", "shy")], to: "ask" },

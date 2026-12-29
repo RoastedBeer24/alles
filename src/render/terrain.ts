@@ -26,13 +26,14 @@ const geometry = (m: Mesh) => {
 };
 
 /** 벽 그림들. 맵이 바뀌어도 그대로 쓴다. */
-const wallMats = new Map<boolean, THREE.Material[]>();
-const wallMaterials = (bare: boolean): THREE.Material[] => {
-  let list = wallMats.get(bare);
-  if (!list) wallMats.set(bare, (list = [
-    new THREE.MeshLambertMaterial({ map: pixTexture(paintCliff(bare), { repeat: true }), shadowSide: THREE.DoubleSide }),
-    new THREE.MeshLambertMaterial({ map: pixTexture(paintFringe(), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
-    new THREE.MeshLambertMaterial({ map: pixTexture(paintSkirt(bare), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
+const wallMats = new Map<string, THREE.Material[]>();
+const wallMaterials = (bare: boolean, dusty: boolean): THREE.Material[] => {
+  const key = `${bare}${dusty}`;
+  let list = wallMats.get(key);
+  if (!list) wallMats.set(key, (list = [
+    new THREE.MeshLambertMaterial({ map: pixTexture(paintCliff(bare, dusty), { repeat: true }), shadowSide: THREE.DoubleSide }),
+    new THREE.MeshLambertMaterial({ map: pixTexture(paintFringe(dusty), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
+    new THREE.MeshLambertMaterial({ map: pixTexture(paintSkirt(bare, dusty), { repeat: true }), alphaTest: 0.5, side: THREE.DoubleSide }),
   ]));
   return list;
 };
@@ -179,7 +180,7 @@ export class Terrain {
       return mesh;
     };
     add(geometry(p.top), mat, true);
-    const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials(!!this.map.cave);
+    const w = this.walls.get(c.key), [cliff, fringe, skirt] = wallMaterials(!!this.map.cave, !!this.map.paint.dusty);
     if (w) {
       w.cliff.forEach((t, k) => t.pos.length && add(geometry(t.mesh()), k ? masonry(k) : cliff, true));
       if (w.fringe.pos.length) add(geometry(w.fringe.mesh()), fringe, false);
