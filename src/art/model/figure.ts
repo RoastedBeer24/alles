@@ -17,7 +17,7 @@ export function figure(o: { hip: number; neck: number; skin: Ramp; hair: Ramp; f
   };
   // ---- 얼굴과 목
   for (const [w, lo, hi, back] of [[5, 3, 10, 3.8], [4.75, 2, 3, 3], [4, 1, 2, 2.2], [2.75, 0.25, 1, 1.2]]) add("head", [-w, N + lo, -4.3], [w, N + hi, back], skin(-0.06));
-  const before = boxes.length, faces = placeFaces(add, N, -4.3, { ...o.face, skin: o.skin[3], shade: o.skin[2] });
+  const before = boxes.length, faces = placeFaces(add, N, -4.3, { ...o.face, skin: o.skin[3], shade: o.skin[2] }, boxes);
   for (const b of boxes.slice(before)) b.density = 4;
   add("body", [-1.35, N - 1.6, -1.3], [1.35, N + 0.6, 1.4], skin(-0.12));
 

@@ -38,7 +38,7 @@ const faces = placeFaces(add, N, -4.3, {
     ...["..a..", ".aba.", "..b.a", "a..ab", "ba..b", ".b..."].flatMap((row, j) => [...row].flatMap((ch, i) => (ch === "." ? [] : [2 + i, 37 - i].map((x) => [x, 24 + j, S[ch === "a" ? 4 : 3]])))),
     [30, 25, scar], [30, 26, scar], [29, 27, scar], [29, 28, scar], [29, 29, scar], [28, 30, scar],
   ],
-});
+}, boxes);
 for (const b of boxes.slice(before)) b.density = 4;
 
 // ---- 지느러미 귀: 뼈대 셋과 물빛 막

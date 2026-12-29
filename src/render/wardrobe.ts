@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { FACE, type FaceColors, paintedFaces } from "../art/model/faces";
+import { FACE, type FaceColors, paintedFaces, shadowUnder } from "../art/model/faces";
 import type { Frame } from "./looks";
 import type { Model } from "./models";
 import { PX } from "./view";
@@ -70,7 +70,7 @@ export function pose(joints: Map<string, THREE.Object3D>, rest: Map<string, THRE
 export function bake(w: Wardrobe, worn: Iterable<string>, f: Frame, blade: [number, number]): Map<string, { body: THREE.BufferGeometry; hull: THREE.BufferGeometry }> {
   const by = new Map<string, { body: THREE.BufferGeometry[]; hull: THREE.BufferGeometry[] }>();
   const both = [...worn].flatMap((n) => (w.parts.has(n.replace(/R$/, "L")) && n.endsWith("R") ? [n, n.replace(/R$/, "L")] : [n]));
-  const hat = ["hat", "beret", "straw", "kerchief"].some((n) => both.includes(n));
+  const hat = HATS.some((n) => both.includes(n));
   for (const n of new Set(both)) {
     const p = w.parts.get(n);
     if (!p) throw new Error(`모델에 없는 부품: ${n}`);
@@ -80,6 +80,39 @@ export function bake(w: Wardrobe, worn: Iterable<string>, f: Frame, blade: [numb
     by.set(p.joint, g);
   }
   return new Map([...by].map(([j, g]) => [j, { body: mergeGeometries(g.body), hull: mergeGeometries(g.hull) }]));
+}
+
+const HATS = ["hat", "beret", "straw", "kerchief"];
+/** 이마 위에 얹혀 그늘을 드리우는 부품. */
+const FRINGE = /^(bang_|hair_|tuft|hat$|beret$|straw$|kerchief$|bandage$|hood$)/;
+const ABOVE = 4;
+/** 부품이 얼굴 앞을 덮은 칸. 얼굴 그림과 같은 칸이고, 이마 위로 네 줄을 더 본다. 부품마다 한 번만 잰다. */
+const covers = new WeakMap<THREE.BufferGeometry, Map<boolean, Uint8Array>>();
+function coverOf(src: THREE.BufferGeometry, hat: boolean): Uint8Array {
+  const had = covers.get(src) ?? new Map<boolean, Uint8Array>();
+  covers.set(src, had);
+  if (had.has(hat)) return had.get(hat)!;
+  const out = new Uint8Array(FACE * (FACE + ABOVE)), g = hat ? press(src.clone()) : src, p = g.attributes.position, n = g.index?.count ?? p.count;
+  for (let i = 0; i < n; i += 3) {
+    const v = [0, 1, 2].map((k) => { const q = g.index ? g.index.getX(i + k) : i + k; return [(5 - p.getX(q) / PX) * 4, (10 - p.getY(q) / PX) * 4 + ABOVE, p.getZ(q) / PX]; });
+    if (Math.min(v[0][2], v[1][2], v[2][2]) > -4.44) continue;
+    const [a, b, c] = v, area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (Math.abs(area) < 1e-6) continue;
+    const lo = (k: number) => Math.max(0, Math.floor(Math.min(a[k], b[k], c[k]))), hi = (k: number, m: number) => Math.min(m, Math.ceil(Math.max(a[k], b[k], c[k])));
+    for (let y = lo(1); y < hi(1, FACE + ABOVE); y++)
+      for (let x = lo(0); x < hi(0, FACE); x++) {
+        const px = x + 0.5, py = y + 0.5, s = ((px - a[0]) * (c[1] - a[1]) - (py - a[1]) * (c[0] - a[0])) / area, t = ((b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0])) / area;
+        if (s >= 0 && t >= 0 && s + t <= 1 && a[2] + s * (b[2] - a[2]) + t * (c[2] - a[2]) < -4.44) out[y * FACE + x] = 1;
+      }
+  }
+  had.set(hat, out);
+  if (g !== src) g.dispose();
+  return out;
+}
+/** 입은 머리카락과 모자에 맞춰, 그 바로 밑의 이마에만 그늘을 드리운다. */
+export function fringe(w: Wardrobe, worn: Set<string>): FaceColors["shadow"] {
+  const hat = HATS.some((n) => worn.has(n)), over = [...worn].filter((n) => FRINGE.test(n) && w.parts.get(n)?.joint === "head").map((n) => coverOf(w.parts.get(n)!.body, hat && /^(bang|hair)_/.test(n)));
+  return shadowUnder((x, y) => y >= -ABOVE && y < FACE && over.some((c) => c[(y + ABOVE) * FACE + x] === 1));
 }
 
 /** 얼굴: 표정 모두를 한 장에 나란히 그려 두고, 텍스처를 옮겨 하나만 보인다. */

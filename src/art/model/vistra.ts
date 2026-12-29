@@ -34,7 +34,7 @@ const gold = mat(C.gold, { edge: 0.22, grain: 0 }), silver = mat(C.silver, { edg
 const skin = (lift = 0): Paint => (t) => pick(C.skin, 0.74 + 0.1 * t.ny - 0.04 * t.nz + lift);
 for (const [w, lo, hi, back] of [[5, 3, 10, 3.8], [4.75, 2, 3, 3], [4, 1, 2, 2.2], [2.75, 0.25, 1, 1.2]]) add("head", [-w, N + lo, -4.3], [w, N + hi, back], skin(-0.06));
 const before = boxes.length;
-const faces = placeFaces(add, N, -4.3, { skin: C.skin[3], shade: C.skin[2], lash: hex("#40172c"), brow: hex("#8e2c34"), marks: [[6, 28], [8, 26], [10, 28], [29, 28], [31, 26], [33, 28]].map(([x, y]) => [x, y, hex("#f0a48c")]), iris: [hex("#0f5a50"), hex("#1f9a66"), hex("#74e094"), hex("#d8ffc4")] });
+const faces = placeFaces(add, N, -4.3, { skin: C.skin[3], shade: C.skin[2], lash: hex("#40172c"), brow: hex("#8e2c34"), marks: [[6, 28], [8, 26], [10, 28], [29, 28], [31, 26], [33, 28]].map(([x, y]) => [x, y, hex("#f0a48c")]), iris: [hex("#0f5a50"), hex("#1f9a66"), hex("#74e094"), hex("#d8ffc4")] }, boxes);
 for (const b of boxes.slice(before)) b.density = 4;
 // 귀 끝과 은화 귀걸이
 pair("head", [4.8, N + 3, -0.9], [5.5, N + 5, 0.4], skin(-0.02), [0, -18, 0], [4.8, N + 4, -0.9]);

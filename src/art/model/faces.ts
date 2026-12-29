@@ -2,7 +2,7 @@
 // 얼굴은 1단위에 4픽셀, 가로 40칸 세로 39칸이다. 눈, 입, 볼을 따로 그려 겹치므로 표정을 더하려면 MOODS에 한 줄만 적으면 된다.
 
 import { hex, type Paint } from "./kit";
-import type { RGBA, V3 } from "./types";
+import type { BoxDef, RGBA, V3 } from "./types";
 
 /** 눈꺼풀이 내려온 정도(바깥, 안쪽)나 정해 둔 모양. */
 type Eye = [number, number] | "smile" | "blink" | "squeeze" | "wide";
@@ -179,14 +179,34 @@ export interface FaceColors {
   fang?: boolean;
   /** 눈동자: 위(짙음), 가운데, 아래(밝음), 맨 아래의 빛. */
   iris: [RGBA, RGBA, RGBA, RGBA];
+  /** 머리카락과 모자가 그늘을 드리우는 칸. 없으면 이마까지 한 살색이다. */
+  shadow?: (x: number, y: number) => boolean;
 }
 /** 얼굴 그림의 크기 (픽셀). */
 export const FACE = 40;
 const W = FACE, H = FACE;
 
+/** 얼굴을 덮은 것(앞머리, 모자, 붕대)의 바로 밑에만 그늘을 드리운다. 덮인 칸은 얼굴 그림의 자리로 묻고, 이마 위는 음수다. */
+export function shadowUnder(covered: (x: number, y: number) => boolean): (x: number, y: number) => boolean {
+  return (x, y) => y < 22 && !covered(x, y) && (covered(x, y - 1) || covered(x, y - 2));
+}
+/** 모델의 블록이 얼굴 앞을 덮는가. 블록은 색을 칠할 때 보므로 얼굴보다 나중에 놓아도 된다. */
+function coveredBy(boxes: readonly BoxDef[], N: number, z: number) {
+  let front: BoxDef[] | null = null;
+  return (x: number, y: number) => {
+    front ??= boxes.filter((b) => b.bone === "head" && b.from[2] < z - 0.14 && b.to[1] > N + 7);
+    const px = 5 - (x + 0.5) / 4, py = N + 10 - (y + 0.5) / 4;
+    return front.some((b) => {
+      const p = b.pivot ?? b.from.map((v, i) => (v + b.to[i]) / 2), a = (-(b.rot?.[2] ?? 0) * Math.PI) / 180, dx = px - p[0], dy = py - p[1];
+      const qx = p[0] + dx * Math.cos(a) - dy * Math.sin(a), qy = p[1] + dx * Math.sin(a) + dy * Math.cos(a);
+      return qx > b.from[0] && qx < b.to[0] && qy > b.from[1] && qy < b.to[1];
+    });
+  };
+}
+
 /** 표정 하나를 칸마다의 색으로 그린다. */
 function draw(m: Mood, c: FaceColors): RGBA[] {
-  const px: RGBA[] = Array.from({ length: W * H }, (_, i) => (i < W * 12 ? c.shade : c.skin));
+  const px: RGBA[] = Array.from({ length: W * H }, (_, i) => (c.shadow?.(i % W, Math.floor(i / W)) ? c.shade : c.skin));
   const set = (x: number, y: number, q: RGBA) => void (x >= 0 && x < W && y >= 0 && y < H && (px[y * W + x] = q));
   const glint = (x: number, y: number, q: RGBA) => px[y * W + x] !== c.lash && set(x, y, q);
   const [shape, shine] = SHAPES[c.eyes ?? "round"];
@@ -272,8 +292,9 @@ export function paintedFaces(c: FaceColors): { name: MoodName; face: RGBA[]; bro
   });
 }
 
-/** 표정마다 판 한 벌을 놓는다. N은 목의 높이, z는 얼굴 앞면의 자리. 뼈의 이름은 face_표정이다. */
-export function placeFaces(add: (bone: string, from: V3, to: V3, paint: Paint, rot?: V3) => void, N: number, z: number, c: FaceColors): string[] {
+/** 표정마다 판 한 벌을 놓는다. N은 목의 높이, z는 얼굴 앞면의 자리. 뼈의 이름은 face_표정이다. boxes는 이마에 그늘을 드리울 머리카락이 담길 목록이다. */
+export function placeFaces(add: (bone: string, from: V3, to: V3, paint: Paint, rot?: V3) => void, N: number, z: number, look: FaceColors, boxes: readonly BoxDef[]): string[] {
+  const c = { ...look, shadow: shadowUnder(coveredBy(boxes, N, z)) };
   return Object.entries(MOODS).map(([name, m]) => {
     const px = draw(m, c), bone = `face_${name}`;
     const paint: Paint = (t) => (t.nz > -0.5 ? c.skin : px[Math.floor((N + 10 - t.y) * 4) * W + Math.floor((5 - t.x) * 4)] ?? c.skin);

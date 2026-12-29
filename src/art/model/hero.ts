@@ -210,8 +210,9 @@ add("mane_a", [-4.6, N - 4, 3.6], [4.6, N + 1, 6], lock(0.02));
 // 바짝 깎은 머리: 옆은 까끌하게, 위만 조금 길다
 const shaved: Paint = (t) => pick(DYED.hair, 0.2 + ((Math.floor(t.x * 3 + 60) + Math.floor(t.y * 3) + Math.floor(t.z * 3 + 60)) & 1 ? 0.1 : -0.06));
 pair("hair_crop", [4.7, N + 5, -2.6], [5.15, N + 9.2, 3.8], shaved);
+pair("hair_crop", [4.7, N + 7.4, -3.9], [5.13, N + 9.2, -2.6], shaved);
 add("hair_crop", [-4.9, N + 3.4, 3.4], [4.9, N + 9.2, 4.05], shaved);
-add("hair_crop", [-4.8, N + 9, -4], [4.8, N + 10.8, 4], lock(-0.02));
+add("hair_crop", [-5.2, N + 9, -4.6], [5.2, N + 10.8, 4.1], lock(-0.02));
 add("hair_crop", [-3.8, N + 10.8, -3.4], [3.8, N + 11.6, 3.2], lock(0.05));
 
 // ---- 수염

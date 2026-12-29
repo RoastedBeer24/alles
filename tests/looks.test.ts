@@ -1,3 +1,5 @@
+import { FACE, paintedFaces, shadowUnder } from "../src/art/model/faces";
+import type { RGBA } from "../src/art/model/types";
 import { describe, expect, it } from "vitest";
 import { hero as heroDef } from "../src/art/model/hero";
 import { BANGS, BEARDS, CHARMS, firstLooks, HAIRS, HORNS, tidyLooks } from "../src/sim/appearance";
@@ -42,5 +44,22 @@ describe("외형", () => {
   });
   it("외형이 바뀌면 다시 입는다", () => {
     expect(lookKey(who("elf", "f"), null)).not.toBe(lookKey(who("elf", "f", "fighter", { eyes: "droop" }), null));
+  });
+});
+
+describe("이마", () => {
+  const skin: RGBA = [240, 190, 170, 255], shade: RGBA = [220, 150, 130, 255], ink: RGBA = [0, 0, 0, 255];
+  const face = (shadow?: (x: number, y: number) => boolean) => paintedFaces({ skin, shade, lash: ink, brow: ink, iris: [ink, ink, ink, ink], shadow }).find((f) => f.name === "calm")!.face;
+  const at = (px: RGBA[], y: number) => new Set(px.slice(y * FACE + 1, y * FACE + FACE - 1).map(String));
+
+  it("아무것도 덮지 않으면 눈 위까지 한 살색이다", () => {
+    const px = face();
+    for (let y = 0; y < 14; y++) expect([...at(px, y)]).toEqual([String(skin)]);
+  });
+  it("앞머리 바로 밑의 두 줄에만 그늘이 진다", () => {
+    const px = face(shadowUnder((_, y) => y < 5));
+    expect([...at(px, 5)]).toEqual([String(shade)]);
+    expect([...at(px, 6)]).toEqual([String(shade)]);
+    for (let y = 7; y < 14; y++) expect([...at(px, y)]).toEqual([String(skin)]);
   });
 });

@@ -27,7 +27,7 @@ import { GHOST_LAYER } from "./ghosts";
 import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR } from "./models";
 import { ORDER } from "./sprites";
 import { PITCH, PX } from "./view";
-import { bake, openWardrobe, PaintedFace, plain, pose, type Wardrobe } from "./wardrobe";
+import { bake, fringe, openWardrobe, PaintedFace, plain, pose, type Wardrobe } from "./wardrobe";
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가 (0: 그대로, 1: 세워 둔 그림과 똑같이). */
 const EVEN_LIGHT = 0.6;
@@ -427,7 +427,7 @@ export class ActorModel {
     this.inHand = wear(l.hand, (n) => this.joints.get(n)!);
     this.onBack = wear(l.back, (n) => this.joints.get(n)!);
     this.face?.dispose();
-    this.face = new PaintedFace(l.face, l.frame.head);
+    this.face = new PaintedFace({ ...l.face, shadow: fringe(closet, l.on) }, l.frame.head);
     const face = new THREE.Mesh(this.face.shape);
     face.name = "face";
     this.fit(face, null, (this.visage = this.recolor(this.visage, this.face.map, true)));
