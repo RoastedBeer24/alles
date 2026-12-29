@@ -37,7 +37,7 @@ wait
 
 ## 배치도 시안
 
-- `docs/act1/plans.js`에 장소, 길, 물길, 절벽을 칸으로 적고 `docs/act1/plans.html`을 브라우저로 열어 본다. 걸리는 시간은 길의 길이에서 저절로 셈한다. 소굴은 `lair.*`, 성은 `castle.*`, 판달린은 `phandalin.*`이고 쓰는 법이 같다.
+- `docs/act1/plans.js`에 장소, 길, 물길, 절벽을 칸으로 적고 `docs/act1/plans.html`을 브라우저로 열어 본다. 걸리는 시간은 길의 길이에서 저절로 셈한다. 소굴은 `lair.*`, 성은 `castle.*`, 판달린은 `phandalin.*`, 저택 지하는 `manor.*`이고 쓰는 법이 같다.
 
 ## 아티팩트 업데이트 (페이지는 지웠다. 다시 만들 때만)
 
