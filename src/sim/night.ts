@@ -76,6 +76,7 @@ export class Night {
   private lay(e: Ent, how: number): void {
     e.slumber = how;
     e.wary = 0;
+    e.sightK = 0;
     e.input = { mx: 0, mz: 0, run: false };
     if (e.heed) (e.heed.yaw = e.yaw), (e.heed.until = 0);
     if (how === NOD) e.resting = 1;
@@ -155,6 +156,7 @@ export class Night {
     if (!e.slumber) return;
     const w = this.world, bed = e.slumber === BED;
     e.slumber = 0;
+    e.sightK = 1;
     e.resting = 0;
     e.asleep = false;
     this.up.set(e.id, w.tick);

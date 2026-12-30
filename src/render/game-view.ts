@@ -681,7 +681,7 @@ export class GameView {
     const fighting = this.actors.get(focusId)?.curr.mode === "combat";
     // 보는 사람이 집 안에 있으면 그 집의 지붕을 걷는다
     const eyes = this.actors.get(focusId)?.curr, home = eyes ? houseAt(this.map, eyes.x, eyes.z) : -1;
-    this.site.models.enter(home, dt);
+    this.site.models.enter(home, dt, this.sky === "night");
     if (this.site.cave) this.site.cave.home = home;
     for (const [id, a] of this.actors) {
       const x = a.prev.x + (a.curr.x - a.prev.x) * alpha, y = a.prev.y + (a.curr.y - a.prev.y) * alpha, z = a.prev.z + (a.curr.z - a.prev.z) * alpha;
@@ -710,7 +710,7 @@ export class GameView {
       const st = STATS[a.curr.kind];
       // 숨어 다닐 때는 보이는 적과 사람마다 시야가 바닥에 깔린다
       const eye = eyeOf(a.curr.kind, a.curr.foe || !!a.curr.npc);
-      if (sneaking && (a.curr.foe || (a.curr.npc && !a.curr.stunned)) && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, eye.range * a.curr.sightK, eye.half, a.curr.wary);
+      if (sneaking && a.curr.sightK > 0 && (a.curr.foe || (a.curr.npc && !a.curr.stunned)) && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, eye.range * a.curr.sightK, eye.half, a.curr.wary);
       else this.marks.endSight(id);
       if (!seen) this.marks.endDanger(id);
       else if (a.curr.foe) {

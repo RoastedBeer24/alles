@@ -79,6 +79,8 @@ export async function make(kind: string, variant: number, id = 0): Promise<{ hol
 class Lid {
   /** 보이는 정도 (0..1). */
   private k = { value: 1 };
+  /** 창의 불이 꺼진 정도 (0..1). */
+  private dim = { value: 0 };
   private shade: THREE.Mesh;
   private mesh: THREE.Mesh;
 
@@ -94,13 +96,15 @@ class Lid {
       mat.onBeforeCompile = (sh, r) => {
         old(sh, r);
         sh.uniforms.uShow = this.k;
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uShow;").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uShow < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453) >= uShow) discard;");
+        sh.uniforms.uDim = this.dim;
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uShow, uDim;").replace("#include <map_fragment>", "#include <map_fragment>\nif (diffuseColor.r > 0.9 && diffuseColor.g > 0.35 && diffuseColor.g < 0.8 && diffuseColor.b > 0.12 && diffuseColor.b < 0.24) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.1), uDim);").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uShow < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453) >= uShow) discard;");
       };
       mat.customProgramCacheKey = () => (m === mesh ? "lid" : "lid-line");
     }
   }
 
-  update(dt: number, open: boolean): void {
+  update(dt: number, open: boolean, dim: boolean): void {
+    this.dim.value = dim ? 1 : 0;
     this.k.value = Math.max(0, Math.min(1, this.k.value + (open ? -dt : dt) * 4));
     this.mesh.visible = this.k.value > 0;
     this.shade.visible = !this.mesh.visible;
@@ -216,8 +220,8 @@ export class PropModels {
   }
 
   /** 보는 사람이 있는 집의 지붕을 걷는다. */
-  enter(house: number, dt: number): void {
-    for (const l of this.lids) l.update(dt, l.house === house);
+  enter(house: number, dt: number, dark = false): void {
+    for (const l of this.lids) l.update(dt, l.house === house, dark && !!this.map.houses?.[l.house]?.dim);
     if (house === this.open) return;
     this.open = house;
     if (this.frame) this.show(this.frame);

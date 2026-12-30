@@ -86,7 +86,7 @@ export interface FxSpot {
 }
 
 /** 들어갈 수 있는 집: 바깥벽까지의 네모. 안에 있는 사람의 화면에서는 지붕이 걷힌다. */
-export interface House { name: string; x0: number; z0: number; x1: number; z1: number; /** 이 집 살림의 주인과, 따로 임자가 있는 자리. */ own?: Npc; part?: { x: number; z: number; r: number; own: Npc }[] }
+export interface House { name: string; /** 밤이면 불을 끄고 자는 집. */ dim?: boolean; x0: number; z0: number; x1: number; z1: number; /** 이 집 살림의 주인과, 따로 임자가 있는 자리. */ own?: Npc; part?: { x: number; z: number; r: number; own: Npc }[] }
 /** (x, z)가 몇 번째 집 안인가. 밖이면 -1. */
 export const houseAt = (m: GameMap, x: number, z: number): number => m.houses?.findIndex((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) ?? -1;
 

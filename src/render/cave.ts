@@ -7,6 +7,8 @@ import { GHOST_LAYER } from "./ghosts";
 import { FLOOD } from "../sim/works";
 import { WATER } from "./terrain";
 
+/** 불을 끄고 자는 집 안에 남은 빛. 들어선 사람이 가구를 알아볼 만큼만 둔다. */
+const EMBER = 0.3;
 /** 한꺼번에 켜는 불빛의 수. */
 const LIT = 7;
 
@@ -165,7 +167,7 @@ export class CaveLayer {
     this.swell.value += (Math.max(this.full ? 0.4 : this.map.cave?.stream?.flag ? -0.42 : 0, Math.min(1, this.gush / 2)) - this.swell.value) * Math.min(1, dt * 3);
     // 화면은 북쪽으로 더 멀리 보인다
     const far = (l: Lamp) => Math.hypot(l.x - x, (l.z - z + 3) * (l.z < z ? 0.85 : 1.2)) - l.r * 0.3;
-    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].filter((l) => !this.out.has(l) && (!(l.not && this.raised.includes(l.not)) && (this.homes.get(l) ?? -1) < 0 || this.homes.get(l) === this.home)).sort((a, b) => far(a) - far(b)).slice(0, LIT);
+    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].filter((l) => !this.out.has(l) && ((this.homes.get(l) ?? -1) < 0 ? !(l.not && this.raised.includes(l.not)) : this.homes.get(l) === this.home)).sort((a, b) => far(a) - far(b)).slice(0, LIT);
     for (const p of this.pool) {
       const keep = p.lamp && want.includes(p.lamp);
       p.k = Math.max(0, Math.min(1, p.k + (keep ? dt : -dt) * 2.5));
@@ -174,7 +176,7 @@ export class CaveLayer {
         if (p.lamp) p.light.position.set(p.lamp.x, heightAt(this.map, p.lamp.x, p.lamp.z) + p.lamp.y, p.lamp.z), p.light.color.set(p.lamp.color), (p.light.distance = p.lamp.r);
       }
       const l = p.lamp, t = this.time.value, waver = l && !l.still ? 1 + 0.07 * Math.sin(t * 9.1 + l.x) + 0.06 * Math.sin(t * 14.3 + l.z) + 0.04 * Math.sin(t * 23.7 + l.x * 2) : 1;
-      p.light.intensity = l ? l.power * p.k * waver : 0;
+      p.light.intensity = l ? l.power * p.k * waver * (l.not && this.raised.includes(l.not) ? EMBER : 1) : 0;
     }
   }
 

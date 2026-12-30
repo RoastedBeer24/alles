@@ -227,11 +227,11 @@ describe("잠긴 문", () => {
 });
 
 describe("밤에만 있는 일", () => {
-  it("거래소 뒤의 흥정을 끝까지 들으면 두 사람에게 할 말이 생긴다", () => {
+  it("거래소 옆의 흥정을 끝까지 들으면 두 사람에게 할 말이 생긴다", () => {
     const g = play();
     g.dusk();
     g.me.sneak = true;
-    g.w.teleport(g.id, 148.6, 71.4), g.run(2400, () => g.w.party.flags.has("deal_heard"));
+    g.w.teleport(g.id, 152, 82.4), g.run(2400, () => g.w.party.flags.has("deal_heard"));
     expect(g.w.party.flags.has("deal_heard")).toBe(true);
     expect(g.w.party.flags.has("mine_map_hint")).toBe(true);
     expect(g.log.filter((e) => e.kind === "bark").map((e) => (e as { text: string }).text)).toEqual(expect.arrayContaining(EAVES.deal.lines.map((l) => l[1])));
@@ -239,9 +239,9 @@ describe("밤에만 있는 일", () => {
   it("들키면 말을 멈춘다. 그날 밤에는 다시 하지 않는다", () => {
     const g = play();
     g.dusk();
-    g.w.teleport(g.id, 148.6, 71.4), g.me.sneak = true, g.run(150);
-    g.me.sneak = false, g.w.teleport(g.id, 142.8, 71.8), g.run(60);
-    g.me.sneak = true, g.w.teleport(g.id, 148.6, 71.4), g.run(1500);
+    g.w.teleport(g.id, 152, 82.4), g.me.sneak = true, g.run(150);
+    g.me.sneak = false, g.w.teleport(g.id, 154.8, 75.4), g.run(60);
+    g.me.sneak = true, g.w.teleport(g.id, 152, 82.4), g.run(1500);
     expect(g.w.party.flags.has("deal_heard")).toBe(false);
   });
   it("붉은 망토 둘은 짐을 지고 동쪽 끝까지 갔다가 돌아온다", () => {

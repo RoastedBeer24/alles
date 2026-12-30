@@ -60,6 +60,7 @@ export const LESSONS: Lesson[] = [
   { id: "pals", title: "동료가 생겼다", text: "{order}로 지시를 내린다. {swap}으로 동료를 직접 움직일 수도 있다.", when: (s) => calm(s) && pals(s).length > 0, done: (s) => s.squad.order !== "free" },
   { id: "rest", title: "숨 돌리기", text: "{rest}로 잠깐 앉아 쉬면 체력이 돌아온다. 하루에 두 번뿐이고, 적이 가까우면 쉴 수 없다.", when: (s) => calm(s) && s.me.rests > 0 && s.me.hp < s.me.maxHp * 0.6, done: (s) => s.me.resting > 0 },
   { id: "camp", title: "지친 하루", text: "{camp}로 야영지에 간다. 밥을 먹고 자면 모두 회복하지만, 그사이 세상의 일도 하루 나아간다.", when: (s) => calm(s) && !s.camp && s.me.rests <= 0, done: (s) => s.camp },
+  { id: "night", title: "자지 않아도 된다", text: "저녁상이나 {interact} 휠에서 '밤에 나선다'를 고르면 왔던 자리로 돌아간다. 사람들은 잠들고 문은 잠기고, 어두운 만큼 덜 보인다. 다시 자면 아침이다.", when: (s) => s.camp && !!s.squad.night?.out && s.me.xp > 100, done: (s) => s.squad.dark },
   { id: "map", title: "길 찾기", text: "{map}로 지도, {quests}로 임무 기록을 연다. 갈 곳은 정해져 있지 않다.", when: (s) => calm(s) && s.me.xp > 0, done: (s) => s.book },
   { id: "trek", title: "아는 길은 금방 간다", text: "{map}로 지도를 열고 가 본 곳을 고르면, 걸어 본 길을 따라 바로 간다.", when: (s) => calm(s) && s.trek >= 3, done: () => false },
   { id: "bag", title: "챙긴 것", text: "{bag}으로 가방을 연다. 무기와 갑옷을 바꾸고, 기술의 설명을 읽는다.", when: (s) => calm(s) && s.me.bag.length > 0, done: (s) => s.bag },

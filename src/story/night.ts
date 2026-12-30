@@ -172,7 +172,7 @@ export const intruder: Scene = {
 export const EAVES: Record<string, { at: string; who: [Npc, Npc]; not?: string | string[]; flag: string; also?: string[]; xp: number; lead: string; lines: [Npc, string][]; hush: string; end: string }> = {
   deal: {
     at: "phandalin", who: ["cedric", "mirna"], not: ["cedric_quit", "rowan_sold_town", "mine_map", "vault_open"], flag: "deal_heard", also: ["mine_map_hint"], xp: 75,
-    lead: "거래소 뒤편, 불 꺼진 창 아래에서 두 사람이 목소리를 낮추어 흥정하고 있다.",
+    lead: "거래소 옆, 불 꺼진 벽에 붙어 서서 두 사람이 목소리를 낮추어 흥정하고 있다.",
     lines: [
       ["cedric", "밤에 부르신 걸 보면 값이 내려갔나 보군요."],
       ["mirna", "올랐어요. 지도를 보자는 분이 한 분 더 생겼거든요. 그분도 네버윈터 새 금화로 내신대요."],

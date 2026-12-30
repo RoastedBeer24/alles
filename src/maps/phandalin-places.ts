@@ -21,6 +21,8 @@ export const HOUSES: Lot[] = [
   lot("elder", "과수원집", "cot-0", 14, 45), lot("miner", "광부의 집", "cot-0", 36, 45), lot("widow", "베 짜는 집", "cot-1", 168, 86), lot("hut", "빈집", "cot-1", 104, 127), lot("hunter", "사냥꾼의 집", "cot-1", 30, 32), lot("ranger", "나무꾼의 집", "cot-0", 156, 30), lot("carter", "마부의 집", "cot-1", 44, 128),
 ];
 /** 살림의 주인. 없는 집은 광산에 나가 비어 있거나, 떠난 사람의 집이다. */
+/** 밤이면 불을 끄고 자는 집. */
+export const DIM = (id: string) => !["inn", "tavern", "smith", "shrine"].includes(id);
 export const OWNERS: Record<string, Npc> = { inn: "hilde", shop: "barsen", smith: "dagna", exchange: "mirna", hall: "harlan", shrine: "yeva", tavern: "idris", farm: "mila", elder: "edran" };
 /** 한 집 안에 따로 임자가 있는 자리. */
 export const ROOMS: Record<string, [x: number, z: number, r: number, own: Npc][]> = { inn: [[8, 3, 2.6, "roywyn"]], hall: [[5.6, -1.4, 3.2, "cedric"]] };
@@ -207,7 +209,7 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   // 밤이면 여관과 선술집, 대장간, 성소만 불을 켜 둔다
   for (const l of map.lamps!) {
     const h = HOUSES.find((q) => (l.x > q.box.x0 && l.x < q.box.x1 && l.z > q.box.z0 && l.z < q.box.z1) || (l.x === q.door + 1.5 && l.z === q.z + 1));
-    if (h && !["inn", "tavern", "smith", "shrine"].includes(h.id)) l.not = "dark";
+    if (h && DIM(h.id)) l.not = "dark";
   }
 }
 /** 잠그고 여는 문. */

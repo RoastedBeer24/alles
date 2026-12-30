@@ -74,8 +74,8 @@ export function settle(map: GameMap): void {
     folk: {
       hilde: [{ how: "up" }], felik: [nod], roywyn: [bed("inn", 8.4, 4)], pella: [bed("inn", 6, -3.7)], otto: [bed("inn", 8.4, -3.7)], adan: [nod],
       barsen: [bed("shop", 5.5, 2.8)], dagna: [{ how: "up", not: ["dagna_blades", "town_free"] }, bed("smith", 5, -2.9)],
-      mirna: [{ x: 143.8, z: 71, yaw: look(143.8, 71, 141.9, 70.8), how: "up", not: deal }, nod], bekk: [nod],
-      cedric: [{ x: 141.9, z: 70.8, yaw: look(141.9, 70.8, 143.8, 71), how: "up", not: deal }, bed("hall", 7, -3)], harlan: [nod],
+      mirna: [{ x: 155.2, z: 77.2, yaw: look(155.2, 77.2, 153.6, 76.4), how: "up", not: deal }, nod], bekk: [nod],
+      cedric: [{ x: 153.6, z: 76.4, yaw: look(153.6, 76.4, 155.2, 77.2), how: "up", not: deal }, bed("hall", 7, -3)], harlan: [nod],
       yeva: [bed("shrine", -3.9, 3.3)], mila: [bed("farm", 3.6, -2.3)], edran: [bed("elder", 3.7, -2)],
       nan: [{ x: 141, z: 46, yaw: look(141, 46, 139.6, 43.6), how: "up" }], maren: [bed("carter", -3.2, -2)], tam: [{ ...within("carter", -0.6, 0.6), yaw: 0.6, how: "chair" }],
       jory: [mat(166.6, 104.6, 0.4)], petra: [mat(169, 104.4, -0.3)], obb: [nod], grun: [nod], asha: [nod], pirn: [nod],
