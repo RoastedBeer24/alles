@@ -204,6 +204,7 @@ export class Camp {
     party.nights++;
     party.flags.add("slept");
     w.bonds.dawn();
+    w.theft.dawn();
     // 미뤄 둔 이야기는 하룻밤을 건너고 다시 온다
     for (const f of [...party.flags]) if (f.startsWith("rest_") && f !== `rest_${this.night?.scene}`) party.flags.delete(f);
     const words = [heathDawn(party.flags), mineDawn(party.flags)], p0 = party.all().find((p) => !p.bot);

@@ -68,6 +68,8 @@ export interface PropInst {
   /** 부서지거나 열리면 서는 깃발과, 열린 뒤의 모양 (things.ts). */
   flag?: string;
   ajar?: Shape;
+  /** 사람이 여닫는 집의 문. */
+  hinge?: true;
   /** 이 깃발이 서 있을 때만(if), 서 있지 않을 때만(not) 있다: 오르내리는 다리, 쏟아진 돌. works.ts가 맞춘다. */
   if?: string;
   not?: string;
@@ -84,7 +86,7 @@ export interface FxSpot {
 }
 
 /** 들어갈 수 있는 집: 바깥벽까지의 네모. 안에 있는 사람의 화면에서는 지붕이 걷힌다. */
-export interface House { name: string; x0: number; z0: number; x1: number; z1: number }
+export interface House { name: string; x0: number; z0: number; x1: number; z1: number; /** 이 집 살림의 주인과, 따로 임자가 있는 자리. */ own?: Npc; part?: { x: number; z: number; r: number; own: Npc }[] }
 /** (x, z)가 몇 번째 집 안인가. 밖이면 -1. */
 export const houseAt = (m: GameMap, x: number, z: number): number => m.houses?.findIndex((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) ?? -1;
 

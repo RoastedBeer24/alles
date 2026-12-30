@@ -13,7 +13,7 @@ import { yawOf, type Ent, type World } from "./world";
 
 /** 시간이 걸리는 행동: 시전, 밀기, 던지기. */
 export interface Task {
-  kind: "cast" | "shove" | "throw" | "aid";
+  kind: "cast" | "shove" | "throw" | "aid" | "search" | "pick" | "pry" | "pocket";
   id: SkillId | null;
   t: number;
   len: number;
@@ -185,6 +185,7 @@ export class Cast {
       if (k.kind === "shove") this.shove(e, k.ax, k.az);
       else if (k.kind === "throw") this.world.things.toss(e, k.ax, k.az);
       else if (k.kind === "aid") this.fight.raise(e, k.to);
+      else if (k.kind !== "cast") this.world.theft.done(e, k.kind, k.to);
       else this.effect(e, k, (k.t - k.hit) / 5);
     }
     if (e.task === k && k.t >= k.len) e.task = null;

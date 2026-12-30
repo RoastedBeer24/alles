@@ -29,6 +29,7 @@ import { Talks } from "./talk";
 import { Tells } from "./tell";
 import { Works } from "./works";
 import { Traces } from "./traces";
+import { Theft } from "./theft";
 import { mineEnter } from "./mine";
 import { Ground } from "./ground";
 import { HOP } from "./nav";
@@ -123,6 +124,8 @@ export interface Block extends Solid {
   thing?: number;
   /** 부술 수 없다. */
   tough?: boolean;
+  /** 밀면 열리는 문. 길을 찾을 때는 없는 것으로 친다. */
+  hinge?: boolean;
 }
 
 /** (x, z)에서 물건의 윗면. 넘을 수 없는 물건은 턱보다 높은 곳이 모두 아주 높다. */
@@ -153,6 +156,7 @@ export class World {
   readonly works: Works;
   readonly trade: Trade;
   readonly traces: Traces;
+  readonly theft: Theft;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
   private grid = new Map<number, Block[]>();
   /** 맵에 박힌 돌과 통나무의 블록. 번호는 몇 번째 소품인가다 (boulders.ts). */
@@ -174,6 +178,7 @@ export class World {
     this.works = new Works(this);
     this.climbs = new Climbs(this);
     this.traces = new Traces(this);
+    this.theft = new Theft(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
     this.manners = new Manners(this);
@@ -354,6 +359,8 @@ export class World {
     if (a.kind === "grab") return this.fight.grab(e);
     if (a.kind === "flask") return this.fight.flask(e);
     if (a.kind === "pebble") return this.fight.pebble(e);
+    if (a.kind === "pry") return this.theft.pry(e);
+    if (a.kind === "pocket") return this.theft.pocket(e);
     if (a.kind === "equip") {
       const t = a.who === undefined ? e : this.ents.get(a.who);
       return void (t && (t === e || t.bot?.leader === id) && this.fight.equip(t, a.item));
@@ -524,12 +531,12 @@ export class World {
   }
 
   /** 발밑의 바닥: 땅, 또는 발바닥에 닿는 물건의 윗면. */
-  floor(x: number, z: number, bare = false): number {
+  floor(x: number, z: number, bare: boolean | "doors" = false): number {
     let y = heightAt(this.map, x, z);
     const list = this.blocks(x, z);
     if (list)
       for (const b of list) {
-        if (b.shape.soft || (bare && b.thing && !b.tough) || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
+        if (b.shape.soft || (bare === true && b.thing && !b.tough) || Math.hypot(x - b.x, z - b.z) > b.shape.reach * b.scale + FOOT_RADIUS) continue;
         for (const [dx, dz] of SOLE) {
           const t = topAt(b, x + dx * FOOT_RADIUS, z + dz * FOOT_RADIUS);
           if (t < TALL && t > y) y = t;
@@ -589,8 +596,8 @@ export class World {
     return this.blocks(x, z)?.find((b) => this.hits(b, x, z, y)) ?? null;
   }
 
-  /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. bare면 부술 수 있는 물건은 없는 것으로 친다. */
-  clear(x: number, z: number, y: number, bare = false): boolean {
+  /** 발 높이 y인 몸이 (x, z)에 있을 수 있는가. 벽이나 물건의 옆면에 걸치면 안 된다. bare면 부술 수 있는 물건은, "doors"면 여닫는 문만 없는 것으로 친다. */
+  clear(x: number, z: number, y: number, bare: boolean | "doors" = false): boolean {
     const m = this.map, r = BODY_RADIUS;
     if (!inBounds(m, x - r, z) || !inBounds(m, x + r, z) || !inBounds(m, x, z - r) || !inBounds(m, x, z + r)) return false;
     // 암벽의 아래쪽: 밑동이 앞으로 나와 있으므로 그만큼 떨어져야 한다
@@ -604,7 +611,7 @@ export class World {
       if (y < heightAt(m, x, z, this.side) - LIP) return false;
     }
     const list = this.blocks(x, z);
-    if (list) for (const b of list) if (!(bare && b.thing && !b.tough) && this.hits(b, x, z, y)) return false;
+    if (list) for (const b of list) if (!(bare && (b.hinge || (bare === true && b.thing && !b.tough))) && this.hits(b, x, z, y)) return false;
     return true;
   }
 
@@ -838,6 +845,7 @@ export class World {
     share(this);
     this.bonds.step();
     this.traces.step();
+    this.theft.step();
     this.fight.settle();
   }
 
@@ -892,7 +900,7 @@ export class World {
       e.actT = Math.min(1, (e.swing.t + e.swing.part) / e.swing.len);
       e.blow = e.swing.n;
     } else if (e.task) {
-      e.act = e.task.kind;
+      e.act = e.task.kind === "cast" || e.task.kind === "shove" || e.task.kind === "throw" || e.task.kind === "aid" ? e.task.kind : "work";
       e.actT = Math.min(1, e.task.t / e.task.len);
       e.art = e.task.id;
     } else if (e.parry > 0 || e.parried > 0) {

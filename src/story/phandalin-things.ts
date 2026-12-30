@@ -127,6 +127,7 @@ export const vault: Scene = {
       opts: [
         { text: "자물쇠를 연다.", check: { skill: "손재주", dc: 14, adv: { flag: "bekk_knee" }, ok: "map", no: "caught", react: { cora: [["이 뱀, 전부터 한번 이기고 싶었어.", "laugh"], ["어어, 뛰어, 뛰어!", "surprise"]] } } },
         { text: "그만둔다." },
+        { text: "미르나에게서 빼낸 열쇠를 꽂는다.", if: { flag: "key_mirna" }, to: "map", up: true },
       ],
     },
     map: {

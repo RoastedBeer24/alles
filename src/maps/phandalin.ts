@@ -6,7 +6,7 @@ import { fbm, noise2 } from "pixelfx";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { settle } from "./phandalin-folk";
-import { FIELDS, HOUSES, MANOR, raise } from "./phandalin-places";
+import { FIELDS, HOUSES, MANOR, OWNERS, raise, ROOMS, within } from "./phandalin-places";
 import { hem } from "./hem";
 import { Planter } from "./plant";
 import { curve, dist, inside, lengthOf, nearest, smooth, type Pt } from "./shape";
@@ -109,7 +109,7 @@ export function createPhandalin(): GameMap {
 
   const map: GameMap = {
     id: "phandalin", name: "판달린", mark: "phandalin_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "late",
-    props: [], spawn: { x: 9, z: 116 }, ambient: [], lamps: [], houses: HOUSES.map((h) => ({ name: h.name, ...h.box })),
+    props: [], spawn: { x: 9, z: 116 }, ambient: [], lamps: [], houses: HOUSES.map((h) => ({ name: h.name, ...h.box, own: OWNERS[h.id], part: ROOMS[h.id]?.map(([x, z, r, own]) => ({ ...within(h.id, x, z), r, own })) })),
     paint: { path, road: Field.constant(W, H, 9), forest, rock, flow: { along: F((x, z) => nearest(STREAM, x, z, near).along), across: F((x, z) => ((n) => n.d * n.side)(nearest(STREAM, x, z, near))) }, scorch: [], floors: [] },
     view: { x0: 13, x1: W - 11.6, z0: 12, z1: H - 9 },
   };

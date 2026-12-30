@@ -8,7 +8,9 @@ import type { Npc, Pal } from "./types";
 /** 일의 성질. 동료마다 귀히 여기는 것과 참지 못하는 것이 있다. */
 export type Trait =
   | "guard" | "mercy" | "share" | "truth" | "secret" | "wit" | "ask" | "beast" | "land" | "rest" | "lore" | "home" | "wonder" | "dim"
-  | "lie" | "sell" | "slay" | "bully" | "burn" | "hunt" | "rob" | "wreck" | "break" | "leave" | "crown" | "cage" | "sneak" | "pity";
+  | "lie" | "sell" | "slay" | "bully" | "burn" | "hunt" | "rob" | "wreck" | "break" | "leave" | "crown" | "cage" | "sneak" | "pity"
+  /** 여느 사람의 것을 훔친다, 나쁜 자들의 것을 훔친다. */
+  | "filch" | "fleece";
 /** 소문이 도는 곳. src/maps/realm.ts의 이름과 같다. */
 export type Land = "wilds" | "lair" | "phandalin" | "manor" | "forest" | "castle" | "tor" | "mine";
 
@@ -38,18 +40,18 @@ export interface Deed {
 
 /** 저마다 귀히 여기는 것과 참지 못하는 것 (docs/relations.md). */
 export const VALUES: Record<Pal, { likes: Trait[]; hates: Trait[]; love: string; hate: string }> = {
-  surina: { likes: ["guard", "truth"], hates: ["lie", "sell"], love: "약속을 지키는 것, 약한 사람 앞에 서는 것", hate: "거짓 보고, 사람을 값으로 치르는 것" },
-  vistra: { likes: ["share", "mercy", "guard"], hates: ["slay", "lie"], love: "가진 것을 나누는 것, 겁내면서도 나서는 것", hate: "항복한 사람을 베는 것, 속임수" },
-  cora: { likes: ["share", "secret"], hates: ["sell", "pity"], love: "캐묻지 않는 것, 먹을 것", hate: "팔아넘기는 것, 불쌍하다는 눈" },
+  surina: { likes: ["guard", "truth"], hates: ["lie", "sell", "filch", "fleece"], love: "약속을 지키는 것, 약한 사람 앞에 서는 것", hate: "거짓 보고, 사람을 값으로 치르는 것, 누구의 것이든 훔치는 것" },
+  vistra: { likes: ["share", "mercy", "guard"], hates: ["slay", "lie", "filch"], love: "가진 것을 나누는 것, 겁내면서도 나서는 것", hate: "항복한 사람을 베는 것, 속임수, 없는 사람의 것을 훔치는 것" },
+  cora: { likes: ["share", "secret", "filch", "fleece"], hates: ["sell", "pity"], love: "캐묻지 않는 것, 먹을 것, 빠른 손", hate: "팔아넘기는 것, 불쌍하다는 눈" },
   naivara: { likes: ["beast", "secret", "truth"], hates: ["burn", "hunt"], love: "침묵을 지켜 주는 것, 짐승을 살려 두는 것", hate: "숲을 태우는 것, 떠벌리는 것" },
-  callista: { likes: ["wit", "secret"], hates: ["sell", "bully"], love: "재치, 비밀을 지키는 것", hate: "남의 비밀을 파는 것, 힘없는 사람을 괴롭히는 것" },
-  rowan: { likes: ["ask", "home"], hates: ["sell", "crown", "cage"], love: "물어보고 정하는 것, 이름으로 부르는 것", hate: "넘기거나 옮기는 것, 왕으로 떠받드는 것" },
-  gureum: { likes: ["mercy", "ask", "rest"], hates: ["slay", "break"], love: "참는 것, 로완을 사람으로 대하는 것", hate: "까닭 없는 죽임, 약속을 어기는 것" },
+  callista: { likes: ["wit", "secret", "fleece"], hates: ["sell", "bully"], love: "재치, 비밀을 지키는 것, 욕심쟁이가 털리는 것", hate: "남의 비밀을 파는 것, 힘없는 사람을 괴롭히는 것" },
+  rowan: { likes: ["ask", "home", "fleece"], hates: ["sell", "crown", "cage", "filch"], love: "물어보고 정하는 것, 이름으로 부르는 것", hate: "넘기거나 옮기는 것, 왕으로 떠받드는 것" },
+  gureum: { likes: ["mercy", "ask", "rest"], hates: ["slay", "break", "filch"], love: "참는 것, 로완을 사람으로 대하는 것", hate: "까닭 없는 죽임, 약속을 어기는 것, 남의 것에 손대는 것" },
   roywyn: { likes: ["lore", "wonder"], hates: ["wreck", "lie"], love: "궁금해하는 것, 기록을 지키는 것", hate: "책과 유적을 부수는 것, 말을 자르는 것" },
-  westra: { likes: ["truth", "rest"], hates: ["rob", "break"], love: "솔직한 것, 죽은 이를 예우하는 것", hate: "무덤을 뒤지는 것, 맹세를 비웃는 것" },
+  westra: { likes: ["truth", "rest"], hates: ["rob", "break", "filch", "fleece"], love: "솔직한 것, 죽은 이를 예우하는 것", hate: "무덤이든 집이든 뒤지는 것, 맹세를 비웃는 것" },
   tallis: { likes: ["wonder", "dim"], hates: ["cage", "sell"], love: "처음 보는 것을 함께 보는 것, 불빛을 낮추는 것", hate: "가두는 것, 약점으로 흥정하는 것" },
   reshana: { likes: ["beast", "land"], hates: ["burn", "hunt"], love: "산 것을 돌보는 것, 땅을 되돌리는 것", hate: "불, 재미로 하는 사냥" },
-  vola: { likes: ["home", "guard"], hates: ["leave", "sneak"], love: "모두 데리고 돌아오는 것, 짧은 말", hate: "다친 사람을 두고 가는 것, 뒤에서 치는 것" },
+  vola: { likes: ["home", "guard", "fleece"], hates: ["leave", "sneak", "filch"], love: "모두 데리고 돌아오는 것, 짧은 말", hate: "다친 사람을 두고 가는 것, 뒤에서 치는 것" },
 };
 export const PALS = Object.keys(VALUES) as Pal[];
 export const isPal = (who: string | null): who is Pal => !!who && Object.hasOwn(VALUES, who);
@@ -194,12 +196,17 @@ for (const who of PALS)
 
 /** 표시가 아니라 손과 말로 저지른 일: "이름:사람". 싸우지 않는 사람을 죽이거나, 까닭 없이 치거나, 던졌거나, 겁을 주어 입을 막았거나, 거짓말을 하다 들켰다. */
 interface HandDeed { size: Deed["size"]; traits: Trait[]; n: number; end: [string, string, string]; word?: -1; told?: (name: string) => [string, string]; /** 누구 짓인지 모를 때 도는 말. */ veil?: (name: string) => string }
-const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie", HandDeed> = {
+const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie" | "steal" | "paw" | "filch" | "fleece", HandDeed> = {
   slay: { size: 4, traits: ["slay", "bully"], n: -6, end: ["을", "를", " 죽였다"], word: -1, told: (q) => [`${josa(q, "을", "를")} 죽인 게 자네들이라며. 칼도 안 든 사람을.`, "길에서 만나는 사람마다 벤다던데. 눈을 마주치지 말라더라."], veil: (q) => `${josa(q, "이", "가")} 죽은 채로 발견됐대. 누구 짓인지 본 사람이 없어. 자네들도 밤길 조심해.` },
   strike: { size: 2, traits: ["bully"], n: -4, end: ["을", "를", " 까닭 없이 쳤다"], word: -1, told: (q) => [`${josa(q, "을", "를")} 때렸다며. 뭘 잘못했다고.`, "인사 대신 주먹을 내민다던데."] },
   shove: { size: 1, traits: ["bully"], n: -2, end: ["을", "를", " 밀치고 들어 옮겼다"] },
   gag: { size: 2, traits: ["bully"], n: -3, end: ["을", "를", " 겁주어 입을 막으려 했다"], word: -1, told: (q) => [`${q}한테 입 다물라고 을렀다며. 그러면 더 떠들고 싶어지는 게 사람인데.`, "소문내는 사람 혀를 모으러 다닌다던데. …난 아무 말도 안 했어."] },
   lie: { size: 1, traits: ["lie"], n: -2, end: ["에게", "에게", " 거짓말을 하다 들켰다"] },
+  // 주인과 이웃에게는 steal로, 그 자리에서 본 동료에게는 filch와 fleece로 남는다. 동료마다 여기는 것이 다르다
+  steal: { size: 2, traits: [], n: -4, end: ["의", "의", " 것을 훔쳤다"], word: -1, told: (q) => [`${q}네 물건에 손댔다며. 여긴 다들 문도 안 잠그고 살던 데야.`, "저 일행이 왔다 가면 숟가락 수가 안 맞는다던데. 주머니 단속 잘해."], veil: (q) => `${q}네가 털렸대. 누가 그랬는지 아무도 몰라. 우리 집도 어제 자물쇠 새로 달았어.` },
+  paw: { size: 1, traits: [], n: -2, end: ["의", "의", " 것에 손을 대다 들켰다"] },
+  filch: { size: 1, traits: ["filch"], n: 0, end: ["의", "의", " 것에 몰래 손을 댔다"] },
+  fleece: { size: 1, traits: ["fleece"], n: 0, end: ["의", "의", " 것을 슬쩍했다"] },
 };
 export type Hand = keyof typeof HANDS;
 /** 이 이름의 일. 없으면 null. */
@@ -208,6 +215,8 @@ export function deedOf(id: string): Deed | null {
   const [how, who] = id.split(":");
   if (!who || !Object.hasOwn(HANDS, how) || !Object.hasOwn(PEOPLE, who)) return null;
   const h = HANDS[how as Hand], name = PEOPLE[who as Npc].name, [a, b, c] = h.end;
+  // 나쁜 자들이 도둑맞은 일은 마을의 흠이 아니다. 저희끼리만 기억한다
+  if (how === "steal" && !harmless(who as Npc) && !isPal(who)) return { at: "wilds", size: h.size, traits: [], text: `${josa(name, a, b)}${c}`, to: { [who]: h.n }, side: PEOPLE[who as Npc].side ? { [PEOPLE[who as Npc].side!]: -2 } : undefined };
   return { at: "wilds", size: h.size, traits: h.traits, text: `${josa(name, a, b)}${c}`, to: { [who]: h.n }, word: h.word, told: h.told?.(name) };
 }
 /** 싸우지 않는 사람. 이들을 해치면 누구나 나쁘게 여긴다. */
@@ -254,6 +263,8 @@ export function hearsay(who: Npc, id: string, hop: number, first = false, hid = 
   if (!d?.told) return null;
   if (veil) {
     const name = PEOPLE[whom as Npc].name;
+    if (hand === "steal") return whom === who ? { by: "n", text: `${josa(name, "이", "가")} 말을 하다 말고 등 뒤를 돌아본다. 자물쇠가 새것이다. 간밤에 없어진 것이 있다고, 누구를 봤으면 말해 달라고 한다.` }
+      : BLUNT.includes(who) ? { by: who, text: veil(name) } : { by: "n", text: `${josa(PEOPLE[who].name, "이", "가")} 목소리를 낮춘다. ${name}네에 도둑이 들었는데, 누구 짓인지 본 사람이 없다고 한다. 이야기하는 동안 한 손은 줄곧 제 주머니 위에 있다.` };
     return BLUNT.includes(who) ? { by: who, text: veil(name) } : { by: "n", text: `${josa(PEOPLE[who].name, "이", "가")} 목소리를 낮춘다. ${josa(name, "이", "가")} 죽은 채로 발견되었는데, 누구 짓인지 본 사람이 없다고 한다. 말하는 내내 문 쪽을 살핀다.` };
   }
   const told = d.told[hop >= 3 ? 1 : 0];

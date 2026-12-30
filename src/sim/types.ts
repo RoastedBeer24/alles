@@ -70,6 +70,9 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "grab" }
   /** 돌멩이를 주워 든다. 이미 들고 있으면 버린다. */
   | { kind: "pebble" }
+  /** 잠긴 것을 힘으로 부순다, 주머니를 턴다. */
+  | { kind: "pry" }
+  | { kind: "pocket" }
   /** 화염병을 꺼내 든다. 이미 들고 있으면 넣는다. */
   | { kind: "flask" }
   /** 기술 칸 (0부터)과 보조 기술. */
@@ -114,7 +117,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid" | "soar" | "climb";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid" | "work" | "soar" | "climb";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -203,7 +206,7 @@ export interface EntityState {
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride" | "fire";
+  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride" | "fire" | "search" | "door";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -211,6 +214,8 @@ export interface Prompt {
   z: number;
   /** 너무 무거우면 필요한 근력. */
   need?: number;
+  /** 남의 것이다. 2면 보는 눈이 있다. */
+  own?: 1 | 2;
   /** 나가는 곳이면 어디로 가는가. */
   label?: string;
   /** 제 손발로 오르내리는 길이다. */
@@ -371,6 +376,10 @@ export type SimEvent =
   /** 우두머리가 쓰러져 졸개들이 얼어붙었다. by는 싸우던 플레이어. */
   | { kind: "rout"; tick: number; by: number }
   /** 은신 판정. dc는 그 무리에서 가장 밝은 눈치. */
+  /** 손재주와 힘으로 하는 짓의 굴림. caught는 들켰다는 알림이다. */
+  | { kind: "filch"; tick: number; by: number; how: "pick" | "pry" | "pocket" | "caught"; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
+  | { kind: "hinge"; tick: number; by: number; open: boolean; x: number; y: number; z: number }
+  | { kind: "key"; tick: number; by: number; who: Npc; x: number; y: number; z: number }
   | { kind: "stealth"; tick: number; by: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
   /** 적이 쓰러진 제 편을 보았다. */
   | { kind: "found"; tick: number; by: number; x: number; y: number; z: number }
@@ -397,7 +406,7 @@ export type SimEvent =
   /** 저녁상을 차릴 때가 되었다 (화면이 창을 연다). */
   | { kind: "supper"; tick: number; by: number }
   /** 가게가 열렸거나, 사고판 뒤에 남은 것이 바뀌었다. */
-  | { kind: "shop"; tick: number; by: number; shop: ShopId; wares: [Good, number][] }
+  | { kind: "shop"; tick: number; by: number; shop: ShopId; wares: [Good, number][]; /** 이 가게가 받지 않는 장물과, 받아 주는 장물의 값. */ hot?: [ItemId, number][] }
   /** 하나를 샀다(gold가 음수) 또는 팔았다. */
   | { kind: "trade"; tick: number; by: number; item: Good; gold: number }
   | { kind: "rested"; tick: number; by: number; dice: number[]; mod: number; dmg: number; x: number; y: number; z: number }
@@ -415,7 +424,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" | "jammed" | "eyes" | "empty" | "hot" }
   /** 폐광의 파도: 물이 빠지고, 두 번 울리고, 쓸려 나간다. near면 못가에 있다. */
   | { kind: "tide"; tick: number; by: number; phase: "draw" | "boom" | "ebb"; near: boolean; x: number; y: number; z: number }
   /** 광차가 구른다. */

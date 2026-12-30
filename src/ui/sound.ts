@@ -252,6 +252,8 @@ export class Synth {
       case "level": return [392, 523, 659, 784, 1047].forEach((f, i) => (this.tone(to, at + i * 0.09, "triangle", f, f, 0.24, 0.01, i === 4 ? 1.2 : 0.3), this.tone(to, at + i * 0.09, "sine", f / 2, f / 2, 0.16, 0.01, 0.4)));
       case "surge": return this.tone(to, at, "sawtooth", 90, 230, 0.26, 0.12, 0.3), this.hiss(to, at, "bandpass", 400, 2800, 0.9, 0.5, 0.16, 0.25);
       case "loose": return this.tone(to, at, "triangle", 330 * r, 120, 0.9, 0.002, 0.1), this.hiss(to, at, "bandpass", 2400, 4200, 1.5, 0.25, 0.01, 0.13);
+      case "hinge": return this.tone(to, at, "sawtooth", 170 * r, 120, 0.16, 0.05, 0.22), this.tone(to, at + 0.24, "triangle", 150 * r, 80, 0.7, 0.001, 0.08), this.hiss(to, at + 0.24, "lowpass", 900, 300, 1, 0.3, 0.001, 0.06);
+      case "key": return [0, 0.06].forEach((t, i) => this.tone(to, at + t, "triangle", (1500 + i * 500) * r, 1200, 0.35, 0.001, 0.05));
       case "thunk": return this.tone(to, at, "triangle", 240 * r, 110, 0.9, 0.001, 0.07), this.hiss(to, at, "lowpass", 1800, 500, 1, 0.35, 0.001, 0.04);
       case "dodge": return this.hiss(to, at, "bandpass", 1900, 600, 0.9, 0.35, 0.02, 0.14);
       case "roll": return this.hiss(to, at, "lowpass", 900, 320, 0.8, 0.7, 0.04, 0.22);
@@ -390,6 +392,9 @@ export class Sound {
       case "shatter": return this.at(ev.what === "flask" ? "glass" : ev.what === "pebble" ? "knock" : "shatter", ev, ear), true;
       case "burst": return this.at(ev.look === "frost" ? "ice" : "thunk", ev, ear), true;
       case "react": return this.at({ ignite: "fire", douse: "dodge", freeze: "ice", melt: "dodge", electrify: "zap", spill: "splash", blast: "" }[ev.what], ev, ear), true;
+      case "hinge": return this.at("hinge", ev, ear), true;
+      case "key": return ev.by === me && this.at("key", null, ear), true;
+      case "filch": return ev.how === "caught" ? (this.at("refuse", ev, ear), true) : (this.at(ev.how === "pick" ? (ev.ok ? "key" : "knock") : ev.how === "pry" ? (ev.ok ? "shatter" : "thunk") : "putDown", ev, ear), true);
       case "slip": return this.at("drop", ev, ear), true;
       case "refuse": return ev.by === me && this.at("refuse", null, ear), true;
       case "broke": return ev.by === me && this.at("save-bad", null, ear), true;

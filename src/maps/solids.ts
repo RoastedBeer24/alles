@@ -81,7 +81,7 @@ export const MODELS: Record<string, Kind> = {
   heap: { models: ["heap-0", "heap-1"] },
   pillar: { models: ["pillar-0", "pillar-1", "pillar-2"], tall: true },
   // 닫힌 것과 열린 것이 짝을 이룬다: 널문, 감방의 쇠창살문
-  door: { models: ["door-shut", "door-open", "grille-shut", "grille-open", "drain-0", "drain-1", "crackwall-0", "crackwall-1", "fan-0", "fan-1"], tall: true },
+  door: { models: ["door-shut", "door-open", "grille-shut", "grille-open", "drain-0", "drain-1", "crackwall-0", "crackwall-1", "fan-0", "fan-1", "housedoor-shut", "housedoor-open", "widedoor-shut", "widedoor-open"], tall: true },
   // 파도 메아리 동굴 (src/art/model/forge.ts)
   minecart: { models: ["minecart-0", "minecart-1"] },
   rail: { models: ["rail-0", "rail-1"] },

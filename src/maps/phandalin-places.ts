@@ -4,6 +4,7 @@ import { rand } from "pixelfx";
 import { HOMES } from "../art/model/town";
 import type { Box } from "../sim/field";
 import { heightAt, type Floor, type GameMap, type Lamp } from "../sim/map";
+import type { Npc } from "../story/types";
 import type { Planter } from "./plant";
 import { nearest, type Pt } from "./shape";
 import { solidFor } from "./solids";
@@ -19,6 +20,10 @@ export const HOUSES: Lot[] = [
   lot("hall", "이장의 회관", "hall", 62, 48), lot("shrine", "행운의 성소", "shrine", 104, 49.4), lot("tavern", "잠든 거인", "tavern", 160, 48), lot("farm", "하플링 농장", "farm", 76, 125.6),
   lot("elder", "과수원집", "cot-0", 14, 45), lot("miner", "광부의 집", "cot-0", 36, 45), lot("widow", "베 짜는 집", "cot-1", 168, 86), lot("hut", "빈집", "cot-1", 104, 127), lot("hunter", "사냥꾼의 집", "cot-1", 30, 32), lot("ranger", "나무꾼의 집", "cot-0", 156, 30), lot("carter", "마부의 집", "cot-1", 44, 128),
 ];
+/** 살림의 주인. 없는 집은 광산에 나가 비어 있거나, 떠난 사람의 집이다. */
+export const OWNERS: Record<string, Npc> = { inn: "hilde", shop: "barsen", smith: "dagna", exchange: "mirna", hall: "harlan", shrine: "yeva", tavern: "idris", farm: "mila", elder: "edran" };
+/** 한 집 안에 따로 임자가 있는 자리. */
+export const ROOMS: Record<string, [x: number, z: number, r: number, own: Npc][]> = { inn: [[8, 3, 2.6, "roywyn"]], hall: [[5.6, -1.4, 3.2, "cedric"]] };
 export const home = (id: string): Lot => HOUSES.find((h) => h.id === id)!;
 /** 집의 한가운데에서 잰 자리를 맵의 자리로. */
 export const within = (id: string, x: number, z: number): { x: number; z: number } => { const h = home(id); return { x: h.x + x, z: (h.box.z0 + h.box.z1) / 2 + z }; };
@@ -54,6 +59,14 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
     lamp(h.door + 1.5, h.z + 1, 1.7, 13, 7);
     const m = HOMES[h.kind];
     if (m.hearth !== undefined) lamp(h.x + m.hearth / 32, h.box.z0 + 1.4, 0.7, 24, 9, "#ff8a3a");
+  }
+  /** 여닫는 앞문. 낮에는 열어 두고 산다. */
+  for (const h of HOUSES) {
+    const m = HOMES[h.kind], g = m.doors[0];
+    if (!m.hinge) continue;
+    const v = (g.w ?? 52) > 56 ? 12 : 10, p = plant.put("door", h.door, h.z - 0.125, v, false, true, 0)!;
+    p.hinge = true;
+    p.ajar = solidFor("door", v + 1, h.door, h.z - 0.125, p.place)!.shape;
   }
   /** 집 안의 살림. 자리는 집의 한가운데에서 잰다. */
   const inside = (id: string, list: [kind: string, x: number, z: number, turn?: number, variant?: number][], lights: [number, number][] = []) => {

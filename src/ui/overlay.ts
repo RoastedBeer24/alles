@@ -133,6 +133,9 @@ export class Overlay {
     else if (ev.kind === "trip") this.pop("mine", "넘어짐", `근력 내성 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1, ev.z);
     else if (ev.kind === "parry") this.pop("parry", ev.heavy ? "절반을 막음" : ev.arrow ? "쳐 냄!" : "받아치기!", "", ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "stealth" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", ev.ok ? "은신 성공" : "은신 실패", `d20 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1.2, ev.z);
+    else if (ev.kind === "filch" && ev.how === "caught") this.pop("mine", "들켰다!", "", ev.x, ev.y + 1.1, ev.z);
+    else if (ev.kind === "filch" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", ev.how === "pick" ? (ev.ok ? "열렸다" : "고리가 휘었다") : ev.how === "pry" ? (ev.ok ? "부서졌다" : "꿈쩍하지 않는다") : ev.ok ? "빼냈다" : "손이 걸렸다", `d20 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 0.9, ev.z);
+    else if (ev.kind === "key" && ev.by === me) this.pop("sneak", "열쇠를 빼냈다", "", ev.x, ev.y + 1.5, ev.z);
     else if (ev.kind === "found") this.pop("mine", "들켰다!", "시신을 보았다", ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "spot" && ev.by === me) this.pop("sneak", ev.die ? "찾아냈다!" : "매복!", ev.die ? `지각 ${ev.die}+${ev.bonus} / ${ev.dc}` : "", ev.x, ev.y + 1.2, ev.z);
     else if (ev.kind === "rested") this.pop("heal", `+${ev.dmg}`, `히트 다이스 ${ev.dice.map((d) => `${d}+${ev.mod}`).join(", ")}`, ev.x, ev.y + 1.1, ev.z);
@@ -184,7 +187,7 @@ export class Overlay {
     // 싸우는 동안에는 시신 표시를 감춘다. 가장 가까운 하나에만 키를 띄운다.
     const reach = self?.e.near?.does, calm = !!self && (self.e.mode !== "combat" || reach === "loot" || reach === "pick") && self.e.hp > 0, far = (q: { x: number; z: number }) => (self ? Math.hypot(q.x - self.x, q.z - self.z) : 1e9);
     // 상호작용 키가 지금 하는 일. 싸우는 동안에는 일으키기만 알린다.
-    const can = self && (calm || self.e.near?.does === "aid") ? self.e.near : null;
+    const can = self && (calm || self.e.near?.does === "aid" || self.e.near?.does === "door") ? self.e.near : null;
     const left = calm ? [...all.filter((q) => q.e.loot && !q.e.lifted && far(q) < 14).map((q) => ({ id: `e${q.e.id}`, x: q.x, y: q.y, z: q.z })), ...this.view.pouches.filter((d) => far(d) < 14).map((d) => ({ ...d, id: `d${d.id}` }))] : [];
     const near = can?.does === "loot" || can?.does === "pick" ? left.find((q) => q.id === (can.does === "loot" ? "e" : "d") + can.to) : undefined;
     for (const [id, el] of this.spoils) if (!left.some((q) => q.id === id)) el.remove(), this.spoils.delete(id);
@@ -210,7 +213,7 @@ export class Overlay {
       this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : hold.e.hold === "pebble" ? "버리기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
-      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, fire: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
+      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : self!.e.act === "work" ? "손을 놀리는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, fire: `${k} ${can.label}`, door: `${k} ${can.label}`, search: `${k} ${can.label}${can.own === 2 ? " · 보는 눈이 있다" : ""}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
       this.hint.textContent = act.trim() + (over?.e.id === can.to && can.does === "talk" ? `\n${hands}` : "");
       put(this.hint, can.x, can.y + (can.does === "talk" ? this.view.crown(can.to) + 0.36 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
     } else if (over) {

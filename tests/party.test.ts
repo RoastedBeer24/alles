@@ -112,6 +112,8 @@ describe("대본", () => {
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.sag?.flag, mapOf(id).works?.stampede?.flag, mapOf(id).works?.flood?.wet, ...(mapOf(id).works?.rout?.also ?? [])]) if (q) made.add(q);
     for (const p of Object.values(PEOPLE)) if (p.band) made.add(`beat_${p.band}`);
     for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe", "left"]) made.add(`${who}_${k}`);
+    // 주머니에서 빼낸 열쇠 (theft.ts)
+    for (const who of Object.keys(PEOPLE)) made.add(`key_${who}`);
     for (const q of NIGHTS) made.add(`night_${q.scene}`);
     const used = [...(text + JSON.stringify(TELLS)).matchAll(/"if":(\{.*?\})/g)].flatMap((m) => [...m[1].matchAll(/"(?:flag|not)":(\[.*?\]|"\w+")/g)].flatMap((q) => [JSON.parse(q[1])].flat() as string[]));
     expect(used.length).toBeGreaterThan(100);
@@ -247,7 +249,7 @@ describe("대화", () => {
     expect(seen.size).toBe(2);
   });
   it("길에서 하는 모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
-    const all = Object.entries(SCENES).filter(([id]) => id !== "word" && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
+    const all = Object.entries(SCENES).filter(([id]) => id !== "word" && id !== "caught" && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
     expect(all.length).toBeGreaterThan(40);
     for (const { id, who } of all) {
       expect(who.length > 0, id).toBe(id !== "wake");

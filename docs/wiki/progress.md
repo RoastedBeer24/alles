@@ -28,7 +28,7 @@
 | 단계 | 상태 |
 |---|---|
 | 1. 소리와 흔적 | 만듦 (`src/sim/traces.ts`, 시험 `tests/traces.test.ts`) |
-| 2. 훔치기와 자물쇠, 문 | |
+| 2. 훔치기와 자물쇠 | 만듦 (`src/sim/theft.ts`, `src/story/theft.ts`, 시험 `tests/theft.test.ts`) |
 | 3. 죽이지 않고 이기기 | |
 | 4. 차림과 주문 | |
 | 5. 밤 | |

@@ -22,6 +22,8 @@ export class Shop {
   private body = el("div", "body");
   private shop: ShopId | null = null;
   private wares: [Good, number][] = [];
+  /** 장물과 이 가게가 쳐주는 값. 0이면 받지 않는다. */
+  private hot = new Map<Good, number>();
   private tab: "사기" | "팔기" = "사기";
   private key = "";
 
@@ -32,7 +34,8 @@ export class Shop {
   }
 
   /** 가게가 열렸다. 사고판 뒤에도 새 목록으로 다시 온다. */
-  show(shop: ShopId, wares: [Good, number][]): void {
+  show(shop: ShopId, wares: [Good, number][], hot: [ItemId, number][] = []): void {
+    this.hot = new Map(hot);
     if (!this.open || shop !== this.shop) this.tab = "사기";
     this.shop = shop;
     this.wares = wares;
@@ -63,7 +66,7 @@ export class Shop {
       tabs.append(b);
     }
     this.head.replaceChildren(el("b", "", SHOPS[this.shop].name), tabs, purse, btn("close", "닫기", () => this.close()));
-    const rows = this.tab === "사기" ? this.wares.map(([id, price]) => this.row(me, id, price)) : [...new Set(me.bag)].map((id) => this.row(me, id, resale(id)));
+    const rows = this.tab === "사기" ? this.wares.map(([id, price]) => this.row(me, id, price)) : [...new Set(me.bag)].map((id) => this.row(me, id, this.hot.get(id) ?? resale(id)));
     if (!rows.length) rows.push(el("p", "none", this.tab === "사기" ? "살 만한 것이 남지 않았다." : "가방에 팔 장비가 없다. 차고 있는 것은 풀어야 팔 수 있다."));
     this.body.replaceChildren(...rows);
     this.body.scrollTop = scroll;
@@ -87,7 +90,9 @@ export class Shop {
       t.append(name, sub);
     }
     const b = btn("deal", sell ? "팔기" : "사기", () => this.act(sell ? { kind: "sell", shop, item: id as ItemId } : { kind: "buy", shop, item: id })), cost = el("span", "cost", `${price}닢`);
-    b.disabled = !sell && me.gold < price;
+    const stolen = sell && this.hot.has(id);
+    if (stolen) t.append(el("small", "hot", price ? "장물 · 뒷장부 값" : "장물 · 여기서는 받지 않는다"));
+    b.disabled = sell ? stolen && !price : me.gold < price;
     if (b.disabled) cost.classList.add("short");
     b.setAttribute("aria-label", `${name.textContent} ${sell ? "팔기" : "사기"}, ${price}닢`);
     b.dataset.f = `deal-${id}`;

@@ -144,6 +144,8 @@ export class PropModels {
       // 움직이는 것은 스냅샷을 보고 그린다. 모델만 미리 읽어 둔다.
       if (p.loose) {
         jobs.push(make(p.kind, p.variant));
+        // 여닫는 문은 두 모습을 다 읽어 둔다. 처음 닫을 때 문짝이 잠깐 사라지지 않게
+        if (p.hinge) jobs.push(make(p.kind, p.variant + 1));
         return;
       }
       jobs.push(

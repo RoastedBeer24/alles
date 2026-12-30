@@ -365,7 +365,7 @@ export class Fight {
   constructor(private world: World, seed: number) {
     this.dice = new Dice(seed);
     this.cast = new Cast(world, this);
-    this.nav = new Nav(world);
+    this.nav = new Nav({ map: world.map, floor: (x, z) => world.floor(x, z, "doors"), clear: (x, z, y) => world.clear(x, z, y, "doors"), rough: (x, z) => world.rough(x, z) });
     this.rubble = new Nav({ map: world.map, floor: (x, z) => world.floor(x, z, true), clear: (x, z, y) => world.clear(x, z, y, true), rough: (x, z) => world.rough(x, z) });
     this.senses = new Senses(world);
     const legs = (this.legs = new Legs(world, this));
@@ -764,7 +764,7 @@ export class Fight {
   /** 숨기, 쉬기, 받아치기를 그만두게 하는 일이 생겼다. */
   rouse(p: Ent): void {
     p.sneak = false;
-    if (p.task?.kind === "aid") p.task = null;
+    if (p.task && !["cast", "shove", "throw"].includes(p.task.kind)) p.task = null;
     if (p.parry > 0) (p.parry = 0), (p.react = PARRY.miss);
     p.parried = 0;
     if (p.resting > 0) (p.resting = 0), this.restSays(p, "stop");
@@ -943,7 +943,7 @@ export class Fight {
   }
 
   /** 주운 것을 챙긴다. */
-  private pocket(p: Ent, { gold, potions, flasks, food = {}, items }: Loot, at: { x: number; y: number; z: number }): void {
+  pocket(p: Ent, { gold, potions, flasks, food = {}, items }: Loot, at: { x: number; y: number; z: number }): void {
     const has = (i: ItemId) => p.bag.includes(i) || Object.values(p.gear!).includes(i);
     const fresh = items.filter((i) => !has(i)), spare = items.filter(has);
     p.gold += gold + spare.length * SPARE_GOLD;
@@ -992,12 +992,15 @@ export class Fight {
       if (!fight) {
         const loot = pick(all, LOOT_REACH, (e) => !!e.spoils), folk = pick(all, TALK.reach, (e) => !!e.npc && !e.away && !e.soar && w.talks.speaks(e)), pal = pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0 && Math.hypot(e.x - ax, e.z - az) < 0.7);
         const spot = w.tells.near(p), by = spot ? Math.hypot(spot.x - p.x, spot.z - p.z) : 1e9;
-        if (folk && gap(folk, p) < by && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
+        // 살림을 가리키고 있으면 곁의 사람보다 그것이 먼저다
+        const nook = w.theft.near(p, ax, az), meant = nook >= 0 && !!folk && w.theft.points(nook, ax, az) && Math.hypot(folk.x - ax, folk.z - az) > 0.7;
+        if (folk && !meant && gap(folk, p) < by && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
         if (loot) return at("loot", loot);
         if (pal) return at("talk", pal);
         const bed = w.camp.bed(p);
         if (bed) return { ...at("bed", { id: 0, x: bed.x, y: w.floor(bed.x, bed.z), z: bed.z }) };
         if (spot) return { ...at("look", { id: 0, x: spot.x, y: w.floor(spot.x, spot.z), z: spot.z }), label: spot.label };
+        if (nook >= 0) return w.theft.prompt(p, nook);
       }
       // 줄과 바위턱은 싸우는 중에도 탄다. 다른 맵으로 떠나는 길은 숨을 돌린 뒤에 열린다
       const i = (w.map.gates ?? []).findIndex((g) => (!fight || g.climb) && w.climbs.stands(g) && Math.hypot(g.x - p.x, g.z - p.z) < g.r && Math.abs(w.floor(g.x, g.z) - p.y) < 1.2);
@@ -1021,6 +1024,8 @@ export class Fight {
     if (fire && ((!thing && !body) || far(fire) < Math.min(thing ? far(thing) : 1e9, body ? far(body) : 1e9))) return { ...at("fire", { id: i2, x: fire.x, y: fire.y, z: fire.z }), label: w.traces.out.has(i2) ? "불 붙이기" : fire.camp ? "불 밟아 끄기" : "불 끄기" };
     if (thing && (!body || far(thing) <= far(body))) return { ...at("grab", thing), ...need(massOf(thing)) };
     if (body) return { ...at("hoist", body), ...need(this.weigh(body)) };
+    const door = grabs || fight ? null : w.things.doorBy(p);
+    if (door) return { ...at("door", door), y: door.y + 0.6, label: door.open ? "문 닫기" : "문 열기" };
     const pal = grabs || fight ? null : pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0);
     return pal && at("talk", pal);
   }
@@ -1039,6 +1044,8 @@ export class Fight {
     else if (q.does === "bed") this.world.camp.lie(p);
     else if (q.does === "ride") p.aboard ? this.world.works.mine.leave(p) : this.world.works.mine.ride(p, this.world.things.all.get(q.to)!);
     else if (q.does === "gate") this.world.depart(p, -1 - q.to);
+    else if (q.does === "search") this.world.theft.use(p, q.to);
+    else if (q.does === "door") this.world.things.swing(this.world.things.all.get(q.to)!, p.id);
     else if (q.does === "fire") this.world.traces.turn(q.to, this.world.traces.out.has(q.to), p.id);
   }
 

@@ -41,6 +41,8 @@ interface House {
   hearth?: number;
   sign?: { x: number; w: number; y?: number; art: (u: number, v: number) => RGBA | null };
   dormers?: number[];
+  /** 사람이 여닫는 문이 달린다 (phandalin-places.ts가 놓는다). 문짝을 벽에 그리지 않는다. */
+  hinge?: true;
   /** 재에 묻힌 폐가: 불이 꺼지고, 벽마다 재가 밀려와 쌓였다. */
   husk?: true;
   /** 집 안의 벽. 없으면 널과 회반죽이다. */
@@ -96,7 +98,7 @@ function build(o: House): ModelDef[] {
     for (const q of [-1, 1]) shell.push(box(`jamb${i}${q}`, [g.at + q * w - (q < 0 ? 5 : 0), 0, Z - 1], [g.at + q * w + (q < 0 ? 0 : 5), LOW, Z + 3.4], plain(C.wood, 0.24))), lid.push(box(`jamb${i}${q}`, [g.at + q * w - (q < 0 ? 5 : 0), LOW, Z - 1], [g.at + q * w + (q < 0 ? 0 : 5), DOOR, Z + 3.4], plain(C.wood, 0.24)));
     lid.push(box(`lintel${i}`, [g.at - w - 7, DOOR, Z - 1], [g.at + w + 7, DOOR + 5, Z + 4], plain(C.wood, 0.32)));
     shell.push(box(`stone${i}`, [g.at - w - 3, -SINK, Z - 2], [g.at + w + 3, 1.4, Z + 13], stones(0.5, seed + 6, 20, 15)));
-    if (!g.bare) shell.push(box(`leaf${i}`, [g.at - w - 5, 1, Z - T - w * 1.7], [g.at - w - 1.4, DOOR - 1, Z - T], (t) => (Math.abs(t.y - 11) < 1.6 || Math.abs(t.y - 41) < 1.6 ? tone(C.iron, 0.4) : boards(C.wood, 0.44, seed + 7, 6)(t))));
+    if (!g.bare && !o.hinge) shell.push(box(`leaf${i}`, [g.at - w - 5, 1, Z - T - w * 1.7], [g.at - w - 1.4, DOOR - 1, Z - T], (t) => (Math.abs(t.y - 11) < 1.6 || Math.abs(t.y - 41) < 1.6 ? tone(C.iron, 0.4) : boards(C.wood, 0.44, seed + 7, 6)(t))));
   });
   // 앞창: 불빛, 창살, 덧창
   o.wins.forEach((x, i) => {
@@ -192,30 +194,30 @@ const stoneLow = (seed: number, top: number, up: Paint): Paint => { const st = s
 
 /** 바닥의 크기(칸)는 HOMES가 갖고 있고, 맵(src/maps/phandalin.ts)도 그것을 읽는다. */
 export const HOMES: House[] = [
-  { name: "inn", w: 608, d: 352, rise: 96, ridge: "x", out: timber(608, H, 1101, 32), gable: timber(352, 400, 1102, 30), roof: shingle(1103, C.autumn, 0.36), over: 14, doors: [{ side: "s", at: -20 }], wins: [-250, -200, -110, 60, 200, 260], back: [-60, 90, 230], hearth: 20, dormers: [-190, -20, 150],
+  { name: "inn", hinge: true, w: 608, d: 352, rise: 96, ridge: "x", out: timber(608, H, 1101, 32), gable: timber(352, 400, 1102, 30), roof: shingle(1103, C.autumn, 0.36), over: 14, doors: [{ side: "s", at: -20 }], wins: [-250, -200, -110, 60, 200, 260], back: [-60, 90, 230], hearth: 20, dormers: [-190, -20, 150],
     parts: [{ axis: "z", at: 140, from: -168, to: 168, door: 90 }, { axis: "x", at: 20, from: 144, to: 296, door: 172, w: 48 }, { axis: "z", at: -170, from: -168, to: 40, door: 10 }],
     sign: { x: -20, w: 62, art: (u, v) => (Math.abs(u + 14) < 6 && Math.abs(v) < 6 ? (v > 3 ? pale(0.9) : gold(0.62)) : Math.abs(u + 6) < 2.4 && Math.abs(v) < 3 ? gold(0.5) : v < -2 + 6 - Math.abs(u - 14) * 0.6 && Math.abs(u - 14) < 11 && v > -7 ? tone(C.rock, 0.7) : null) } },
-  { name: "shop", w: 416, d: 288, rise: 78, ridge: "x", out: boards(C.wood, 0.5, 1111, 9), gable: boards(C.wood, 0.44, 1112, 8), roof: shingle(1113, C.bark, 0.6), doors: [{ side: "s", at: -40 }], wins: [-150, 60, 150], back: [-120, 0],
+  { name: "shop", hinge: true, w: 416, d: 288, rise: 78, ridge: "x", out: boards(C.wood, 0.5, 1111, 9), gable: boards(C.wood, 0.44, 1112, 8), roof: shingle(1113, C.bark, 0.6), doors: [{ side: "s", at: -40 }], wins: [-150, 60, 150], back: [-120, 0],
     parts: [{ axis: "z", at: 90, from: -136, to: 136, door: 60 }],
     sign: { x: -40, w: 58, art: (u, v) => (Math.abs(u) < 10 - Math.abs(v) * 0.2 && Math.abs(v) < 7 ? (Math.abs(Math.abs(v) - 4) < 1 ? tone(C.iron, 0.6) : tone(C.wood, 0.7)) : null) } },
   { name: "smith", w: 384, d: 288, rise: 74, ridge: "x", out: stoneLow(1121, 40, boards(C.wood, 0.36, 1122, 9)), gable: boards(C.wood, 0.34, 1123, 8), roof: shingle(1124, C.rock, 0.42), doors: [{ side: "s", at: -70, w: 168, bare: true }], wins: [110], back: [120], hearth: -110,
     parts: [{ axis: "z", at: 46, from: -136, to: 136, door: 70 }],
     sign: { x: -70, w: 66, art: (u, v) => ((v > 1 && v < 6 && u > -13 && u < 10) || (Math.abs(u) < 4 && v <= 1 && v > -4) || (Math.abs(u) < 9 && v <= -4 && v > -7) ? tone(C.iron, 0.8) : null) } },
-  { name: "exchange", w: 480, d: 288, rise: 80, ridge: "x", out: stoneLow(1131, 34, timber(480, H, 1132, 40)), gable: timber(288, 400, 1133, 36), roof: shingle(1134, C.rock, 0.3), doors: [{ side: "s", at: -50 }], wins: [-180, -115, 40, 150, 205], back: [-150, -40], hearth: 30,
+  { name: "exchange", hinge: true, w: 480, d: 288, rise: 80, ridge: "x", out: stoneLow(1131, 34, timber(480, H, 1132, 40)), gable: timber(288, 400, 1133, 36), roof: shingle(1134, C.rock, 0.3), doors: [{ side: "s", at: -50 }], wins: [-180, -115, 40, 150, 205], back: [-150, -40], hearth: 30,
     parts: [{ axis: "z", at: 100, from: -136, to: 136, door: 70, w: 68 }],
     sign: { x: -50, w: 60, art: (u, v) => (Math.abs(u - v) < 1.6 && Math.abs(u) < 8 ? tone(C.wood, 0.75) : Math.abs(Math.hypot(u + 2, v + 2) - 10) < 1.8 && u + v > 2 ? tone(C.iron, 0.9) : null) } },
-  { name: "hall", w: 512, d: 304, rise: 92, ridge: "x", out: stoneLow(1141, 60, timber(512, H, 1142, 32)), gable: timber(304, 400, 1143, 30), roof: shingle(1144, C.autumn, 0.24), over: 14, doors: [{ side: "s", at: 0, w: 60 }], wins: [-210, -150, -75, 75, 170, 220], back: [-60, 60, -190], dormers: [0],
+  { name: "hall", hinge: true, w: 512, d: 304, rise: 92, ridge: "x", out: stoneLow(1141, 60, timber(512, H, 1142, 32)), gable: timber(304, 400, 1143, 30), roof: shingle(1144, C.autumn, 0.24), over: 14, doors: [{ side: "s", at: 0, w: 60 }], wins: [-210, -150, -75, 75, 170, 220], back: [-60, 60, -190], dormers: [0],
     parts: [{ axis: "z", at: -110, from: -144, to: 144, door: 60, w: 68 }, { axis: "z", at: 120, from: -144, to: 144, door: 70 }],
     sign: { x: 0, w: 70, art: (u, v) => (Math.abs(u) < 14 && Math.abs(v) < 7 ? (Math.abs(Math.abs(v) - 3) < 0.7 && Math.abs(u) < 10 ? tone(C.wood, 0.3) : pale(0.86)) : null) } },
-  { name: "shrine", w: 320, d: 320, rise: 120, ridge: "z", out: stones(0.6, 1151, 10, 18, C.rock, 0.12), gable: stones(0.62, 1152, 10, 18), roof: shingle(1153, C.pine, 0.5), doors: [{ side: "s", at: 0, w: 60 }], wins: [-100, 100], back: [-100, 100],
+  { name: "shrine", hinge: true, w: 320, d: 320, rise: 120, ridge: "z", out: stones(0.6, 1151, 10, 18, C.rock, 0.12), gable: stones(0.62, 1152, 10, 18), roof: shingle(1153, C.pine, 0.5), doors: [{ side: "s", at: 0, w: 60 }], wins: [-100, 100], back: [-100, 100],
     sign: { x: 0, w: 40, art: (u, v) => { const r = Math.hypot(u, v); return r < 7.6 ? (r > 6 ? gold(0.5) : Math.abs(u) < 1 || Math.abs(v) < 1 ? gold(0.95) : gold(0.74)) : null; } } },
-  { name: "tavern", w: 496, d: 288, rise: 70, ridge: "x", out: boards(C.wood, 0.3, 1161, 10, false), gable: boards(C.wood, 0.28, 1162, 9, false), roof: thatch(1163, C.bark), over: 16, doors: [{ side: "s", at: 10 }], wins: [-190, -120, -60, 90], back: [-190, 180], hearth: -70,
+  { name: "tavern", hinge: true, w: 496, d: 288, rise: 70, ridge: "x", out: boards(C.wood, 0.3, 1161, 10, false), gable: boards(C.wood, 0.28, 1162, 9, false), roof: thatch(1163, C.bark), over: 16, doors: [{ side: "s", at: 10 }], wins: [-190, -120, -60, 90], back: [-190, 180], hearth: -70,
     parts: [{ axis: "z", at: 130, from: -136, to: 136, door: 60 }],
     sign: { x: 10, w: 64, art: (u, v) => (v < 0 && v > -6 && Math.abs(u) < 16 ? pale(0.6) : v >= 0 && Math.hypot(u + 9, v) < 5 ? tone(C.dirt, 0.85) : v >= 0 && v < 4 - Math.abs(u - 4) * 0.3 && u > -4 ? tone(C.moss, 0.7) : null) } },
-  { name: "farm", w: 352, d: 240, rise: 74, ridge: "x", out: stoneLow(1171, 22, boards(C.wood, 0.54, 1172, 8)), gable: boards(C.wood, 0.48, 1173, 8), roof: thatch(1174), over: 14, doors: [{ side: "s", at: -30 }], wins: [-120, 50, 130], back: [-120, 130], hearth: -20,
+  { name: "farm", hinge: true, w: 352, d: 240, rise: 74, ridge: "x", out: stoneLow(1171, 22, boards(C.wood, 0.54, 1172, 8)), gable: boards(C.wood, 0.48, 1173, 8), roof: thatch(1174), over: 14, doors: [{ side: "s", at: -30 }], wins: [-120, 50, 130], back: [-120, 130], hearth: -20,
     parts: [{ axis: "z", at: 76, from: -112, to: 112, door: 50 }] },
-  { name: "cot-0", w: 288, d: 224, rise: 72, ridge: "x", out: timber(288, H, 1181, 36), gable: timber(224, 400, 1182, 32), roof: thatch(1183), doors: [{ side: "s", at: -30 }], wins: [-100, 60], back: [90], hearth: -70 },
-  { name: "cot-1", w: 256, d: 224, rise: 92, ridge: "z", out: stoneLow(1191, 44, boards(C.wood, 0.46, 1192, 8)), gable: boards(C.wood, 0.5, 1193, 8), roof: shingle(1194, C.bark, 0.5), doors: [{ side: "s", at: 30 }], wins: [-60], back: [-60], hearth: 40 },
+  { name: "cot-0", hinge: true, w: 288, d: 224, rise: 72, ridge: "x", out: timber(288, H, 1181, 36), gable: timber(224, 400, 1182, 32), roof: thatch(1183), doors: [{ side: "s", at: -30 }], wins: [-100, 60], back: [90], hearth: -70 },
+  { name: "cot-1", hinge: true, w: 256, d: 224, rise: 92, ridge: "z", out: stoneLow(1191, 44, boards(C.wood, 0.46, 1192, 8)), gable: boards(C.wood, 0.5, 1193, 8), roof: shingle(1194, C.bark, 0.5), doors: [{ side: "s", at: 30 }], wins: [-60], back: [-60], hearth: 40 },
   // 선더트리의 재에 묻힌 집
   { name: "husk-0", w: 448, d: 256, rise: 78, ridge: "x", out: timber(448, H, 1401, 36), gable: timber(256, 400, 1402, 32), roof: greyed(thatch(1403, C.bark), 1404), doors: [{ side: "s", at: -20 }], wins: [-160, -90, 70, 150], back: [-110, 30], hearth: -40, husk: true,
     parts: [{ axis: "z", at: 90, from: -120, to: 120, door: 50 }] },
@@ -332,6 +334,13 @@ const bell = (): ModelDef => model("bell", [
   ...[-1, 1].map((q) => box(`roof${q}`, [-31, 80, q * 8 - 11], [31, 83, q * 8 + 11], (t) => shingle(1302, C.autumn, 0.36)({ ...t, fz: t.fz * 0.16 }), [q * 30, 0, 0])),
   box("yoke", [-6, 64, -2.4], [6, 68, 2.4], plain(C.iron, 0.4)), box("crown", [-7, 56, -7], [7, 64, 7], plain(C.gold, 0.5)), box("waist", [-9, 47, -9], [9, 56, 9], plain(C.gold, 0.6)), box("lip", [-11.4, 43, -11.4], [11.4, 47, 11.4], plain(C.gold, 0.74)), box("tongue", [-2, 38, -2], [2, 43, 2], plain(C.iron, 0.4)), box("rope", [-0.9, 17, -0.9], [0.9, 38, 0.9], plain(C.cloth, 0.6)), box("knot", [-1.8, 14, -1.8], [1.8, 18, 1.8], plain(C.cloth, 0.5)),
 ]);
+/** 집의 문짝. 문틀은 벽에 있다. 열면 안쪽 벽에 붙는다. 원점은 벽 두께의 한가운데다. */
+const housedoor = (name: string, w: number, shut: boolean): ModelDef => {
+  const wood = boards(C.wood, 0.44, 1371, 6), leaf: Paint = (t) => (Math.abs(t.y - 11) < 1.6 || Math.abs(t.y - 41) < 1.6 ? tone(C.iron, 0.4) : wood(t)), pull = plain(C.gold, 0.56);
+  return model(`${name}-${shut ? "shut" : "open"}`, shut
+    ? [box("leaf", [-w + 0.4, 1, -1.8], [w - 0.4, DOOR - 1, 1.8], leaf), ...[-1, 1].map((q) => box(`pull${q}`, [w - 10, 23, q < 0 ? -3.4 : 1.8], [w - 6, 28, q < 0 ? -1.8 : 3.4], pull))]
+    : [box("leaf", [-w - 5, 1, -T / 2 - w * 1.7], [-w - 1.4, DOOR - 1, -T / 2], leaf), box("pull", [-w - 1.4, 23, -T / 2 - w * 1.7 + 6], [-w + 0.2, 28, -T / 2 - w * 1.7 + 10], pull)]);
+};
 /** 노름판: 둥근 대신 네모난 탁자에 패와 동전. */
 const dice = (): ModelDef => model("dice", [
   box("top", [-15, 19, -15], [15, 22, 15], (t) => (t.ny > 0.5 && Math.max(Math.abs(t.x), Math.abs(t.z)) < 12 ? tone(C.moss, 0.44 + rand(Math.floor(t.x), Math.floor(t.z), 1311) * 0.08) : plain(C.wood, 0.42)(t))), leg("leg", 0, 0, 19, 4), box("foot", [-9, -SINK, -9], [9, 3, 9], plain(C.wood, 0.3)),
@@ -368,5 +377,5 @@ const culvert = (): ModelDef => model("culvert", [box("face", [-74, -20, -14], [
 }), box("cope", [-80, 86, -18], [80, 95, 14], stones(0.62, 1342, 9, 26)), ...[-1, 1].map((q) => box(`wing${q}`, [q * 80 - 12, -20, -14], [q * 80 + 12, 100, 18], stones(0.46, 1343, 11, 16)))]);
 
 export const town: ModelDef[] = [
-  ...HOMES.flatMap(build), counter(0), counter(1), shelf(0), shelf(1), shelf(2), desk(), stool(), rack(), anvil(), forge(), pew(), fortune(), notice(), stall(0), stall(1), bell(), dice(), stilt(), hatch(), culvert(), chest(), flag(0), flag(1),
+  ...HOMES.flatMap(build), counter(0), counter(1), shelf(0), shelf(1), shelf(2), desk(), stool(), rack(), anvil(), forge(), ...[true, false].flatMap((q) => [housedoor("housedoor", WIDE / 2, q), housedoor("widedoor", 30, q)]), pew(), fortune(), notice(), stall(0), stall(1), bell(), dice(), stilt(), hatch(), culvert(), chest(), flag(0), flag(1),
 ];

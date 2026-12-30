@@ -148,7 +148,7 @@ function start(): void {
         if (ev.cut) hud.tell("길목에서 멈췄다", "앞이 조용하지 않다");
       }
       if (ev.kind === "supper" && ev.by === session.playerId) bag.toggle(false), book.close(), supper.toggle(true);
-      if (ev.kind === "shop" && ev.by === session.playerId) bag.toggle(false), book.close(), shop.show(ev.shop, ev.wares);
+      if (ev.kind === "shop" && ev.by === session.playerId) bag.toggle(false), book.close(), shop.show(ev.shop, ev.wares, ev.hot);
       if (ev.kind === "tell" && ev.by === session.playerId) tells.push(ev);
       mini.event(ev, session.playerId);
       hud.event(ev, session.playerId);

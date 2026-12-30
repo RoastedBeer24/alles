@@ -47,6 +47,7 @@ export const LESSONS: Lesson[] = [
   { id: "talk", title: "말 걸기", text: "{interact}로 말을 건다. 고른 말에 따라 싸움이 나기도, 피하기도 한다.", when: does("talk"), done: (s) => !!s.me.talk },
   { id: "climb", title: "오르내리는 길", text: "{interact}로 줄이나 바위턱을 탄다. {jump}를 누르면 손을 놓는다.", when: (s) => s.me.near?.does === "gate" && s.me.act !== "climb" && !!s.me.near.climb, done: (s) => s.me.act === "climb" },
   { id: "hand", title: "손을 쓰는 일", text: "{interact}를 길게 누르면 할 수 있는 일이 둥글게 펼쳐진다. 밀기는 {shove}, 들기와 던지기는 {grab}다.", when: does("grab", "hoist", "loot", "pick"), done: (s) => !!s.me.hold },
+  { id: "theft", title: "남의 것", text: "주인이 있는 물건이다. 보는 눈이 없을 때 {interact}로 뒤지거나 자물쇠를 딴다. {interact}를 길게 누르면 힘으로 부수거나 주머니를 털 수도 있다. 들켜도 말로 풀 길은 있다.", when: (s) => does("search")(s) && !!s.me.near?.own, done: (s) => s.me.act === "work" },
   { id: "sneak", title: "아직 들키지 않았다", text: "{sneak}로 몸을 낮추면 덜 보인다. 등 뒤로 돌아가거나, 그냥 지나가도 된다.", when: (s) => calm(s) && s.all.some((e) => e.foe && e.hp > 0 && e.wary < 0.3 && dist(e, s.me) < 16), done: (s) => s.me.sneak },
   { id: "pebble", title: "눈을 돌리는 법", text: "{pebble}으로 돌멩이를 주워 {grab}로 던지면, 하나가 소리 난 데를 보러 간다. 불을 끄면 어두워진 만큼 덜 보인다.", when: (s) => calm(s) && s.me.sneak && s.all.some((e) => e.foe && e.hp > 0 && dist(e, s.me) < 14), done: (s) => s.me.hold === "pebble" },
   { id: "corpse", title: "흔적", text: "쓰러진 동료를 보면 둘레를 뒤진다. {grab}로 들어 덤불이나 물, 통 뒤에 두면 들키지 않는다.", when: (s) => calm(s) && s.all.some((e) => e.foe && e.hp <= 0 && dist(e, s.me) < 6) && s.all.some((e) => e.foe && e.hp > 0 && dist(e, s.me) < 24), done: (s) => s.me.hold === "body" },

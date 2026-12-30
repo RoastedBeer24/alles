@@ -441,6 +441,8 @@ export const CHART = { far: 19, dim: 10, cell: 4, fine: 2, skin: 1.6, every: 10 
 export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5, spot: 9, here: 10, foe: 13, most: 2400 };
 /** 길에서의 말(chat.ts): 살피는 간격, 이 땅에 들어서서 첫말까지 걷는 틱, 잡담 사이에 걷는 틱, 한마디를 정하고 말하기까지, 주고받는 틈, 글자마다의 틱, 곁의 거리, 적이 이만큼 가까우면 입을 다문다, 한마디의 길이. */
 export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70, stale: 30 * 150 };
+/** 훔치기: 살림과 사람에게 손이 닿는 거리, 대본이 맡은 물건과의 거리, 걸리는 틱, 자물쇠가 뭉개지는 횟수, 헛돌린 소리와 부수는 소리가 닿는 거리, 가장 적은 값, 장물을 받는 값. */
+export const THEFT = { reach: 1.05, arm: 1.35, script: 1.7, search: 34, pick: 54, pry: 30, pocket: 20, bent: 3, click: 4, crash: 12, fee: 4, fence: 0.6 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
 /** 셋 이상이 저마다 조종하면 적이 더 버틴다. 둘을 넘는 한 사람마다 체력이 이만큼 는다. near 안에 있는 사람만 센다. */

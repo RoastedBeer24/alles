@@ -8,6 +8,7 @@ import { TELLS } from "../story/tells";
 import { PEOPLE } from "../story/cast";
 import { bearing, deedOf, hearsay, isPal, vouch } from "../story/deeds";
 import { quipOf } from "../story/quips";
+import { CRIES } from "../story/theft";
 import type { Beat, Mood, Npc, Scene } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";
@@ -44,6 +45,10 @@ function read(say: string): (Said & { scene: SceneId | null }) | null {
     if (!Object.hasOwn(PEOPLE, g[1]) || !Object.hasOwn(SCENES, g[1])) return null;
     const who = g[1] as Npc, l = g[2] ? (g[3][0] === "2" ? deedOf(g[2]) && vouch(who, g[2]) : hearsay(who, g[2], g[3][0] === "1" ? 3 : 1, g[3][1] === "1", g[3][0] === "3")) : { by: "n" as const, text: bearing(who, Number(g[3])) };
     return l?.text ? { scene: g[1] as SceneId, kind: "line", by: l.by, text: l.text, mood: "calm" } : null;
+  }
+  if (say[0] === "$") {
+    const who = say.slice(1), cry = Object.hasOwn(CRIES, who) ? CRIES[who as Npc] : undefined;
+    return cry ? { scene: "caught", kind: "line", by: who as Npc, text: cry, mood: "surprise" } : null;
   }
   const m = FORM.exec(say);
   if (!m || !Object.hasOwn(SCENES, m[1])) return null;

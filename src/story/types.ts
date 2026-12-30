@@ -62,11 +62,16 @@ export interface Cond {
   seen?: true;
   /** 지금 이야기하는 소문은 누구 짓인지 아직 모른다. */
   veiled?: true;
+  /** 들킨 자리에서: 따지는 사람이 주인이다. 값을 치를 만한 금화가 있다. */
+  theirs?: true;
+  fee?: true;
   /** 이 레벨에 아직 못 미친다. 앞이 버겁다는 것을 미리 알릴 때 쓴다. */
   under?: number;
 }
 /** 소문을 꺼낸 사람에게 한 대답의 결과: 풀림, 바로잡힘, 겁먹고 다묾, 대들음, 거짓말이 들킴, 털어놓음, 말실수. */
 export type Answer = "sorry" | "clear" | "hushed" | "defied" | "caught" | "confess" | "slip";
+/** 훔치다 들킨 자리의 결말: 돌려놓음, 값을 치름, 없던 일이 됨, 을러서 가져감, 고함, 달아남, 싸움. */
+export type Caught = "back" | "pay" | "clean" | "cow" | "row" | "run" | "fight";
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
 export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";
 export interface Line {
@@ -130,6 +135,8 @@ export type Effect =
   | { rumor: "listen" | "hush" | "sing" }
   /** 소문을 꺼낸 상대에게 한 대답의 결과. */
   | { word: Answer }
+  /** 훔치다 들킨 자리를 맺는다 (src/sim/theft.ts). */
+  | { theft: Caught }
   /** 말하던 동료가 일행을 아주 떠나 제 갈 곳에 머문다. */
   | { quit: true }
   /** 숨어 있는 적의 자리를 알게 된다. */

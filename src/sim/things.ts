@@ -3,7 +3,7 @@
 
 import { pickThing } from "./aim";
 import { heightAt, inBounds, type PropInst } from "./map";
-import { fixed, heft, HOIST, liftOf, massOf, PARRY, PHYS, small, THROW, tossDice, tough } from "./rules";
+import { fixed, heft, HOIST, isBeast, liftOf, massOf, PARRY, PHYS, small, THROW, tossDice, tough } from "./rules";
 import { wildNear, wildOf } from "./boulders";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
@@ -59,6 +59,8 @@ export interface Thing {
   open: boolean;
   /** 실려 있는 광차의 id. 바닥에 있으면 0. */
   on: number;
+  /** 사람이 여닫는 집의 문. */
+  hinge: boolean;
   /** 열린 뒤의 모양. */
   ajar: Shape | null;
 }
@@ -169,8 +171,10 @@ export class Things {
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
     const p = n >= 0 ? this.listed()[n] : null;
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ajar: p?.ajar ?? null };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
     this.all.set(t.id, t);
+    // 집의 문은 열어 두고 산다
+    if (t.hinge) return this.unbar(t), t;
     if (!small(kind) && kind !== "body") this.settle(t);
     return t;
   }
@@ -188,7 +192,7 @@ export class Things {
     // 누운 통은 구르다 멈춘 그대로 둔다
     if (t.kind !== "barrelDown") t.spin = 0;
     t.thrown = false;
-    t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) || fixed(t.kind) };
+    t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) || fixed(t.kind), ...(t.hinge && !t.open ? { hinge: true } : {}) };
     this.world.addBlock(t.block);
   }
 
@@ -440,6 +444,44 @@ export class Things {
     this.settle(t);
   }
 
+  // ---- 집의 문
+
+  /** 손이 닿는 문. 열려 있는 문은 바짝 다가서야 잡힌다. */
+  doorBy(p: { x: number; y: number; z: number }): Thing | null {
+    return [...this.all.values()].filter((t) => t.hinge && Math.abs(t.y - p.y) < 0.8 && Math.hypot(t.x - p.x, t.z - p.z) < (t.open ? 1.25 : 1.6)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null;
+  }
+  /** 여닫는다. 문틀에 사람이나 물건이 걸려 있으면 닫히지 않는다. */
+  swing(t: Thing | undefined, by: number, quiet = false): void {
+    const w = this.world, p = t && w.map.props.filter((q) => q.loose && q.solid)[t.n];
+    if (!t?.hinge || !p) return;
+    if (t.open) {
+      if (!quiet && ([...w.ents.values()].some((e) => Math.hypot(e.x - t.x, e.z - t.z) < 0.85 && Math.abs(e.z - t.z) < 0.5) || [...this.all.values()].some((q) => q !== t && q.block && Math.hypot(q.x - t.x, q.z - t.z) < 0.9)))
+        return void w.events.push({ kind: "refuse", tick: w.tick, by, why: "stuck" });
+      this.lift(t);
+      (t.open = false), (t.variant &= ~1), (t.hp = HP.door), (t.shape = p.solid!.shape);
+      this.settle(t);
+    } else this.unbar(t);
+    if (!quiet) w.events.push({ kind: "hinge", tick: w.tick, by, open: t.open, x: t.x, y: t.y + 0.6, z: t.z });
+  }
+  /** 닫힌 문에 다가선 사람은 제 손으로 연다. 짐승은 열지 못한다. */
+  private knob(): void {
+    const w = this.world, shut = [...this.all.values()].filter((t) => t.hinge && !t.open);
+    if (!shut.length) return;
+    for (const e of w.ents.values()) {
+      const { mx, mz } = e.input;
+      if (e.hp <= 0 || e.lifted || !(mx || mz) || (!e.bot && !e.npc && (!e.mind || isBeast(e.kind)))) continue;
+      const t = shut.find((q) => !q.open && Math.hypot(q.x - e.x, q.z - e.z) < 1.05 && Math.abs(q.y - e.y) < 0.8 && (q.x - e.x) * mx + (q.z - e.z) * mz > 0);
+      if (t) this.swing(t, e.id);
+    }
+  }
+  /** 닫아 둔 문의 번호 (save.ts). */
+  shutDoors(): number[] {
+    return [...this.all.values()].filter((t) => t.hinge && !t.open).map((t) => t.n);
+  }
+  shutAll(list: number[] | undefined): void {
+    for (const t of [...this.all.values()]) if (t.hinge && t.open && list?.includes(t.n)) this.swing(t, 0, true);
+  }
+
   /** 부서진다. hit은 던져서 바로 맞힌 상대. */
   shatter(t: Thing, by: number, hit: Ent | null): void {
     if (!this.all.has(t.id)) return;
@@ -464,6 +506,7 @@ export class Things {
 
   step(): void {
     const w = this.world;
+    if (w.tick % 3 === 0) this.knob();
     for (const t of [...this.all.values()]) {
       if (t.fuse > 0 && --t.fuse === 0) {
         const { x, z } = t, by = t.by;

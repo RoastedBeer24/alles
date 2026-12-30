@@ -385,7 +385,7 @@ export class ActorModel {
     const wish: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
-      : e.act === "aid" ? "rest"
+      : e.act === "aid" || e.act === "work" ? "rest"
       : e.act === "sleep" ? (this.actions.has("sleep") ? "sleep" : "down")
       : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? e.act
       : e.act === "soar" ? (this.actions.has("soar") ? "soar" : "jump")

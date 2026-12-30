@@ -14,7 +14,7 @@ import { type Act, settings, TOUCH } from "./settings";
 const HOLD = 160;
 
 const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", pebble: "돌멩이", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", shoring: "버팀목", minecart: "광차", rock: "바위", log: "통나무" };
-const thingName = (t: { kind: ThingKind; variant: number }) => (t.kind === "door" && t.variant > 3 ? ["쇠격자", "금 간 벽", "풀무 바퀴"][(t.variant - 4) >> 1] : t.kind === "rock" && t.variant > 2 ? ["돌덩이", "돌"][t.variant - 3] : THING[t.kind]);
+const thingName = (t: { kind: ThingKind; variant: number }) => (t.kind === "door" && t.variant > 3 ? ["쇠격자", "금 간 벽", "풀무 바퀴", "문", "문"][(t.variant - 4) >> 1] : t.kind === "rock" && t.variant > 2 ? ["돌덩이", "돌"][t.variant - 3] : THING[t.kind]);
 const nameOf = (e: EntityState) => (e.who ? PEOPLE[e.who].name : (e.hero?.name ?? STATS[e.kind].name));
 /** 겨누는 동안 읽는 세상. */
 export interface AimScene {

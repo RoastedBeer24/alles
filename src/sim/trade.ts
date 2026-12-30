@@ -4,6 +4,7 @@
 import type { Cond, Npc } from "../story/types";
 import { FOODS, type FoodId, mix } from "./food";
 import { ITEMS, type ItemId } from "./items";
+import { THEFT } from "./rules";
 import type { Ent, World } from "./world";
 
 export type Good = ItemId | FoodId | "potion" | "flask";
@@ -58,10 +59,16 @@ export class Trade {
   }
 
   open(p: Ent, shop: ShopId): void {
-    if (this.keeper(p, shop)) this.world.events.push({ kind: "shop", tick: this.world.tick, by: p.id, shop, wares: this.wares(p, shop) });
+    if (this.keeper(p, shop)) this.world.events.push({ kind: "shop", tick: this.world.tick, by: p.id, shop, wares: this.wares(p, shop), ...(this.world.theft.hot.size ? { hot: [...this.world.theft.hot.keys()].map((id): [ItemId, number] => [id, this.fence(shop, id)]) } : {}) });
   }
 
-  private no(p: Ent, why: "gold" | "gone"): void {
+  /** 장물의 값. 마을의 가게는 받지 않는다(0). 뒷장부는 제 주인 것만 아니면 헐값에 받는다. */
+  fence(shop: ShopId, id: ItemId): number {
+    const own = this.world.theft.hot.get(id);
+    return !own ? resale(id) : shop === "mirna" && own !== "mirna" && own !== "bekk" ? Math.max(1, Math.floor(resale(id) * THEFT.fence)) : 0;
+  }
+
+  private no(p: Ent, why: "gold" | "gone" | "hot"): void {
     this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why });
   }
 
@@ -83,9 +90,12 @@ export class Trade {
   sell(p: Ent, shop: ShopId, id: ItemId): void {
     const w = this.world, purse = w.party.purse, i = purse.bag.indexOf(id);
     if (!isShop(shop) || !this.keeper(p, shop) || p.mode === "combat" || i < 0) return this.no(p, "gone");
+    const price = this.fence(shop, id);
+    if (!price && w.theft.hot.has(id)) return this.no(p, "hot");
     purse.bag = purse.bag.filter((_, n) => n !== i);
-    purse.gold += resale(id);
-    w.events.push({ kind: "trade", tick: w.tick, by: p.id, item: id, gold: resale(id) });
+    w.theft.hot.delete(id);
+    purse.gold += price;
+    w.events.push({ kind: "trade", tick: w.tick, by: p.id, item: id, gold: price });
     this.open(p, shop);
   }
 }

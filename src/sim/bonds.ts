@@ -33,6 +33,8 @@ interface Event {
   aired?: number;
   /** 겪은 사람 말고는 본 사람이 없다. */
   alone?: boolean;
+  /** 누구 짓인지 모르는 도둑질에서, 주인이 의심하는 사람들. */
+  sus?: Set<Seat>;
 }
 interface Memory {
   night: number;
@@ -167,6 +169,28 @@ export class Bonds {
     this.deeds.get(id)!.alone = !saw.length;
   }
 
+  /** 훔치는 것을 본 동료는 저마다 다르게 여긴다. 주인마다 한 번이다. */
+  pilfer(own: Npc, by: Ent): void {
+    const id = `${harmless(own) || isPal(own) ? "filch" : "fleece"}:${own}`;
+    if (!this.deeds.has(id)) this.happen(id, this.seatOf(by), false, null);
+  }
+  /** 도둑맞은 것을 알았다. hid면 누구 짓인지 모르고, 그날 드나든 사람(sus)을 의심한다. */
+  stolen(own: Npc, seat: Seat, land: Land | null, hid: boolean, sus: Seat[] = []): void {
+    const id = `steal:${own}`, was = this.deeds.get(id);
+    if (!was) this.happen(id, seat, false, land, hid);
+    else if (!hid) was.hid = false;
+    const ev = this.deeds.get(id)!, m = this.minds.get(own)?.get(id);
+    if (ev.hid) for (const s of sus) (ev.sus ??= new Set()).add(s);
+    // 주인은 다음에 만났을 때 도둑맞은 이야기를 꺼낸다
+    if (ev.hid && m) m.told = false;
+    this.stale = true;
+  }
+  /** 손을 대다 들켰다. 가져간 것은 없다. */
+  paw(own: Npc, saw: Npc, seat: Seat): void {
+    this.harm("paw", own, seat, null);
+    if (saw !== own) this.learn(saw, `paw:${own}`, 0);
+  }
+
   private learn(who: Npc, id: string, hop: number): boolean {
     const m = this.minds.get(who) ?? new Map<string, Memory>();
     this.minds.set(who, m);
@@ -180,8 +204,10 @@ export class Bonds {
 
   /** seat가 이 일에 진 몫. who가 누구 짓인지 모른 채 듣기만 했으면, 전부터 우리를 겪어 본 사람만 의심한다. */
   private share(id: string, seat: Seat, who?: Npc, hop = 0): number {
-    const ev = this.deeds.get(id);
-    if (ev?.hid && hop && who) return ev.by === seat && [...(this.minds.get(who) ?? [])].some(([q, m]) => q !== id && !m.hop && q.includes(":") && this.deeds.get(q)?.by === seat) ? 0.5 : 0;
+    const ev = this.deeds.get(id), theft = id.startsWith("steal:");
+    // 도둑맞은 주인은 그날 제 집에서 본 사람부터 의심한다. 애먼 사람일 수도 있다
+    if (theft && ev?.hid && who && !hop && ev.sus?.has(seat)) return 0.5;
+    if (ev?.hid && (hop || theft) && who) return ev.by === seat && [...(this.minds.get(who) ?? [])].some(([q, m]) => q !== id && !m.hop && q.includes(":") && this.deeds.get(q)?.by === seat) ? 0.5 : 0;
     return !ev ? 0 : ev.by === "*" || ev.by === seat ? 1 : ev.near.includes(seat) ? 0.5 : 0;
   }
   /** 이 사람이 seat를 어떻게 여기는가. 밖으로는 단계만 내보낸다. */
@@ -269,6 +295,12 @@ export class Bonds {
     const list = [...(this.minds.get(who) ?? [])].filter(([id, m]) => m.hop && !m.told && deedOf(id)?.told && !deedOf(id)!.to?.[who]).sort((a, b) => Math.abs(weigh(who, b[0])) - Math.abs(weigh(who, a[0])) || (this.deeds.get(b[0])?.tick ?? 0) - (this.deeds.get(a[0])?.tick ?? 0));
     const key = `${who}|${seat}`, now = this.stage(who, seat), was = this.faces.get(key) ?? 2;
     this.faces.set(key, now);
+    const lost = this.minds.get(who)?.get(`steal:${who}`);
+    if (lost && !lost.told && this.veiled(`steal:${who}`)) {
+      const id = `steal:${who}`;
+      lost.told = true;
+      return { line: hearsay(who, id, 1, false, true)!, mark: `^${who}/${id}/30`, matter: this.moot(who, id, seat) };
+    }
     if (list.length) {
       const [id, m] = list[0], ev = this.deeds.get(id)!, form = m.kept ? 2 : ev.hid ? 3 : m.hop >= 3 ? 1 : 0;
       m.told = true;
@@ -410,12 +442,13 @@ export class Bonds {
   // ---- 알림
 
   private tell(pals: Pal[], id: string): void {
-    const w = this.world;
+    // 자잘한 도둑질에는 아무렇지 않게 여기는 동료도 한마디 한다
+    const w = this.world, petty = /^(filch|fleece):/.test(id);
     for (const p of this.people()) {
       const share = this.share(id, this.seatOf(p));
       if (share) for (const who of pals) if (this.has(`${who}_in`) && weigh(who, id)) w.events.push({ kind: "mind", tick: w.tick, by: p.id, who, good: weigh(who, id) > 0, stage: -1 });
       // 가장 크게 여기는 한 사람만 입을 연다
-      const say = share >= 1 && pals.filter((who) => this.has(`${who}_in`) && Math.abs(weigh(who, id)) >= 2).sort((a, b) => Math.abs(weigh(b, id)) - Math.abs(weigh(a, id)))[0];
+      const say = share >= 1 && pals.filter((who) => this.has(`${who}_in`) && (Math.abs(weigh(who, id)) >= 2 || petty)).sort((a, b) => Math.abs(weigh(b, id)) - Math.abs(weigh(a, id)))[0];
       if (say) w.chat.remark(p, say, id);
     }
   }
@@ -459,7 +492,7 @@ export class Bonds {
     const known = (Object.keys(PEOPLE) as Npc[]).filter((q) => (this.met.has(q) || this.has(`${q}_in`) || this.has(`${q}_camp`)) && gossips(q) && !this.has(`${q}_dead`));
     const people = known.map((who) => ({
       who, ...(this.has(`${who}_left`) && isPal(who) ? { left: true as const } : {}), stage: at.map((s) => this.stage(who, s)), heart: isPal(who) ? at.map((s) => this.heart(who, s)) : [],
-      why: [...(this.minds.get(who) ?? [])].filter(([id, m]) => !(m.hop && this.veiled(id)) && !!weigh(who, id) && (m.told || (isPal(who) && m.hop < 2 && !!id))).slice(-8).map(([id, m]) => (weigh(who, id) < 0 && at.some((s) => this.share(id, s, who, m.hop)) && at.every((s) => !this.share(id, s, who, m.hop) || pardons(m, s)) ? `~${id}` : id)),
+      why: [...(this.minds.get(who) ?? [])].filter(([id, m]) => !(this.veiled(id) && (m.hop || (id.startsWith("steal:") && at.every((s) => !this.share(id, s, who))))) && !!weigh(who, id) && (m.told || (isPal(who) && m.hop < 2 && !!id))).slice(-8).map(([id, m]) => (weigh(who, id) < 0 && at.some((s) => this.share(id, s, who, m.hop)) && at.every((s) => !this.share(id, s, who, m.hop) || pardons(m, s)) ? `~${id}` : id)),
     }));
     for (const m of this.minds.values()) for (const [id, q] of m) if (q.told && q.hop) this.heard.add(id);
     const talk = [...this.heard].flatMap((id): BondState["talk"] => { const ev = this.deeds.get(id); return ev?.lands.size ? [[id, Math.max(...ev.lands.values()) >= 3, [...ev.lands.keys()], ev.hid ? 2 : ev.soft ? 1 : 0]] : []; });
@@ -472,7 +505,7 @@ export class Bonds {
 
   pack(): string[] {
     const out: string[] = [];
-    for (const [id, e] of this.deeds) out.push(["d", id, e.by, e.near.join(","), e.night, e.tick, [...e.lands].map(([l, h]) => `${l}:${h}${e.shut.has(l) ? "!" : ""}`).join(","), (e.soft ? 1 : 0) + (e.hid ? 2 : 0)].join("|"));
+    for (const [id, e] of this.deeds) out.push(["d", id, e.by, e.near.join(","), e.night, e.tick, [...e.lands].map(([l, h]) => `${l}:${h}${e.shut.has(l) ? "!" : ""}`).join(","), (e.soft ? 1 : 0) + (e.hid ? 2 : 0), ...(e.sus?.size ? [[...e.sus].join(",")] : [])].join("|"));
     for (const [who, m] of this.minds) for (const [id, q] of m) out.push(["m", who, id, q.night, q.hop, q.sorry.has("*") ? 1 : q.sorry.size ? `s${[...q.sorry].join(",")}` : 0, q.told ? 1 : 0].join("|"));
     for (const who of this.met) out.push(`k|${who}`);
     for (const id of this.heard) out.push(`h|${id}`);
@@ -487,7 +520,7 @@ export class Bonds {
     for (const s of [this.met, this.heard, this.hearts, this.faces, this.sat]) s.clear();
     for (const row of rows ?? []) {
       const [k, a, ...r] = row.split("|");
-      if (k === "d") this.deeds.set(a, { by: r[0], near: r[1].split(","), night: +r[2], tick: +r[3], lands: new Map(r[4] ? r[4].split(",").map((q) => q.split(":")).map(([l, h]) => [l as Land, parseInt(h)]) : []), soft: !!(+r[5] & 1), hid: !!(+r[5] & 2), shut: new Set((r[4] ?? "").split(",").filter((q) => q.endsWith("!")).map((q) => q.split(":")[0] as Land)) });
+      if (k === "d") this.deeds.set(a, { by: r[0], near: r[1].split(","), night: +r[2], tick: +r[3], lands: new Map(r[4] ? r[4].split(",").map((q) => q.split(":")).map(([l, h]) => [l as Land, parseInt(h)]) : []), soft: !!(+r[5] & 1), hid: !!(+r[5] & 2), ...(r[6] === undefined ? {} : { sus: new Set(r[6].split(",")) }), shut: new Set((r[4] ?? "").split(",").filter((q) => q.endsWith("!")).map((q) => q.split(":")[0] as Land)) });
       else if (k === "m") {
         const m = this.minds.get(a as Npc) ?? new Map<string, Memory>();
         this.minds.set(a as Npc, m.set(r[0], { night: +r[1], hop: +r[2], sorry: new Set(r[3] === "1" ? ["*"] : r[3][0] === "s" ? r[3].slice(1).split(",") : []), told: r[4] === "1" }));
@@ -528,7 +561,7 @@ export function tidyBonds(v: unknown): string[] | undefined {
   return v.slice(0, 4000).filter((s): s is string => {
     if (typeof s !== "string" || s.length > 400) return false;
     const r = s.split("|");
-    if (r[0] === "d") return r.length === 8 && isDeed(r[1]) && isSeat(r[2]) && r[3].split(",").every(isSeat) && isNum(r[4], 9999) && isNum(r[5]) && (!r[6] || r[6].split(",").every((q) => /^[a-z]+:\d!?$/.test(q) && REGIONS.some((g) => g.id === q.split(":")[0])));
+    if (r[0] === "d") return (r.length === 8 || (r.length === 9 && r[8].split(",").every((s) => s !== "*" && isSeat(s)))) && isDeed(r[1]) && isSeat(r[2]) && r[3].split(",").every(isSeat) && isNum(r[4], 9999) && isNum(r[5]) && (!r[6] || r[6].split(",").every((q) => /^[a-z]+:\d!?$/.test(q) && REGIONS.some((g) => g.id === q.split(":")[0])));
     if (r[0] === "m") return r.length === 7 && isWho(r[1]) && isDeed(r[2]) && isNum(r[3], 9999) && isNum(r[4], 9) && (/^[01]$/.test(r[5]) || (r[5][0] === "s" && r[5].slice(1).split(",").every((s) => s !== "*" && isSeat(s))));
     if (r[0] === "k") return r.length === 2 && isWho(r[1]);
     if (r[0] === "h") return r.length === 2 && isDeed(r[1]);
@@ -540,7 +573,7 @@ export function reseat(rows: string[] | undefined, own: string, key: string): st
   const to = (s: string) => (s === "" ? own : s === key ? "" : s);
   return rows?.map((row) => {
     const r = row.split("|");
-    if (r[0] === "d") (r[2] = to(r[2])), (r[3] = r[3].split(",").map(to).join(","));
+    if (r[0] === "d") (r[2] = to(r[2])), (r[3] = r[3].split(",").map(to).join(",")), r[8] !== undefined && (r[8] = r[8].split(",").map(to).join(","));
     else if (r[0] === "l") r[2] = to(r[2]);
     else if (r[0] === "m" && r[5][0] === "s") r[5] = `s${r[5].slice(1).split(",").map(to).join(",")}`;
     return r.join("|");

@@ -39,6 +39,8 @@ export function pies(me: EntityState, camp = false): Pie[] {
     camp ? { name: "길로 돌아가기", note: "야영지를 떠나 왔던 자리로 간다", icon: "camp", action: { kind: "camp" }, act: "camp", off: fight ? "싸우는 중이다" : undefined }
       : { name: "야영지로", note: "긴 휴식을 할 수 있는 곳으로 떠난다. 둘레에 적이 없어야 한다", icon: "camp", action: { kind: "camp" }, act: "camp", count: countOf(me.food), off: fight ? "싸우는 중이다" : undefined },
     { name: "무기 뽑기 · 넣기", note: "싸울 채비를 한다", icon: "longsword", action: { kind: "draw" }, act: "draw", off: fight ? "싸우는 중이다" : undefined },
+    { name: "부수어 열기", note: "잠긴 궤짝이나 서랍을 힘으로 연다. 소리가 멀리 간다", icon: "warhammer", action: { kind: "pry" }, off: fight ? "싸우는 중이다" : me.near?.does === "search" ? undefined : "잠긴 것 앞에 서야 한다" },
+    { name: "주머니 털기", note: "등 뒤에서 손을 넣는다. 숨어 있으면 유리하다", icon: "gold", action: { kind: "pocket" }, off: fight ? "싸우는 중이다" : me.hold ? "손에 든 것이 있다" : undefined },
     { name: "뒤지기", note: "가까운 시신이나 바닥의 주머니에서 쓸 만한 것을 챙긴다", icon: "hand", action: { kind: "loot" }, off: fight && me.near?.does !== "loot" && me.near?.does !== "pick" ? "싸우는 중이다" : undefined },
   ];
 }

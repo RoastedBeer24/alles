@@ -101,6 +101,9 @@
   color: var(--dim);
   font-size: 12px;
 }
+.shop .hot {
+  color: #d88a78;
+}
 .shop .say {
   color: var(--text);
 }
