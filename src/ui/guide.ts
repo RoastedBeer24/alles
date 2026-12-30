@@ -48,6 +48,8 @@ export const LESSONS: Lesson[] = [
   { id: "climb", title: "오르내리는 길", text: "{interact}로 줄이나 바위턱을 탄다. {jump}를 누르면 손을 놓는다.", when: (s) => s.me.near?.does === "gate" && s.me.act !== "climb" && !!s.me.near.climb, done: (s) => s.me.act === "climb" },
   { id: "hand", title: "손을 쓰는 일", text: "{interact}를 길게 누르면 할 수 있는 일이 둥글게 펼쳐진다. 밀기는 {shove}, 들기와 던지기는 {grab}다.", when: does("grab", "hoist", "loot", "pick"), done: (s) => !!s.me.hold },
   { id: "sneak", title: "아직 들키지 않았다", text: "{sneak}로 몸을 낮추면 덜 보인다. 등 뒤로 돌아가거나, 그냥 지나가도 된다.", when: (s) => calm(s) && s.all.some((e) => e.foe && e.hp > 0 && e.wary < 0.3 && dist(e, s.me) < 16), done: (s) => s.me.sneak },
+  { id: "pebble", title: "눈을 돌리는 법", text: "{pebble}으로 돌멩이를 주워 {grab}로 던지면, 하나가 소리 난 데를 보러 간다. 불을 끄면 어두워진 만큼 덜 보인다.", when: (s) => calm(s) && s.me.sneak && s.all.some((e) => e.foe && e.hp > 0 && dist(e, s.me) < 14), done: (s) => s.me.hold === "pebble" },
+  { id: "corpse", title: "흔적", text: "쓰러진 동료를 보면 둘레를 뒤진다. {grab}로 들어 덤불이나 물, 통 뒤에 두면 들키지 않는다.", when: (s) => calm(s) && s.all.some((e) => e.foe && e.hp <= 0 && dist(e, s.me) < 6) && s.all.some((e) => e.foe && e.hp > 0 && dist(e, s.me) < 24), done: (s) => s.me.hold === "body" },
   { id: "grow", title: "레벨이 올랐다", text: "{bag}으로 가방을 열고 성장 탭에서 길과 재주를 고른다. 급하지 않다.", when: (s) => calm(s) && pending(s.me.hero, s.me.level) > 0, done: () => false },
   { id: "pals", title: "동료가 생겼다", text: "{order}로 지시를 내린다. {swap}으로 동료를 직접 움직일 수도 있다.", when: (s) => calm(s) && pals(s).length > 0, done: (s) => s.squad.order !== "free" },
   { id: "rest", title: "숨 돌리기", text: "{rest}로 잠깐 앉아 쉬면 체력이 돌아온다. 하루에 두 번뿐이고, 적이 가까우면 쉴 수 없다.", when: (s) => calm(s) && s.me.rests > 0 && s.me.hp < s.me.maxHp * 0.6, done: (s) => s.me.resting > 0 },

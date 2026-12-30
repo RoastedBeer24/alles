@@ -387,7 +387,7 @@ export class Sound {
       case "splash": return this.at("splash", ev, ear), true;
       case "smack": return this.at("drop", ev, ear), true;
       case "putDown": return this.at("land", ev, ear), true;
-      case "shatter": return this.at(ev.what === "flask" ? "glass" : "shatter", ev, ear), true;
+      case "shatter": return this.at(ev.what === "flask" ? "glass" : ev.what === "pebble" ? "knock" : "shatter", ev, ear), true;
       case "burst": return this.at(ev.look === "frost" ? "ice" : "thunk", ev, ear), true;
       case "react": return this.at({ ignite: "fire", douse: "dodge", freeze: "ice", melt: "dodge", electrify: "zap", spill: "splash", blast: "" }[ev.what], ev, ear), true;
       case "slip": return this.at("drop", ev, ear), true;

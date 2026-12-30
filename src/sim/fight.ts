@@ -23,7 +23,7 @@ import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
 import { GALE } from "./ashes";
-import { ALLY, BASE_LEVEL, BREATH, foeHp, foeXp, heroXp, poiseOf, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, HOST, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, isWinged, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, BASE_LEVEL, BREATH, foeHp, foeXp, heroXp, poiseOf, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, HOST, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, isWinged, TRACE, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -112,7 +112,7 @@ export interface Mind {
   feared: boolean;
   /** 수상한 기척이 있던 자리와, 그것을 보러 가는 중. */
   hint: Spot | null;
-  pry: (Spot & { until: number; there: boolean; yaw: number }) | null;
+  pry: (Spot & { until: number; there: boolean; yaw: number; /** 다시 켤 불 (traces.ts). */ fire?: number }) | null;
   /** 싸움이 끝나기 전에 이미 경험치를 받았다. */
   paid?: boolean;
   /** 취해 잠들었다. */
@@ -138,6 +138,8 @@ export interface Group {
   /** 맵에 적힌 무리의 이름과, 건드리기 전에는 덤비지 않는지. */
   band?: string;
   tame?: boolean;
+  /** 시신을 보거나 거듭 속아 이 틱까지 곤두서 있다. */
+  edge?: number;
   /** 이 사람 하나와만 겨룬다 (heath.ts의 도전). */
   duel?: number;
 }
@@ -1015,6 +1017,8 @@ export class Fight {
     const wild = w.things.wild(p.x, p.z, THROW.reach).filter((t) => grabs || Math.hypot(t.x - ax, t.z - az) < 0.6);
     const thing = pickThing(p, ax, az, THROW.reach, [...[...w.things.all.values()].filter((t) => t.state === "rest" && !fixed(t.kind) && t.kind !== "minecart"), ...wild]), body = pickHoist(p, ax, az, all.filter((e) => e !== p && !e.lifted && (grabs || (!!e.mind && (fight || e.hp <= 0)))), fight);
     const far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
+    const i2 = grabs || fight ? -1 : w.traces.near(p), fire = w.traces.fires[i2];
+    if (fire && ((!thing && !body) || far(fire) < Math.min(thing ? far(thing) : 1e9, body ? far(body) : 1e9))) return { ...at("fire", { id: i2, x: fire.x, y: fire.y, z: fire.z }), label: w.traces.out.has(i2) ? "불 붙이기" : fire.camp ? "불 밟아 끄기" : "불 끄기" };
     if (thing && (!body || far(thing) <= far(body))) return { ...at("grab", thing), ...need(massOf(thing)) };
     if (body) return { ...at("hoist", body), ...need(this.weigh(body)) };
     const pal = grabs || fight ? null : pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0);
@@ -1035,6 +1039,7 @@ export class Fight {
     else if (q.does === "bed") this.world.camp.lie(p);
     else if (q.does === "ride") p.aboard ? this.world.works.mine.leave(p) : this.world.works.mine.ride(p, this.world.things.all.get(q.to)!);
     else if (q.does === "gate") this.world.depart(p, -1 - q.to);
+    else if (q.does === "fire") this.world.traces.turn(q.to, this.world.traces.out.has(q.to), p.id);
   }
 
   /** 쓰러진 일행을 일으키기 시작한다. 맞거나 움직이면 그만둔다. */
@@ -1141,6 +1146,15 @@ export class Fight {
     p.swing = null;
     p.flasks--;
     th.take(p, th.add("flask", 0, p.x, p.z, p.yaw, { boxes: [], reach: 0.1 }));
+  }
+
+  /** 발치에서 돌멩이를 하나 줍는다. 다치게 할 물건은 아니고, 떨어진 자리로 귀를 끈다. */
+  pebble(p: Ent): void {
+    const th = this.world.things, held = th.held(p);
+    if (held) return void (held.kind === "pebble" && th.putDown(p));
+    if (p.task || !p.grounded || p.roll > 0 || p.prone > 0) return;
+    p.swing = null;
+    th.take(p, th.add("pebble", 0, p.x, p.z, p.yaw, { boxes: [], reach: 0.1 }));
   }
 
   /** 던질 수 있는 거리로 줄인 자리. */
@@ -2058,7 +2072,7 @@ export class Fight {
 
   /** 숨어 다니는 플레이어가 이 무리의 눈을 속였는가. 무리마다 한 번 굴리고, 한동안 그 결과를 쓴다. */
   veiled(g: Group, who: Ent): boolean {
-    return this.hush(who, g.veil, () => Math.max(...g.foes.filter((e) => e.hp > 0).map((e) => (e.hero ? 10 + e.sheet.seek : WITS[e.kind]))));
+    return this.hush(who, g.veil, () => Math.max(...g.foes.filter((e) => e.hp > 0).map((e) => (e.hero ? 10 + e.sheet.seek : WITS[e.kind]))) + ((g.edge ?? 0) > this.world.tick ? TRACE.wits : 0));
   }
 
   /** 숨죽여 다니는 사람이 눈을 속였는가. 결과는 veil에 적어 두고 한동안 쓴다. */

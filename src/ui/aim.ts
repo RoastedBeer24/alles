@@ -13,7 +13,7 @@ import { type Act, settings, TOUCH } from "./settings";
 /** 이보다 길게 누르면 범위가 보인다 (밀리초). */
 const HOLD = 160;
 
-const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", shoring: "버팀목", minecart: "광차", rock: "바위", log: "통나무" };
+const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", pebble: "돌멩이", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", shoring: "버팀목", minecart: "광차", rock: "바위", log: "통나무" };
 const thingName = (t: { kind: ThingKind; variant: number }) => (t.kind === "door" && t.variant > 3 ? ["쇠격자", "금 간 벽", "풀무 바퀴"][(t.variant - 4) >> 1] : t.kind === "rock" && t.variant > 2 ? ["돌덩이", "돌"][t.variant - 3] : THING[t.kind]);
 const nameOf = (e: EntityState) => (e.who ? PEOPLE[e.who].name : (e.hero?.name ?? STATS[e.kind].name));
 /** 겨누는 동안 읽는 세상. */
@@ -110,7 +110,7 @@ export class Aim {
 
   private tossing(me: EntityState, p: HandPlan, things: ThingState[]): [HandPlan, string, string, string, string] {
     const k = things.find((t) => t.by === me.id);
-    const str = me.hero ? Math.max(0, Math.floor((me.hero.abil.str - 10) / 2)) : 0, dice = me.hold === "flask" ? "1d6 불" : `${(k ? tossDice(k) : HOIST.dice).join("d")}${str ? `+${str}` : ""} 물리`;
+    const str = me.hero ? Math.max(0, Math.floor((me.hero.abil.str - 10) / 2)) : 0, dice = me.hold === "flask" ? "1d6 불" : me.hold === "pebble" ? "소리로 주의를 끈다" : `${(k ? tossDice(k) : HOIST.dice).join("d")}${str ? `+${str}` : ""} 물리`;
     return [p, `던지기: ${k ? thingName(k) : THING[me.hold!]}`, `${Math.hypot(p.end!.x - me.x, p.end!.z - me.z).toFixed(1)} / ${me.toss.toFixed(1)}칸 · ${dice}`, p.on.some((q) => q.friend) ? "아군이 범위 안에 있다" : "", "#ffd9a0"];
   }
 

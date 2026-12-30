@@ -525,10 +525,19 @@ function glowcap(k: number): ModelDef {
   }).flat());
 }
 /** 바닥에 세운 횃불. 불꽃은 이펙트(alles/flame)가 그린다. */
-function torch(): ModelDef {
-  return model("torch", [
+function torch(out = false): ModelDef {
+  return model(out ? "torch-out" : "torch", [
     box("foot", [-5, -SINK, -5], [5, 4, 5], stones(0.44, 591, 5, 6)), box("pole", [-1.6, 4, -1.6], [1.6, 33, 1.6], plain(C.wood, 0.4)),
-    box("head", [-3.4, 31, -3.4], [3.4, 39, 3.4], (t) => (t.ny > 0.5 ? [255, 190, 70, 255] : rand(Math.floor(t.x), Math.floor(t.y), Math.floor(t.z) + 592) < (t.y - 31) * 0.05 ? [226, 96, 34, 255] : tone(C.char, 0.3 + (wrap(t.y + t.x * 0.4, 3) < 1 ? 0.18 : 0)))),
+    box("head", [-3.4, 31, -3.4], [3.4, 39, 3.4], (t) => (out ? tone(C.char, (t.ny > 0.5 ? 0.42 : 0.26) + rand(Math.floor(t.x), Math.floor(t.y), Math.floor(t.z) + 592) * 0.16) : t.ny > 0.5 ? [255, 190, 70, 255] : rand(Math.floor(t.x), Math.floor(t.y), Math.floor(t.z) + 592) < (t.y - 31) * 0.05 ? [226, 96, 34, 255] : tone(C.char, 0.3 + (wrap(t.y + t.x * 0.4, 3) < 1 ? 0.18 : 0)))),
+  ]);
+}
+/** 꺼진 모닥불: 숯이 된 장작과 식은 재. */
+function coldfire(): ModelDef {
+  const ash: Paint = (t) => tone(C.rock, 0.3 + noise2(t.x * 0.35, t.z * 0.35, 611) * 0.3);
+  const char = (i: number): Paint => (t) => (Math.abs(t.nx) > 0.5 ? tone(C.wood, 0.4) : rand(Math.floor(t.x), Math.floor(t.y), i + 612) < 0.18 ? tone(C.rock, 0.44) : tone(C.char, 0.2 + noise2(t.x * 0.4, t.z * 0.6, 613 + i) * 0.24));
+  return model("coldfire", [
+    box("ash", [-9, -SINK, -8], [9, 1.2, 8], ash), box("ash2", [-6, 1, -5], [6, 2.2, 5], ash),
+    ...[24, 82, 141, 199].map((a, i) => box(`log${i}`, [-12, 1.4 + i * 0.9, -1.7], [11, 4.6 + i * 0.9, 1.7], char(i), [0, a, i % 2 ? 5 : -4])),
   ]);
 }
 /** 뼈 무더기. */
@@ -553,10 +562,10 @@ function table(): ModelDef {
   ]);
 }
 /** 등불을 건 기둥. */
-function lamp(): ModelDef {
-  return model("lamp", [
+function lamp(out = false): ModelDef {
+  return model(out ? "lamp-out" : "lamp", [
     post("pole", 0, 0, 62), box("arm", [0, 55, -1.4], [16, 58, 1.4], plain(C.wood, 0.42)),
-    box("cage", [10.5, 41, -4], [18.5, 52, 4], (t) => (Math.abs(Math.abs(t.fx - 0.5) - 0.5) < 0.12 && Math.abs(t.nx) < 0.5 ? tone(C.iron, 0.36) : Math.abs(t.ny) > 0.5 ? tone(C.iron, 0.4) : [255, 214, 122, 255])),
+    box("cage", [10.5, 41, -4], [18.5, 52, 4], (t) => (Math.abs(Math.abs(t.fx - 0.5) - 0.5) < 0.12 && Math.abs(t.nx) < 0.5 ? tone(C.iron, 0.36) : Math.abs(t.ny) > 0.5 ? tone(C.iron, 0.4) : out ? (Math.abs(t.x - t.y * 0.5 + 9) < 0.8 ? [122, 128, 138, 255] : [58, 60, 68, 255]) : [255, 214, 122, 255])),
     box("hook", [13.7, 54, -0.8], [15.3, 56, 0.8], plain(C.iron, 0.5)), box("hood", [9, 52, -5.5], [20, 54.4, 5.5], plain(C.iron, 0.36)),
   ]);
 }
@@ -642,6 +651,6 @@ function coffer(): ModelDef {
 
 export const places: ModelDef[] = [
   inn(), mill(), millwheel(), cabin(), barn(), bridge("bridge"), bridge("bridge-high", true), pier(), sluice(false), sluice(true), boat("boat-over", true), boat("boat", false), palisade(), watchtower(), totem(), cage("cage"), cage("cage-shut", true), fence(), barrier(),
-  menhir(0), menhir(1), menhir(2), shrine(), grave(), cairn(), tomb(), ruin(), rubble(), cave("cave", 34, 74, 341), cave("cave-low", 30, 40, 342), table(), lamp(), hay(), scarecrow(), wheat("wheat-0", 1), wheat("wheat-1", 2), vent(), deadtree(), trap(), well(), coffer(),
-  drum(), dam(), throne(), hangbridge(), bridgepost(), rope(), casks(), dwarfwall(), stalagmite(0), stalagmite(1), stalagmite(2), glowcap(0), glowcap(1), bones(), torch(),
+  menhir(0), menhir(1), menhir(2), shrine(), grave(), cairn(), tomb(), ruin(), rubble(), cave("cave", 34, 74, 341), cave("cave-low", 30, 40, 342), table(), lamp(), lamp(true), hay(), scarecrow(), wheat("wheat-0", 1), wheat("wheat-1", 2), vent(), deadtree(), trap(), well(), coffer(),
+  drum(), dam(), throne(), hangbridge(), bridgepost(), rope(), casks(), dwarfwall(), stalagmite(0), stalagmite(1), stalagmite(2), glowcap(0), glowcap(1), bones(), torch(), torch(true), coldfire(),
 ];

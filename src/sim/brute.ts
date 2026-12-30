@@ -63,7 +63,7 @@ export class Brutes {
       const p = m.pry;
       if (!p.there && gap(e, p) > 0.9 && this.walk(e, p.x, p.z, p.y, false, -e.id)) {
         // 가는 중
-      } else if (!p.there) (p.there = true), (p.until = w.tick + PRY.stay), (p.yaw = e.yaw);
+      } else if (!p.there) (p.there = true), (p.until = w.tick + PRY.stay), (p.yaw = e.yaw), p.fire !== undefined && gap(e, p) < 1.9 && !isMute(e.kind) && w.traces.turn(p.fire, true, e.id);
       else if ((w.tick + e.id) % 22 === 0) e.yaw = p.yaw + f.dice.range(-1.3, 1.3);
     } else if (away > 0.6) this.walk(e, m.homeX, m.homeZ, w.floor(m.homeX, m.homeZ), false, -e.id);
     else {
@@ -86,11 +86,11 @@ export class Brutes {
       const d = gap(e, p);
       if (p.hp <= 0 || d > eye.range) continue;
       const ok = p.sneak && f.veiled(g, p), k = !p.sneak ? 1 : ok ? SNEAK.sight : SNEAK.fail;
-      e.sightK = Math.min(e.sightK, k);
-      const seen = f.senses.sees(e, p, k);
+      const seen = f.senses.sees(e, p, k), dark = w.traces.dark(e, p);
+      e.sightK = Math.min(e.sightK, k * dark);
       if (!seen && !f.senses.hears(e, p, ok)) continue;
       // 가까울수록 빨리 알아챈다
-      gain = Math.max(gain, (seen ? 0.09 + 0.22 * (1 - d / eye.range) : 0.12) * (ok ? SNEAK.gain : 1));
+      gain = Math.max(gain, (seen ? 0.09 + 0.22 * (1 - d / eye.range) : 0.12) * (ok ? SNEAK.gain : 1) * ((g.edge ?? 0) > w.tick ? 1.5 : 1));
       if (e.wary > 0.35) e.yaw = turnTo(e.yaw, yawOf(p.x - e.x, p.z - e.z), TURN.free * 3);
       if (e.wary + gain >= 1) return p.mind ? f.clash(g, p.mind.group) : f.engage(g, p, false);
       if (e.wary > 0.5) m.hint = { x: p.x, z: p.z, y: p.y };

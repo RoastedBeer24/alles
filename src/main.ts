@@ -100,7 +100,7 @@ function start(): void {
   let hushed: unknown[] = [];
   /** 손님으로 들어와 있을 때, 나 말고 함께하는 사람들의 이름. */
   let mates: string[] | null = null;
-  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], gale: 0, tide: 0 };
+  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], out: [], gale: 0, tide: 0 };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;
@@ -416,7 +416,7 @@ function start(): void {
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
     else if (act === "swap" || act === "swapBack") session.sendAction({ kind: "control", back: act === "swapBack" });
     else if (act.startsWith("skill") || act === "bonus" || act === "shove" || act === "grab") aim.press(act);
-    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "flask" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
+    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "flask" || act === "pebble" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
   };
   keys.onOther = (code) => {
     sound.wake();

@@ -14,7 +14,7 @@ const FILES = import.meta.glob<string>("../art/model/*.gltf", { query: "?raw", i
 /** 나무, 덤불, 바위는 nature-models.ts가 한꺼번에 그린다. */
 const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat", "snag", "fade", "thicket", "windfall", "ashbank", "crag", "tallgrass"];
 /** 종류와 변형마다의 모델. 목록과 놓는 자리, 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]], ["fanparts", ["fan-frame", "fan-blades"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
+const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]], ["cold", ["coldfire", "lamp-out", "torch-out"]], ["fanparts", ["fan-frame", "fan-blades"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;
@@ -179,6 +179,29 @@ export class PropModels {
     if (this.frame) this.show(this.frame);
   }
 
+  private colds = new Map<string, THREE.Object3D | null>();
+  /** 꺼진 불의 모습을 세운다 (장작, 등불, 횃불). prop이 있으면 그 소품 자리에 갈아 끼운다. */
+  cool(list: { x: number; z: number; prop: number }[]): void {
+    const now = new Set(list.map((q) => `${q.x},${q.z}`));
+    for (const [key, o] of this.colds) if (!now.has(key)) o && this.group.remove(o), this.colds.delete(key);
+    for (const q of list) {
+      const key = `${q.x},${q.z}`, at = this.map.props[q.prop]?.place;
+      if (this.colds.has(key)) continue;
+      this.colds.set(key, null);
+      void make("cold", q.prop < 0 ? 0 : this.map.props[q.prop].kind === "lamp" ? 1 : 2).then(({ holder }) => {
+        if (this.colds.get(key) !== null) return;
+        this.colds.set(key, holder);
+        holder.position.set(at?.x ?? q.x, at?.y ?? heightAt(this.map, q.x, q.z), at?.z ?? q.z);
+        holder.rotation.y = at?.yaw ?? (q.x * 7 + q.z * 3) % 6;
+        holder.updateMatrixWorld(true);
+        holder.traverse((o) => (o.matrixAutoUpdate = false));
+        holder.userData.pad = 0.5;
+        this.group.add(holder);
+        if (this.frame) this.show(this.frame);
+      });
+    }
+  }
+
   /** 카메라 둘레의 것만 그린다. */
   show(f: Frame): void {
     this.frame = f;
@@ -247,8 +270,10 @@ export class LooseModels {
       this.all.set(t.id, n);
       const fan = t.kind === "door" && t.variant === 8;
       if (fan) void make("fanparts", 1).then(({ holder }) => ((n.wheel = axle(holder, 54 / 32)), (n.wheel.userData.of = holder), n.holder?.add(holder)));
-      void make(fan ? "fanparts" : t.kind, fan ? 0 : t.variant).then(({ holder, body }) => {
+      const chip = t.kind === "pebble";
+      void make(fan ? "fanparts" : chip ? "rock" : t.kind, fan ? 0 : chip ? 4 : t.variant).then(({ holder, body }) => {
         if (this.all.get(t.id) !== n) return;
+        if (chip) holder.scale.setScalar(0.55);
         // 날아가며 앞으로 구른다. 물건의 가운데를 축으로 돌린다.
         holder.rotation.order = "YXZ";
         n.holder = holder;
@@ -277,11 +302,11 @@ export class LooseModels {
       if (!h) continue;
       if (wheel) (wheel.rotation.x = time * 3.4), wheel.updateMatrixWorld(true);
       if (line) line.visible = this.lines && !c.by;
-      const by = c.by ? at(c.by) : null, mid = c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : c.kind === "rock" ? 0.15 : 0.28;
+      const by = c.by ? at(c.by) : null, mid = c.kind === "pebble" ? 0.04 : c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : c.kind === "rock" ? 0.15 : 0.28;
       if (by) {
         // 던지기 직전에는 뒤로 젖힌다
         const back = by.act === "throw" ? Math.min(1, by.actT / 0.3) * 0.22 : 0;
-        h.position.set(by.x + Math.sin(by.yaw) * back, by.y + (c.kind === "flask" ? 1.12 : 1.08), by.z + Math.cos(by.yaw) * back);
+        h.position.set(by.x + Math.sin(by.yaw) * back, by.y + (c.kind === "flask" ? 1.12 : c.kind === "pebble" ? 1.16 : 1.08), by.z + Math.cos(by.yaw) * back);
         h.rotation.set(0, by.yaw, 0);
       } else {
         // 광차는 바퀴로 구르지 몸통째 뒹굴지 않는다

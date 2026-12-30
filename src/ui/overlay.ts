@@ -133,6 +133,7 @@ export class Overlay {
     else if (ev.kind === "trip") this.pop("mine", "넘어짐", `근력 내성 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1, ev.z);
     else if (ev.kind === "parry") this.pop("parry", ev.heavy ? "절반을 막음" : ev.arrow ? "쳐 냄!" : "받아치기!", "", ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "stealth" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", ev.ok ? "은신 성공" : "은신 실패", `d20 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1.2, ev.z);
+    else if (ev.kind === "found") this.pop("mine", "들켰다!", "시신을 보았다", ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "spot" && ev.by === me) this.pop("sneak", ev.die ? "찾아냈다!" : "매복!", ev.die ? `지각 ${ev.die}+${ev.bonus} / ${ev.dc}` : "", ev.x, ev.y + 1.2, ev.z);
     else if (ev.kind === "rested") this.pop("heal", `+${ev.dmg}`, `히트 다이스 ${ev.dice.map((d) => `${d}+${ev.mod}`).join(", ")}`, ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "order") this.pop("shield", "돌격!", "", ev.x, ev.y + 1.3, ev.z);
@@ -206,10 +207,10 @@ export class Overlay {
     const hands = over ? `${settings.key("shove")} 밀기 · ${settings.key("grab")} 들기` : "";
     this.hint.style.display = hold || over || (can && !near) ? "" : "none";
     if (hold) {
-      this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : "내려놓기"}`;
+      this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : hold.e.hold === "pebble" ? "버리기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
-      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
+      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, fire: `${k} ${can.label}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
       this.hint.textContent = act.trim() + (over?.e.id === can.to && can.does === "talk" ? `\n${hands}` : "");
       put(this.hint, can.x, can.y + (can.does === "talk" ? this.view.crown(can.to) + 0.36 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
     } else if (over) {

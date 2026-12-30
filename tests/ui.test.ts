@@ -24,8 +24,8 @@ describe("키 배정", () => {
     const b = saved({ ...old(), bag: "KeyO" });
     expect([b.bag, b.swap]).toEqual(["KeyO", "PageDown"]);
     // Tab을 다른 데 쓰고 있으면 가방은 I에 남는다
-    const c = saved({ ...old(), swap: "KeyN", potion: "Tab" });
-    expect([c.bag, c.swap, c.potion]).toEqual(["KeyI", "KeyN", "Tab"]);
+    const c = saved({ ...old(), swap: "KeyY", potion: "Tab" });
+    expect([c.bag, c.swap, c.potion]).toEqual(["KeyI", "KeyY", "Tab"]);
     // 새 배정으로 저장한 뒤에 스스로 I로 돌린 것은 건드리지 않는다
     expect(saved({ ...old(), swapBack: "PageUp", swap: "PageDown" }).bag).toBe("KeyI");
     for (const q of [a, b, c]) {

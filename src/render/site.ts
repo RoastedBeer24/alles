@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
 import { heightAt, solidTop, type GameMap, type PropInst, type Solid } from "../sim/map";
+import { type Fire, firesOf } from "../sim/traces";
 import { Ashfall } from "./ashfall";
 import { Blaze } from "./blaze";
 import { CaveLayer } from "./cave";
@@ -42,6 +43,7 @@ export class Site {
   private gated: { p: PropInst; i: number }[];
 
   constructor(readonly map: GameMap, aniso: number, private fx: FxLayer, private loose: LooseModels) {
+    this.hearths = firesOf(map);
     this.gated = map.props.flatMap((p, i) => (p.if || p.not ? [{ p, i }] : []));
     this.terrain = new Terrain(map, aniso);
     this.props = new PropLayer(map, (catalog ??= buildCatalog()));
@@ -66,17 +68,38 @@ export class Site {
   }
 
   /** 옮겨진 돌과 통나무를 본래 자리에서 지운다. things는 움직이는 물건들. */
-  moved(things: { from: number; kind: string }[], raised: string[]): void {
+  moved(things: { from: number; kind: string }[], raised: string[], out: number[] = []): void {
+    this.snuff(out);
     const gate = this.map.cave?.stream?.flag;
     if (this.cave) this.cave.full = gate ? raised.includes(gate) : !things.some((t) => t.kind === "dam");
     if (this.cave) this.cave.raised = raised;
-    const gone = [...things.filter((t) => t.from >= 0).map((t) => t.from), ...this.gated.filter(({ p }) => (p.if && !raised.includes(p.if)) || (p.not && raised.includes(p.not))).map(({ i }) => i)], key = gone.join();
+    const gone = [...things.filter((t) => t.from >= 0).map((t) => t.from), ...this.gated.filter(({ p }) => (p.if && !raised.includes(p.if)) || (p.not && raised.includes(p.not))).map(({ i }) => i), ...this.doused], key = gone.join();
     if (key === this.movedKey) return;
     this.movedKey = key;
     const set = new Set(gone);
     this.nature.hide(set);
     this.models.hide(set);
   }
+
+  private hearths: Fire[];
+  /** 누가 끈 불꽃의 그림. */
+  private cold = new Set<number>();
+  private outKey = "";
+  /** 꺼진 모습으로 갈아 끼운 등불과 횃불. */
+  private doused: number[] = [];
+  /** 끄고 켠 불을 그림에도 옮긴다. */
+  private snuff(out: number[]): void {
+    const key = out.join();
+    if (key === this.outKey) return;
+    this.outKey = key;
+    const list = out.map((i) => this.hearths[i]).filter(Boolean);
+    this.cold = new Set(list.map((f) => f.flame));
+    if (this.cave) this.cave.out = new Set(list.flatMap((f) => f.lamps));
+    this.models.cool(list.filter((f) => f.camp || f.prop >= 0));
+    this.doused = list.filter((f) => f.prop >= 0).map((f) => f.prop);
+    if (this.frame) this.kindle(this.frame);
+  }
+  private frame: Frame | null = null;
 
   /** 카메라가 (x, z)를 본다. */
   focus(x: number, z: number): void {
@@ -88,15 +111,20 @@ export class Site {
     this.models.show(f);
     this.nature.show(f);
     this.leaves.show(f);
+    this.kindle((this.frame = f));
+    if (this.lines) this.draw();
+  }
+
+  /** 화면 둘레의 불꽃을 피우고, 멀어졌거나 꺼진 것은 거둔다. */
+  private kindle(f: Frame): void {
     this.map.ambient.forEach((a, i) => {
-      const near = a.x > f.x0 && a.x < f.x1 && a.z > f.z0 && a.z < f.z1, on = this.fires.get(i);
+      const near = !this.cold.has(i) && a.x > f.x0 && a.x < f.x1 && a.z > f.z0 && a.z < f.z1, on = this.fires.get(i);
       if (near && !on) this.fires.set(i, this.fx.spawn(a.fx, a.x, heightAt(this.map, a.x, a.z), a.z, { lift: a.lift, glow: a.glow, seed: i + 1, stay: true }));
       else if (!near && on) {
         on.end();
         this.fires.delete(i);
       }
     });
-    if (this.lines) this.draw();
   }
 
   /** 둘레의 땅과 모델이 다 갖춰지면 끝난다. */

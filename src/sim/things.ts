@@ -3,7 +3,7 @@
 
 import { pickThing } from "./aim";
 import { heightAt, inBounds, type PropInst } from "./map";
-import { fixed, heft, HOIST, liftOf, massOf, PARRY, PHYS, THROW, tossDice, tough } from "./rules";
+import { fixed, heft, HOIST, liftOf, massOf, PARRY, PHYS, small, THROW, tossDice, tough } from "./rules";
 import { wildNear, wildOf } from "./boulders";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
@@ -14,7 +14,7 @@ import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
 const ROUND = 0.2;
-const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16, minecart: 1e9 };
+const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, pebble: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16, minecart: 1e9 };
 /** 돌벽과 쇠로 된 것은 나무 문보다 질기다: 쇠격자, 금 간 벽, 풀무의 바퀴. */
 const DOORS: Record<number, number> = { 4: 34, 6: 44, 8: 38 };
 /** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
@@ -171,7 +171,7 @@ export class Things {
     const p = n >= 0 ? this.listed()[n] : null;
     const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ajar: p?.ajar ?? null };
     this.all.set(t.id, t);
-    if (kind !== "flask" && kind !== "body") this.settle(t);
+    if (!small(kind) && kind !== "body") this.settle(t);
     return t;
   }
 
@@ -246,7 +246,7 @@ export class Things {
   /** 든 것의 무게에 따라 느려지는 걸음. */
   burden(e: Ent): number {
     const t = this.held(e);
-    return t && t.kind !== "flask" ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))) : THROW.slow;
+    return t && !small(t.kind) ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))) : THROW.slow;
   }
 
   /** 들린 채로 이따금 버둥거린다. 이기면 빠져나와 곧바로 선다. */
@@ -287,8 +287,8 @@ export class Things {
   putDown(e: Ent, force = false): boolean {
     const t = this.held(e), w0 = this.world;
     if (!t) return true;
-    if (t.kind === "flask") {
-      e.flasks++;
+    if (small(t.kind)) {
+      if (t.kind === "flask") e.flasks++;
       this.remove(t);
       e.hold = 0;
       return true;
@@ -451,6 +451,7 @@ export class Things {
     if (t.flag) w.party.flags.add(t.flag);
     if (t.kind === "dam") w.works.burst(by);
     if (fixed(t.kind)) return;
+    if (t.kind === "pebble") return;
     if (thrown && t.kind !== "flask") w.fight.crash(by, hit, x, z, y, t.vx, t.vz, tossDice(t));
     if (t.kind === "oil") w.ground.add("oil", x, z, 1.8, 60 * 30, by);
     else if (t.kind === "water") w.ground.add("water", x, z, 1.9, 60 * 30, by);
@@ -660,11 +661,11 @@ export class Things {
     if (wet) {
       // 물이 힘을 받아 준다
       if (v > 1.5) w.events.push({ kind: "splash", tick: w.tick, by: t.by, x: t.x, y: wl!, z: t.z });
-      if (t.kind === "flask") return this.shatter(t, t.by, null);
+      if (small(t.kind)) return this.shatter(t, t.by, null);
       return void Object.assign(t, { state: "slide", thrown: false, vy: 0, vx: t.vx * 0.5, vz: t.vz * 0.5 });
     }
     // 던진 채로 부서지면 조각이 둘레를 때린다 (shatter)
-    if (this.dent(t, v, t.by) || (t.kind === "flask" && (this.shatter(t, t.by, null), true))) return;
+    if (this.dent(t, v, t.by) || (small(t.kind) && (this.shatter(t, t.by, null), true))) return;
     // 부서지지 않는 돌은 떨어진 자리에서 둘레를 친다
     if (t.thrown && tough(t.kind)) w.fight.crash(t.by, null, t.x, t.z, t.y, t.vx, t.vz, tossDice(t));
     t.thrown = false;

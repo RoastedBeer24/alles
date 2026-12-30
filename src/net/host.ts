@@ -41,7 +41,7 @@ interface Guest {
 }
 
 const ORDERS = ["free", "focus", "guard", "hold"];
-const PLAIN = ["lie", "jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "camp", "interact", "shove", "grab", "flask", "bonus", "leave"];
+const PLAIN = ["lie", "jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "camp", "interact", "shove", "grab", "flask", "pebble", "bonus", "leave"];
 /** 손님이 보낸 행동. 현장을 되돌리거나 규칙을 바꾸는 것은 판을 연 사람만 한다. */
 export function tidyAction(v: unknown): Action | null {
   const a = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, int = (x: unknown) => typeof x === "number" && Number.isInteger(x);

@@ -328,7 +328,7 @@ export class GameView {
     this.shots = s.shots;
     this.things = s.things;
     this.loose.push(s.things);
-    this.site.moved(s.things, s.party.set);
+    this.site.moved(s.things, s.party.set, s.party.out);
     this.blown = s.party.gale;
     this.tideTo = s.party.tide;
     this.pulled = s.party.set.includes("spear_out");
@@ -580,6 +580,7 @@ export class GameView {
         this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed });
         return true;
       case "shatter":
+        if (ev.what === "pebble") return this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 5, 1.6, STONE), this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed }), true;
         this.debris.burst(ev.x, ev.y + 0.3, ev.z, 0, 0, ev.what === "flask" ? 9 : 26, 3.6, ev.what === "flask" ? ["#7a9a7a", "#e8a040", "#c8e0c8"] : ev.what === "oil" ? ["#4a3222", "#6b4a30", "#ce5c28"] : ev.what === "water" ? [...WOOD, "#62a8d0"] : WOOD);
         if (ev.what !== "flask") this.fx.spawn("alles/dust-big", ev.x, ev.y, ev.z, { seed });
         this.jolt = Math.max(this.jolt, 0.05);
@@ -841,7 +842,7 @@ export class GameView {
     const me = this.actors.get(focusId), aim = this.aimAt;
     if (me?.curr.hold && aim && me.curr.act !== "throw" && me.curr.hp > 0) {
       const flask = me.curr.hold === "flask", far = me.curr.toss, l = Math.hypot(aim.x - me.x, aim.z - me.z) || 1, k = Math.min(1, far / l);
-      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, me.curr.hold === "body" ? 0.55 : THROW.splash, flask || me.curr.hold === "oil", this.time);
+      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, me.curr.hold === "body" ? 0.55 : me.curr.hold === "pebble" ? 0.3 : THROW.splash, flask || me.curr.hold === "oil", this.time);
     } else this.marks.arc(null, { x: 0, z: 0 }, 0, false, 0);
   }
 

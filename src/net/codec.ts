@@ -10,7 +10,7 @@ import type { DropState, EntityState, LogRow, PartyState, PatchState, ShotState,
 type Digits<T> = Record<keyof T, number>;
 const ENTITY: Digits<EntityState> = {
   id: 0, kind: 0, x: 3, y: 3, z: 3, facing: 0, yaw: 2, speed: 2, mode: 0, act: 0, actT: 3, blow: 0, safe: 0, front: 2, hp: 0, maxHp: 0, still: 0, wary: 2, seenBy: 0, stunned: 0, stamina: 0, winded: 0, rollWait: 1, bonusWait: 1, potions: 0, xp: 0, level: 0, gold: 0, gear: 0, bag: 0,
-  surge: 1, surgeReady: 0, sneak: 0, reactWait: 1, resting: 3, rests: 0, sightK: 2, aim: 2, rush: 0, loot: 0, saves: 0, saveWait: 1, hero: 2, art: 0, hold: 0, toss: 1, lifted: 0, who: 0, npc: 0, bot: 0, near: 2, talk: 0, buffs: 1, slots: 0, ki: 0, arts: 1, flasks: 0, foe: 0, bare: 0, food: 0,
+  surge: 1, surgeReady: 0, sneak: 0, reactWait: 1, resting: 3, rests: 0, sightK: 2, aim: 2, rush: 0, loot: 0, saves: 0, saveWait: 1, hero: 2, art: 0, hold: 0, toss: 1, lifted: 0, who: 0, npc: 0, bot: 0, near: 2, talk: 0, buffs: 1, slots: 0, ki: 0, arts: 1, flasks: 0, foe: 0, bare: 0, food: 0, dim: 0,
 };
 const THING: Digits<ThingState> = { id: 0, kind: 0, variant: 0, x: 3, y: 3, z: 3, yaw: 2, spin: 2, by: 0, lit: 0, from: 0 };
 const PATCH: Digits<PatchState> = { id: 0, kind: 0, x: 2, y: 3, z: 2, r: 2, left: 1 };

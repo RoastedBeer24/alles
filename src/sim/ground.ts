@@ -38,6 +38,12 @@ export class Ground {
     for (const a of this.world.map.ambient) if (a.fx === "fire/campfire") this.put("ember", a.x, a.z, 0.42, -1, 0);
   }
 
+  /** 모닥불 하나를 끄거나 다시 피운다. */
+  hearth(x: number, z: number, on: boolean): void {
+    this.list = this.list.filter((p) => p.kind !== "ember" || Math.hypot(p.x - x, p.z - z) > 0.5);
+    if (on) this.put("ember", x, z, 0.42, -1, 0);
+  }
+
   private put(kind: PatchKind, x: number, z: number, r: number, left: number, by: number, river = false): Patch {
     const m = this.world.map, p: Patch = { id: this.nextId++, kind, x, z, y: river ? this.world.level! : heightAt(m, x, z), r, left, by, fuse: 0, river, then: 0 };
     this.list.push(p);
@@ -63,6 +69,7 @@ export class Ground {
     if (kind === "water") {
       for (const q of this.list) if (q.kind === "fire" && near(q, p)) this.douse(q, by);
       this.world.works.heath.quench(x, z, r);
+      this.world.traces?.sweep(x, z, r, false, by);
     } else if (kind === "oil" || kind === "poison") {
       const f = this.list.find((q) => (q.kind === "fire" || q.kind === "ember") && near(q, p));
       if (f) p.fuse = 6;
@@ -87,6 +94,7 @@ export class Ground {
     const at = { x, z, r };
     if (type === "불") {
       this.world.works?.heath.light(x, z, r, by);
+      this.world.traces?.sweep(x, z, r, true, by);
       for (const p of this.list) {
         if (!near(p, at) || p.left === 0) continue;
         if (p.kind === "oil" && !p.fuse) this.light(p, by);
@@ -99,6 +107,7 @@ export class Ground {
       for (const t of this.world.things.all.values()) if (Math.hypot(t.x - x, t.z - z) < r + 0.35) this.world.things.ignite(t, by);
     } else if (type === "냉기") {
       let made = false;
+      this.world.traces.sweep(x, z, r, false, by);
       this.world.works.heath.quench(x, z, r);
       for (const p of this.list) {
         if (!near(p, at) || p.left === 0) continue;

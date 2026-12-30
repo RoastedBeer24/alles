@@ -150,6 +150,8 @@ export class CaveLayer {
   private gush = 0;
   /** 지금 서 있는 깃발. 꺼진 불빛을 가른다. */
   raised: string[] = [];
+  /** 누가 끈 불빛. */
+  out: ReadonlySet<Lamp> = new Set();
   /** 마른 바닥으로 번지는 물의 나이 (초). */
   private spread = { value: 99 };
   /** 둑이 없는 동안에는 물이 넉넉히 흐른다. */
@@ -163,7 +165,7 @@ export class CaveLayer {
     this.swell.value += (Math.max(this.full ? 0.4 : this.map.cave?.stream?.flag ? -0.42 : 0, Math.min(1, this.gush / 2)) - this.swell.value) * Math.min(1, dt * 3);
     // 화면은 북쪽으로 더 멀리 보인다
     const far = (l: Lamp) => Math.hypot(l.x - x, (l.z - z + 3) * (l.z < z ? 0.85 : 1.2)) - l.r * 0.3;
-    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].filter((l) => !(l.not && this.raised.includes(l.not)) && (this.homes.get(l) ?? -1) < 0 || this.homes.get(l) === this.home).sort((a, b) => far(a) - far(b)).slice(0, LIT);
+    const want = [...(this.map.cave?.lamps ?? this.map.lamps ?? [])].filter((l) => !this.out.has(l) && (!(l.not && this.raised.includes(l.not)) && (this.homes.get(l) ?? -1) < 0 || this.homes.get(l) === this.home)).sort((a, b) => far(a) - far(b)).slice(0, LIT);
     for (const p of this.pool) {
       const keep = p.lamp && want.includes(p.lamp);
       p.k = Math.max(0, Math.min(1, p.k + (keep ? dt : -dt) * 2.5));

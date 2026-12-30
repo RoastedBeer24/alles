@@ -44,8 +44,14 @@ export class Senses {
 
   /** a의 눈에 b가 들어온다. k는 숨어 다니는 상대에게 줄어드는 거리. */
   sees(a: Ent, b: Ent, k = 1): boolean {
-    const d = gap(a, b), veil = this.world.inBush(b.x, b.z, b.y) ? BUSH_SIGHT : this.world.works.heath.smoky(b.x, b.z) ? SMOKE_SIGHT : 99, r = Math.min(veil, this.eye(a).range) * k;
+    const d = gap(a, b), veil = this.world.inBush(b.x, b.z, b.y) ? BUSH_SIGHT : this.world.works.heath.smoky(b.x, b.z) ? SMOKE_SIGHT : 99, r = Math.min(veil, this.eye(a).range) * k * (a.mind || a.npc ? this.world.traces.dark(a, b) : 1);
     return d < r && this.inCone(a, b) && this.clear(a, b);
+  }
+
+  /** a의 눈에 바닥에 쓰러진 몸 b가 들어온다. 누운 몸은 낮아서 통이나 상자 하나에도 가려진다. */
+  spots(a: Ent, b: Ent): boolean {
+    const d = gap(a, b), r = (this.world.inBush(b.x, b.z, b.y) ? 1.1 : this.eye(a).range * 0.9) * this.world.traces.dark(a, b);
+    return d < r && this.inCone(a, b) && this.clear(a, { x: b.x, y: b.y - 0.5, z: b.z });
   }
 
   /** b가 내는 소리가 a에게 들린다. quiet면 숨죽이는 데 성공했다. 싸우는 소리는 멀리 간다. */

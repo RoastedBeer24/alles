@@ -68,6 +68,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "shove" }
   /** 통이나 상자를 든다. */
   | { kind: "grab" }
+  /** 돌멩이를 주워 든다. 이미 들고 있으면 버린다. */
+  | { kind: "pebble" }
   /** 화염병을 꺼내 든다. 이미 들고 있으면 넣는다. */
   | { kind: "flask" }
   /** 기술 칸 (0부터)과 보조 기술. */
@@ -149,6 +151,8 @@ export interface EntityState {
   surgeReady: boolean;
   /** 몸을 낮추고 숨어 다닌다. */
   sneak: boolean;
+  /** 어두운 데에 있다 (일행만). */
+  dim: boolean;
   /** 반응을 다시 쓸 수 있을 때까지 남은 시간 (초). */
   reactWait: number;
   /** 짧은 휴식의 진행 (0이면 쉬지 않는다)과 남은 횟수. */
@@ -199,7 +203,7 @@ export interface EntityState {
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride";
+  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride" | "fire";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -261,6 +265,8 @@ export interface PartyState {
   night: NightState | null;
   /** 이 맵의 소품을 바꾸어 놓은 깃발들 (PropInst의 if와 not). */
   set: string[];
+  /** 꺼 놓은 불의 번호 (traces.ts). */
+  out: number[];
   /** 재바람의 세기 (0..1). 스물로 나눈 단계로 보낸다. */
   gale: number;
   /** 파도가 치는 곳에서 지금의 수면이 평소보다 높은 만큼. */
@@ -281,7 +287,7 @@ export interface NightState {
   eve: boolean;
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring" | "minecart";
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "pebble" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring" | "minecart";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;
@@ -366,6 +372,8 @@ export type SimEvent =
   | { kind: "rout"; tick: number; by: number }
   /** 은신 판정. dc는 그 무리에서 가장 밝은 눈치. */
   | { kind: "stealth"; tick: number; by: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
+  /** 적이 쓰러진 제 편을 보았다. */
+  | { kind: "found"; tick: number; by: number; x: number; y: number; z: number }
   /** 숨어 있던 적이 드러났다. die가 0이면 굴리지 않고 드러났다. */
   | { kind: "spot"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
   /** 받아쳤다. to는 때린 적. heavy면 다 막지 못하고 절반만 받았다. */

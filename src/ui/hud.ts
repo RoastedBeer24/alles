@@ -76,6 +76,7 @@ export class Hud {
   /** 숨어 있는 동안의 화면 가장자리와, 들킬 때까지의 눈금. */
   private veil = el("div", "veil");
   private eye = el("div", "eye");
+  private eyeText = el("b", "", "은신 중");
   private eyeFill = el("i", "");
   /** 쉬는 동안 어두워지는 화면. */
   private night = el("div", "night");
@@ -114,7 +115,7 @@ export class Hud {
     this.wind.addEventListener("animationend", () => this.wind.classList.remove("no"));
     this.life.append(track, this.wind, this.info);
 
-    this.eye.append(el("b", "", "은신 중"), this.eyeFill);
+    this.eye.append(this.eyeText, this.eyeFill);
     this.ouch.addEventListener("animationend", () => this.ouch.classList.remove("hit"));
     this.dieBody.innerHTML = D20;
     this.die.append(this.dieBody, this.dieNum);
@@ -255,6 +256,8 @@ export class Hud {
       for (const e of foes) if ((e.foe || e.npc) && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
       this.eyeFill.style.width = `${100 * wary}%`;
       this.eye.classList.toggle("hot", wary > 0.5);
+      const word = me.dim ? "은신 중 · 어둠 속" : "은신 중";
+      if (this.eyeText.textContent !== word) this.eyeText.textContent = word;
     }
     this.full = me.maxHp;
     this.night.style.opacity = String(me.resting > 0 ? Math.min(0.72, me.resting * 2) : 0);

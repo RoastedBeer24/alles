@@ -444,7 +444,7 @@ export class Talks {
         if (to && !to.mind) to.yaw = turnTo(to.yaw, yawOf(e.x - to.x, e.z - to.z), 0.16);
       }
       if (e.npc && e.away) this.wander(e);
-      else if (e.npc && !e.asleep && !e.soar && !w.manners.back(e)) this.heed(e);
+      else if (e.npc && !e.asleep && !e.soar && !w.traces.lead(e) && !(w.traces.strays(e) ? false : w.manners.back(e))) this.heed(e);
     }
   }
 

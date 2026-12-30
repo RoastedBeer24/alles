@@ -406,6 +406,18 @@ const FOLK: Sight = { range: 9, half: deg(65), near: 0.8 };
 export const eyeOf = (kind: Kind, folk: boolean): Sight => (folk && kind === "player" ? FOLK : STATS[kind].sight);
 /** 걸을 때, 달릴 때, 싸울 때 소리가 들리는 거리. */
 export const HEAR = { walk: 1.7, run: 4.5, fight: 6 };
+/** 다툼 밖의 소리가 들리는 거리. 벽 너머에서는 TRACE.wall만큼만 들린다. */
+export const NOISE: Partial<Record<string, number>> = { knock: 7, shatter: 11, explode: 20, smack: 6, land: 6, splash: 6, thunk: 4, burst: 10, shove: 0 };
+/** 하늘과 굴의 밝기 (0..1). 적지 않은 하늘은 밝다. */
+export const SKY: Partial<Record<string, number>> = { cave: 0.25, night: 0.35, eve: 0.8, late: 0.75 };
+/**
+ * 소리와 흔적(traces.ts). glow: 불빛이 밝히는 범위 (Lamp.r에 곱한다). dull, keen: 캄캄한 데에서 줄어드는 시야 (어둠에 익은 눈은 덜 준다).
+ * far: 소리를 보러 자리를 비우는 가장 먼 거리, stroll은 주민의 것. ticks, stay: 다녀오는 데 쓰는 틱과 살펴보는 틱. hunt: 시신을 보고 둘레를 뒤지는 틱, cry: 그때 외치는 소리의 거리, edge: 곤두서 있는 틱.
+ * fooled번 헛걸음하면 memory틱 동안은 더 속지 않는다. sunk: 이만큼 깊은 물은 몸을 감춘다.
+ */
+export const TRACE = { every: 10, reach: 1.5, glow: 0.72, dull: 0.6, keen: 0.28, wall: 0.55, far: 13, stroll: 10, ticks: 480, stay: 110, hunt: 30 * 16, cry: 10, edge: 30 * 60, wits: 2, fooled: 3, memory: 30 * 120, sunk: 0.3 };
+/** 어둠에 익은 눈인가. */
+export const KEEN_EYES = (kind: Kind, race?: string): boolean => (kind === "player" ? !["human", "halfling", "dragonborn"].includes(race ?? "human") : !["raider", "horse", "rothe", "sheep"].includes(kind));
 /** 보거나 들은 뒤 이만큼까지는 상대의 움직임을 놓치지 않는다 (틱). 그 뒤로는 마지막으로 본 자리만 안다. */
 export const KEEN = 24;
 /** 인물이 다가온 사람을 돌아보는 거리와, 눈에서 놓친 뒤 제 볼일로 돌아가는 틱. */
@@ -469,7 +481,7 @@ export const liftOf = (str: number, raging = false): number => Math.floor(str * 
 export const RIVAL = { rate: 0.6 };
 
 /** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
-export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000, minecart: 400 };
+export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, pebble: 1, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000, minecart: 400 };
 /** 맵에 놓인 돌과 통나무의 무게. 모델의 변형마다 다르다 (큰 바위 둘, 가운데 바위, 돌덩이, 돌). */
 export const BULK: Record<string, number[]> = { rock: [290, 380, 200, 110, 40], log: [240] };
 export const massOf = (t: { kind: ThingKind; variant: number }): number => BULK[t.kind]?.[t.variant % BULK[t.kind].length] ?? MASS[t.kind];
@@ -478,14 +490,16 @@ export const tough = (kind: ThingKind): boolean => kind in BULK || kind === "min
 /** 땅에 박혀 있어 밀거나 들 수 없는 것. 부서지거나 열릴 뿐이다. */
 export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell" || kind === "door" || kind === "shoring";
 /** 던져서 맞힌 피해. 돌은 무거울수록 아프다. */
-export const tossDice = (t: { kind: ThingKind; variant: number }): [number, number] => (tough(t.kind) ? (massOf(t) < 90 ? [2, 4] : massOf(t) < 180 ? [2, 6] : massOf(t) < 270 ? [3, 6] : [4, 6]) : THROW.dice);
+/** 한 손에 쥐는 작은 것. */
+export const small = (kind: ThingKind | null | undefined): boolean => kind === "flask" || kind === "pebble";
+export const tossDice = (t: { kind: ThingKind; variant: number }): [number, number] => (t.kind === "pebble" ? [1, 1] : tough(t.kind) ? (massOf(t) < 90 ? [2, 4] : massOf(t) < 180 ? [2, 6] : massOf(t) < 270 ? [3, 6] : [4, 6]) : THROW.dice);
 /**
  * 물건의 물리. grip은 바닥에 끌릴 때의 마찰, roll은 누운 통이 구를 때의 마찰, afloat는 물에 떠 있을 때의 저항.
  * brittle × (부딪힌 빠르기)²만큼 물건이 상한다. bounce는 바닥과 벽에서 되튀는 정도, sink는 떠 있을 때 물에 잠기는 깊이.
  */
 export const PHYS = {
   gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
-  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12, minecart: 0 } as Record<ThingKind, number>,
+  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, pebble: 0, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12, minecart: 0 } as Record<ThingKind, number>,
 };
 /** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
 export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds))) * Math.min(1, 370 / pounds);

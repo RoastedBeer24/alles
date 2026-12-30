@@ -92,6 +92,8 @@ export interface SavedSite {
   trail?: string;
   /** 풀이 탄 자리 (heath.ts). */
   heath?: string;
+  /** 꺼 놓은 불 (traces.ts). */
+  out?: number[];
 }
 export interface Save {
   v: 2;
@@ -138,6 +140,7 @@ const siteOf = (w: World): SavedSite => ({
   chart: w.chart.text,
   ...(w.trail.pack() ? { trail: w.trail.pack() } : {}),
   ...(w.works.heath.text ? { heath: w.works.heath.text } : {}),
+  ...(w.traces.text.length ? { out: w.traces.text } : {}),
 });
 
 /** 일행이 gate로 나가 다른 맵에 들어선 판. 떠난 맵은 그대로 남는다. */
@@ -229,6 +232,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   w.chart.load(here?.chart, !!here);
   w.trail.load(here?.trail);
   w.works.heath.load(here?.heath);
+  w.traces.load(here?.out);
   for (const e of w.ents.values()) if (e.npc && here?.folk[e.npc]) e.hp = Math.min(e.maxHp, here.folk[e.npc]!);
   w.tick = s.tick;
   w.fight.dice.state = s.dice;
@@ -322,6 +326,7 @@ function tidySite(v: unknown, at?: MapId): SavedSite {
     ...(isChart(o.chart) ? { chart: o.chart } : {}),
     ...(isTrail(o.trail) ? { trail: o.trail } : {}),
     ...(isBurn(o.heath) ? { heath: o.heath } : {}),
+    ...(list(o.out).length ? { out: list(o.out, 200).map((n) => whole(n, 0, 999)) } : {}),
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
   };
 }
