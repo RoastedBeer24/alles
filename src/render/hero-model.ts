@@ -205,13 +205,13 @@ export class ActorModel {
         const mats = this.materials(t.map);
         for (const m of blocks) this.fit(m, t.hulls.get(m.geometry)!, mats);
       }
-      if (closet)
-        root.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) return;
-          const n = plain(o);
-          this.joints.set(n, o);
-          if (n.startsWith("face_")) this.faces.set(n.slice(5), o);
-        });
+      root.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) return;
+        const n = plain(o);
+        this.joints.set(n, o);
+        if (n.startsWith("face_")) this.faces.set(n.slice(5), o);
+      });
+      if (!closet) for (const o of this.faces.values()) o.visible = false;
       const bones = new Map<string, THREE.Object3D>();
       root.traverse((o) => { if (!(o as THREE.Mesh).isMesh) bones.set(plain(o), o); });
       this.feet = new Feet(bones.get("root") ?? root, (n) => bones.get(n));
@@ -376,7 +376,7 @@ export class ActorModel {
     const held = this.drawing > DRAW_TIME / 2 ? !armed : armed;
     if (this.look) {
       // 두 손이 비어야 할 때(들기, 밀기, 시전)는 무기를 메어 둔다. 지팡이와 막대는 시전에 쓴다.
-      const free = e.hold !== null || e.act === "shove" || e.act === "throw", hand = (held || e.act === "down") && !free;
+      const free = e.hold !== null || e.act === "shove" || e.act === "throw" || e.act === "climb", hand = (held || e.act === "down") && !free;
       for (const o of this.inHand) o.visible = hand;
       for (const o of this.onBack) o.visible = !hand && e.act !== "sleep";
     }
@@ -425,16 +425,44 @@ export class ActorModel {
       carry.setEffectiveWeight(this.lift * 30);
     }
     this.feet?.release();
+    for (const [o, q] of this.gripped) o.quaternion.copy(q);
+    this.gripped.clear();
     this.mixer.update(dt);
+    this.hang(dt, e);
     // 앉고 눕고 숙이는 높이는 다리 길이를 따른다
     const root = this.joints.get("root"), hips = this.joints.get("tumble");
-    if (root && hips && !this.own) root.position.y = (HIPS * PX + hips.position.y - TUMBLE * PX) * (this.legs - 1);
-    if (e.act !== "jump" && !e.lifted && !AFLOAT.has(next)) this.feet?.plant();
+    if (root && hips && this.closet && !this.own) root.position.y = (HIPS * PX + hips.position.y - TUMBLE * PX) * (this.legs - 1);
+    if (e.act !== "jump" && this.grip < 0.05 && !e.lifted && !AFLOAT.has(next)) this.feet?.plant();
+  }
+
+  /** 줄이나 벽에 매달린 정도와, 매달리느라 고친 관절의 본래 각도. */
+  private grip = 0;
+  private gripped = new Map<THREE.Object3D, THREE.Quaternion>();
+
+  /** 밧줄과 바위턱을 오르내린다: 두 손을 번갈아 위로 뻗고, 반대쪽 무릎을 끌어 올린다. 모든 모델이 같은 관절 이름을 쓴다. */
+  private hang(dt: number, e: EntityState): void {
+    // 적의 무기는 손에 붙어 있으므로 매달린 동안만 감춘다
+    const blade = this.kind === "player" ? undefined : this.joints.get("blade");
+    if (blade && (e.act === "climb" || this.grip > 0.02)) blade.visible = e.act !== "climb";
+    this.grip += ((e.act === "climb" ? 1 : 0) - this.grip) * Math.min(1, dt / 0.07);
+    if (this.grip < 0.02) return;
+    const a = Math.sin(e.actT * Math.PI * 2), pose: Record<string, [number, number, number]> = {
+      armR: [138 + 30 * a, 0, -4], armL: [138 - 30 * a, 0, 4], foreR: [26 - 22 * a, 0, 0], foreL: [26 + 22 * a, 0, 0],
+      legR: [40 - 26 * a, 0, 4], legL: [40 + 26 * a, 0, -4], shinR: [-58 + 34 * a, 0, 0], shinL: [-58 - 34 * a, 0, 0],
+      body: [-7, 0, 4 * a], head: [20, 0, -3 * a],
+    };
+    for (const n in pose) {
+      const o = this.joints.get(n), [x, y, z] = pose[n];
+      if (!o) continue;
+      this.gripped.set(o, o.quaternion.clone());
+      o.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180, "ZYX")), this.grip);
+    }
   }
 
   /** 하는 일에 맞는 얼굴을 켠다. 평소와 싸움 중에는 몇 초에 한 번 눈을 깜박인다. */
   private emote(dt: number, e: EntityState): void {
     this.blink = (this.blink + dt) % 3.7;
+    if (this.kind !== "player") return this.scowl(e);
     let mood = this.mood;
     if (!mood) {
       if (e.act === "down" || e.act === "sleep" || e.act === "prone" || (e.act === "rest" && e.actT > 0.015)) mood = "blink";
@@ -445,6 +473,20 @@ export class ActorModel {
     }
     this.face?.show(mood);
     for (const [n, o] of this.faces) o.visible = n === mood;
+  }
+
+  /** 적과 짐승: 그려 둔 얼굴 위에 눈꺼풀과 벌린 입만 덧댄다 (src/art/model/scowl.ts). 아무것도 켜지 않으면 평소의 얼굴이다. */
+  private scowl(e: EntityState): void {
+    const say = this.mood, shut = this.blink > 3.55;
+    const now =
+      say ? ({ blink: "shut", hurt: "hurt", sad: "weak", shout: "roar", laugh: "roar", surprise: "roar" } as Record<string, string>)[say] ?? (shut ? "shut" : "")
+      : e.act === "down" || e.act === "sleep" ? "shut"
+      : e.act === "hurt" || e.act === "prone" || e.stunned ? "hurt"
+      : e.act === "attack" || e.act === "shove" || e.act === "throw" ? "roar"
+      : shut && e.act !== "cast" ? "shut"
+      : e.hp < e.maxHp * 0.3 ? "weak"
+      : "";
+    for (const [n, o] of this.faces) o.visible = n === now;
   }
 
   /** 입었던 것을 벗는다. 옷은 이 사람만의 것이라 그 자리에서 버린다. */

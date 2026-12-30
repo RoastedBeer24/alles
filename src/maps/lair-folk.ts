@@ -94,8 +94,8 @@ export function people(map: GameMap): void {
   map.gates = [
     { x: 76.4, z: 89.2, r: 1.8, to: "wilds", at: { x: 229.4, z: 52.4, yaw: Math.PI }, label: "정문으로 떠나기" },
     { x: 18, z: 89, r: 1.8, to: "wilds", at: { x: 201.4, z: 51.6, yaw: Math.PI }, if: "sluice_open", label: "물길 굴로 떠나기" },
-    { x: 68.4, z: 48.4, r: 1.5, to: "lair", at: { x: 68.4, z: 43.4, yaw: 0 }, label: "밧줄을 타고 올라가기" },
-    { x: 68.4, z: 43.8, r: 1.5, to: "lair", at: { x: 68.4, z: 48.8, yaw: Math.PI }, label: "밧줄을 타고 내려가기" },
+    { x: 68.4, z: 48.4, r: 1.5, to: "lair", at: { x: 68.4, z: 43.4, yaw: 0 }, climb: "rope", label: "밧줄을 타고 올라가기" },
+    { x: 68.4, z: 43.8, r: 1.5, to: "lair", at: { x: 68.4, z: 48.8, yaw: Math.PI }, climb: "rope", label: "밧줄을 타고 내려가기" },
     { x: 79.1, z: 87.8, r: 1.4, to: "castle", at: { x: 15, z: 104, yaw: -Math.PI / 2 }, if: "castle", way: true, label: "크래그모 성으로 떠나기 (사흘 걸리는 길)" },
     { x: 74.4, z: 87.6, r: 1.4, to: "phandalin", at: { x: 9, z: 116, yaw: -Math.PI / 2 }, if: "castle_name", way: true, label: "판달린으로 떠나기 (이틀 걸리는 길)" },
   ];

@@ -4,6 +4,7 @@
 import { cloth, flesh, flex, hex, horn, leather, mat, on, pick, R, ramp, sculpt, setDensity, silk, steel, type Paint, visage } from "./kit";
 import { baseMoves } from "./strides";
 import { fightMoves, merged } from "./moves";
+import { scowls } from "./scowl";
 import type { BoneDef, ModelDef, V3 } from "./types";
 const HIP = 9, N = 18, X = 6.4, G = HIP - 0.3;
 const C = {
@@ -22,6 +23,7 @@ const SCAR = ["c..", "c..", "cc.", ".c.", ".c.", ".c.", ".cc", "..c", "..c", "..
 const at = boxes.length, face = visage(5.4, N + 8.4, skin(), ink, [[EYE, 4, 11], [EYE, 26, 11, true], [MOUTH, 11, 25], [SCAR, 34, 9]]);
 for (const [w, lo, hi, back] of [[5.4, 2.4, 8.4, 4.6], [5, 1.2, 2.4, 3.8], [4.2, 0.2, 1.2, 3]]) add("head", [-w, N + lo, -4.6], [w, N + hi, back], face);
 setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, N, 0], { half: 5.4, top: N + 8.4, skin: skin(), ink, eyes: [[EYE, 4, 11], [EYE, 26, 11, true]], open: "YyWP", mouth: [MOUTH, 11, 25] });
 bar("head", [0, N + 4.6, -4.4], [0, N + 3.4, -6.4], 2.2, 2, skin(0.1));
 bar("head", [0, N + 3.5, -6], [0, N + 2.7, -6.9], 1.5, 1.3, skin(-0.06));
 pair("head", [0.8, N + 5.9, -5.3], [4.9, N + 6.8, -4.4], skin(0.06), [0, 0, 10]);
@@ -101,6 +103,6 @@ const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 12, 0] }, { name: "body", parent: "tumble", pivot: [0, HIP, 0] }, { name: "head", parent: "body", pivot: [0, N, 0] },
   { name: "armR", parent: "body", pivot: [X, N - 1.5, 0] }, { name: "armL", parent: "body", pivot: [-X, N - 1.5, 0] }, { name: "foreR", parent: "armR", pivot: [X, HIP + 4, 0.2] }, { name: "foreL", parent: "armL", pivot: [-X, HIP + 4, 0.2] },
   { name: "legR", parent: "tumble", pivot: [2.4, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-2.4, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [2.4, HIP - 4.2, 0] }, { name: "shinL", parent: "legL", pivot: [-2.4, HIP - 4.2, 0] },
-  { name: "blade", parent: "foreR", pivot: [X, G, 0] }, { name: "mantleA", parent: "body", pivot: [0, N, 4.2] }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP, 5.3] }, { name: "cape", parent: "head", pivot: [0, N + 1, 5] },
+  { name: "blade", parent: "foreR", pivot: [X, G, 0] }, { name: "mantleA", parent: "body", pivot: [0, N, 4.2] }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP, 5.3] }, { name: "cape", parent: "head", pivot: [0, N + 1, 5] }, ...moods,
 ];
 export const boss: ModelDef = { name: "boss", bones, boxes, anims: merged(baseMoves, fightMoves({ weapon: "cleaver", lie: 8.8 })).map(flex(bones)), density: 3 };

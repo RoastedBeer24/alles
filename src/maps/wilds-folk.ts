@@ -132,8 +132,8 @@ export function settle(map: GameMap, low: boolean): void {
   // 절벽 위와 아래를 잇는 밧줄. 이미 있는 문의 번호는 바꾸지 않는다 (shift가 0번이다)
   map.gates = [
     ...(map.gates ?? []),
-    { x: 302.6, z: 35.8, r: 1.8, to: "wilds", at: { x: 303, z: 42.2, yaw: Math.PI }, if: "rope_down", label: "밧줄을 타고 내려가기" },
-    { x: 303, z: 42.2, r: 1.8, to: "wilds", at: { x: 302.6, z: 35, yaw: 0 }, if: "rope_down", label: "밧줄을 타고 올라가기" },
+    { x: 302.6, z: 35.8, r: 1.8, to: "wilds", at: { x: 303, z: 42.2, yaw: Math.PI }, if: "rope_down", climb: "rope", label: "밧줄을 타고 내려가기" },
+    { x: 303, z: 42.2, r: 1.8, to: "wilds", at: { x: 302.6, z: 35, yaw: 0 }, if: "rope_down", climb: "rope", label: "밧줄을 타고 올라가기" },
     { x: 229.4, z: 50.6, r: 1.7, to: "lair", at: { x: 76.4, z: 87.4, yaw: 0 }, label: "소굴로 들어가기" },
     { x: 200.8, z: 50.2, r: 1.8, to: "lair", at: { x: 18.4, z: 86.8, yaw: 0 }, if: "sluice_open", label: "물길 굴로 들어가기" },
     { x: 236, z: 20.4, r: 1.7, to: "lair", at: { x: 87, z: 12, yaw: Math.PI }, label: "굴뚝으로 뛰어내리기" },

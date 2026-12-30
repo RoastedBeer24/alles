@@ -5,7 +5,7 @@ import { buildCatalog } from "../art/catalog";
 import { heightAt, houseAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import { formOf, SKILLS } from "../sim/classes";
-import { sheetOf } from "../sim/items";
+import { ITEMS, sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
 import { eyeOf, isBig, lockOf, STATS, THROW } from "../sim/rules";
 import type { DmgType } from "../sim/classes";
@@ -54,6 +54,8 @@ interface Actor {
 const CHIPS: Record<Kind, string[]> = { player: ["#8e1f22", "#c23a34", "#3f6ea0"], goblin: ["#7a1c1c", "#b0302a", "#b9a234"], archer: ["#7a1c1c", "#b0302a", "#5c4478"], wolf: ["#7a1c1c", "#b0302a", "#85838a"], boss: ["#7a1c1c", "#b0302a", "#aeb1bd"], king: ["#7a1c1c", "#b0302a", "#8a5a34"], shaman: ["#7a1c1c", "#b0302a", "#6a8a5a"], owlbear: ["#7a1c1c", "#b0302a", "#8a7a64"], skeleton: ["#e0d2b0", "#b8a88c", "#84756a"], nothic: ["#5c2a5c", "#8a4a7a", "#847c96"], horse: ["#7a1c1c", "#b0302a", "#7c4630"], ashen: ["#dcd4ce", "#8c858a", "#f0a050"], blight: ["#8a34a0", "#5e4440", "#a39c80"], drake: ["#4c1c3c", "#8a2a4a", "#349058"], stag: ["#7a1c1c", "#b0302a", "#8a5c3a"],
   orc: ["#5c1a1c", "#96282a", "#7c8468"], hurler: ["#5c1a1c", "#96282a", "#8a6c48"], chief: ["#5c1a1c", "#96282a", "#a88a58"], ogre: ["#7a1c1c", "#b0302a", "#a08a66"], wyvern: ["#6a1c24", "#a42c34", "#6a5a48"], rothe: ["#7a1c1c", "#b0302a", "#4a3a30"], sheep: ["#7a1c1c", "#b0302a", "#e6dcc8"], delver: ["#e0d2b0", "#b8a88c", "#c08a34"], raider: ["#e0d2b0", "#b8a88c", "#783224"], rust: ["#c26c2c", "#8e4622", "#a07860"] };
 const STONE = ["#8d8f96", "#6a6c74", "#b0b2b8"];
+/** 날이 없는 무기의 모델. */
+const BLUNT = new Set<string>(["mace", "staff", "fist", "hammer"]);
 const SPARKS = ["#fff0c0", "#ffc860", "#d8dde2"], DIRT = ["#6b4a30", "#8a6642", "#4a3524"], WOOD = ["#9a6a3c", "#c79a62", "#5e3c22"];
 
 /** 피해의 종류마다 튀는 조각의 색. */
@@ -372,7 +374,8 @@ export class GameView {
         const a = this.actors.get(ev.to), mine = !!a && !a.curr.foe, graze = ev.quality === "graze", crit = ev.quality === "crit";
         if (!a || !(mine || a.seen)) continue;
         // 무게: 스침은 가볍게, 온전히 맞으면 묵직하게, 치명타와 마지막 일격은 크게
-        const w = (graze ? 0.25 : crit ? 1 : ev.blow === 2 ? 0.75 : 0.55) + (ev.kill ? 0.25 : 0);
+        // 같은 칼질이라도 깊이 들어간 것은 더 무겁다: 몸의 얼마를 덜어 냈는지를 함께 본다
+        const deep = Math.min(1, ev.dmg / Math.max(1, a.curr.maxHp)), w = (graze ? 0.25 : Math.min(1, (crit ? 0.85 : ev.blow === 2 ? 0.65 : 0.45) + deep * 0.7)) + (ev.kill ? 0.25 : 0);
         a.sprite.flash(graze ? 0.12 : 0.32);
         a.sprite.knock(ev.dx, ev.dz, w);
         this.kick.set(ev.dx, ev.dz).multiplyScalar(0.16 * w);
@@ -380,8 +383,17 @@ export class GameView {
         if (crit || (ev.kill && !mine)) this.punch = crit ? 1 : 0.6;
         // 베인 방향으로 섬광이 지나가고, 조각이 튄다
         const slant = ev.arrow ? Math.atan2(-ev.dz, ev.dx) : ev.blow === 2 || mine ? 1.25 : ev.blow === 0 ? 0.35 : -0.35;
-        this.marks.cut(ev.x, ev.y, ev.z + 0.35, slant, graze ? 0.7 : 1.1 + w * 0.9, graze ? 0.08 : 0.08 + w * 0.1, graze ? ["#ffffff", "#ffd890"] : mine ? ["#fff0e0", "#ff7a50"] : ["#ffffff", crit ? "#ffd23e" : "#ffc890"]);
-        this.debris.burst(ev.x, ev.y, ev.z, ev.dx, ev.dz, graze ? 6 : Math.round(9 + 16 * w), 2.2 + 2.6 * w, graze ? SPARKS : CHIPS[a.curr.kind]);
+        const tint = TINT[ev.type], edge: [string, string] = ev.type !== "물리" ? ["#ffffff", tint[1]] : graze ? ["#ffffff", "#ffd890"] : mine ? ["#fff0e0", "#ff7a50"] : ["#ffffff", crit ? "#ffd23e" : "#ffc890"];
+        if (!ev.arrow && this.blunt(ev.by)) {
+          // 둔기와 주먹과 몽둥이는 베지 않는다. 맞은 자리에서 별처럼 터지고 먼지가 인다
+          this.marks.cut(ev.x, ev.y, ev.z + 0.35, 0.4, graze ? 0.55 : 0.9 + w * 0.9, graze ? 0.55 : 0.9 + w * 0.9, edge, true);
+          if (!graze) this.fx.spawn(w > 0.8 ? "alles/dust-big" : "alles/dust", ev.x, ev.y - 0.5, ev.z + 0.1, { seed: ev.tick });
+        } else {
+          this.marks.cut(ev.x, ev.y, ev.z + 0.35, slant, graze ? 0.7 : 1.1 + w * 0.9, graze ? 0.08 : 0.08 + w * 0.1, edge);
+          // 깊이 베이면 엇갈린 자국이 하나 더 남는다
+          if (w > 0.95 && !ev.arrow) this.marks.cut(ev.x, ev.y, ev.z + 0.36, slant + 0.9, 0.9, 0.07, edge);
+        }
+        this.debris.burst(ev.x, ev.y, ev.z, ev.dx, ev.dz, graze ? 6 : Math.round(9 + 16 * w), 2.2 + 2.6 * w, ev.type !== "물리" ? [...tint, CHIPS[a.curr.kind][0]] : graze ? SPARKS : CHIPS[a.curr.kind]);
         if (crit) this.fx.spawn("impacts/crit-hit", ev.x, ev.y, ev.z, { lift: 0.02, zBias: 0.3, seed: ev.tick });
         continue;
       }
@@ -441,6 +453,14 @@ export class GameView {
     let up = -9;
     for (let i = 1; i <= r; i++) up = Math.max(up, (heightAt(this.map, from.x + ux * i, from.z + uz * i) - from.y - 0.35 * (1 - i / r)) / i);
     return { x: ux, y: Math.max(-0.35, Math.min(0.35, up)), z: uz };
+  }
+
+  /** 날이 없는 것으로 때리는가. */
+  private blunt(id: number): boolean {
+    const e = this.actors.get(id)?.curr;
+    if (!e) return false;
+    if (e.kind === "player") return BLUNT.has(ITEMS[e.gear?.weapon ?? "fists"].weapon?.model ?? "fist");
+    return e.kind === "ogre" || e.kind === "king" || e.kind === "horse" || e.kind === "stag" || e.kind === "rothe" || e.kind === "sheep";
   }
 
   /** 기술, 밀기, 던지기, 바닥 효과가 남기는 그림. 그린 것이 있으면 true. */

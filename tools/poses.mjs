@@ -10,6 +10,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = Number(process.env.SHOT_PORT ?? 4186), OUT = "records/poses", want = process.argv.slice(2);
 const POSES = {
   idle: {}, guard: { mode: "combat" }, walk: { speed: 2.4 }, run: { speed: 5.4 }, sneak: { sneak: true, speed: 1.6 }, crouch: { sneak: true }, stalk: { mode: "combat", speed: 2.4 },
+  climb: { act: "climb", actT: 0.25 }, climb2: { act: "climb", actT: 0.75 },
   jump: { act: "jump", actT: 0.3 }, fall: { act: "jump", actT: 0.8 }, roll: { act: "roll", actT: 0.4 },
   a1: { act: "attack", blow: 0, actT: 0.45 }, a2: { act: "attack", blow: 1, actT: 0.45 }, a3: { act: "attack", blow: 2, actT: 0.45 }, a4: { act: "attack", blow: 3, actT: 0.45 }, a5: { act: "attack", blow: 4, actT: 0.45 },
   hurt: { act: "hurt", actT: 0.3 }, parry: { act: "parry", actT: 0.4 }, cast: { act: "cast", actT: 0.5 }, shove: { act: "shove", actT: 0.5 }, throw: { act: "throw", actT: 0.5 }, rest: { act: "rest", actT: 0.5 }, sleep: { act: "sleep" }, down: { act: "down", actT: 1 },

@@ -51,6 +51,7 @@ export function tidyAction(v: unknown): Action | null {
   // 값과 거리는 가게가 다시 따진다
   if (a.kind === "buy" && isShop(a.shop) && typeof a.item === "string" && (a.item === "potion" || a.item === "flask" || Object.hasOwn(ITEMS, a.item) || Object.hasOwn(FOODS, a.item))) return { kind: "buy", shop: a.shop, item: a.item as Good };
   if (a.kind === "sell" && isShop(a.shop) && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "sell", shop: a.shop, item: a.item as ItemId };
+  if (a.kind === "trek" && typeof a.to === "string" && a.to.length < 24) return { kind: "trek", to: a.to };
   if (a.kind === "table") return { kind: "table", auto: a.auto === true };
   if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number };
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };

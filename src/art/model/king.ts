@@ -4,6 +4,7 @@
 import { flesh, flex, grow, hash, hex, horn, leather, mat, on, pick, R, ramp, sculpt, setDensity, silk, steel, type Paint, visage } from "./kit";
 import { baseMoves } from "./strides";
 import { fightMoves, merged } from "./moves";
+import { scowls } from "./scowl";
 import type { BoneDef, ModelDef, V3 } from "./types";
 const HIP = 10.5, N = 23, X = 8.2, G = HIP - 2.6;
 const C = {
@@ -26,6 +27,7 @@ const MOUTH = [".m..................m.", ".mm................mm.", "..mmmmmmmmmm
 const at = boxes.length, face = visage(5.6, N + 8.4, skin(), ink, [[EYE, 5, 9], [EYE, 27, 9, true], [MOUTH, 12, 25]]);
 for (const [w, lo, hi, back] of [[5.6, 2, 8.4, 4.8], [5.2, 0.8, 2, 4], [4.4, -0.2, 0.8, 3]]) add("head", [-w, N + lo, -4.8], [w, N + hi, back], face);
 setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, N, 0], { half: 5.6, top: N + 8.4, skin: skin(), ink, eyes: [[EYE, 5, 9], [EYE, 27, 9, true]], open: "YyWP", mouth: [MOUTH, 12, 25] });
 // 털이 얼굴을 액자처럼 두른다
 pair("head", [4.6, N - 0.6, -5.2], [6.8, N + 8.8, -2.2], fur(0.05));
 pair("head", [5, N - 1.4, -2.6], [7, N + 8.6, 4.4], fur());
@@ -106,6 +108,6 @@ const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 14, 0] }, { name: "body", parent: "tumble", pivot: [0, HIP, 0] }, { name: "head", parent: "body", pivot: [0, N, 0] },
   { name: "armR", parent: "body", pivot: [X, N - 2, 0] }, { name: "armL", parent: "body", pivot: [-X, N - 2, 0] }, { name: "foreR", parent: "armR", pivot: [X, N - 7.6, 0.2] }, { name: "foreL", parent: "armL", pivot: [-X, N - 7.6, 0.2] },
   { name: "legR", parent: "tumble", pivot: [3.2, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-3.2, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [3.2, HIP - 5, 0] }, { name: "shinL", parent: "legL", pivot: [-3.2, HIP - 5, 0] },
-  { name: "blade", parent: "foreR", pivot: [X, G, 0] }, { name: "mantleA", parent: "body", pivot: [0, N, 6.4] }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP, 7.4] },
+  { name: "blade", parent: "foreR", pivot: [X, G, 0] }, { name: "mantleA", parent: "body", pivot: [0, N, 6.4] }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP, 7.4] }, ...moods,
 ];
 export const king: ModelDef = grow({ name: "king", bones, boxes, anims: merged(baseMoves, fightMoves({ weapon: "cleaver", by: "king", lie: 10 })).map(flex(bones)), density: 3 }, 1.2);

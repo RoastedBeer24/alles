@@ -340,7 +340,7 @@ export class Hud {
     if (ev.kind === "refuse" && ev.by === me) {
       const s = ev.why === "flask" ? this.slots.flask : [...this.artSlots, ...Object.values(this.slots)].find((q) => q.act === this.tried);
       this.shake(s);
-      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", busy: "다른 사람과 이야기하는 중이다", gold: "금화가 모자란다", gone: "거래할 수 없다", apart: "아직 쉴 수 없다", stuck: "움직이지 않는다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", busy: "잠시 뒤에 말을 건다", gold: "장비를 팔아 마련할 수도 있다", gone: "물건이 없거나 주인과 떨어졌다", stuck: "레일의 끝이다. 반대쪽에서 민다", apart: "일행이 모두 안에 들어와 있어야 한다", wait: "" }[ev.why], "small", 1.2);
+      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", busy: "다른 사람과 이야기하는 중이다", gold: "금화가 모자란다", gone: "거래할 수 없다", apart: "아직 쉴 수 없다", stuck: "움직이지 않는다", rope: "누가 매달려 있다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", busy: "잠시 뒤에 말을 건다", gold: "장비를 팔아 마련할 수도 있다", gone: "물건이 없거나 주인과 떨어졌다", stuck: "레일의 끝이다. 반대쪽에서 민다", rope: "비킬 때까지 조금 기다린다", apart: "일행이 모두 안에 들어와 있어야 한다", wait: "" }[ev.why], "small", 1.2);
       return;
     }
     if (ev.kind === "cutoff" && ev.by === me) return this.say("대화가 끊겼다", "싸움이 벌어졌다", "bad", 1.8);
@@ -367,7 +367,7 @@ export class Hud {
     if (!("by" in ev) || ev.by !== me) return;
     if (ev.kind === "reset") this.toast.classList.remove("on");
     else if (ev.kind === "rout") this.say("우두머리가 쓰러졌다", "남은 졸개들이 얼어붙었다", "good", 2.4);
-    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", talk: "이야기가 끝난 뒤에 떠난다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다", near: "여기서는 마음 놓고 쉴 수 없다" }[ev.why], "", 2.4);
+    else if (ev.kind === "gather" && ev.by === me) this.say("아직 떠날 수 없다", { far: "일행이 모두 모여야 한다", talk: "이야기가 끝난 뒤에 떠난다", fight: "싸움이 끝난 뒤에 떠난다", down: "쓰러진 사람을 두고 갈 수는 없다", near: "여기서는 마음 놓고 쉴 수 없다", road: "길목이 조용하지 않다. 걸어서 살펴야 한다" }[ev.why], "", 2.4);
     else if (ev.kind === "tired") {
       this.wind.classList.remove("no");
       void this.wind.offsetWidth;

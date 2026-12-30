@@ -70,6 +70,8 @@ try {
   await shot("map-tip");
   await p.mouse.click(box.x + at.x, box.y + at.y);
   await step();
+  // 장소와 겹친 표시면 어디로 갈지부터 묻고, 거기서 임무를 편다
+  if (await on(".chart .tip.go")) await p.click(".chart .tip.go .errand"), await step();
   ok("표시를 누르면 임무가 펴진다", await on(".quests"));
 
   console.log("세계 지도");

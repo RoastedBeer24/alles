@@ -1277,6 +1277,15 @@ kbd {
 .menu .wide {
   padding: 7px 18px;
 }
+.menu .key {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--text, #efe6d2);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line);
+}
 /* 소식이 끊겼을 때 */
 .link {
   position: absolute;

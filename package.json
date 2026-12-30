@@ -21,6 +21,7 @@
     "model": "tsx tools/model.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "firebase": "^13.5.1",
     "pixelfx": "github:patch-gg/pixelfx#5294518",
     "three": "^0.171.0"

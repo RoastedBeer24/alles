@@ -135,8 +135,8 @@ export function settle(map: GameMap): void {
     { x: 174, z: 49, r: 2, to: "castle", at: { x: 15, z: 104, yaw: -Math.PI / 2 }, if: "castle", way: true, label: "크래그모 성으로 떠나기 (사흘 걸리는 길)" },
     { x: 117.6, z: 35.4, r: 1.7, to: "phandalin", at: { x: 86.4, z: 12.6, yaw: Math.PI }, if: "culvert", label: "물 나오는 굴로 기어들기" },
     { x: 85.4, z: 13.4, r: 1.5, to: "phandalin", at: { x: 117.4, z: 37.4, yaw: Math.PI }, if: "culvert", label: "굴을 타고 개울로 내려가기" },
-    { x: 112.6, z: 42, r: 1.5, to: "phandalin", at: { x: 116.8, z: 42, yaw: Math.PI / 2 }, label: "밧줄을 타고 개울로 내려가기" },
-    { x: 116.4, z: 42, r: 1.4, to: "phandalin", at: { x: 111.8, z: 42, yaw: Math.PI / 2 }, label: "밧줄을 타고 올라가기" },
+    { x: 112.6, z: 42, r: 1.5, to: "phandalin", at: { x: 116.8, z: 42, yaw: Math.PI / 2 }, climb: "rope", label: "밧줄을 타고 개울로 내려가기" },
+    { x: 116.4, z: 42, r: 1.4, to: "phandalin", at: { x: 111.8, z: 42, yaw: Math.PI / 2 }, climb: "rope", label: "밧줄을 타고 올라가기" },
     // 저택 지하로 들어가는 세 길
     { x: 96, z: 11.4, r: 1.8, to: "manor", at: { x: 62.5, z: 7.4, yaw: Math.PI }, if: "hatch_open", way: true, label: "뚜껑문 아래로 내려가기" },
     { x: 119.2, z: 39, r: 1.3, to: "manor", at: { x: 123.4, z: 47, yaw: Math.PI / 2 }, if: "culvert", way: true, label: "굴의 옆길로 기어들기" },

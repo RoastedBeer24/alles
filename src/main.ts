@@ -32,6 +32,8 @@ import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
 import { fullscreen, Touch } from "./ui/touch";
+import { Guide } from "./ui/guide";
+import { Muse } from "./ui/muse";
 import { TellBox } from "./ui/tell";
 import { startScale, ui } from "./ui/scale";
 import { Veil } from "./ui/veil";
@@ -52,13 +54,14 @@ function start(): void {
   /** 로그인과 서버 저장. 주소로 여는 판에만 있다. */
   let cloud: Cloud | null = null;
   const ways = () => [...OPENERS, ...(cloud?.openers ?? [])];
-  const view = new GameView(canvas, session.map), veil = new Veil(), tells = new TellBox();
+  const view = new GameView(canvas, session.map), veil = new Veil(), tells = new TellBox(), guide = new Guide();
   const hud = new Hud(document.getElementById("hud")!);
   const bag = new Bag((a) => session.sendAction(a));
   const supper = new Supper((a) => session.sendAction(a)), shop = new Shop((a) => session.sendAction(a));
-  const book = new Book(), mini = new Minimap((tab, quest) => (bag.toggle(false), book.show(tab, quest)), () => sound.tap("notice"));
+  const book = new Book((to) => (book.close(), session.sendAction({ kind: "trek", to }))), mini = new Minimap((tab, quest) => (bag.toggle(false), book.show(tab, quest)), () => sound.tap("notice"));
+  mini.root.append(guide.root);
   document.getElementById("hud")!.append(mini.root, tells.root, bag.root, supper.root, shop.root, book.root);
-  const keys = new Keys(canvas), menu = new Menu();
+  const keys = new Keys(canvas), muse = new Muse(), menu = new Menu(muse);
   const send = (a: Action) => {
     if (a.kind === "say") sound.tap("say");
     else if (a.kind === "command" || a.kind === "thrift") sound.tap("command");
@@ -92,7 +95,7 @@ function start(): void {
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
   let ticks = 0, lying = 0;
-  let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [], realm: [] }, chart = "";
+  let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [], realm: [], trek: [] }, chart = "";
   let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], gale: 0, tide: 0 };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
@@ -123,6 +126,13 @@ function start(): void {
     for (const ev of s.events) keeper.event(ev);
     for (const ev of s.events) if (ev.kind === "travel") depart(ev.gate);
     for (const ev of events) {
+      if (ev.kind === "trek") {
+        // 걸어간 동안을 어둠으로 덮는다
+        const s = session;
+        veil.shut(ev.name || session.map.name);
+        setTimeout(() => void view.whole().then(() => session === s && veil.lift()), 900);
+        if (ev.cut) hud.tell("길목에서 멈췄다", "앞이 조용하지 않다");
+      }
       if (ev.kind === "supper" && ev.by === session.playerId) bag.toggle(false), book.close(), supper.toggle(true);
       if (ev.kind === "shop" && ev.by === session.playerId) bag.toggle(false), book.close(), shop.show(ev.shop, ev.wares);
       if (ev.kind === "tell" && ev.by === session.playerId) tells.push(ev);
@@ -136,7 +146,7 @@ function start(): void {
   const open = (hero: Hero | undefined, save: Save | null = null, own = "", at: MapId = save?.at ?? FIRST) => {
     const guests = host?.heroes();
     session = home = new HostSession(mapOf(at), hero, save, own);
-    home.onSnapshot = (s) => (host?.push(s), listen(s));
+    home.onSnapshot = (s) => (host?.push(s), listen(s), muse.watch(home.world.chat, scene));
     if (guests) host!.bind(home, guests);
     hud.guest = false;
     clean();
@@ -167,6 +177,8 @@ function start(): void {
       keeper.flush(home);
     });
   };
+  /** 동료의 한마디에 알려 줄 형편. 사람이 지은 이름은 넣지 않는다. */
+  const scene = () => ({ place: session.map.name, hurt: home.world.party.all().filter((e) => e.hp < e.maxHp * 0.35).map((e) => (e.who ? PEOPLE[e.who].name : "주인공")) });
   /** 화면에 남은 것을 치운다. */
   const clean = () => {
     view.clear();
@@ -429,6 +441,7 @@ function start(): void {
     overlay.update(dt, session.playerId);
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
     if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, me, view.shown());
+    if (me) guide.update(dt, { me, all: foes, squad, trek: tale.trek.length, bag: bag.open, book: book.open, camp: !!session.map.camp }, !!me.talk || veil.down || !!squad.night?.dark || bag.open || book.open || supper.open || shop.open || menu.open);
     if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 

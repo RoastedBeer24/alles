@@ -5,6 +5,7 @@ import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
 import { flex, grow, hash, hex, on, type Paint, pick, ramp, sculpt, setDensity, visage } from "./kit";
 import { type Pose, poses } from "./moves";
+import { scowls } from "./scowl";
 import type { AnimDef, BoneDef, ModelDef } from "./types";
 import { legs } from "./wolf";
 
@@ -48,6 +49,7 @@ const EYE = ["ll...........", "KKKll........", "KKKKKKl......", ".KOOOKKKK....",
 const at = boxes.length;
 add("head", [-5, 32, -22.4], [5, 40, -14.4], visage(5, 40, scale(0.04), ink, [[EYE, 1, 8], [EYE, 26, 8, true]]));
 setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, 33, -17.4], { half: 5, top: 40, skin: scale(0.04), ink, eyes: [[EYE, 1, 8], [EYE, 26, 8, true]], open: "OYyWP", bare: true });
 add("head", [-4.3, 39.6, -21.2], [4.3, 41, -14.8], scale(-0.02)); add("head", [-4, 31, -21.6], [4, 32.4, -15], scale(-0.1));
 pair("head", [0.8, 38.2, -23.4], [5.6, 39.8, -21.8], scale(-0.12, 9), [0, 0, 20], [0.8, 39, -22.6]);
 // 주둥이: 콧등에 작은 뿔 하나
@@ -91,7 +93,7 @@ const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 14, 0] }, { name: "body", parent: "tumble", pivot: [0, 17, 6] }, { name: "neck", parent: "body", pivot: [0, 21, -9.6] }, { name: "head", parent: "neck", pivot: [0, 33, -17.4] }, { name: "jaw", parent: "head", pivot: [0, 32.2, -18.4] },
   { name: "wingR", parent: "body", pivot: [4.6, 23, -6.6] }, { name: "wingL", parent: "body", pivot: [-4.6, 23, -6.6] }, { name: "tipR", parent: "wingR", pivot: [20.4, 23.6, -10.8] }, { name: "tipL", parent: "wingL", pivot: [-20.4, 23.6, -10.8] },
   { name: "tail", parent: "body", pivot: [0, 18, 12] }, { name: "tailB", parent: "tail", pivot: [0, 13.8, 26.6] },
-  { name: "foreR", parent: "body", pivot: [5, 17, -7.4] }, { name: "foreL", parent: "body", pivot: [-5, 17, -7.4] }, { name: "hindR", parent: "tumble", pivot: [4.8, 17, 9.4] }, { name: "hindL", parent: "tumble", pivot: [-4.8, 17, 9.4] },
+  { name: "foreR", parent: "body", pivot: [5, 17, -7.4] }, { name: "foreL", parent: "body", pivot: [-5, 17, -7.4] }, { name: "hindR", parent: "tumble", pivot: [4.8, 17, 9.4] }, { name: "hindL", parent: "tumble", pivot: [-4.8, 17, 9.4] }, ...moods,
 ];
 type P = Pose[1];
 /** 날개: up은 위로 드는 각도, sweep은 뒤로 젖히는 각도, tip은 손목을 접는 각도. */

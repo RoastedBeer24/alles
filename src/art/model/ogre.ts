@@ -4,6 +4,7 @@
 import { flesh, flex, grow, hash, hex, leather, on, pick, ramp, sculpt, setDensity, steel, type Paint, visage } from "./kit";
 import { fightMoves, merged } from "./moves";
 import { baseMoves } from "./strides";
+import { scowls } from "./scowl";
 import type { BoneDef, ModelDef } from "./types";
 
 const HIP = 11, N = 23, X = 9.4, G = HIP - 1.6;
@@ -21,6 +22,7 @@ const MOUTH = ["mm....................mm", ".mmmmmmmmmmmmmmmmmmmmmm.", "..mtttLL
 const at = boxes.length, face = visage(5.6, N + 8.6, skin(), { ...ink, H: C.hair[1] }, [[EYE, 8, 9], [EYE, 26, 9, true], [MOUTH, 10, 25]]);
 for (const [w, lo, hi, back] of [[5.6, 3, 8.6, 4.6], [6.4, 0.4, 3, 4.4], [5.6, -1, 0.4, 3.6]]) add("head", [-w, N + lo, -5], [w, N + hi, back], face);
 setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, N - 0.6, 0], { half: 5.6, top: N + 8.6, skin: skin(), ink: { ...ink, H: C.hair[1] }, eyes: [[EYE, 8, 9], [EYE, 26, 9, true]], open: "WBbP", mouth: [MOUTH, 10, 25] });
 add("head", [-1.9, N + 3, -6.6], [1.9, N + 5.4, -4.8], (t) => (t.nz < -0.5 && Math.abs(Math.abs(t.x) - 1) < 0.45 && on(t).v < 1 ? C.skin[0] : pick([...C.skin.slice(0, 4), ink.r, C.skin[5]], 0.62 + 0.14 * t.ny)));
 bars("head", [5.2, N + 4, 0], [8, N + 5, 1], 1.1, 3, skin(-0.04));
 add("head", [-6.4, N + 3, 0.6], [-5.2, N + 4, 1.6], iron());
@@ -54,6 +56,6 @@ bar("blade", [X, G + 1, 7.4], [X, G + 3.6, 11], 1, 1, bark); add("blade", [X - 1
 const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 15, 0] }, { name: "body", parent: "tumble", pivot: [0, HIP, 0] }, { name: "head", parent: "body", pivot: [0, N - 0.6, 0] },
   { name: "armR", parent: "body", pivot: [X, N - 2.4, 0] }, { name: "armL", parent: "body", pivot: [-X, N - 2.4, 0] }, { name: "foreR", parent: "armR", pivot: [X, N - 8.8, 0.2] }, { name: "foreL", parent: "armL", pivot: [-X, N - 8.8, 0.2] },
-  { name: "legR", parent: "tumble", pivot: [3.9, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-3.9, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [3.9, HIP - 5.4, 0] }, { name: "shinL", parent: "legL", pivot: [-3.9, HIP - 5.4, 0] }, { name: "blade", parent: "foreR", pivot: [X, G, 0] },
+  { name: "legR", parent: "tumble", pivot: [3.9, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-3.9, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [3.9, HIP - 5.4, 0] }, { name: "shinL", parent: "legL", pivot: [-3.9, HIP - 5.4, 0] }, { name: "blade", parent: "foreR", pivot: [X, G, 0] }, ...moods,
 ];
 export const ogre: ModelDef = grow({ name: "ogre", bones, boxes, anims: merged(baseMoves, fightMoves({ weapon: "cleaver", by: "ogre", lie: 12 })).map(flex(bones)), density: 3 }, 1.5);

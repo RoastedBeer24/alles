@@ -5,6 +5,7 @@ import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
 import { hash, hex, on, pick, ramp, sculpt, setDensity, type Paint, visage } from "./kit";
 import { type Pose, poses } from "./moves";
+import { scowls } from "./scowl";
 import type { AnimDef, BoneDef, ModelDef } from "./types";
 
 const C = {
@@ -42,6 +43,7 @@ const EYE = ["..www....", ".wwwww...", "KKK......", "KKKKKK...", ".KYYYKKK.", ".
 const at = boxes.length, skull = visage(3.9, 21, fur(18, 16.2), ink, [[EYE, 0, 5], [EYE, 22, 5, true]]);
 add("head", [-3.9, 15, -16], [3.9, 21, -10], skull);
 setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, 15.5, -9], { half: 3.9, top: 21, skin: fur(18, 16.2), ink, eyes: [[EYE, 0, 5], [EYE, 22, 5, true]], open: "YyWP", bare: true });
 add("head", [-3.1, 20.8, -15], [3.1, 21.7, -10.2], fur(10, 5));
 add("head", [-1, 18.6, -16.5], [1, 21.2, -15.8], fur(10, 5, -0.05));
 pair("head", [1, 19.5, -16.6], [3.6, 20.2, -15.8], fur(10, 5), [0, 0, 14]);
@@ -88,6 +90,7 @@ bars("hindR", [2.9, 7.4, 10], [2.9, 5.6, 11.8], 1.4, 1.2, tone(C.mid));
 pair("hindR", [1.4, 0, 6.6], [4.3, 1.6, 10.2], paw); claws("hindR", 2.85, 6.8);
 
 const bones: BoneDef[] = [
+  ...moods,
   { name: "root", pivot: [0, 0, 0] },
   { name: "tumble", parent: "root", pivot: [0, 11, 0] },
   { name: "body", parent: "tumble", pivot: [0, 11, 4] },

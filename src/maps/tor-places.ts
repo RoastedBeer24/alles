@@ -42,8 +42,8 @@ export function climbs(map: GameMap): Gate[] {
   return CLIMBS.flatMap((c) => {
     const w = wallOn(map, c.from, c.to), rope = c.how === "longrope", more = c.if ? { if: c.if } : {};
     return [
-      { ...w.foot, r: 1.5, to: "tor", at: { ...w.top, yaw: w.yaw }, ...more, label: rope ? "밧줄을 타고 올라가기" : "바위턱을 짚고 올라가기" },
-      { ...w.top, r: 1.4, to: "tor", at: { ...w.foot, yaw: w.yaw + Math.PI }, ...more, label: rope ? "밧줄을 타고 내려가기" : "바위턱을 짚고 내려가기" },
+      { ...w.foot, r: 1.5, to: "tor", at: { ...w.top, yaw: w.yaw }, ...more, climb: rope ? "rope" : "rock", label: rope ? "밧줄을 타고 올라가기" : "바위턱을 짚고 올라가기" },
+      { ...w.top, r: 1.4, to: "tor", at: { ...w.foot, yaw: w.yaw + Math.PI }, ...more, climb: rope ? "rope" : "rock", label: rope ? "밧줄을 타고 내려가기" : "바위턱을 짚고 내려가기" },
     ];
   });
 }

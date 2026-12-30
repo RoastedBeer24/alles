@@ -22,7 +22,7 @@ import { TELLS } from "../src/story/tells";
 
 type Style = "말" | "칼" | "섞어" | "다";
 interface Leg { at: string; n: number; from: number; to: number; min: number; fights: number }
-export interface Run { seed: number; style: Style; cls: string; legs: Leg[]; open: string[]; done: number; found: string[]; min: number; level: number; nights: number; stuck: string; gold: number; end: string; text: string[]; flags: string[]; tale: string[]; log: string[] }
+export interface Run { seed: number; style: Style; cls: string; legs: Leg[]; open: string[]; done: number; found: string[]; min: number; level: number; nights: number; size: number; stuck: string; gold: number; end: string; text: string[]; flags: string[]; tale: string[]; log: string[] }
 
 const ENDS = ["star_done", "star_given"];
 
@@ -84,8 +84,10 @@ export function run(seed: number, tell = false): Run {
     w.teleport(me, x, z);
   };
   const settle = () => { for (let i = 0; i < 8; i++) { talk(); fight(); if (!p().talk && p().mode !== "combat") break; } };
+  let size = 0;
   const shift = (s: Save | null) => {
-    const t = s && tidySave(JSON.parse(JSON.stringify(s)));
+    const raw = JSON.stringify(s), t = s && tidySave(JSON.parse(raw));
+    size = Math.max(size, raw.length);
     if (!t) return say(`옮기지 못했다: ${w.map.id}`), false;
     w = new World(mapOf(t.at), t.dice);
     me = restore(w, t);
@@ -211,7 +213,7 @@ export function run(seed: number, tell = false): Run {
   const tale = w.tale.state.tale, open = Object.keys(QUESTS).filter((q) => stateOf(q, tale) === "open");
   const goals = w.tale.state.goals;
   return { seed, style, cls, legs, open: open.map((q) => `${q}(${goals.filter((g) => g.startsWith(q + ".")).map((g) => g.slice(q.length + 1)).join(",") || "할 일 없음"})`), done: Object.keys(QUESTS).filter((q) => ["done", "fail"].includes(stateOf(q, tale) ?? "")).length,
-    found, min: secs / 60, level: p()?.level ?? 0, nights: w.party.nights, stuck, gold: w.party.purse.gold, end: ENDS.find((f) => w.party.flags.has(f)) ?? "", text, flags: [...w.party.flags], tale, log: [...heard] };
+    found, min: secs / 60, level: p()?.level ?? 0, nights: w.party.nights, size, stuck, gold: w.party.purse.gold, end: ENDS.find((f) => w.party.flags.has(f)) ?? "", text, flags: [...w.party.flags], tale, log: [...heard] };
 }
 
 const levels = (xp: number): string => { const w = new World(mapOf("camp"), 1), e = w.ents.get(w.addPlayer(DEFAULT_HERO))!; w.fight.gain(e, xp, true); return String(e.level); };
@@ -249,7 +251,7 @@ if (process.argv[1]?.endsWith("campaign.ts")) {
     writeFileSync(`records/campaign/${o.seed}.txt`, o.text.join("\n"));
     writeFileSync(`records/campaign/${o.seed}.json`, JSON.stringify({ ...o, text: undefined }));
     console.log([
-      `[${o.seed}] ${o.cls}, ${o.style}, ${Math.round(o.min)}분, 레벨 ${o.level}, 밤 ${o.nights}, 금화 ${o.gold}, 끝 ${o.end || "못 봄"}, 임무 끝 ${o.done} 열림 ${o.open.length}${o.stuck ? `, 막힘: ${o.stuck}` : ""}`,
+      `[${o.seed}] ${o.cls}, ${o.style}, ${Math.round(o.min)}분, 레벨 ${o.level}, 밤 ${o.nights}, 저장 ${Math.round(o.size / 1000)}천 자, 금화 ${o.gold}, 끝 ${o.end || "못 봄"}, 임무 끝 ${o.done} 열림 ${o.open.length}${o.stuck ? `, 막힘: ${o.stuck}` : ""}`,
       "   " + o.legs.map((l) => `${l.at}${l.n > 1 ? l.n : ""} ${levels(l.from)}→${levels(l.to)} ${Math.round(l.min)}분`).join(" · "),
       "   열린 임무: " + o.open.join(" "),
       ...o.found.map((f) => "   ! " + f),

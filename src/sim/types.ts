@@ -54,6 +54,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "rest" }
   /** 야영지로 떠난다. 야영지에서는 왔던 자리로 돌아간다. */
   | { kind: "camp" }
+  /** 지도에서 고른 곳으로 지나온 길을 따라간다. 맵의 자리는 id, 이웃한 지역은 "@지역" (trail.ts). */
+  | { kind: "trek"; to: string }
   /** 저녁상: 한 가지를 n개 올리거나, 알아서 채우거나, 비운다. */
   | { kind: "meal"; food: FoodId; n: number }
   | { kind: "table"; auto: boolean }
@@ -106,7 +108,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid" | "soar";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid" | "soar" | "climb";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -203,6 +205,8 @@ export interface Prompt {
   need?: number;
   /** 나가는 곳이면 어디로 가는가. */
   label?: string;
+  /** 제 손발로 오르내리는 길이다. */
+  climb?: true;
 }
 /** 화면에 보내는 대화. */
 export interface TalkState {
@@ -361,7 +365,9 @@ export type SimEvent =
   /** 다른 맵으로 떠난다. gate는 맵에 적힌 나가는 자리의 순서이고, 음수면 야영지로 가거나 야영지에서 돌아간다. 월드를 새로 세우는 일은 밖에서 한다. */
   | { kind: "travel"; tick: number; by: number; gate: number }
   /** 떠나려 했지만 일행이 모이지 않았거나 싸우는 중이다. */
-  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" | "talk" }
+  | { kind: "gather"; tick: number; by: number; why: "far" | "fight" | "down" | "near" | "talk" | "road" }
+  /** 지도에서 고른 곳으로 옮겼다. cut이면 길목이 조용하지 않아 그 앞에서 멈췄다. */
+  | { kind: "trek"; tick: number; by: number; name: string; cut: boolean }
   /** 해설자의 한 줄. by에게만 보인다. tag는 나만의 앎이나 판정의 이름이고, found면 조용한 판정에 성공한 것이다. */
   | { kind: "tell"; tick: number; by: number; text: string; tag: string; found: boolean }
   /** 임무 기록에 새 줄이 적혔다. 모두에게 알린다. */
@@ -389,7 +395,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" }
   /** 폐광의 파도: 물이 빠지고, 두 번 울리고, 쓸려 나간다. near면 못가에 있다. */
   | { kind: "tide"; tick: number; by: number; phase: "draw" | "boom" | "ebb"; near: boolean; x: number; y: number; z: number }
   /** 광차가 구른다. */

@@ -261,6 +261,7 @@
   right: 16px;
   width: 178px;
   display: grid;
+  grid-template-columns: 100%;
   gap: 6px;
 }
 .corner button {
@@ -417,4 +418,70 @@
   .corner .card {
     animation: none;
   }
+}
+/* 고른 곳: 갈 수 있으면 가는 단추가 붙는다 */
+.chart .tip.go {
+  gap: 6px;
+  pointer-events: auto;
+}
+.chart .tip.go button {
+  justify-self: start;
+  padding: 5px 14px;
+}
+.chart .tip.go .errand {
+  color: var(--dim);
+}
+/* 처음 하는 사람을 위한 도움말: 오른쪽 줄의 맨 아래에 한 가지씩 */
+.corner .guide {
+  display: none;
+  width: 258px;
+  margin-left: -80px;
+  padding: 10px 12px 8px;
+  background: rgba(20, 16, 28, 0.92);
+  border: 1px solid rgba(226, 214, 184, 0.35);
+  border-left: 3px solid var(--gold);
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: keep-all;
+  animation: card-in 0.3s ease-out;
+}
+.corner .guide.on {
+  display: block;
+}
+.guide b {
+  color: var(--gold);
+}
+.guide p {
+  margin: 3px 0 4px;
+}
+.guide kbd {
+  display: inline-block;
+  min-width: 0;
+  margin: 0 1px;
+  padding: 0 6px;
+  line-height: 1.45;
+}
+.guide .off {
+  padding: 0;
+  color: var(--dim);
+  font-size: 11.5px;
+  background: none;
+  border: 0;
+}
+.guide .off:hover,
+.guide .off:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+.guide.did {
+  border-left-color: #7fbf6a;
+}
+.guide.did b::after {
+  content: " ✓";
+  color: #7fbf6a;
+}
+.booked .guide,
+.bagged .guide {
+  visibility: hidden;
 }

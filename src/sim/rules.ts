@@ -359,7 +359,7 @@ export function qualityOf(die: number, bonus: number, ac: number, crit = 20): Qu
 }
 
 /** 닿는 순간 때린 쪽과 맞은 쪽이 함께 굳는 시간(틱). 묵직한 공격일수록 길다. */
-export const stillOf = (q: Quality, heavy: boolean, kill: boolean): number => ({ graze: 1, hit: 3, crit: 5 })[q] + (heavy && q !== "graze" ? 1 : 0) + (kill ? 1 : 0);
+export const stillOf = (q: Quality, heavy: boolean, kill: boolean): number => ({ graze: 1, hit: 3, crit: 5 })[q] + (heavy && q !== "graze" ? 1 : 0) + (kill ? 2 : 0);
 
 /** D&D의 한 라운드. 보조 행동과 죽음 내성의 간격이다. */
 export const ROUND_TICKS = 180;
@@ -425,6 +425,10 @@ export const PARRY = { window: 9, daze: 42, miss: 45, pose: 12 };
 export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
 /** 지도에 가 본 곳이 적히는 거리. far는 밖, dim은 굴속. cell과 fine은 그 격자의 크기, skin은 벽이 보이는 두께, every는 다시 보는 틱. */
 export const CHART = { far: 19, dim: 10, cell: 4, fine: 2, skin: 1.6, every: 10 };
+/** 지나온 길(trail.ts): 적는 간격(틱), 점 사이의 거리, 이만큼 가까우면 같은 점, 이보다 크게 옮겼으면 이어 걸은 것이 아니다, 되오를 수 없는 높이, 적이 이만큼 가까우면 그 앞에서 멈춘다. */
+export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5, spot: 9, here: 10, foe: 13, most: 900 };
+/** 길에서의 말(chat.ts): 살피는 간격, 이 땅에 들어서서 첫말까지 걷는 틱, 잡담 사이에 걷는 틱, 한마디를 정하고 말하기까지, 주고받는 틈, 글자마다의 틱, 곁의 거리, 적이 이만큼 가까우면 입을 다문다, 한마디의 길이. */
+export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
 /** 야영지: 하룻밤을 푹 쉬려면 채워야 하는 배(food.ts의 fill), 적이 이만큼 가까우면 떠나지 못한다. 뒤는 밤이 지나가는 틱. */

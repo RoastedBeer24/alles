@@ -32,7 +32,7 @@ const rules = {
         ".write": both(IN, PLAYS),
         // 남이 그사이에 이어서 한 진행을 덮어쓰지 않게, 바로 앞의 것을 보고 적은 것만 받는다
         ".validate": "newData.hasChildren(['rev', 'by', 'raw', 'at']) && newData.child('rev').val() === (data.exists() ? data.child('rev').val() + 1 : 1)",
-        rev: { ".validate": "newData.isNumber()" }, by: { ".validate": "newData.val() === auth.uid" }, raw: { ".validate": text(60000) }, at: { ".validate": "newData.val() === now" }, $x: none,
+        rev: { ".validate": "newData.isNumber()" }, by: { ".validate": "newData.val() === auth.uid" }, raw: { ".validate": text(400000) }, at: { ".validate": "newData.val() === now" }, $x: none,
       },
       // 지금 이 판을 하고 있는 사람. 접속이 끊기면 서버가 지운다
       busy: {

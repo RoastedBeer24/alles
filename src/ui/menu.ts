@@ -1,7 +1,10 @@
 // 설정 창(Esc): 조작 배정, 소리, 화면. 혼자 할 때는 열어 둔 동안 게임이 멈춘다.
 
 import { ACTS, type Act, codeOf, type Options, settings, TOUCH } from "./settings";
+import { guess, MODELS, type Muse } from "./muse";
 import { fullscreen, TOUCH_GUIDE } from "./touch";
+
+const money = (v: number): string => (v < 0.01 ? `${(v * 100).toFixed(2)}센트` : `${v.toFixed(2)}달러`);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -9,7 +12,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
   if (text) e.textContent = text;
   return e;
 };
-type Tab = "조작" | "소리" | "화면" | "함께";
+type Tab = "조작" | "소리" | "화면" | "AI" | "함께";
 /** 함께하기의 지금 모습. */
 export interface RoomState {
   role: "solo" | "host" | "guest";
@@ -40,7 +43,10 @@ export class Menu {
   /** 저장하지 않는 시험용 표시. */
   solids = { get: () => false, set: (_on: boolean) => {} };
 
-  constructor() {
+  private heard = "";
+  private waiting = false;
+
+  constructor(private muse: Muse) {
     this.root.append(this.box);
     this.box.setAttribute("role", "dialog");
     this.box.setAttribute("aria-label", "설정");
@@ -116,6 +122,58 @@ export class Menu {
     );
   }
 
+  /** AI: 동료의 한마디. 열쇠는 넣은 뒤로 다시 보여 주지 않는다. */
+  private wit(body: HTMLElement, guest: boolean): void {
+    const m = this.muse, key = el("input", "key"), save = el("button", "wide", "넣기"), row = el("div", "opt"), pick = el("span", "pick"), models = el("div", "opt"), now = MODELS.find((q) => q.id === m.model)!;
+    body.append(
+      el("p", "say", "동료들은 길을 걷다가, 힘든 싸움을 끝내고, 쉬고 일어나서 한마디씩 한다. 자기 Claude API 키를 넣으면 그 한마디를 그때의 형편에 맞게 새로 말한다. 대화와 판정, 이야기에는 쓰지 않으며, 키가 없어도 써 둔 말이 그대로 나온다."),
+      ...(guest ? [el("p", "hint", "지금은 친구의 판이다. 여기서는 방을 연 사람의 설정이 쓰인다.")] : []),
+    );
+    if (m.mark) {
+      const drop = el("button", "", "키 지우기");
+      drop.addEventListener("click", () => (m.setKey(""), (this.heard = ""), this.draw()));
+      row.append(el("span", "", `키 ${m.mark}`), drop);
+      body.append(this.row("동료의 한마디에 AI 쓰기", this.box2(m.on, (on) => (m.setOn(on), this.draw()))), row);
+    } else {
+      key.type = "password";
+      key.autocomplete = "off";
+      key.placeholder = "sk-ant-…";
+      key.setAttribute("aria-label", "Claude API 키");
+      const put = () => key.value.trim() && (m.setKey(key.value), this.draw());
+      save.addEventListener("click", put);
+      key.addEventListener("keydown", (e) => (e.stopPropagation(), e.key === "Enter" ? put() : e.key === "Escape" && this.toggle(false)));
+      row.append(key, save);
+      body.append(row);
+    }
+    models.append(el("span", "", "모델"), pick);
+    models.firstElementChild!.append(el("small", "", `${now.say}. 한마디에 약 ${money(guess(m.model))}`));
+    for (const q of MODELS) {
+      const b = el("button", q.id === m.model ? "on" : "", q.name);
+      b.setAttribute("aria-pressed", String(q.id === m.model));
+      b.addEventListener("click", () => (m.setModel(q.id), this.draw()));
+      pick.append(b);
+    }
+    body.append(models);
+    if (m.mark) {
+      const t = el("button", "wide", this.waiting ? "생각하는 중…" : "한마디 들어 보기"), say = el("p", "say", this.heard);
+      t.disabled = this.waiting;
+      t.addEventListener("click", () => {
+        this.waiting = true;
+        this.draw();
+        void m.sample().then((v) => {
+          this.waiting = false;
+          this.heard = v ? `비스트라: "${v}"` : m.trouble || "쓸 만한 말이 오지 않았다. 게임에서는 이럴 때 써 둔 말이 나온다.";
+          if (this.open && this.tab === "AI") this.draw();
+        });
+      });
+      say.setAttribute("aria-live", "polite");
+      body.append(t, say);
+      if (m.trouble && m.trouble !== this.heard) body.append(el("p", "hint", m.trouble));
+      if (m.asked) body.append(el("p", "hint", `창을 연 뒤로 ${m.asked}번 물었고, 약 ${money(m.spent)}를 썼다.`));
+    }
+    body.append(el("p", "hint", "키는 이 브라우저에만 남는다. 저장된 진행에도, 함께하는 친구에게도 가지 않는다. 공용 PC에서는 넣지 않는다. 켜 두면 동료의 말투와 지금 있는 곳, 다친 사람 같은 형편이 Anthropic에 보내지고(지은 캐릭터 이름은 빼고), 요금은 키의 주인에게 나온다."));
+  }
+
   private ask(act: Act | null, note = ""): void {
     this.asking = act;
     this.note = note;
@@ -133,7 +191,7 @@ export class Menu {
   private draw(): void {
     const head = el("div", "head"), tabs = el("div", "tabs"), body = el("div", "body"), close = el("button", "close", "닫기");
     close.addEventListener("click", () => this.toggle(false));
-    for (const t of ["조작", "소리", "화면", ...(this.playing ? ["함께"] : [])] as Tab[]) {
+    for (const t of ["조작", "소리", "화면", "AI", ...(this.playing ? ["함께"] : [])] as Tab[]) {
       const b = el("button", t === this.tab ? "on" : "", t);
       b.addEventListener("click", () => {
         this.tab = t;
@@ -145,6 +203,7 @@ export class Menu {
     head.append(tabs, close);
     const guest = this.playing && this.room.state().role === "guest";
     if (this.tab === "조작") this.keys(body);
+    else if (this.tab === "AI") this.wit(body, guest);
     else if (this.tab === "함께") this.together(body);
     else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"), this.slide("말소리 크기", "voice", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("대화할 때 말소리", "voiced", "인물마다 높낮이가 다른 짧은 소리. 지문에서는 나지 않는다"));
     else
@@ -158,7 +217,7 @@ export class Menu {
         this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
         this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
         this.check("작은 지도 보이기", "minimap", "화면 오른쪽 위. 누르면 큰 지도가 열린다"),
-        ...(TOUCH ? [] : [this.check("조작 안내 보이기", "help")]),
+        ...(TOUCH ? [] : [this.check("조작 안내 보이기", "help"), this.check("처음 하는 사람을 위한 도움말", "guide", "필요해진 순간에 한 가지씩 알려 준다. 껐다가 켜면 처음부터 다시 알려 준다")]),
         this.check("속도 표시 보이기", "fps"),
         this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),
       );

@@ -6,6 +6,7 @@ import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
 import { flex, grow, hash, hex, on, type Paint, pick, ramp, sculpt, setDensity, steel, visage } from "./kit";
 import { type Pose, poses } from "./moves";
+import { scowls } from "./scowl";
 import type { AnimDef, BoneDef, ModelDef, V3 } from "./types";
 
 const HIDE = ramp("#2a1a22", "#4a2e30", "#7a4c38", "#a87444", "#d0a05c", "#eccc88"), BACK = ramp("#1e1a26", "#342e3c", "#524858", "#766a74", "#a0948e"), BELLY = ramp("#6e5038", "#a07c50", "#ceac74", "#ecd6a0", "#fcf2cc");
@@ -34,6 +35,7 @@ const ink = { K: hex("#120a0c"), Y: hex("#f4c430"), y: hex("#fff0a0"), O: hex("#
 const EYE = ["ll..........", "KKKKl.......", "KKKKKKKl....", ".KOYYKKKKKl.", ".KYYKWYYOKK.", "..KYKKYYK...", "...KKKKK...."];
 const at = boxes.length;
 add("head", [-4.6, 34.6, -26], [4.6, 41, -18], visage(4.6, 41, scale(0.04, 0.6), ink, [[EYE, 0, 7], [EYE, 24, 7, true]])); setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, 36.4, -20.4], { half: 4.6, top: 41, skin: scale(0.04, 0.6), ink, eyes: [[EYE, 0, 7], [EYE, 24, 7, true]], open: "OYyW", bare: true });
 pair("head", [0.8, 39.4, -27], [5.4, 41, -25.2], scale(-0.12, 2), [0, 0, 16]); add("head", [-3.8, 40.6, -25], [3.8, 42, -18.6], scale(-0.04, 2));
 add("head", [-3.4, 34.6, -32], [3.4, 38.6, -25.4], scale(0.04)); add("head", [-2.8, 34.8, -36.6], [2.8, 37.6, -31.6], scale(0.07)); add("head", [-1.4, 37.2, -35.4], [1.4, 39.6, -25.6], scale(-0.04, 2)); pair("head", [0.9, 37.2, -36.4], [2.2, 38.4, -34.8], () => ink.K);
 for (let i = 0; i < 6; i++) pair("head", [2.4 + (i > 2 ? 0.5 : 0), 33.2 - (i % 2) * 0.5, -36.2 + i * 1.9], [3 + (i > 2 ? 0.5 : 0), 35, -35.4 + i * 1.9], () => HORN[4]);
@@ -68,7 +70,7 @@ const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 16, 0] }, { name: "body", parent: "tumble", pivot: [0, 20, 6] }, { name: "neck", parent: "body", pivot: [0, 25, -10] }, { name: "head", parent: "neck", pivot: [0, 36.4, -20.4] }, { name: "jaw", parent: "head", pivot: [0, 34.4, -21.6] },
   { name: "wingR", parent: "body", pivot: [5, 25.6, -6.4] }, { name: "wingL", parent: "body", pivot: [-5, 25.6, -6.4] }, { name: "tipR", parent: "wingR", pivot: [24.6, 26.2, -10.4] }, { name: "tipL", parent: "wingL", pivot: [-24.6, 26.2, -10.4] }, { name: "spear", parent: "wingL", pivot: [-19.8, 26, 0] },
   { name: "tail", parent: "body", pivot: [0, 21, 12] }, { name: "tailB", parent: "tail", pivot: [0, 17.6, 30.6] }, { name: "tailC", parent: "tailB", pivot: [0, 15, 49.4] },
-  { name: "hindR", parent: "tumble", pivot: [5.4, 21, 5.6] }, { name: "hindL", parent: "tumble", pivot: [-5.4, 21, 5.6] },
+  { name: "hindR", parent: "tumble", pivot: [5.4, 21, 5.6] }, { name: "hindL", parent: "tumble", pivot: [-5.4, 21, 5.6] }, ...moods,
 ];
 type P = Pose[1];
 const feet = (r: number, l: number): P => ({ hindR: [r, 0, 0], hindL: [l, 0, 0] });

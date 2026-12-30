@@ -9,6 +9,7 @@ import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, typ
 import { BULK, ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
 import { Camp } from "./camp";
+import { Climbs } from "./climb";
 import { Trade } from "./trade";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
@@ -16,6 +17,8 @@ import type { Save, SavedSite } from "./save";
 import { GRADE, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { Chart } from "./chart";
+import { Chats } from "./chat";
+import { Trail } from "./trail";
 import { Manners } from "./manners";
 import { Party } from "./party";
 import { Tale } from "./tale";
@@ -137,7 +140,10 @@ export class World {
   readonly tells: Tells;
   readonly tale: Tale;
   readonly chart: Chart;
+  readonly trail: Trail;
+  readonly chat: Chats;
   readonly things: Things;
+  readonly climbs: Climbs;
   readonly ground: Ground;
   readonly works: Works;
   readonly trade: Trade;
@@ -160,6 +166,7 @@ export class World {
     this.things.spawn();
     this.ground = new Ground(this);
     this.works = new Works(this);
+    this.climbs = new Climbs(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
     this.manners = new Manners(this);
@@ -168,9 +175,12 @@ export class World {
     this.tells = new Tells(this);
     this.tale = new Tale(this);
     this.chart = new Chart(this);
+    this.trail = new Trail(this);
+    this.chat = new Chats(this);
     this.fight = new Fight(this, seed);
     this.works.swap();
     this.spawnFolk();
+    this.climbs.tell();
   }
 
   private cells(b: Block): number[] {
@@ -291,6 +301,7 @@ export class World {
     if (a.kind === "wake") return this.talks.open(e, "wake", null);
     if (e.talk || this.camp.busy) return;
     if (a.kind === "camp") return this.toCamp(e);
+    if (a.kind === "trek") return this.trek(e, a.to);
     if (a.kind === "meal") return this.camp.serve(a.food, a.n);
     if (a.kind === "table") return this.camp.lay(a.auto);
     if (e.abed) return void (e.abed = false);
@@ -323,6 +334,7 @@ export class World {
       const x = Math.max(0, Math.min(this.map.w - 0.001, a.x)), z = Math.max(0, Math.min(this.map.h - 0.001, a.z));
       this.events.push({ kind: "cast", tick: this.tick, by: id, fx: String(a.fx), x, z, y: heightAt(this.map, x, z) });
     } else if (a.kind === "jump") {
+      if (e.climb) return this.climbs.drop(e);
       // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
       if (!e.grounded || e.roll > 0 || e.prone > 0) return;
       e.swing = e.task = null;
@@ -391,6 +403,7 @@ export class World {
     e.z = z;
     e.y = this.floor(x, z);
     e.vy = 0;
+    e.climb = null;
     e.grounded = true;
     e.roll = 0;
   }
@@ -398,6 +411,7 @@ export class World {
   /** 일행이 함께 다른 맵으로 떠난다. 사람이 조종하는 캐릭터는 모두 가까이 와 있어야 한다. */
   depart(p: Ent, gate: number): void {
     const g = this.map.gates?.[gate];
+    if (g?.climb) return void (this.climbs.start(p, gate) || this.climbs.free(p, gate) || this.events.push({ kind: "refuse", tick: this.tick, by: p.id, why: "rope" }));
     if (g) this.leave(p, gate, g, g.r + 6);
   }
 
@@ -420,9 +434,33 @@ export class World {
     this.leave(p, -1, p, this.map.camp ? 99 : 9);
   }
 
-  private leave(p: Ent, gate: number, g: { x: number; z: number }, reach: number): void {
+  /** 지도에서 고른 곳으로 지나온 길을 따라간다. 이웃한 지역("@지역")이면 그리로 난 문까지 가서 나선다. */
+  private trek(p: Ent, to: string): void {
+    if (this.map.camp || !this.trail.open.includes(to)) return;
+    const why = this.held(p, 9);
+    if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
+    const way = this.trail.route(p, to);
+    if (!way) return;
+    // 바로 앞이 막혔으면 한 발도 떼지 않는다
+    if (way.cut && Math.hypot(way.x - p.x, way.z - p.z) < 3) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why: "road" });
+    // 기다리라고 한 동료는 그 자리를 지킨다. 다른 지역으로 갈 때는 모두 함께 간다
+    const all = this.party.all().filter((e) => way.gate >= 0 || !e.bot?.stay);
+    for (const e of all) if (e.hold) this.things.putDown(e, true);
+    this.settleAt(p, way.x, way.z);
+    for (const e of all) if (e !== p && !this.standBy(e, p)) this.settleAt(e, way.x, way.z);
+    if (way.gate >= 0) return void this.events.push({ kind: "travel", tick: this.tick, by: p.id, gate: way.gate });
+    this.events.push({ kind: "trek", tick: this.tick, by: p.id, name: way.name, cut: way.cut });
+  }
+
+  /** 지금 함께 떠날 수 없는 까닭. */
+  private held(g: { x: number; z: number }, reach: number): "fight" | "down" | "talk" | "far" | null {
     const all = this.party.all();
-    const why = !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => e.talk) ? "talk" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > reach) ? "far" : null;
+    return !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => e.talk) ? "talk" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > reach) ? "far" : null;
+  }
+
+  private leave(p: Ent, gate: number, g: { x: number; z: number }, reach: number): void {
+    const all = this.party.all(), why = this.held(g, reach);
+    this.trail.mark(p);
     if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
     for (const e of all) if (e.hold) this.things.putDown(e, true);
     this.events.push({ kind: "travel", tick: this.tick, by: p.id, gate });
@@ -604,7 +642,7 @@ export class World {
   step(): void {
     this.tick++;
     this.turnOver();
-    if (this.tick % 10 === 1) this.doze();
+    if (this.tick % 10 === 1) this.doze(), this.climbs.tell();
     this.fight.think();
     for (const e of this.ents.values()) {
       if (e.soar) {
@@ -617,6 +655,7 @@ export class World {
       const ox = e.x, oz = e.z;
       e.still = e.stop > 0;
       if (e.lifted) {
+        e.climb = null;
         // 들렸거나 던져졌다. 자리는 things.ts가 옮긴다
         e.speed = 0;
         this.pose(e, false);
@@ -634,6 +673,13 @@ export class World {
         e.stop--;
         e.speed = 0;
         this.pose(e, e.roll > 0);
+        continue;
+      }
+
+      if (e.climb && this.climbs.hang(e)) {
+        // 밧줄이나 바위턱에 매달려 있다. 자리는 climb.ts가 옮긴다
+        e.speed = this.climbs.gripping(e) ? 0 : Math.hypot(e.x - ox, e.z - oz) / DT;
+        this.pose(e, false);
         continue;
       }
 
@@ -757,6 +803,8 @@ export class World {
     this.tells.step();
     this.tale.step();
     this.chart.step();
+    this.trail.step();
+    this.chat.step();
     this.fight.settle();
   }
 
@@ -800,6 +848,9 @@ export class World {
       // 쓰러지는 동작을 빠르게 틀고, 끝 무렵에는 거꾸로 틀어 일어난다
       e.act = "prone";
       e.actT = Math.min(1, (TRIP.ticks - e.prone) / 7, e.prone / 12);
+    } else if (e.climb) {
+      e.act = this.climbs.gripping(e) ? "climb" : "none";
+      e.actT = e.act === "climb" ? (e.climb.done * 0.8) % 1 : 0;
     } else if (!e.grounded && !e.swing) {
       e.act = "jump";
       e.actT = e.vy > 0 ? 0 : 1;
@@ -832,7 +883,7 @@ export class World {
     for (const e of this.ents.values())
       entities.push({
         id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front,
-        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak, reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
+        hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak || (!!e.climb && this.map.gates?.[e.climb.gate].climb === "crawl"), reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
         hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, toss: e.hold ? this.fight.tossFar(e) : 0, lifted: !!e.lifted, who: e.who, npc: !!e.npc, bot: !!e.bot, foe: !!e.mind, bare: this.fight.bare(e), near: e.mind || e.npc || e.bot ? null : this.fight.prompt(e), talk: this.talks.state(e), buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
         arts: e.hero ? this.fight.cast.arts(e).map((a) => ({ ...a, wait: a.wait * DT })) : [], flasks: e.flasks, food: e.food,
       });

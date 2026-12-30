@@ -21,8 +21,9 @@ export class Legs {
 
   /** (x, z, y)로 한 걸음 옮긴다. 갈 길이 없으면 null. past는 비켜 가지 않을 상대 (쫓는 적이나 따르는 사람). */
   go(e: Ent, x: number, z: number, y: number, run: boolean, key: number, past = 0): Way | null {
-    const way = this.fight.nav.way(key, e.x, e.z, e.y, x, z, y);
+    const way = this.fight.nav.way(key, e.x, e.z, e.y, x, z, y, this.world.climbs.can(e));
     if (!way) return e.jam++, null;
+    if (way.climb !== undefined) return this.grip(e, way.climb), way;
     if (way.leap) {
       this.world.leap(e, way.leap.x, way.leap.z, way.leap.low);
       if (!e.grounded) return way;
@@ -33,9 +34,9 @@ export class Legs {
 
   /** 싸울 때의 걸음. 상자나 통이 길을 막아 갈 수 없거나 한참 돌아야 하면, 곧장 가며 부순다. */
   charge(e: Ent, x: number, z: number, y: number, run: boolean, key: number, past = 0): Way | null {
-    const f = this.fight, w = this.world, way = f.nav.way(key, e.x, e.z, e.y, x, z, y), crow = Math.hypot(x - e.x, z - e.z);
+    const f = this.fight, w = this.world, ropes = w.climbs.can(e), way = f.nav.way(key, e.x, e.z, e.y, x, z, y, ropes), crow = Math.hypot(x - e.x, z - e.z);
     if ((way && way.left < crow + DETOUR) || !w.things.all.size) return this.go(e, x, z, y, run, key, past);
-    const cut = f.rubble.way(key, e.x, e.z, e.y, x, z, y);
+    const cut = f.rubble.way(key, e.x, e.z, e.y, x, z, y, ropes);
     if (!cut || (way && way.left < cut.left + DETOUR)) return this.go(e, x, z, y, run, key, past);
     let box = null, near = 1.15;
     for (const t of w.things.all.values()) {
@@ -43,12 +44,20 @@ export class Legs {
       if (t.state === "rest" && !tough(t.kind) && !fixed(t.kind) && d < near && Math.abs(t.y - e.y) < 0.9 && ((t.x - e.x) * cut.dx + (t.z - e.z) * cut.dz) / (d || 1) > 0.5) (box = t), (near = d);
     }
     if (box) return f.smash(e, box), cut;
+    if (cut.climb !== undefined) return this.grip(e, cut.climb), cut;
     if (cut.leap) {
       w.leap(e, cut.leap.x, cut.leap.z, cut.leap.low);
       if (!e.grounded) return cut;
     }
     this.toward(e, cut.dx, cut.dz, run, past);
     return cut;
+  }
+
+  /** 줄을 잡는다. 앞사람이 매달려 있으면 밑에서 기다린다. */
+  private grip(e: Ent, gate: number): void {
+    e.jam = 0;
+    e.input = { ...e.input, mx: 0, mz: 0, run: false };
+    this.world.climbs.start(e, gate);
   }
 
   /** (dx, dz) 쪽으로 걷되, 사람과 불길은 비켜 간다. */

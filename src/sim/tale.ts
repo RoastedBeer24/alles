@@ -13,11 +13,13 @@ export interface BookState {
   goals: string[];
   /** 세계 지도에서 아는 곳과 길 (src/maps/realm.ts). */
   realm: string[];
+  /** 지도에서 골라 바로 갈 수 있는 곳 (trail.ts). */
+  trek: string[];
 }
 
 export class Tale {
   /** 화면에 보내는 것. 바뀔 때만 새 객체가 된다. */
-  state: BookState = { tale: [], goals: [], realm: [] };
+  state: BookState = { tale: [], goals: [], realm: [], trek: [] };
 
   constructor(private world: World) {}
 
@@ -48,13 +50,13 @@ export class Tale {
       if (n && !quiet) w.events.push({ kind: "quest", tick: w.tick, quest: id, state: now === "open" ? (was ? "add" : "new") : now! });
       if (now === "open") for (const g of q.goals) if (g.if(h)) goals.push(`${id}.${g.id}`);
     }
-    const realm = known((f) => h(f), goals.flatMap((g) => goalOf(g)?.at?.map((a) => a.split(":")[0]) ?? []));
-    if (tale.length !== this.state.tale.length || goals.join() !== this.state.goals.join() || realm.join() !== this.state.realm.join()) this.state = { tale, goals, realm };
+    const realm = known((f) => h(f), goals.flatMap((g) => goalOf(g)?.at?.map((a) => a.split(":")[0]) ?? [])), trek = w.trail.open;
+    if (tale.length !== this.state.tale.length || goals.join() !== this.state.goals.join() || realm.join() !== this.state.realm.join() || trek !== this.state.trek) this.state = { tale, goals, realm, trek };
   }
 
   /** 저장된 기록을 읽는다. 기록이 없던 때의 저장이면 있었던 일에서 되짚어 적는다. */
   load(tale: string[] | undefined): void {
-    this.state = { tale: tale ?? [], goals: [], realm: [] };
+    this.state = { tale: tale ?? [], goals: [], realm: [], trek: [] };
     this.write(!tale);
   }
 
@@ -68,6 +70,7 @@ export class Tale {
       }),
       goals: [],
       realm: [],
+      trek: [],
     };
     this.write(true);
   }

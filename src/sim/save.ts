@@ -11,6 +11,7 @@ import { tidyLooks } from "./appearance";
 import { usesOf } from "./cast";
 import { type Grow, growInto, perksOf, rawOf, readGrow } from "./growth";
 import { isChart } from "./chart";
+import { isTrail } from "./trail";
 import { isBurn } from "./heath";
 import { lineOf } from "../story/quests";
 import { CLASSES, type SkillId, SKILLS } from "./classes";
@@ -84,6 +85,8 @@ export interface SavedSite {
   drops: SavedDrop[];
   /** 가 본 곳 (chart.ts). */
   chart?: string;
+  /** 걸어 본 길 (trail.ts). */
+  trail?: string;
   /** 풀이 탄 자리 (heath.ts). */
   heath?: string;
 }
@@ -130,6 +133,7 @@ const siteOf = (w: World): SavedSite => ({
   things: w.things.pack(),
   drops: w.things.drops.map(({ x, z, loot }) => ({ x, z, loot: { ...loot, items: [...loot.items] } })),
   chart: w.chart.text,
+  ...(w.trail.pack() ? { trail: w.trail.pack() } : {}),
   ...(w.works.heath.text ? { heath: w.works.heath.text } : {}),
 });
 
@@ -217,6 +221,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   w.spawnFolk();
   w.tale.load(s.party.tale);
   w.chart.load(here?.chart, !!here);
+  w.trail.load(here?.trail);
   w.works.heath.load(here?.heath);
   for (const e of w.ents.values()) if (e.npc && here?.folk[e.npc]) e.hp = Math.min(e.maxHp, here.folk[e.npc]!);
   w.tick = s.tick;
@@ -306,6 +311,7 @@ function tidySite(v: unknown, at?: MapId): SavedSite {
     foes, folk: heads,
     things: { of: whole(things.of, 0, 1e4), list: rows(things.list), ...(rows(things.wild).length ? { wild: rows(things.wild) } : {}) },
     ...(isChart(o.chart) ? { chart: o.chart } : {}),
+    ...(isTrail(o.trail) ? { trail: o.trail } : {}),
     ...(isBurn(o.heath) ? { heath: o.heath } : {}),
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
   };

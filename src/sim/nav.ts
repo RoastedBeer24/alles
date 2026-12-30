@@ -40,11 +40,15 @@ export interface Walkable {
   rough?(x: number, z: number): boolean;
 }
 
-/** 지금 할 걸음. leap가 있으면 그 자리로 뛴다. left는 남은 거리(칸). */
+/** 밧줄이나 바위턱으로 이어진 두 자리 (climb.ts). gate는 맵의 gates에서 몇 번째인가. */
+export interface Link { gate: number; x: number; z: number; y: number; to: { x: number; z: number; y: number }; cost: number }
+
+/** 지금 할 걸음. leap가 있으면 그 자리로 뛰고, climb가 있으면 그 줄을 잡는다. left는 남은 거리(칸). */
 export interface Way {
   dx: number;
   dz: number;
   leap: { x: number; z: number; low: boolean } | null;
+  climb?: number;
   left: number;
 }
 
@@ -76,6 +80,10 @@ export class Nav {
   /** 그리로 뛰어올 데가 없다고 알아본 점. 대부분이 그렇다. */
   private flat: Uint8Array;
   private fields = new Map<number, Flood>();
+  /** 줄을 타고 닿는 점마다, 어디서 오는가. */
+  private ropes = new Map<number, { from: number; cost: number; gate: number }[]>();
+  private links: Link[] = [];
+  private tied = true;
 
   constructor(private world: Walkable) {
     this.w = Math.floor(world.map.w / STEP) + 1;
@@ -87,6 +95,26 @@ export class Nav {
     this.asked = new Uint8Array(n);
     this.open = new Uint8Array(n);
     this.flat = new Uint8Array(n);
+  }
+
+  /** 오르내릴 수 있는 줄들을 다시 적는다. */
+  join(links: Link[]): void {
+    this.links = links;
+    this.ropes.clear();
+    this.tied = false;
+    for (const f of this.fields.values()) this.wipe(f, -1);
+  }
+
+  /** 줄의 두 끝을 점에 맨다. 처음 물을 때 한다: 둘레의 땅을 훑어야 해서 맵을 열 때 하면 느리다. */
+  private tie(): boolean {
+    if (this.tied) return this.links.length > 0;
+    this.tied = true;
+    for (const l of this.links) {
+      const c = this.foot(l.to.x, l.to.z, l.to.y), list = this.ropes.get(c) ?? [];
+      list.push({ from: this.foot(l.x, l.z, l.y), cost: l.cost, gate: l.gate });
+      this.ropes.set(c, list);
+    }
+    return this.links.length > 0;
   }
 
   /** (x, z) 둘레 r 안을 다시 훑는다. 상자가 옮겨지거나 부서졌을 때 부른다. */
@@ -289,7 +317,7 @@ export class Nav {
   }
 
   /** 목표 cell에서 잰 거리. 적어도 from까지는 정해져 있다. from이 없으면 limit까지 모두 잰다. */
-  private field(key: number, cell: number, from = -1, limit = LIMIT): Flood {
+  private field(key: number, cell: number, from = -1, limit = LIMIT, ropes = false): Flood {
     let f = this.fields.get(key);
     if (f) this.fields.delete(key);
     else if (this.fields.size >= KEEP) {
@@ -318,25 +346,29 @@ export class Nav {
           if (n >= 0 && dist[n] > d + NEAR[k][2] && (this.edge(n, c, BACK[k]) || (d === 0 && !this.stand(c) && this.stand(n) && Math.abs(this.y[n] - this.y[c]) <= LEVEL))) put(n, d + NEAR[k][2], c);
         }
         if (this.bumpy[c] && !this.flat[c]) for (const [n, cost] of this.into(c)) put(n, d + cost, -1 - c);
+        if (ropes) for (const r of this.ropes.get(c) ?? []) put(r.from, d + r.cost, -1 - c);
       }
     }
     return f;
   }
 
-  /** (x0, z0)에서 (x1, z1)로 가려면 지금 무엇을 해야 하는가. 갈 길이 없으면 null. y0과 y1은 발 높이, key는 목표마다 다른 번호. */
-  way(key: number, x0: number, z0: number, y0: number, x1: number, z1: number, y1: number): Way | null {
+  /** (x0, z0)에서 (x1, z1)로 가려면 지금 무엇을 해야 하는가. 갈 길이 없으면 null. y0과 y1은 발 높이, key는 목표마다 다른 번호. ropes면 밧줄과 바위턱도 길로 친다. */
+  way(key: number, x0: number, z0: number, y0: number, x1: number, z1: number, y1: number, ropes = false): Way | null {
     const go = (x: number, z: number, left: number, leap: Way["leap"] = null): Way => {
       const l = Math.hypot(x - x0, z - z0) || 1;
       return { dx: (x - x0) / l, dz: (z - z0) / l, leap, left };
     };
     const from = this.foot(x0, z0, y0), to = this.foot(x1, z1, y1), crow = Math.hypot(x1 - x0, z1 - z0);
     if (from === to || (this.level(this.cell(x1, z1), y1) && this.straight(x0, z0, x1, z1, from))) return go(x1, z1, crow);
-    const { dist, via } = this.field(key, to, from);
+    ropes &&= this.tie();
+    // 줄을 탈 줄 아는 이의 거리는 따로 재 둔다
+    const { dist, via } = this.field(ropes ? key + 0.5 : key, to, from, LIMIT, ropes);
     if (dist[from] >= FAR) return null;
     const left = dist[from] / 20;
     // 뛸 자리에 섰으면 뛴다
     if (via[from] < 0) {
-      const c = -1 - via[from], ax = this.px(from), az = this.pz(from);
+      const c = -1 - via[from], ax = this.px(from), az = this.pz(from), rope = ropes && this.ropes.get(c)?.find((r) => r.from === from);
+      if (rope) return { ...go(ax, az, left), ...(Math.hypot(ax - x0, az - z0) < 0.6 ? { climb: rope.gate } : {}) };
       if (Math.hypot(ax - x0, az - z0) > 0.22) return go(ax, az, left);
       return go(this.px(c), this.pz(c), left, { x: this.px(c), z: this.pz(c), low: this.y[c] - this.y[from] < -0.5 && this.fly(from, c, true) });
     }

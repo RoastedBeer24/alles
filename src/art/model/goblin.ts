@@ -5,6 +5,7 @@
 import { flesh, flex, hex, leather, mat, on, pick, R, ramp, sculpt, setDensity, silk, steel, straight, type Paint, visage } from "./kit";
 import { baseMoves } from "./strides";
 import { fightMoves, merged } from "./moves";
+import { scowls } from "./scowl";
 import type { BoneDef, ModelDef, V3 } from "./types";
 const HIP = 7, N = 14, X = 4.7, G = HIP - 0.3;
 const C = {
@@ -54,6 +55,7 @@ function make(name: string, as: "blade" | "bow" | "staff", vet = false): ModelDe
   const at = boxes.length, face = visage(5, N + 8, skin(), ink, [[EYE, 4, 7], [EYE, 23, 7, true], ...(archer ? [] : [[GRIN, 8, 22] as [string[], number, number]])]);
   for (const [w, lo, hi, back] of [[5, 2.6, 8, 4], [4.4, 1.6, 2.6, 3.2], [3.3, 0.8, 1.6, 2.4], [2, 0.1, 0.8, 1.4]]) add("head", [-w, N + lo, -4.2], [w, N + hi, back], face);
   setDensity(boxes, at, 4);
+  const moods = scowls(boxes, boxes.slice(at), [0, N, 0], { half: 5, top: N + 8, skin: skin(), ink, eyes: [[EYE, 4, 7], [EYE, 23, 7, true]], open: "YyWP", bare: true, ...(archer ? {} : { mouth: [GRIN, 8, 22] }) });
   add("head", [-4.4, N + 8, -3.5], [4.4, N + 8.8, 3.4], skin(0.06));
   // 휘어 내려온 긴 코
   bar("head", [0, N + 4.3, -4], [0, N + 3.6, -6.3], 1.7, 1.7, skin(0.12));
@@ -223,6 +225,7 @@ function make(name: string, as: "blade" | "bow" | "staff", vet = false): ModelDe
     { name: "legR", parent: "tumble", pivot: [1.7, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-1.7, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [1.7, HIP - 3.3, 0] }, { name: "shinL", parent: "legL", pivot: [-1.7, HIP - 3.3, 0] },
     { name: "scarfTail", parent: archer || shaman ? "body" : "head", pivot: archer || shaman ? [0, N - 0.6, 3] : [0, N + 7, 4.9] },
     archer ? { name: "bow", parent: "foreL", pivot: [-X, G, 0] } : { name: "blade", parent: "foreR", pivot: [X, G, 0] },
+    ...moods,
   ];
   let anims = merged(baseMoves, fightMoves({ weapon: archer ? "bow" : shaman ? "staff" : "scimitar", lie: 7.6 })).map(flex(bones));
   if (archer) anims = anims.map(straight(["attack", "guard"], ["foreL"]));

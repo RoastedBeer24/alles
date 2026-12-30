@@ -5,6 +5,7 @@ import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
 import { flex, grow, hash, hex, on, pick, R, ramp, sculpt, setDensity, steel, type Paint, visage } from "./kit";
 import { poses, type Pose } from "./moves";
+import { scowls } from "./scowl";
 import type { AnimDef, BoneDef, ModelDef } from "./types";
 import { legs } from "./wolf";
 
@@ -44,6 +45,7 @@ const rim = Array.from({ length: 40 }, (_, y) => Array.from({ length: 48 }, (_, 
 const at = boxes.length, dish: Paint = (t) => pick(C.disc, 0.7 + 0.1 * t.ny - Math.abs(t.x) * 0.02);
 add("head", [-6, 20.6, -18.4], [6, 30.6, -17], visage(6, 30.6, dish, ink, [[rim, 0, 0], [EYE, 5, 12], [EYE, 29, 12, true]]));
 setDensity(boxes, at, 4);
+const moods = scowls(boxes, boxes.slice(at), [0, 23, -10], { half: 6, top: 30.6, skin: dish, ink, eyes: [[EYE, 5, 12], [EYE, 29, 12, true]], open: "OYyWP", bare: true });
 // 성난 눈썹깃이 가운데로 모이고, 귀깃이 뒤로 선다
 pair("head", [0.4, 27.4, -19.3], [6.6, 29, -18.2], plume(-0.18), [0, 0, 20], [0.4, 28, -18.8]);
 bars("head", [3.4, 30, -16.6], [7.2, 34.4, -13.6], 1.5, 2.6, plume(-0.12));
@@ -73,7 +75,7 @@ for (const [y, z] of [[3.2, -3.6], [1.8, -2.8], [0.5, -1.8]] as const) add("fore
 const bones: BoneDef[] = [
   { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 14, 8] }, { name: "body", parent: "tumble", pivot: [0, 16, 9] },
   { name: "head", parent: "body", pivot: [0, 23, -10] }, { name: "jaw", parent: "head", pivot: [0, 22.4, -16.6] },
-  { name: "foreR", parent: "body", pivot: [6, 20, -7] }, { name: "foreL", parent: "body", pivot: [-6, 20, -7] }, { name: "hindR", parent: "tumble", pivot: [5.2, 16, 10] }, { name: "hindL", parent: "tumble", pivot: [-5.2, 16, 10] },
+  { name: "foreR", parent: "body", pivot: [6, 20, -7] }, { name: "foreL", parent: "body", pivot: [-6, 20, -7] }, { name: "hindR", parent: "tumble", pivot: [5.2, 16, 10] }, { name: "hindL", parent: "tumble", pivot: [-5.2, 16, 10] }, ...moods,
 ];
 type P = Pose[1];
 const still: P = { ...legs(0, 0, 0, 0), body: [0, 0, 0], head: [0, 0, 0], jaw: [0, 0, 0] };

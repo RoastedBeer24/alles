@@ -170,9 +170,11 @@ describe("첫 지역의 이야기", () => {
     w.party.flags.add("rope_down");
     expect(w.fight.prompt(p)?.does).toBe("gate");
     w.act(p.id, { kind: "interact" });
-    expect(run(w, 1).some((e) => e.kind === "travel")).toBe(true);
-    const s = moved(carry(w, p), w.map.gates![1])!, far = new World(mapOf("wilds")), me = far.ents.get(restore(far, s))!;
-    expect(Math.hypot(me.x - 303, me.z - 42.2)).toBeLessThan(1);
+    // 화면이 어두워지지 않고, 제 손발로 내려간다
+    expect(run(w, 200).some((e) => e.kind === "travel")).toBe(false);
+    expect(p.climb).toBeNull();
+    expect(Math.hypot(p.x - 303, p.z - 42.2)).toBeLessThan(2.4);
+    expect(p.y).toBeLessThan(3);
   });
 
   it("중요한 단서는 사람 없이도 얻을 수 있다", () => {

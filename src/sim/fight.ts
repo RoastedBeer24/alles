@@ -3,6 +3,7 @@
 
 import { fillOf, mix, type Pantry, START_FOOD } from "./food";
 import { needFor, pickBody, pickHoist, pickThing, tossFar, tossOf, weighOf } from "./aim";
+import type { Climb } from "./climb";
 import { type Bolt, type Buff, Cast, type Focus, type Task } from "./cast";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import { type Abil, DEFAULT_HERO, type Hero, ROLES } from "./hero";
@@ -260,6 +261,8 @@ export interface Body {
   soar: boolean;
   /** 뛰어 내려설 자리. */
   hopTo: { x: number; z: number } | null;
+  /** 밧줄이나 바위턱에 매달려 있다 (climb.ts). */
+  climb: Climb | null;
   /** 어느 편도 아닌 인물이 둘레를 살피는 상태 (talk.ts). */
   heed: { yaw: number; until: number; at: { x: number; z: number } | null; veil: Veil } | null;
 }
@@ -267,7 +270,7 @@ export interface Body {
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, level = BASE_LEVEL[kind], sheet = sheetOf(kind, level, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
   return {
-    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, heed: null, asleep: false,
+    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
@@ -828,6 +831,7 @@ export class Fight {
       q.hp += v;
       this.world.events.push({ kind: "rested", tick: this.world.tick, by: q.id, dice, mod, dmg: v, x: q.x, y: q.y, z: q.z });
     }
+    this.world.chat.aside(p, "rest");
   }
 
   /** p와 곁의 동료들. */
@@ -957,7 +961,7 @@ export class Fight {
 
   /** 상호작용 키가 지금 하는 일. 화면의 안내와 실제 행동이 같은 것을 읽는다. */
   prompt(p: Ent, grabs = false): Prompt | null {
-    if (p.hold || p.hp <= 0 || p.lifted || p.talk || p.task || p.abed) return null;
+    if (p.hold || p.hp <= 0 || p.lifted || p.talk || p.task || p.abed || p.climb) return null;
     if (p.aboard) return grabs ? null : { does: "ride", to: p.aboard, x: p.x, y: p.y + 0.6, z: p.z, label: "광차에서 내리기" };
     const fight = p.mode === "combat", w = this.world, ax = p.input.ax ?? p.x, az = p.input.az ?? p.z;
     const pick = (list: Ent[], reach: number, ok: (e: Ent) => boolean) => pickBody(p, ax, az, reach, list.filter((e) => e !== p && !e.lifted && ok(e)));
@@ -980,11 +984,12 @@ export class Fight {
         const bed = w.camp.bed(p);
         if (bed) return { ...at("bed", { id: 0, x: bed.x, y: w.floor(bed.x, bed.z), z: bed.z }) };
         if (spot) return { ...at("look", { id: 0, x: spot.x, y: w.floor(spot.x, spot.z), z: spot.z }), label: spot.label };
-        const i = (w.map.gates ?? []).findIndex((g) => (!g.if || w.party.flags.has(g.if)) && !(g.not && w.party.flags.has(g.not)) && Math.hypot(g.x - p.x, g.z - p.z) < g.r);
-        if (i >= 0) {
-          const g = w.map.gates![i];
-          return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label };
-        }
+      }
+      // 줄과 바위턱은 싸우는 중에도 탄다. 다른 맵으로 떠나는 길은 숨을 돌린 뒤에 열린다
+      const i = (w.map.gates ?? []).findIndex((g) => (!fight || g.climb) && w.climbs.stands(g) && Math.hypot(g.x - p.x, g.z - p.z) < g.r && Math.abs(w.floor(g.x, g.z) - p.y) < 1.2);
+      if (i >= 0) {
+        const g = w.map.gates![i];
+        return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label, ...(g.climb ? { climb: true as const } : {}) };
       }
     }
     const cart = grabs ? null : w.works.mine.cart(p);
@@ -2098,6 +2103,9 @@ export class Fight {
       if (g.band) party.flags.add(`beat_${g.band}`);
       if (g.foes.some((e) => e.kind === "boss" && !e.who)) party.flags.add("won_boss");
       if (ps.length) party.bark("win");
+      // 간신히 이긴 싸움이면 숨을 돌리고 나서 한마디 더 한다
+      const p = ps.find((q) => !q.bot);
+      if (p && ps.some((q) => q.hp < q.maxHp * 0.35)) this.world.chat.aside(p, "rough");
     }
     for (const p of ps) {
       p.surgeReady = true;

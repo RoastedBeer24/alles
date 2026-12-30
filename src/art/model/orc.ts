@@ -7,6 +7,7 @@ import { TICK_HZ } from "../../sim/types";
 import { cloth, flesh, flex, grow, hash, hex, horn, leather, on, pick, R, ramp, sculpt, setDensity, silk, steel, type Paint, visage } from "./kit";
 import { fightMoves, merged, type Pose, poses } from "./moves";
 import { baseMoves } from "./strides";
+import { scowls } from "./scowl";
 import type { AnimDef, BoneDef, ModelDef, V3 } from "./types";
 
 const HIP = 12.6, N = 22.4, X = 6.6, G = HIP - 0.4;
@@ -39,6 +40,7 @@ function make(name: Kind): ModelDef {
   const at = boxes.length, face = visage(5, N + 9, skin(), ink, [...(chief ? [[PAINT, 10, 2] as [string[], number, number]] : []), [EYE, 5, 12], [EYE, 22, 12, true], [MOUTH, 9, 26], ...(thrower ? [] : [[SCAR, vet ? 29 : 8, 13] as [string[], number, number]])]);
   for (const [w, lo, hi, back] of [[5, 2.2, 9, 4.2], [5.2, 0.8, 2.2, 3.6], [4.4, -0.2, 0.8, 2.8]]) add("head", [-w, N + lo, -4.4], [w, N + hi, back], face);
   setDensity(boxes, at, 4);
+  const moods = scowls(boxes, boxes.slice(at), [0, N, 0], { half: 5, top: N + 9, skin: skin(), ink: { ...ink, t: C.bone[3], v: C.red[0] }, eyes: [[EYE, 5, 12], [EYE, 22, 12, true]], open: "OYyWP", mouth: [MOUTH, 9, 26], maw: ["v", "t"] });
   pair("head", [0.6, N + 6, -5.1], [5, N + 7, -4.3], skin(0.06), [0, 0, 9]);
   add("head", [-1.3, N + 3.3, -5.4], [1.3, N + 5.2, -4.3], (t) => (t.nz < -0.5 && Math.abs(Math.abs(t.x) - 0.7) < 0.34 && on(t).v < 0.9 ? SK[0] : skin(0.04)(t)));
   // 엄니: 아랫입술 밖으로 솟는다
@@ -119,7 +121,7 @@ function make(name: Kind): ModelDef {
     { name: "root", pivot: [0, 0, 0] }, { name: "tumble", parent: "root", pivot: [0, 14, 0] }, { name: "body", parent: "tumble", pivot: [0, HIP, 0] }, { name: "head", parent: "body", pivot: [0, N, 0] },
     { name: "armR", parent: "body", pivot: [X, N - 1.6, 0] }, { name: "armL", parent: "body", pivot: [-X, N - 1.6, 0] }, { name: "foreR", parent: "armR", pivot: [X, HIP + 5, 0.2] }, { name: "foreL", parent: "armL", pivot: [-X, HIP + 5, 0.2] },
     { name: "legR", parent: "tumble", pivot: [2.5, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-2.5, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [2.5, HIP - 5.8, 0] }, { name: "shinL", parent: "legL", pivot: [-2.5, HIP - 5.8, 0] },
-    { name: "blade", parent: "foreR", pivot: [X, G, 0] }, ...(vet || thrower ? [] : [{ name: "cape", parent: "head", pivot: [0, N + 12, 6.2] as V3 }]), ...(chief ? [{ name: "mantleA", parent: "body", pivot: [0, N, 5] as V3 }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP + 0.2, 6] as V3 }] : []),
+    { name: "blade", parent: "foreR", pivot: [X, G, 0] }, ...(vet || thrower ? [] : [{ name: "cape", parent: "head", pivot: [0, N + 12, 6.2] as V3 }]), ...(chief ? [{ name: "mantleA", parent: "body", pivot: [0, N, 5] as V3 }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP + 0.2, 6] as V3 }] : []), ...moods,
   ];
   const moves = merged(baseMoves, fightMoves({ weapon: "cleaver", by: chief ? "chief" : "orc", lie: 11.4 }));
   return grow({ name, bones, boxes, anims: (thrower ? merged(moves.filter((a) => a.name !== "attack3" && a.name !== "attack4"), hurls()) : moves).map(flex(bones)), density: 3 }, chief ? 1.14 : vet ? 1.05 : 1);

@@ -49,12 +49,19 @@ export class Book {
   private known: string[] = [];
   private tools = el("div", "zoomer");
 
-  constructor() {
+  /** 고른 곳: 맵의 자리면 id, 이웃한 지역이면 "@지역". */
+  private goal = "";
+  /** 고른 곳에 겹쳐 있던 임무. 카드에서 펼 수 있다. */
+  private errand = "";
+  private card = el("div", "tip go");
+
+  /** go는 지도에서 고른 곳으로 떠나라고 알린다. */
+  constructor(private go: (to: string) => void) {
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-label", "지도와 임무");
     const zoom = (by: number) => this.zoom(by, this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
     this.tools.append(btn("near", "+", () => zoom(1.5)), btn("near", "−", () => zoom(1 / 1.5)), btn("near", "내 자리", () => (this.look.zoom = 0)), btn("over", "세계 지도", () => this.spread(!this.wide)));
-    this.chart.append(this.canvas, this.tools, this.tip);
+    this.chart.append(this.canvas, this.tools, this.tip, this.card);
     this.root.append(this.head, this.body);
     if (!TOUCH) new Frame(this.root, this.head, "alles.book.1", { w: 1000, h: 640 }, { w: 560, h: 380 });
     this.canvas.addEventListener("wheel", (e) => {
@@ -84,9 +91,14 @@ export class Book {
         this.canvas.classList.remove("drag");
         for (const k of ["pointerup", "pointercancel"]) this.canvas.removeEventListener(k, up);
         const p = this.spot(e);
-        if (this.wide) return void (this.region(p.x, p.y)?.id === this.here && this.spread(false));
-        const on = far ? null : this.over(p.x, p.y);
-        if (on) this.show("임무", on.quest);
+        if (far) return;
+        if (this.wide) {
+          const r = this.region(p.x, p.y);
+          return r?.id === this.here ? this.spread(false) : this.choose(r && this.known.includes(`${r.id}!`) ? `@${r.id}` : "");
+        }
+        const at = this.place(p.x, p.y), on = this.over(p.x, p.y);
+        this.choose(at?.id ?? "", on?.quest ?? "");
+        if (on && !at) this.show("임무", on.quest);
       };
       this.canvas.addEventListener("pointermove", move);
       for (const k of ["pointerup", "pointercancel"]) this.canvas.addEventListener(k, up);
@@ -107,6 +119,7 @@ export class Book {
     this.key = "";
     this.mouse = null;
     this.focus = "";
+    this.choose("");
     this.look.zoom = 0;
     this.spread(false);
     this.root.classList.toggle("on", on);
@@ -158,9 +171,34 @@ export class Book {
     else this.draw(map, book, me, all);
   }
 
+  // ---- 바로 가기
+
+  private trek: string[] = [];
+  /** 마우스가 가리킨 자리. */
+  private place(x: number, y: number) {
+    return this.map?.places?.find((q) => { const [a, b] = this.toView(q.x, q.z); return this.sheet!.been(q.x, q.z) && Math.hypot(a - x, b - y) < 12; }) ?? null;
+  }
+  /** 고른 곳의 이름과, 갈 수 있으면 가는 단추를 띄운다. */
+  private choose(to: string, quest = ""): void {
+    this.goal = to;
+    this.errand = quest;
+    this.card.dataset.key = "";
+    this.card.classList.toggle("on", !!to);
+  }
+  private offer(x: number, y: number, name: string): void {
+    const ok = this.trek.includes(this.goal), key = `${this.goal}${ok}`, camp = this.here === "camp";
+    if (this.card.dataset.key !== key) {
+      this.card.dataset.key = key;
+      const way = this.goal[0] === "@" ? ROADS.find((r, i) => this.known.includes(`${i}#`) && r.ends.includes(this.here) && r.ends.includes(this.goal.slice(1))) : null;
+      this.card.replaceChildren(el("b", "", name), el("span", "", ok ? way?.text ?? "걸어 본 길로 간다" : camp ? "야영지에서 돌아간 뒤에 떠날 수 있다" : way ? "그리로 난 길까지 걸어 본 적이 없거나, 길이 막혔다" : this.goal[0] === "@" ? "바로 이어진 길을 모른다. 이웃한 곳을 거쳐 간다" : "거기까지 걸어 본 길이 없거나, 이미 그 근처다"), ...(ok ? [btn("", way ? "떠난다" : "여기로 간다", () => this.go(this.goal))] : []), ...(this.errand ? [btn("errand", "임무 보기", () => this.show("임무", this.errand))] : []));
+    }
+    Object.assign(this.card.style, { left: `${Math.max(8, Math.min(this.canvas.clientWidth - 250, x + 14))}px`, top: `${Math.max(8, Math.min(this.canvas.clientHeight - this.card.offsetHeight - 8, y + 12))}px` });
+  }
+
   // ---- 세계 지도
 
   private spread(on: boolean): void {
+    this.choose("");
     this.wide = on;
     this.tools.classList.toggle("wide", on);
     this.canvas.classList.toggle("wide", on);
@@ -188,6 +226,7 @@ export class Book {
     if (!w || !h) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) (c.width = Math.round(w * dpr)), (c.height = Math.round(h * dpr));
     this.known = book.realm;
+    this.trek = book.trek;
     this.here = map.site ?? map.id;
     if (key !== this.drawn) {
       this.drawn = key;
@@ -229,8 +268,10 @@ export class Book {
       }
     }
     const m = this.mouse, on = m && this.region(m.x, m.y), way = m && !on && this.road(m.x, m.y);
-    this.canvas.classList.toggle("point", on?.id === this.here);
-    this.tip.classList.toggle("on", !!(on || way));
+    this.canvas.classList.toggle("point", !!on && (on.id === this.here || book.realm.includes(`${on.id}!`)));
+    this.tip.classList.toggle("on", !!(on || way) && `@${on?.id}` !== this.goal);
+    const to = REGIONS.find((r) => `@${r.id}` === this.goal);
+    if (to) this.offer(...at(to.at), to.name);
     if (!m) return;
     if (on) {
       const been = book.realm.includes(`${on.id}!`), goals = book.goals.filter((q) => goalOf(q)?.at?.some((a) => a.startsWith(`${on.id}:`)));
@@ -319,8 +360,11 @@ export class Book {
       g.fillStyle = "#f3e9cd";
       g.fillText(p.name, x, ty);
     }
-    const m = this.mouse, on = m && this.over(m.x, m.y);
-    this.canvas.classList.toggle("point", !!on);
+    const m = this.mouse, on = m && this.over(m.x, m.y), to = this.goal && spots.find((p) => p.id === this.goal);
+    this.trek = book.trek;
+    this.here = map.site ?? map.id;
+    if (to) this.offer(...this.toView(to.x, to.z), to.name);
+    this.canvas.classList.toggle("point", !!on || !!(m && this.place(m.x, m.y)));
     this.tip.classList.toggle("on", !!on);
     if (on && m) {
       this.tip.replaceChildren(el("b", "", QUESTS[on.quest].title), el("span", "", on.text), ...(on.away ? [el("small", "", "이 길목으로 나간다")] : []));

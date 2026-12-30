@@ -113,6 +113,8 @@ export interface Gate {
   label: string;
   /** 있던 자리 그대로 옮긴다: 같은 땅이 바뀐 맵으로 갈 때. label은 어두워질 때의 글이 된다. */
   stay?: boolean;
+  /** 같은 맵 안에서 제 손발로 지나는 길: 밧줄과 사다리, 바위턱, 기어드는 틈, 높은 창. 싸우는 중에도 한 사람씩 쓴다 (src/sim/climb.ts). */
+  climb?: "rope" | "rock" | "crawl" | "window";
 }
 
 /** 지도에 적히는 곳. id는 임무(src/story/quests.ts)가 가리키는 이름이다. */
