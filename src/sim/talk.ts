@@ -28,6 +28,9 @@ export interface Talk {
   roll: { no: number; opt: Opt; react: { by: Npc; quip: Quip } | null; skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; tick: number; again: boolean } | null;
 }
 
+/** 첫 지역 밖의 지역에 발을 들인 깃발. */
+const AFAR = ["phandalin_in", "castle_in", "forest_in", "manor_in", "tor_in", "mine_in"];
+
 const beatOf = (scene: SceneId, id: string): Beat => (SCENES[scene].beats as Record<string, Beat>)[id];
 const turns = (list?: Effect[]): boolean => !!list?.some((e) => "turn" in e);
 /** 이 마디로 들어서면 끝내 어떻게 되는가: 싸움이 나거나, 고를 것 없이 끝나거나, 이어진다. */
@@ -50,10 +53,12 @@ export function outcome(scene: SceneId, o: Opt): Pick<TalkOpt, "ends" | "fight">
 export class Talks {
   constructor(private world: World) {}
 
+  /** 깃발 가운데 "camp"는 야영지에 있다는 뜻이고, "late"는 첫 지역을 떠나 본 적이 있다는 뜻이다 (며칠은 지났다). */
   meets(p: Ent, c?: Cond): boolean {
     if (!c) return true;
     const h = p.hero!, party = this.world.party, f = new Set(party.flags);
     if (this.world.map.camp) f.add("camp");
+    if (AFAR.some((q) => f.has(q))) f.add("late");
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
       && (!c.at || c.at === this.world.map.id) && (!c.under || p.level < c.under) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }

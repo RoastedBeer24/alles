@@ -23,9 +23,9 @@ export function settle(map: GameMap, burnt: boolean): void {
     ]),
     ...band(4, "herd", 160, 137, [["rothe", 175, 137.5], ["rothe", 188, 135.6], ["rothe", 182.4, 143], ["rothe", 194.4, 141], ["rothe", 170.4, 143.6]]),
     ...band(5, "drowned", 27, 160, [["blight", 34.4, 161.4, { hide: true }], ["blight", 24.6, 168, { hide: true }], ["blight", 20.6, 161, { hide: true }]]),
-    ...band(6, "wolves", 66, 118, [["wolf", 70.4, 112], ["wolf", 74, 115.4]]),
+    ...band(6, "strays", 66, 118, [["wolf", 70.4, 112], ["wolf", 74, 115.4]]),
   ];
-  const lv: Record<string, number> = { camp: 5, guards: 5, beacon: 4, patrol: 5, herd: 4, drowned: 5, wolves: 4 };
+  const lv: Record<string, number> = { camp: 5, guards: 5, beacon: 4, patrol: 5, herd: 4, drowned: 5, strays: 4 };
   for (const f of map.foes) f.lv = lv[f.band!];
   for (const f of map.foes) if (["herd", ...HORDE].includes(f.band!)) f.tame = true;
 

@@ -20,12 +20,12 @@ export function settle(map: GameMap, low: boolean): void {
     // 늑대 골: 우두머리가 덫에 걸려 있는 동안 다가오지 않는다
     ...band(3, "wolves", 35, 95, [["wolf", 29.6, 94.4, { tame: true }], ["wolf", 40.2, 93.6, { tame: true }], ["wolf", 32.4, 89.4, { tame: true }]]),
     // 소굴의 정문을 지키는 셋
-    ...band(4, "gate", 229, 58, [["goblin", 227.4, 51.6], ["goblin", 231.6, 51.8], ["archer", 234.2, 52.4]]),
+    ...band(4, "mouth", 229, 58, [["goblin", 227.4, 51.6], ["goblin", 231.6, 51.8], ["archer", 234.2, 52.4]]),
     // 물레방아가 멎자 곡식을 받으러 온 넷
     ...band(5, "raid", 262, 186, [["goblin", 251, 193.4], ["goblin", 252.6, 195], ["archer", 249.4, 195.2], ["goblin", 254, 193.2]]).map((f) => ({ ...f, when: { flag: "sluice_open", not: "mill_ally" } })),
   ];
   // 무리마다의 레벨. 일행을 따라 오르지 않는다
-  const lv: Record<string, number> = { post: 2, wolves: 2, gate: 3, raid: 3 };
+  const lv: Record<string, number> = { post: 2, wolves: 2, mouth: 3, raid: 3 };
   for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     at("surina", 52.6, 174.2, 53, 178, { sits: true, hurt: true }),
@@ -67,6 +67,8 @@ export function settle(map: GameMap, low: boolean): void {
     { id: "rockhail", x: 92, z: 82.4, r: 4.6 },
     { id: "rockview", x: 92, z: 79, r: 2.6 },
     { id: "wolfden", x: 35, z: 100.6, r: 3.6 },
+    { id: "hollow", x: 21, z: 57.4, r: 6 },
+    { id: "hollowlist", x: 20.8, z: 58.6, r: 2 },
     // ---- 북쪽: 초소와 덫, 소굴
     { id: "grikhail", x: 121.4, z: 58.6, r: 4 },
     { id: "coins", x: 142.6, z: 45.6, r: 1.6 },
@@ -106,6 +108,7 @@ export function settle(map: GameMap, low: boolean): void {
     { id: "boat", name: "뒤집힌 배", x: 118, z: 125, icon: "water" },
     { id: "rocks", name: "바위 그늘", x: 92, z: 79, icon: "stone" },
     { id: "wolfden", name: "늑대 골", x: 35, z: 96, icon: "den" },
+    { id: "hollow", name: "숲지기의 쉼터", x: 21, z: 57, icon: "tent" },
     { id: "post", name: "고블린 초소", x: 139, z: 52, icon: "fight" },
     { id: "lair", name: "크래그모 소굴", x: 229.4, z: 50.6, icon: "cave" },
     { id: "lairlow", name: "물에 잠긴 굴", x: 200.8, z: 50.2, icon: "cave" },

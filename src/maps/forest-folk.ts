@@ -20,7 +20,7 @@ export function settle(map: GameMap, mood: Mood): void {
 
   map.foes = [
     ...(walks ? [
-      ...band(0, "square", 80, 52, [["ashen", 70, 55, tame], ["ashen", 88, 56.4, tame], ["ashen", 78, 49.4, tame]]),
+      ...band(0, "plaza", 80, 52, [["ashen", 70, 55, tame], ["ashen", 88, 56.4, tame], ["ashen", 78, 49.4, tame]]),
       ...band(1, "lane", 112, 60, [["ashen", 107, 57.4, tame], ["ashen", 116, 60, tame]]),
       ...band(2, "mill", 60, 66, [["ashen", 66.4, 65, tame], ["ashen", 57.4, 62.4, tame]]),
     ] : []),
@@ -30,7 +30,7 @@ export function settle(map: GameMap, mood: Mood): void {
     ]),
   ];
   // 무리마다의 레벨. 일행을 따라 오르지 않는다
-  const lv: Record<string, number> = { square: 4, lane: 4, mill: 4, vale: 6 };
+  const lv: Record<string, number> = { plaza: 4, lane: 4, mill: 4, vale: 6 };
   for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     // ---- 숲지기의 것들
@@ -127,7 +127,7 @@ export function settle(map: GameMap, mood: Mood): void {
     ...(walks ? { ash: {
       lee: [{ x: THUNDER.x - 3, z: THUNDER.z + 2, r: 9 }, { x: 175, z: 131, r: 18 }],
       walks: {
-        square: [[70, 55], [79, 49.4], [90, 54.4], [88, 58.6], [79, 59], [72, 51]],
+        plaza: [[70, 55], [79, 49.4], [90, 54.4], [88, 58.6], [79, 59], [72, 51]],
         lane: [[107, 57.4], [116, 60], [122, 57], [112, 61.4]],
         mill: [[66.4, 65], [57.4, 62.4], [50.4, 61.4], [62, 60.6]],
       },

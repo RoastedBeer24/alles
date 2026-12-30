@@ -853,6 +853,9 @@ export class Fight {
     // 누군가 아직 싸우고 있으면 되돌리지 않는다
     if (this.players().some((q) => q.hp > 0 && this.inFight(q))) return;
     for (const q of this.players()) this.world.talks.cut(q);
+    // 되돌리는 것은 이 맵에서 있었던 일뿐이다. 다른 지역에서 이긴 싸움과 맺은 약속은 그대로 남는다
+    const map = this.world.map, bands = new Set([...(map.foes ?? []).map((f) => f.band), ...this.groups.map((g) => g.band), ...(map.folk ?? []).map((f) => PEOPLE[f.who].band)]);
+    const whos = new Set([...(map.folk ?? []).map((f) => f.who), ...[...this.world.ents.values()].map((e) => e.who)]);
     this.clearFoes();
     this.world.things.reset();
     this.world.ground.reset();
@@ -864,11 +867,11 @@ export class Fight {
       Object.assign(q, kit, { xp, level, gold, gear, bag, sheet, maxHp, bot, hp: maxHp, slots: sheet.slots, ki: sheet.ki, potions: Math.max(q.potions, kit.potions), flasks: Math.max(q.flasks, kit.flasks), food: fillOf(q.food) > fillOf(kit.food) ? q.food : kit.food, mode: "adventure", yaw: Math.PI });
       this.world.teleport(q.id, s.x + (i % 2) * 0.9, s.z + Math.floor(i / 2) * 0.9);
     });
-    for (const f of [...this.world.party.flags]) if (f.startsWith("came_") || f.startsWith("beat_") || f.startsWith("pact_")) this.world.party.flags.delete(f);
+    for (const f of [...this.world.party.flags]) if (/^(came|beat|pact)_/.test(f) && bands.has(f.slice(5))) this.world.party.flags.delete(f);
     this.spawnFoes();
     this.world.spawnFolk();
     this.world.party.luck = true;
-    for (const f of [...this.world.party.flags]) if (f === "won_boss" || f.endsWith("_foe")) this.world.party.flags.delete(f);
+    for (const f of [...this.world.party.flags]) if (f === "won_boss" || (f.endsWith("_foe") && whos.has(f.slice(0, -4) as Npc))) this.world.party.flags.delete(f);
     this.world.tale.reset();
     this.world.party.give("free", 0);
     this.world.events.push({ kind: "reset", tick: this.world.tick, by: p.id });

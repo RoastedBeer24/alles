@@ -348,24 +348,31 @@ export const bigtent: Scene = {
     open: {
       lines: [
         n("한밤중에 장작 패는 소리가 난다. 고르게. 심장 소리만큼 고르게. 볼라가 웃옷도 걸치지 않고 도끼를 내리친다."),
-        n("장작은 열한 더미로 나뉘어 있다. 셋은 크고, 여덟은 아직 작다."),
+        n("장작은 열한 더미로 나뉘어 있다. 셋은 크고, 여덟은 아직 작다.", { not: ["vola_eight", "vola_leads"] }),
+        n("장작은 열한 더미로 나뉘어 있다. 모두 똑같은 높이다.", { flag: "vola_eight" }),
+        n("장작은 열한 더미로 나뉘어 있다. 여덟 더미가 조금씩 자라는 중이다.", { flag: "vola_leads", not: "vola_eight" }),
         vo("시끄러워? 미안. 이거 다 하면 자."),
       ],
       opts: [
         { text: "옆에 앉아 장작을 세워 준다.", to: "hold" },
-        { text: "여덟 더미는 왜 작아요?", to: "eight" },
+        { text: "여덟 더미는 왜 작아요?", if: { not: "vola_eight" }, to: "eight" },
+        { text: "이제 다 같은 높이네요.", if: { flag: "vola_eight" }, to: "even" },
         { text: "먼저 말하지 않아도 돼요. 그냥 앉아 있을게요.", to: "sit" },
         { text: "귀를 막고 다시 눕는다.", to: "sleep" },
       ],
     },
     hold: { lines: [n("세우면 내리치고, 세우면 내리친다. 말 한마디 없이 한 더미가 다 찬다."), vo("너, 손가락 조심해. 열 개 다 있는 게 좋아.", "smile"), n("그녀가 하품을 한다. 스스로도 놀란 얼굴이다.")], do: [{ flag: "vola_wood" }, { flag: "vola_trust" }, { xp: 50 }] },
     eight: { lines: [vo("아직 안 데려왔으니까."), n("그녀는 작은 더미 하나에 장작을 하나 얹는다. 이름을 부르듯이."), vo("다르크는 추위 많이 탔어. 쟤 건 좀 더 해야 돼.", "sad")], do: [{ flag: "vola_wood" }, { xp: 50 }] },
+    even: { lines: [n("그녀는 더미들을 끝에서 끝까지 한 번 본다. 세는 게 아니라 인사하는 것처럼."), vo("응. 다르크 것도. 이제 안 추울 거야.", "smile"), vo("그래서 이건 우리 거야. 산 사람 거. 처음 해 봐.", "shy")], do: [{ flag: "vola_wood" }, { flag: "vola_trust" }, { xp: 50 }] },
     sit: { lines: [n("도끼질이 멎는다. 그녀가 당신 옆에 앉는다. 통나무가 삐걱거린다."), vo("…무리에 있을 때는 코 고는 소리에 못 잤거든. 근데 여기는 너무 조용해."), vo("비스트라가 좀 곯아 주면 좋겠는데.", "smile", { with: "vistra" }), n("새벽녘에 정신을 차려 보니, 당신이 코를 골았던 모양이다. 볼라는 통나무에 기대어 아주 깊이 자고 있다.")], do: [{ flag: "vola_wood" }, { flag: "vola_trust" }, { xp: 50 }] },
     sleep: { lines: [n("도끼 소리는 한참 뒤에 그친다. 아침에 보니 야영지의 모든 사람 머리맡에 장작이 한 묶음씩 놓여 있다.")] },
   },
 };
 
-/** who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다. */
+/**
+ * who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다.
+ * 앞에서부터 고르되, 첫 지역을 떠난 뒤로는 하루 걸러 뒤에서부터 고른다 (sim/camp.ts). 늦게 만난 사람의 밤이 끝내 오지 않는 일이 없다.
+ */
 export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil" | "skylight" | "seedling" | "bigtent"; who?: Npc; dark?: boolean; if?: Cond }[] = [
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },

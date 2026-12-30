@@ -17,6 +17,7 @@
     "poses": "node tools/poses.mjs",
     "shot": "node tools/shot.mjs",
     "fuzz": "tsx tools/fuzz.ts",
+    "campaign": "tsx tools/campaign.ts",
     "model": "tsx tools/model.ts"
   },
   "dependencies": {

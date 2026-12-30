@@ -60,6 +60,7 @@ export const reshana: Scene = {
       opts: [
         { text: "재가 왜 걸어다녀요?", if: { not: SETTLED }, once: true, to: "ash" },
         { text: "왜 혼자 여기 있어요?", if: { not: SETTLED }, once: true, to: "alone" },
+        { text: "남쪽 숲에서 당신의 쉼터를 봤어요. 회색턱이라는 이름도요.", if: { flag: "greyjaw_name" }, once: true, to: "hollow" },
         { text: "왼팔을 왜 감춰요?", if: { flag: "reshana_alone", not: "reshana_truth" }, check: { skill: "의학", dc: 13, adv: { flag: "pirn_arm" }, ok: "arm", no: "noarm", react: { vistra: [["보여 줘. 안 아프게 볼게. 진짜로.", "sad"], ["아야, 내가 다 아파.", "hurt"]], gureum: [["감추는 손이 더 무거운 법입니다.", "calm"], ["재촉하지 않는 편이 좋겠습니다.", "calm"]] } } },
         ...FATES,
         { text: "피른이라는 사냥꾼의 팔도 굳어 가고 있어요.", if: { flag: "pirn_arm", not: ["pirn_sap", "pirn_home", "pirn_dead"] }, to: "sap" },
@@ -67,6 +68,16 @@ export const reshana: Scene = {
         { text: "크래그모 성으로 가는 길을 찾고 있어요.", if: { not: ["warden_way", "reshana_trust"] }, check: { skill: "설득", dc: 14, adv: { flag: "reshana_palm" }, ok: "path", no: "nopath", react: { rowan: [["거기 가는 거야? …그래. 가자. 나도 볼 게 있어.", "fight"], ["내가 거기 갇혀 있었어. 그 말도 해 볼 걸 그랬나.", "sad"]], surina: [["은혜를 입었습니다, 숲지기님.", "smile"], ["당연합니다. 우리는 아직 손님도 아닙니다.", "calm"]] } } },
         { text: "가 볼게요." },
       ],
+    },
+    hollow: {
+      lines: [
+        n("그녀의 귀 끝이 붉어진다. 사슴이 고개를 돌려 그녀를 본다. 들으라는 듯이."),
+        re("…그건 이름 아니야. 턱이 회색이라 적은 거야.", "shy"),
+        re("골짜기에서 뛰는 걸 본 새가 있어. 네 다리로. 네가 풀어 줬구나.", "smile", { flag: "greyjaw_free" }),
+        re("죽었지. 새들이 말해 줬어. …그래서 이름을 안 짓는 거야.", "sad", { flag: "greyjaw_dead" }),
+        re("골짜기에 있을 거야. 고블린들이 덫을 놓는다던데. 가게 되면 봐 줘. 나는 여기를 못 비워.", "sad", { not: ["greyjaw_free", "greyjaw_dead"] }),
+      ],
+      do: [{ flag: "reshana_trust" }, { xp: 75 }], to: "ask",
     },
     ash: {
       lines: [

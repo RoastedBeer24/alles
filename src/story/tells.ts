@@ -240,7 +240,7 @@ export const TELLS: Record<string, Tell> = {
     do: [{ flag: "saw_cairn" }],
     win: [{ flag: "guide_hint" }, { xp: 25 }],
   },
-  inn: { lines: [{ text: "세 길이 만나는 자리에 여관이 하나. 처마 밑에서 류트 소리가 난다. 이틀 만에 듣는, 무섭지 않은 소리다." }] },
+  inn: { lines: [{ text: "세 길이 만나는 자리에 여관이 하나. 처마 밑에서 류트 소리가 난다. 이틀 만에 듣는, 무섭지 않은 소리다.", if: { not: "late" } }, { text: "세 길이 만나는 자리에 여관이 하나. 처마 밑에는 오늘도 불이 켜져 있다. 멀리 다녀온 사람에게는 이런 불빛이 제일 고맙다.", if: { flag: "late" } }] },
   raskhail: { hail: "rask", if: { not: ["rask_met", "zhent_pass"] } },
   ledger: { look: "장부 훔쳐보기", scene: "ledger" },
   eastroad: {
@@ -306,7 +306,7 @@ export const TELLS: Record<string, Tell> = {
     if: { not: "wolves_loose" },
     lines: [{ text: "사슬 끄는 소리. 어둠 속에서 초록 눈 여섯이 켜진다. 짖지 않는다. 굶은 개는 짖고, 굶은 늑대는 기다린다." }],
   },
-  wolfpen: { look: "늑대 살피기", scene: "wolfpen", if: { not: ["wolves_loose", "beat_kennel", "lair_alarm"] } },
+  wolfpen: { look: "늑대 살피기", scene: "wolfpen", if: { not: ["wolves_loose", "beat_pen", "lair_alarm"] } },
   lairpond: {
     lines: [
       { text: "굴이 갑자기 하늘만큼 넓어진다. 검은 못이 있고, 못 위로 다리 하나가 흔들리고, 건너편 턱에서 물이 떨어진다." },
@@ -323,7 +323,7 @@ export const TELLS: Record<string, Tell> = {
     lines: [{ text: "폭포치고는 물이 적다. 바위에 남은 물길은 이보다 다섯 배는 넓다. 위에서 무언가가 물을 붙들고 있다." }],
     do: [{ flag: "dam_hint" }],
   },
-  creekin: { lines: [{ text: "물 빠진 굴은 미끄럽다. 벽의 이끼가 당신 키보다 높은 데까지 젖어 있다. 어제까지 여기는 물고기의 길이었다." }] },
+  creekin: { lines: [{ text: "물 빠진 굴은 미끄럽다. 벽의 이끼가 당신 키보다 높은 데까지 젖어 있다. 얼마 전까지 여기는 물고기의 길이었다." }] },
   cells: {
     lines: [
       { text: "우리가 셋 있다. 둘은 잠겨 있고, 셋째는 비었다. 잠긴 쪽에서 누군가 숨을 죽인다. 고블린은 숨을 죽이지 않는다." },
@@ -882,6 +882,13 @@ export const TELLS: Record<string, Tell> = {
     do: [{ flag: "high_way" }],
   },
   barkmark: { look: "나무껍질의 자국 살피기", scene: "barkmark", if: { not: "high_way" } },
+  hollow: {
+    lines: [
+      { text: "나무들 사이에 자리가 하나 비어 있다. 천막은 사람이 눕기에는 낮고, 깔개는 사람이 눕기에는 작다. 바닥의 털은 세 가지 색이다." },
+      { text: "약초 냄새가 난다. 오래됐지만 아직 난다. 여기서는 아무도 덫을 놓지 않은 모양이다.", if: { cls: ["druid", "ranger"] } },
+    ],
+  },
+  hollowlist: { look: "통나무의 글씨 살피기", scene: "hollowlist" },
   westroad: { look: "쓰러진 나무 살피기", scene: "westroad" },
   // ---- 가장자리: 더 나아가지 못하는 까닭 (tell.ts의 brink가 부른다)
   rimheath: { lines: [{ text: "여기부터는 가시와 바위뿐이다. 가시는 갑옷의 이음새를 찾아 들어오고, 바위 사이는 발목이 들어가면 나오지 않는다. 양도 이쪽으로는 가지 않았다." }] },

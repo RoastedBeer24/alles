@@ -4,7 +4,7 @@
 import { n, voice } from "./say";
 import type { Beat, Line, Pal, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan");
 
 /** 일행에서 보내고 다시 부르는 말. 사람마다 말투만 다르다. */
 export const partings = (who: Pal, name: string, said: Record<"ask" | "stay" | "waits" | "back", Line[]>): Record<"dismiss" | "stay" | "waits" | "rejoin", Beat> => ({
@@ -36,7 +36,7 @@ export const boat: Scene = {
     },
     knock: { lines: [n("침묵."), c("…사람 없어요."), n("한참 만에 배가 한 뼘쯤 들린다."), c("고블린이면 '크래그모'라고 하고, 사람이면 욕을 해 봐. …됐어, 그 표정이면 사람이네.", "blink")], do: [{ flag: "cora_out" }] },
     feed: { lines: [n("작은 손이 나와 먹을 것을 채 간다. 씹는 소리. 이어서 우는 소리 비슷한 것."), c("이거 하나뿐이야? …더 없어?", "sad"), n("배가 들리고, 갈댓잎을 뒤집어쓴 하플링이 기어 나온다.")], do: [{ flag: "cora_out" }, { xp: 25 }] },
-    empty: { lines: [n("배 밑에는 눌린 갈대와 빵 부스러기뿐이다. 이틀은 여기서 버틴 모양이다.")] },
+    empty: { lines: [n("배 밑에는 눌린 갈대와 빵 부스러기뿐이다. 며칠은 여기서 버틴 모양이다.")] },
   },
 };
 
@@ -50,6 +50,9 @@ export const cora: Scene = {
         c("너도 천 밑에 있었지? 두 번째 마차. 네 발이 내 얼굴에 있었어. 이틀 동안.", "blink", { role: ["stowaway"] }),
         s("명단에 없는 사람이 둘이나 있었군요. 제 마차에.", "blink", { with: "surina" }),
         v("살아 있다! 거봐, 못 찾은 사람은 살아 있는 거라니까!", "laugh", { with: "vistra" }),
+        ro("…그 목소리. 뚜껑 틈으로. 밤이라고 대답해 준 사람.", "surprise", { with: "rowan" }),
+        c("어? …어. 응. 그때 그냥 닫아서 미안해. 못은 두 개 덜 박아 놨어.", "sad", { with: "rowan" }),
+        ro("알아. 그걸로 숨 쉬었어.", "smile", { with: "rowan" }),
       ],
       do: [{ flag: "cora_met" }],
       to: "ask",
@@ -103,7 +106,7 @@ export const cora: Scene = {
         { text: "젠타림에 진 빚이 얼마나 돼요?", if: { flag: "cora_zhent" }, once: true, to: "debt" },
         { text: "당신 차용증이에요. 서른 닢이라고 적혀 있던데요.", if: { flag: "paper_kept" }, once: true, to: "paper" },
         { text: "당신 차용증, 제가 태웠어요.", if: { flag: "paper_burnt" }, once: true, to: "paper" },
-        { text: "그 남자를 다시 보면 어떻게 할 거예요?", if: { flag: "cora_face" }, once: true, to: "face" },
+        { text: "그 남자를 다시 보면 어떻게 할 거예요?", if: { flag: "cora_face", not: ["emil_met", "rite_over", "rite_left"] }, once: true, to: "face" },
         { text: "칼리스타를 어떻게 생각해요?", if: { with: "callista" }, once: true, to: "ofCallista" },
         { text: "표도 없이 상단에 탄 진짜 이유는요?", if: { not: "cora_zhent" }, check: { skill: "설득", dc: 12, adv: { flag: "cora_fed" }, ok: "tell", no: "dodge", react: { vistra: [["말하고 나니까 가볍지? 나도 헌금함 얘기할 때 그랬어.", "smile"], ["나중에 하자. 주머니처럼 억지로 뒤지면 안 돼.", "wink"]], surina: [["이제야 명단이 채워졌군요.", "blink"], ["묻는 건 나중에 하지요. 도망갈 데도 없습니다.", "calm"]] } } },
         ...PART,
@@ -111,7 +114,7 @@ export const cora: Scene = {
     },
     tell: { lines: [n("그녀가 모자를 벗어 두 손으로 구긴다."), c("젠타림한테 빚이 있어. 상자 안을 보고 오면 지워 준댔고. 봤더니 사람이었어. 살아 있는 여자.", "sad"), c("보고하러 가는 길이었는데… 뭐라고 하지? '채굴 장비가 말을 걸었어요'?")], do: [{ flag: "cora_zhent" }, { flag: "surina_truth" }, { xp: 25 }], to: "camp" },
     dodge: { lines: [c("관광이라니까. 봐, 나무도 있고. 나무도 있고.", "smile")], to: "camp" },
-    debt: { lines: [c("이백 닢. 원래는 서른 닢이었어. 이자라는 게 있더라고.", "sad"), c("근데 말이야, 상자 속 그 사람한테 밤이라고 대답해 준 게 나야. 그 사람한테는 내가 마지막으로 말한 사람일지도 몰라."), c("그 생각을 하면 이백 닢이 좀 작아 보여. 좀만.", "blink")], do: [{ flag: "cora_debt" }], to: "camp" },
+    debt: { lines: [c("이백 닢. 원래는 서른 닢이었어. 이자라는 게 있더라고.", "sad"), c("근데 말이야, 상자 속 그 사람한테 밤이라고 대답해 준 게 나야. 그 사람한테는 내가 마지막으로 말한 사람일지도 몰라.", { not: "rowan_met" }), c("근데 말이야, 로완이 그걸 아직 기억하더라. 밤이라고 말해 준 거. 그게 다였는데.", "shy", { flag: "rowan_met", not: "rowan_dead" }), c("그 생각을 하면 이백 닢이 좀 작아 보여. 좀만.", "blink")], do: [{ flag: "cora_debt" }], to: "camp" },
     paper: { lines: [n("그녀는 불빛에 종이를 비춰 본다. 앞뒤를 다 보고, 접었다가, 다시 편다.", { flag: "paper_kept" }), n("그녀는 재가 되었다는 말만 듣고도 한참 고개를 끄덕인다.", { not: "paper_kept" }), c("나 이거 없앨 생각만 삼 년 했거든. 방법을 열일곱 개쯤 세워 놨어.", "smile"), c("근데 네가 그냥 해치워 버렸더라. 열여덟 번째는 생각도 못 했지.", "shy")], do: [{ xp: 50 }], to: "camp" },
     face: { lines: [c("도망갈 거야. 당연하지.", "smile"), n("잠시 뒤, 그녀가 덧붙인다."), c("너희한테 저놈이라고 말해 준 다음에.", "fight")], to: "camp" },
     ofCallista: { lines: [c("노래는 좋아. 근데 저 악사, 연주하면서 문을 세. 창문도 세고. 그건 도둑이 하는 짓이거든?", "blink"), k("어머, 도둑이 그걸 어떻게 알까?", "smile"), c("…관광하다 배웠어.", "shy")], do: [{ flag: "cora_callista" }], to: "camp" },
@@ -155,9 +158,9 @@ export const naivara: Scene = {
         { text: "이만 가 볼게요.", to: "bye" },
       ],
     },
-    watch: { lines: [a("세고 있었다. 이 길로 살아 나오는 사람을."), a("이틀 동안 하나도 없었다. 당신이 처음이다.", "sad", { not: "surina_in" }), a("이틀 동안 하나도 없었다. 이제 둘이 되었군.", "sad", { flag: "surina_in" })], to: "ask" },
+    watch: { lines: [a("세고 있었다. 이 길로 살아 나오는 사람을."), a("이틀 동안 하나도 없었다. 당신이 처음이다.", "sad", { not: ["surina_in", "late"] }), a("이틀 동안 하나도 없었다. 이제 둘이 되었군.", "sad", { flag: "surina_in", not: "late" }), a("날은 세다가 그만두었다. 아직도 여기 서 있는 까닭은, 나도 잘 모르겠다.", "sad", { flag: "late" })], to: "ask" },
     north: { lines: [a("길을 따라가면 초소가 나온다. 목책 안에 일곱쯤, 망루에 활이 둘. 돈을 받으면 길을 열기도 한다."), a("초소의 서쪽 골짜기에는 늑대가 산다. 고블린들이 덫을 놓은 뒤로 우두머리가 사납다. 그 덫을 놓은 자들을 기억하고 있을 거다.")], do: [{ flag: "wolf_hint" }], to: "ask" },
-    cold: { lines: [n("시위가 다시 팽팽해진다."), a("손이 시려서다. 이틀째 불을 못 피웠다.")], to: "ask" },
+    cold: { lines: [n("시위가 다시 팽팽해진다."), a("손이 시려서다. 며칠째 불을 못 피웠다.")], to: "ask" },
     truth: {
       lines: [
         n("활이 천천히 내려간다. 화살이 손에서 미끄러져 바위에 부딪친다. 그녀는 줍지 않는다."),
@@ -168,7 +171,7 @@ export const naivara: Scene = {
       do: [{ flag: "naivara_truth" }, { xp: 50 }],
       opts: [
         { text: "…수리나, 칼에서 손 떼요.", if: { with: "surina" }, to: "clash" },
-        { text: "그래서 이틀 동안 여기 있었군요.", to: "stay2" },
+        { text: "그래서 떠나지 못하고 여기 있었군요.", to: "stay2" },
         { text: "당신이 그 사람들을 죽였어요.", to: "blame" },
         { text: "누가 보낸 쪽지인지 알아요?", to: "sender" },
       ],
@@ -188,20 +191,20 @@ export const naivara: Scene = {
       do: [{ flag: "naivara_clash" }],
       opts: [
         { text: "수리나 앞을 막아선다. '죽이면 열두 명이 될 뿐이에요.'", check: { skill: "설득", dc: 13, adv: { flag: "surina_kind" }, ok: "peace", no: "leaves", react: { vistra: [["…휴. 나 숨 안 쉬고 있었어.", "sad"], ["가지 마, 수리나… 아, 가 버렸네.", "sad"]], cora: [["나 방금 십 년 늙었어.", "surprise"], ["안 말려진다. 저건 안 말려져.", "sad"]], callista: [["이 대목은 노래로 만들지 않을게.", "sad"], ["막이 이렇게 내리네.", "sad"]] } } },
-        { text: "'명령입니다, 대장. 산 사람부터 찾아야죠.'", check: { skill: "위협", dc: 14, ok: "peace", no: "leaves", react: { vistra: [["그래, 그 말이 맞아. 산 사람부터.", "calm"], ["지금 그 말은 아니었어.", "sad"]], cora: [["방금 네가 대장 같았어.", "surprise"], ["목소리 큰 걸로는 안 되나 봐.", "blink"]] } } },
+        { text: "'명령입니다, 대장. 산 사람이 먼저예요.'", check: { skill: "위협", dc: 14, ok: "peace", no: "leaves", react: { vistra: [["그래, 그 말이 맞아. 산 사람부터.", "calm"], ["지금 그 말은 아니었어.", "sad"]], cora: [["방금 네가 대장 같았어.", "surprise"], ["목소리 큰 걸로는 안 되나 봐.", "blink"]] } } },
         { text: "수리나 곁에 서서 무기를 든다.", do: [{ turn: true }] },
         { text: "나이바라 곁에 선다. '이 사람은 돌아오려고 했어요.'", to: "side" },
         { text: "말없이 물러선다. 두 사람의 일이다.", to: "watch2" },
       ],
     },
-    peace: { lines: [n("칼이 칼집으로 돌아가는 데 아주 오래 걸린다."), s("…상자 속 사람을 찾을 때까지입니다. 그 뒤에 다시 묻겠습니다.", "fight"), a("도망치지 않겠다."), s("압니다. 그랬다면 벌써 했겠지요.", "sad")], do: [{ flag: "naivara_truce" }, { xp: 50 }], to: "after" },
+    peace: { lines: [n("칼이 칼집으로 돌아가는 데 아주 오래 걸린다."), s("…상자 속 사람을 찾을 때까지입니다. 그 뒤에 다시 묻겠습니다.", "fight", { not: "rowan_met" }), s("…로완 님이 그날 일을 다 들으실 때까지입니다. 그 뒤에 다시 묻겠습니다.", "fight", { flag: "rowan_met" }), a("도망치지 않겠다."), s("압니다. 그랬다면 벌써 했겠지요.", "sad")], do: [{ flag: "naivara_truce" }, { xp: 50 }], to: "after" },
     leaves: { lines: [n("수리나가 당신을 지나쳐 걷는다. 칼은 뽑지 않았다. 그것이 그녀가 줄 수 있는 전부다."), s("저는 야영지에 있겠습니다. 저 얼굴을 등 뒤에 두고는 못 걷습니다.", "fight")], do: [{ send: "surina" }], to: "after" },
     side: { lines: [s("…그렇습니까.", "sad"), n("그녀는 당신을 한참 바라본다. 화난 얼굴이 아니라서 더 나쁘다."), s("야영지에 있겠습니다. 필요하면 부르십시오. 부르신다면 가겠습니다. 다만 오늘은 아닙니다.", "sad")], do: [{ send: "surina" }, { flag: "naivara_sided" }], to: "after" },
     watch2: { lines: [n("바람이 두 사람 사이를 지나간다. 엘프는 활을 바위에 내려놓고, 두 손을 펴서 보인다."), a("베어도 피하지 않는다."), n("칼이 떨린다. 그러다 멈춘다."), s("…그렇게 쉽게 끝내 줄 생각은 없습니다.", "fight")], do: [{ flag: "naivara_truce" }, { xp: 25 }], to: "after" },
     after: {
-      lines: [a("고블린들의 굴은 북쪽이다. 들어가는 길을 셋 안다. 원한다면 앞서 걷겠다. 원하지 않는다면, 길만 알려 주겠다.", { not: "naivara_in" }), a("이제 알았으니, 나를 앞에 세울지 뒤에 세울지는 당신이 정해라. 굴로 가는 길은 셋이다.", { flag: "naivara_in" })],
+      lines: [a("고블린들의 굴은 북쪽이다. 들어가는 길을 셋 안다. 원한다면 앞서 걷겠다. 원하지 않는다면, 길만 알려 주겠다.", { not: ["naivara_in", "gurz_dead", "rowan_met"] }), a("굴에는 이미 다녀왔군. 내가 알려 줄 길은 없다. 그래도 앞에 설 사람은 필요할 거다. 원한다면 걷겠다.", { flag: "gurz_dead", not: "naivara_in" }), a("상자 속 사람은 찾았다고 들었다. …다행이라는 말은 내가 할 말이 아니지. 앞에 설 사람이 필요하면 걷겠다.", "sad", { flag: "rowan_met", not: ["naivara_in", "gurz_dead"] }), a("이제 알았으니, 나를 앞에 세울지 뒤에 세울지는 당신이 정해라. 굴로 가는 길은 셋이다.", { flag: "naivara_in", not: "gurz_dead" }), a("이제 알았으니, 나를 앞에 세울지 뒤에 세울지는 당신이 정해라.", { flag: ["naivara_in", "gurz_dead"] })],
       opts: [
-        { text: "그 세 길을 알려 줘요.", once: true, to: "ways" },
+        { text: "그 세 길을 알려 줘요.", if: { not: "gurz_dead" }, once: true, to: "ways" },
         { text: "앞서 걸어요. 갚을 기회를 줄게요.", if: { not: "naivara_in" }, to: "join" },
         { text: "당신과는 못 걸어요. 가세요.", if: { not: "naivara_in" }, to: "exile" },
         { text: "생각해 볼게요.", to: "bye" },
@@ -265,7 +268,8 @@ export const callista: Scene = {
       opts: [
         { text: "상단에 대해 뭘 알아요?", once: true, to: "caravan" },
         { text: "당신도 그 상단에 있었죠. 마차에서 류트 소리를 들었어요.", if: { role: ["passenger", "stowaway", "guard", "clerk"] }, once: true, to: "aboard" },
-        { text: "짐의 행방을 들려줘요. 저도 이야기로 갚을게요.", check: { skill: "공연", dc: 12, ok: "trade", no: "flat", react: { vistra: [["나 울었어. 우리 얘긴데 우리 얘기라서.", "sad"], ["거기서 고블린 흉내는 왜 냈어?", "laugh"]], cora: [["방금 내가 나오는 대목 좀 부풀렸지? 고마워.", "wink"], ["하품 참느라 혼났네.", "blink"]] } } },
+        { text: "상자 속에 있던 사람을 찾았어요. 이름은 로완이에요.", if: { flag: "rowan_met", not: ["rowan_dead", "callista_found"] }, to: "found" },
+        { text: "짐의 행방을 들려줘요. 저도 이야기로 갚을게요.", if: { not: ["castle_name", "rowan_met"] }, check: { skill: "공연", dc: 12, ok: "trade", no: "flat", react: { vistra: [["나 울었어. 우리 얘긴데 우리 얘기라서.", "sad"], ["거기서 고블린 흉내는 왜 냈어?", "laugh"]], cora: [["방금 내가 나오는 대목 좀 부풀렸지? 고마워.", "wink"], ["하품 참느라 혼났네.", "blink"]] } } },
         { text: "가슴의 은빛 핀, 하프 모양이네요.", check: { skill: "역사", dc: 12, ok: "harper", no: "pin", react: { surina: [["…하퍼즈. 이름만 들었습니다.", "surprise"], ["그냥 장식 같습니다만.", "blink"]], vistra: [["어? 그거 그거잖아! 그… 그거!", "surprise"], ["예쁘긴 하다.", "smile"]] } } },
         { text: "저기 취한 드워프는 누구죠?", if: { not: ["dorrin_dead", "dorrin_gone"] }, once: true, to: "drunk" },
         { text: "같이 가지 않을래요? 이야깃거리는 많을 거예요.", to: "offer" },
@@ -283,6 +287,17 @@ export const callista: Scene = {
       do: [{ flag: "moved_on" }, { xp: 50 }],
       to: "ask",
     },
+    found: {
+      lines: [
+        n("류트 소리가 뚝 끊긴다. 줄 하나를 손바닥으로 누른 채, 그녀는 한참 움직이지 않는다."),
+        k("…살아 있구나. 이십 년째 후렴만 부르던 노래에 갑자기 사람 이름이 생겼네.", "surprise"),
+        k("그쪽이야? 왕관보다 키가 작네. 다행이다.", "smile", { with: "rowan" }),
+        ro("왕관은 본 적도 없어. 노래는 좋아해.", "smile", { with: "rowan" }),
+        k("하퍼즈는 이걸 알아야 해. 그런데 오늘은 말고. 오늘은 내가 먼저 알래.", "calm"),
+      ],
+      do: [{ flag: "callista_found" }, { flag: "surina_truth" }, { xp: 50 }],
+      to: "ask",
+    },
     flat: { lines: [k("음. 재료는 좋은데 덜 익었어.", "blink"), k("소문이라면 주인장이나 취한 손님한테 물어봐. 나보다 싸게 팔걸.")], to: "ask" },
     harper: { lines: [n("그녀는 옷깃을 여며 핀을 가린다. 숨기려는 손놀림이 아니라, 추운 사람의 손놀림이다."), k("역사 공부를 했구나. 요즘은 다들 노래로만 배우던데."), k("그래, 하퍼즈야. 우리는 왕관을 만들지도 부수지도 않아. 누가 만지작거리는지 볼 뿐이지. 그 상자에 든 사람은, 누군가 왕관을 씌우려는 사람이야.", "calm")], do: [{ flag: "callista_harper" }, { flag: "surina_truth" }, { xp: 50 }], to: "ask" },
     pin: { lines: [k("예쁘지? 선물이야. 준 사람은 말해 줄 수 없고.", "wink")], to: "ask" },
@@ -290,8 +305,9 @@ export const callista: Scene = {
     offer: {
       lines: [
         k("위험하고, 춥고, 관객은 고블린이라. …내가 제일 좋아하는 무대네.", "laugh"),
-        k("한 가지만. 그 상자 속 사람을 찾으면, 누구에게 데려갈지는 우리끼리 정하는 게 아니야. 그 사람한테 먼저 물어보자.", "calm"),
-        s("…그 말에는 동의합니다.", { with: "surina" }),
+        k("한 가지만. 그 상자 속 사람을 찾으면, 누구에게 데려갈지는 우리끼리 정하는 게 아니야. 그 사람한테 먼저 물어보자.", "calm", { not: "rowan_met" }),
+        k("한 가지만. 로완을 누구에게 데려갈지는 우리끼리 정하는 게 아니야. 그 사람한테 먼저 물어보자.", "calm", { flag: "rowan_met", not: "rowan_dead" }),
+        s("…그 말에는 동의합니다.", { with: "surina", not: "rowan_dead" }),
         n("칼리스타가 일행이 되었다."),
       ],
       do: [{ flag: "callista_in" }, { join: true }],

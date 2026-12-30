@@ -14,9 +14,9 @@ export function people(map: GameMap): void {
   map.foes = [
     // 초병: 스캅과 함께 정문을 본다
     ...band(0, "guard", 76.4, 90, [["goblin", 80.8, 80], ["archer", 71, 80.4]]),
-    ...band(1, "kennel", 100, 80, [["wolf", 98.4, 72.8, { tame: true }], ["wolf", 103, 72.4, { tame: true }], ["wolf", 101, 76.8, { tame: true }]]),
+    ...band(1, "pen", 100, 80, [["wolf", 98.4, 72.8, { tame: true }], ["wolf", 103, 72.4, { tame: true }], ["wolf", 101, 76.8, { tame: true }]]),
     // 못가를 도는 하나와, 턱 위의 활잡이 셋
-    ...band(2, "patrol", 60, 74, [["goblin", 46.4, 71], ["archer", 48.6, 69.8]]),
+    ...band(2, "rounds", 60, 74, [["goblin", 46.4, 71], ["archer", 48.6, 69.8]]),
     ...band(3, "ledge", 66, 66, [["archer", 44, 43], ["archer", 72.6, 42.2], ["archer", 82, 42]]),
     // 잔치: 불가에서 마시는 셋, 고기를 맡은 둘
     ...band(4, "feast", 107, 44, [["goblin", 104, 43.4], ["goblin", 109.6, 45.2], ["goblin", 107.4, 41]]),
@@ -28,7 +28,7 @@ export function people(map: GameMap): void {
   // 말이 통하는 무리는 먼저 덤비지 않는다. 초병은 허락 없이 지나가면 덤빈다 (works.post)
   for (const f of map.foes) if (f.band === "abacus" || f.band === "guard" || f.band === "throne") f.tame = true;
   // 무리마다의 레벨. 일행을 따라 오르지 않는다
-  const lv: Record<string, number> = { guard: 2, kennel: 2, patrol: 2, ledge: 3, feast: 3, cooks: 3, jail: 2, abacus: 3, throne: 4 };
+  const lv: Record<string, number> = { guard: 2, pen: 2, rounds: 2, ledge: 3, feast: 3, cooks: 3, jail: 2, abacus: 3, throne: 4 };
   for (const f of map.foes) f.lv = lv[f.band!];
   map.folk = [
     at("skab", 76.8, 81.8, 76.4, 90),

@@ -119,7 +119,7 @@ describe("소굴의 장치", () => {
     run(w, 420);
     expect(Math.hypot(cook.x - 72, cook.z - 74)).toBeLessThan(far - 5);
     // 묶인 늑대도 더는 얌전하지 않다
-    expect(w.fight.groups.find((g) => g.band === "kennel")!.tame).toBe(false);
+    expect(w.fight.groups.find((g) => g.band === "pen")!.tame).toBe(false);
   });
   it("북을 부수면 울리지 않고, 저장한 뒤에도 부서져 있다", () => {
     const { w, p } = start();
@@ -147,7 +147,7 @@ describe("소굴의 장치", () => {
   it("둑이 터지면 다리 위와 못가의 적이 쓸리고, 위층의 먼 곳은 무사하다", () => {
     const { w, p } = start();
     run(w, 5);
-    const g = band(w, "patrol")[0], safe = band(w, "abacus")[0], hp = g.maxHp;
+    const g = band(w, "rounds")[0], safe = band(w, "abacus")[0], hp = g.maxHp;
     w.teleport(g.id, 58, 52.6), w.teleport(p.id, 52, 34);
     w.party.flags.add("dam_broken");
     const log = run(w, FLOOD.ticks);
@@ -186,7 +186,7 @@ describe("소굴의 장치", () => {
     chat(w, p, "고기를 나누어", "위쪽을");
     expect(band(w, "cooks").length).toBe(0);
     expect(band(w, "feast").length).toBe(2);
-    expect(band(w, "kennel").length).toBe(0);
+    expect(band(w, "pen").length).toBe(0);
   });
 });
 

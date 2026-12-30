@@ -206,6 +206,20 @@ describe("밤의 일", () => {
     expect(seen).toEqual(["dream", "tally", "stakes", "firewatch"]);
     expect(w.party.nights).toBe(5);
   });
+  it("첫 지역을 떠난 뒤로는 늦게 만난 사람의 밤도 하루 걸러 온다", () => {
+    const { w, me } = camp(["night_dream", "surina_camp", "vistra_camp", "westra_camp", "castle_in"]), seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      w.camp.phase = "eve";
+      w.party.purse.food = { bread: 9 };
+      sleep(w, me);
+      run(w, 200, () => !!me.talk || w.camp.phase === "morn");
+      if (me.talk) seen.push(me.talk.scene);
+      chat(w, me);
+      run(w, 200, () => w.camp.phase === "morn");
+    }
+    expect(new Set(seen)).toEqual(new Set(["tally", "stakes", "vigil"]));
+    expect(seen.indexOf("vigil")).toBeLessThan(2);
+  });
   it("없는 사람의 일은 오지 않는다", () => {
     const { w, me } = camp(["night_dream"]);
     sleep(w, me);

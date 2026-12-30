@@ -149,7 +149,7 @@ describe("재바람과 재가 된 사람들", () => {
   it("제 하루를 걷고, 비켜 주면 덤비지 않는다", () => {
     const { w, p } = start();
     w.teleport(p.id, 88, 66);
-    const g = w.fight.groups.find((q) => q.band === "square")!, from = g.foes.map((e) => [e.x, e.z]);
+    const g = w.fight.groups.find((q) => q.band === "plaza")!, from = g.foes.map((e) => [e.x, e.z]);
     run(w, 900);
     expect(g.state).toBe("calm");
     expect(g.foes.some((e, i) => Math.hypot(e.x - from[i][0], e.z - from[i][1]) > 2)).toBe(true);
@@ -157,7 +157,7 @@ describe("재바람과 재가 된 사람들", () => {
   });
   it("길을 막고 버티면 덤비고, 물을 맞으면 굳는다", () => {
     const { w, p } = start();
-    const g = w.fight.groups.find((q) => q.band === "square")!;
+    const g = w.fight.groups.find((q) => q.band === "plaza")!;
     run(w, 5);
     // 가려던 자리를 차지하고 비키지 않는다
     const m = g.foes[0].mind!;

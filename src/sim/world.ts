@@ -597,7 +597,8 @@ export class World {
   private doze(): void {
     const ps = this.party.all();
     for (const e of this.ents.values())
-      e.asleep = (!!e.mind || !!e.npc) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && !(e.npc && e.home) && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
+      // 낌새를 챈 채로 재우면 그 낌새가 영영 남아, 떠나지도 저장하지도 못한다
+      e.asleep = (!!e.mind || !!e.npc) && (e.hp <= 0 || e.wary <= 0) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && !(e.npc && e.home) && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
   }
 
   step(): void {

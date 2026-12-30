@@ -160,11 +160,11 @@ export function createLair(): GameMap {
       ],
     },
     works: {
-      drum: { band: "guard", flag: "lair_alarm", calls: { patrol: [[72.4, 74]], cooks: [[104, 56], [103, 67], [94, 77.6], [77, 79]] } },
+      drum: { band: "guard", flag: "lair_alarm", calls: { rounds: [[72.4, 74]], cooks: [[104, 56], [103, 67], [94, 77.6], [77, 79]] } },
       post: { band: "guard", z: 80.6 },
       flood: { line: STREAM.filter(([, z]) => z > 32), pool: { x: POND.x, z: POND.z + 0.4, rx: POND.rx + 3, rz: POND.rz + 4.6 } },
       nap: { band: "feast", flag: "feast_asleep", near: 20, ticks: 60 * 30 },
-      kennel: "kennel",
+      kennel: "pen",
     },
     view: { x0: 12, x1: W - 12, z0: 9, z1: H - 8 },
   };

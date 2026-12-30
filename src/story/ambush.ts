@@ -5,7 +5,7 @@
 import { n, voice } from "./say";
 import type { Opt, Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), g = voice("nib");
+const s = voice("surina"), v = voice("vistra"), g = voice("nib"), ro = voice("rowan");
 
 /** 깨어남. */
 export const wake: Scene = {
@@ -37,10 +37,11 @@ export const wake: Scene = {
 
 const ASK_SURINA: Opt[] = [
   { text: "무엇이 우리를 습격한 거죠?", once: true, to: "who" },
-  { text: "짐은 어디로 갔습니까?", once: true, to: "cargo" },
+  { text: "짐은 어디로 갔습니까?", if: { not: "rowan_met" }, once: true, to: "cargo" },
   { text: "장화 자국을 봤어요. 사람이 섞여 있었습니다.", if: { flag: "boots" }, once: true, to: "boots" },
   { text: "숨기는 게 있군요.", if: { not: "surina_told" }, check: { skill: "통찰", dc: 12, ok: "crack", no: "wall", react: { vistra: [["오, 방금 눈이 흔들렸어. 나도 봤어.", "surprise"], ["음… 저 얼굴이랑은 카드 치면 안 되겠다.", "blink"]] } } },
   { text: "마차에 실려 있던 상자가 따뜻했어요. 채굴 장비가 따뜻할 리 없죠.", tag: "짐꾼", if: { role: ["porter"], not: "surina_told" }, once: true, to: "truth" },
+  { text: "상자 속에 있던 사람을 찾았어요. 살아 있어요.", if: { flag: "rowan_met", not: ["rowan_dead", "surina_found"] }, to: "found" },
   { text: "장부의 무게가 매일 달랐어요. 산 것의 무게였죠.", tag: "상인의 조수", if: { role: ["clerk"], not: "surina_told" }, once: true, to: "truth" },
 ];
 /** 수리나: 마차에 기대어 앉은 호위대장. */
@@ -100,10 +101,23 @@ export const surina: Scene = {
       lines: [
         s("좋습니다. 앞은 제가 맡지요.", "smile"),
         s("제 비밀을 아는 사람이 등 뒤에 있으니, 도망칠 생각은 접겠습니다.", { flag: "surina_told" }),
-        s("하나만 약속하십시오. 상자를 찾으면, 여는 것은 제 앞에서 합니다.", { not: "surina_told" }),
+        s("하나만 약속하십시오. 상자를 찾으면, 여는 것은 제 앞에서 합니다.", { not: ["surina_told", "surina_found", "rowan_met"] }),
         n("수리나가 일행이 되었다."),
       ],
       do: [{ flag: "surina_in" }, { join: true }],
+    },
+    found: {
+      lines: [
+        n("그녀의 칼끝이 처음으로 땅에 닿는다."),
+        s("…살아 있습니까.", "surprise"),
+        ro("하루 두 번 물 넣어 준 사람이구나. 발소리 알아.", "calm", { with: "rowan" }),
+        s("이름을 여쭈어도 되겠습니까. 호송장에는 '채굴 장비'라고만 적혀 있었습니다.", "sad"),
+        ro("로완이야. 성은 없고. …그 얘기는 나중에 하자. 오래 걸릴 것 같으니까.", "calm", { with: "rowan" }),
+        n("로완. 당신이 대신 말해 준다. 그녀는 입 모양으로만 한 번 따라 한다.", { none: "rowan" }),
+        s("셈에서 하나를 지울 수 있겠군요. 오늘은 그걸로 됐습니다.", "smile"),
+      ],
+      do: [{ flag: "surina_found" }, { flag: "surina_truth" }, { flag: "surina_told" }, { xp: 75 }],
+      to: "ask",
     },
     later: { lines: [s("그러시지요. 저는 숨을 좀 고르겠습니다. 마음이 바뀌면 여기 있습니다.")] },
     again: {
@@ -203,7 +217,7 @@ export const vistra: Scene = {
       opts: [
         { text: "습격에 대해 본 게 있어요?", once: true, to: "saw" },
         { text: "네버윈터에서는 왜 떠났어요?", once: true, to: "past" },
-        { text: "끌려간 사람이 있어요. 같이 찾죠.", if: { flag: "surina_truth" }, to: "called" },
+        { text: "끌려간 사람이 있어요. 같이 찾죠.", if: { flag: "surina_truth", not: "rowan_met" }, to: "called" },
         { text: "같이 갑시다. 둘이면 운도 두 배죠.", to: "toss" },
         { text: "길 조심하세요.", to: "bye" },
       ],

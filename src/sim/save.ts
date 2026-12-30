@@ -276,7 +276,19 @@ function tidySaved(v: unknown): SavedHero | null {
 const rows = (v: unknown) => list(v).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n)));
 
 /** 맵 하나에 남은 것을 다듬는다. */
-function tidySite(v: unknown): SavedSite {
+/** 다른 지역의 무리와 이름이 겹쳐 고쳐 부르는 무리. 예전에 저장한 판은 새 이름으로 읽는다. */
+const RENAMED: Partial<Record<MapId, Record<string, string>>> = {
+  wilds: { gate: "mouth" }, low: { gate: "mouth" }, lair: { kennel: "pen", patrol: "rounds" }, tor: { wolves: "strays" }, cinder: { wolves: "strays" }, forest: { square: "plaza" }, drift: { square: "plaza" },
+};
+/** 이름이 겹치던 때에 다른 지역의 무리에게까지 붙은 표시를 바로잡는다. */
+function untangle(flags: string[]): string[] {
+  const has = (f: string) => flags.includes(f), off = new Set<string>(), on: string[] = [];
+  if (!has("castle_in")) for (const [a, b] of [["gate", "mouth"], ["kennel", "pen"]]) if (has(`beat_${a}`)) off.add(`beat_${a}`), on.push(`beat_${b}`);
+  if (has("pact_patrol") && !has("tor_guest") && !has("vola_led")) off.add("pact_patrol"), on.push("pact_rounds");
+  return off.size ? [...new Set([...flags.filter((f) => !off.has(f)), ...on])] : flags;
+}
+
+function tidySite(v: unknown, at?: MapId): SavedSite {
   const o = obj(v), things = obj(o.things), folk = obj(o.folk);
   const foes: SavedFoe[] = [];
   for (const f of list(o.foes).map(obj)) {
@@ -285,7 +297,7 @@ function tidySite(v: unknown): SavedSite {
     const who = typeof f.who === "string" && Object.hasOwn(PEOPLE, f.who) ? (f.who as Npc) : null;
     // 사람은 누구인지 알아야 다시 세울 수 있다
     if (!STATS[kind].foe && !(who && PEOPLE[who].hero)) continue;
-    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), ...(f.lv === undefined ? {} : { lv: whole(f.lv, 1, 20) }), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : foeHp(kind, whole(f.lv, 1, 20))), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils), ...(typeof f.band === "string" && /^[a-z]{1,12}$/.test(f.band) ? { band: f.band } : {}), ...(f.tame === true ? { tame: true as const } : {}) });
+    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), ...(f.lv === undefined ? {} : { lv: whole(f.lv, 1, 20) }), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : foeHp(kind, whole(f.lv, 1, 20))), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils), ...(typeof f.band === "string" && /^[a-z]{1,12}$/.test(f.band) ? { band: (at && RENAMED[at]?.[f.band]) ?? f.band } : {}), ...(f.tame === true ? { tame: true as const } : {}) });
   }
   const heads: SavedSite["folk"] = {};
   for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);
@@ -305,7 +317,7 @@ export function tidySave(v: unknown): Save | null {
   // 맵이 하나뿐이던 때의 저장은 그 맵에 있던 것으로 읽는다
   const old = o.v === 1, at = old ? "ambush" : o.at, sites: Save["sites"] = {};
   if ((!old && o.v !== 2) || !isMap(at)) return null;
-  for (const [id, q] of old ? [["ambush", o] as const] : Object.entries(obj(o.sites))) if (isMap(id)) sites[id] = tidySite(q);
+  for (const [id, q] of old ? [["ambush", o] as const] : Object.entries(obj(o.sites))) if (isMap(id)) sites[id] = tidySite(q, id);
   const crew: SavedHero[] = [];
   for (const c of list(o.crew, 4)) {
     const h = tidySaved(c);
@@ -324,7 +336,7 @@ export function tidySave(v: unknown): Save | null {
   const order = ORDERS.find((q) => q === party.order) ?? "free";
   return {
     v: 2, at, sites, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
-    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: party.food === undefined ? START_FOOD : readFood(party.food), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: words(party.flags), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}) },
+    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: party.food === undefined ? START_FOOD : readFood(party.food), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: untangle(words(party.flags)), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}) },
     ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),

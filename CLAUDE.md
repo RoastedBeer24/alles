@@ -62,6 +62,7 @@ npm run world   # 1막의 세계 지도: 맵과 맵을 잇는 길을 한 장에 
 npm run cast    # 인물을 한 줄로 세워 찍고 얼굴을 표정마다 모은다 (records/cast)
 npm run poses -- cora goblin   # 인물의 동작을 자세마다 모은다 (records/poses)
 npm run fuzz    # 아무 입력이나 넣는 봇을 맵마다 오래 돌려 멎거나 어긋나는 데를 찾는다 (tools/fuzz.ts)
+npm run campaign   # 새 게임부터 동굴의 끝까지 맵을 오가며 혼자 가 보는 봇. 레벨, 걸리는 시간, 끝맺지 못한 임무를 적는다 (tools/campaign.ts)
 npm run build    # 타입 검사 + 빌드
 npm test         # 로직 테스트
 npm run build:cloud   # 주소로 여는 판 (dist-cloud). 이 가지에 올리면 깃허브가 알아서 배포한다

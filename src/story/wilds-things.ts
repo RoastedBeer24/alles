@@ -3,7 +3,7 @@
 import { n, voice } from "./say";
 import type { Scene } from "./types";
 
-const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista");
+const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("naivara"), k = voice("callista"), ro = voice("rowan");
 
 /** 수문의 바퀴. 열면 호수가 얕아진 맵(low)으로 옮겨 간다. */
 export const sluice: Scene = {
@@ -35,7 +35,7 @@ export const coffer: Scene = {
   start: [{ if: { flag: "saw_coffer" }, to: "again" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("'채굴 장비'라고 먹으로 적은 큰 상자다. 뚜껑은 도끼로 뜯겼고, 속은 비었다."), n("바닥에 담요가 깔려 있다. 채굴 장비에는 담요가 필요 없다."), n("당신이 이틀 동안 등을 대고 잤던 상자다. 따뜻했던 자리에 손을 대 본다. 이제는 차갑다.", { role: ["porter"] })],
+      lines: [n("'채굴 장비'라고 먹으로 적은 큰 상자다. 뚜껑은 도끼로 뜯겼고, 속은 비었다."), n("바닥에 담요가 깔려 있다. 채굴 장비에는 담요가 필요 없다."), n("당신이 이틀 동안 등을 대고 잤던 상자다. 따뜻했던 자리에 손을 대 본다. 이제는 차갑다.", { role: ["porter"] }), ro("…이거야? 밖에서 보니까 되게 작네.", "sad", { with: "rowan" })],
       opts: [
         { text: "안쪽 벽을 손끝으로 더듬는다.", to: "nails" },
         { text: "담요를 들춰 본다.", to: "blanket" },
@@ -45,7 +45,9 @@ export const coffer: Scene = {
       lines: [
         n("손끝에 홈이 걸린다. 얕고 가지런한 금들. 손톱으로 그은 것이다. 다섯 개씩 묶어서, 모두 열하나."),
         n("날짜다. 여기 있던 사람은 날을 세고 있었다."),
-        s("…그렇습니다. 사람이었습니다. 말씀드렸어야 했습니다.", "sad", { with: "surina" }),
+        s("…그렇습니다. 사람이었습니다. 말씀드렸어야 했습니다.", "sad", { with: "surina", not: "surina_told" }),
+        s("…열하나. 제가 물을 넣어 드린 날수와 같습니다.", "sad", { with: "surina", flag: "surina_told" }),
+        ro("열두 번째 거는 다른 벽에 그었어. 이어서 셌으니까 괜찮아.", "calm", { with: "rowan" }),
         c("거기 작은 구멍 있지. 그리로 얘기했어. 밤이라고 말해 줬고.", "sad", { with: "cora" }),
       ],
       do: [{ flag: "saw_coffer" }, { flag: "surina_truth" }, { xp: 50 }],
@@ -97,17 +99,29 @@ export const tomb: Scene = {
       lines: [
         n("투구가 당신 쪽으로 돈다. 얼굴이 있어야 할 자리에 물빛이 어른거린다."),
         n("'교대를.' 그것이 말한다. '교대가 오지 않는다. 왕께서 오시면 끝난다고 하셨다.'"),
-        n("'며칠 전, 물 건너로 그 피가 지나갔다. 나는 부르지 못했다. 울고 계셨다.'"),
+        n("'얼마 전, 물 건너로 그 피가 지나갔다. 나는 부르지 못했다. 울고 계셨다.'"),
+        n("투구가 천천히 로완에게로 돈다. 물 떨어지는 소리가 멎는다.", { with: "rowan" }),
+        ro("…나 그때 안 울었어. 노래한 거야.", "blink", { with: "rowan" }),
         k("…진짜였어? 아니, 저 유령이 그렇게 믿는 거지. 그건 달라.", "surprise", { with: "callista" }),
       ],
       do: [{ flag: "tomb_blood" }, { flag: "surina_truth" }, { xp: 50 }],
       opts: [
         { text: "'왕이 돌아오실 때까지, 서 있으라.' 그 명령은 끝났어요.", if: { flag: "tomb_word" }, to: "relief" },
+        { text: "로완을 돌아본다. '당신이 말해 볼래요?'", if: { with: "rowan" }, to: "heir" },
         { text: "교대하러 왔어요. 이제 쉬어요.", check: { skill: "설득", dc: 14, ok: "relief", no: "proof", react: { surina: [["…근무를 마칩니다. 수고하셨습니다.", "sad"], ["저 사람은 속일 수 없습니다. 같은 일을 해 봐서 압니다.", "sad"]], vistra: [["잘 자요. 이번엔 푹.", "sad"], ["아직 못 믿겠나 봐.", "sad"]], naivara: [["물소리가 달라졌다.", "calm"], ["너무 오래 서 있었다. 말로는 앉지 못한다.", "sad"]] } } },
         { text: "말없이 물러난다." },
       ],
     },
     proof: { lines: [n("'말을 대라.' 그것이 말한다. '교대의 말을.'"), n("당신은 그 말을 모른다. 돌이라면 알지도 모른다.")], do: [{ flag: "isle_hint" }] },
+    heir: {
+      lines: [
+        ro("나는 왕 아니야. 맞는지 아닌지도 몰라."),
+        n("'…목소리가 같다.' 그것이 말한다."),
+        ro("그래? 그 사람도 겁이 많았나 보다.", "smile"),
+        ro("있잖아, 아무도 안 온 건 네 탓이 아니야. 오래 셌지? 이제 안 세도 돼.", "sad"),
+      ],
+      to: "relief",
+    },
     relief: {
       lines: [
         n("그늘이 천천히 창을 내린다. 이백 년 만에 처음으로 무릎을 굽힌다."),
@@ -235,7 +249,7 @@ export const barkmark: Scene = {
   start: [{ if: { flag: "high_way" }, to: "known" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("벼락 맞은 나무의 껍질에 숯으로 찍은 작은 발자국들이 있다. 여우, 토끼, 사슴. 크기가 모두 같다. 짐승이 남긴 것이 아니라 사람이 그린 것이다."), a("읽을 줄 아는 사람에게는 길이다. 읽어 줄까, 직접 해 볼까?", { with: "naivara" }, "smile")],
+      lines: [n("벼락 맞은 나무의 껍질에 숯으로 찍은 작은 발자국들이 있다. 여우, 토끼, 사슴. 크기가 모두 같다. 짐승이 남긴 것이 아니라 사람이 그린 것이다."), n("발자국들은 북서쪽 깊은 숲에서 와서, 여기서 방향을 바꾼다.", { not: "warden_hollow" }), a("읽을 줄 아는 사람에게는 길이다. 읽어 줄까, 직접 해 볼까?", { with: "naivara" }, "smile")],
       opts: [
         { text: "발자국의 방향을 읽어 본다.", check: { skill: "생존", dc: 12, adv: { with: "naivara" }, ok: "read", no: "lost", react: { naivara: [["제법이다. 여우가 웃겠다.", "smile"], ["그건 토끼의 엉덩이다.", "calm"]] } } },
         { text: "나이바라에게 읽어 달라고 한다.", if: { with: "naivara" }, to: "read" },
@@ -246,7 +260,7 @@ export const barkmark: Scene = {
     read: { lines: [n("발자국 하나만 발톱이 길다. 그것을 따라 고개를 들면, 덤불이 꼭 한 사람만큼 벌어진 데가 있다."), n("북동쪽으로 난 짐승길이다. 다친 것들을 나르던 길이고, 네버윈터 숲까지 이어진다.")], do: [{ flag: "high_way" }, { xp: 50 }] },
     lost: { lines: [n("발자국은 제자리를 맴돈다. 아니면 당신이 맴돈다.")], to: "open" },
     roam: { lines: [n("여우를 따라가면 바위가, 토끼를 따라가면 가시덤불이 나온다. 사슴을 따라간 네 번째에, 바닥이 다져진 좁은 길을 밟는다."), n("북동쪽으로 난 짐승길이다. 온몸이 긁혔지만, 이제 이 길을 안다. 네버윈터 숲까지 이어진다.")], do: [{ flag: "high_way" }, { wear: 0.2 }, { xp: 25 }] },
-    known: { lines: [n("발톱이 긴 발자국이 북동쪽을 가리킨다.")] },
+    known: { lines: [n("발톱이 긴 발자국이 북동쪽을 가리킨다."), n("그 밑의 작은 발자국 몇은 다른 데서 왔다. 늑대 골 너머, 북서쪽 깊은 숲이다.", { not: "warden_hollow" })] },
   },
 };
 
@@ -277,5 +291,43 @@ export const westroad: Scene = {
     axe: { lines: [n("자국이 깊고 고르다. 키가 큰 사람들이, 좋은 도끼로, 서두르지 않고 찍었다. 고블린의 손은 여기 닿지도 않는다."), n("고블린이 오기 전에 누군가 이 길을 재고 갔다. 습격을 산 사람이 있다는 뜻이다.")], do: [{ flag: "felled_hint" }, { xp: 50 }], to: "ask" },
     chips: { lines: [n("나무 부스러기가 많다. 나무를 찍었다는 것은 알겠다.")], to: "ask" },
     over: { lines: [n("세 그루를 넘고 네 그루째에 올라선다. 그 너머에도 나무다. 끝에서는 상단이 지나온 다리가 물에 반쯤 잠겨 있다."), n("돌아가는 길은 없다. 있어도, 오늘은 그쪽이 아니다.")], to: "ask" },
+  },
+};
+
+/** 북서쪽 깊은 숲의 옛 쉼터. 레샤나가 다친 짐승을 돌보던 자리다. 회색턱의 이름과 짐승길이 여기서도 나온다. */
+export const hollowlist: Scene = {
+  title: "통나무에 적힌 목록",
+  start: [{ if: { flag: "warden_hollow" }, to: "ask" }, { to: "open" }],
+  beats: {
+    open: {
+      lines: [
+        n("누운 통나무의 껍질을 벗겨 내고, 그 자리에 숯으로 줄을 적었다. 비를 맞은 줄은 다시 덧썼다."),
+        n("'여우, 앞발. 사흘.' '올빼미, 날개. 열하루.' '멧돼지, 화남. 하루.'"),
+        n("줄마다 끝에 작은 발자국이 찍혀 있다. 나갈 때 찍은 것이다. 발자국이 없는 줄은 둘이고, 돌무지의 돌도 둘이다."),
+        a("숲지기의 약속이다. 데려가고, 고치고, 놓아주고. 이름은 짓지 않는다. 떠날 것이니까.", "calm", { with: "naivara" }),
+        c("이름을 안 지으면 뭐라고 불러? '야, 화남'?", "blink", { with: "cora" }),
+      ],
+      do: [{ flag: "warden_hollow" }, { xp: 50 }], to: "ask",
+    },
+    ask: {
+      lines: [n("마지막 줄만 글씨가 다르다. 같은 손인데, 한참 망설이고 쓴 글씨다.")],
+      opts: [
+        { text: "마지막 줄을 읽는다.", once: true, to: "last" },
+        { text: "발자국들이 어디로 나갔는지 본다.", if: { not: "high_way" }, to: "way" },
+        { text: "천막 안을 들여다본다.", if: { not: "hollow_kit" }, to: "kit" },
+        { text: "그대로 두고 나온다." },
+      ],
+    },
+    last: {
+      lines: [
+        n("'늑대, 뒷다리. 한 달. 이름 짓지 않음.' 그 밑에, 더 작게. '회색턱.'"),
+        n("남쪽 골짜기의 덫에 걸려 있던 늑대의 턱을, 당신은 기억한다.", { flag: "wolf_friend" }),
+        n("덫에 물려 있던 그 늑대다. 두 번째에는 아무도 오지 않았다.", { flag: "greyjaw_dead", not: "wolf_friend" }),
+        n("사람 손을 아는 늑대라는 뜻이다. 손등을 내밀면, 물기 전에 한 번은 생각할 것이다.", { not: ["wolf_friend", "greyjaw_dead", "greyjaw_free"] }),
+      ],
+      do: [{ flag: "greyjaw_name" }, { xp: 25 }], to: "ask",
+    },
+    way: { lines: [n("발자국은 모두 남쪽 비탈을 돌아, 벼락 맞은 나무 밑으로 모인다. 거기서 북동쪽으로 좁은 길이 하나 난다."), n("다친 것들이 업혀서 온 길이고, 나아서 걸어간 길이다. 네버윈터 숲까지 이어진다.")], do: [{ flag: "high_way" }, { xp: 50 }], to: "ask" },
+    kit: { lines: [n("마른 이끼, 뼈바늘, 작게 접은 천. 유리병 하나에는 붉은 것이 아직 반쯤 남아 있다."), n("병에 매단 나뭇조각에 숯으로 적혀 있다. '다친 것은 무엇이든.' 사람은 안 된다는 말은 없다.")], do: [{ flag: "hollow_kit" }, { potion: 1 }], to: "ask" },
   },
 };

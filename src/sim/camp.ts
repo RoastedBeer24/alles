@@ -113,7 +113,8 @@ export class Camp {
     if (this.phase === "eve") {
       for (const p of all) if (p.abed && (Math.hypot(p.input.mx, p.input.mz) > 0.1 || p.mode === "combat")) p.abed = false;
       if (!all.length || !all.every((p) => p.abed) || !w.fight.calm()) return;
-      this.night = NIGHTS.find((n) => !w.party.flags.has(`night_${n.scene}`) && w.talks.meets(all[0], n.if) && (!n.who || this.find(n.who))) ?? null;
+      const due = NIGHTS.filter((n) => !w.party.flags.has(`night_${n.scene}`) && w.talks.meets(all[0], n.if) && (!n.who || this.find(n.who)));
+      this.night = (due[0]?.who && w.party.nights % 2 && w.talks.meets(all[0], { flag: "late" }) ? due.at(-1) : due[0]) ?? null;
       this.text = this.night ? "밤이 깊어 간다" : QUIET[w.party.nights % QUIET.length];
       return this.go("fall");
     }

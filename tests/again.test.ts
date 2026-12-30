@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapOf } from "../src/maps";
+import { MAP_IDS, mapOf } from "../src/maps";
 import { tidyAction } from "../src/net/host";
 import { DEFAULT_HERO } from "../src/sim/hero";
 import { saveOf, tidySave } from "../src/sim/save";
@@ -7,6 +7,7 @@ import { REST, TALK } from "../src/sim/rules";
 import type { SimEvent } from "../src/sim/types";
 import { type Ent, World } from "../src/sim/world";
 import { SCENES } from "../src/story";
+import { PEOPLE } from "../src/story/cast";
 import type { MapId } from "../src/maps";
 import type { Npc } from "../src/story/types";
 
@@ -163,5 +164,50 @@ describe("막히지 않는 이야기", () => {
     const { w, p } = start("manor", "plaque_read", "child_name");
     w.talks.open(p, "famplaque", null);
     expect(texts(w, p).some((t) => t.includes("니아"))).toBe(true);
+  });
+});
+
+describe("1막을 이어서 해 볼 때", () => {
+  it("쓰러져 다시 시작해도 다른 지역에서 이긴 싸움과 맺은 약속은 남는다", () => {
+    const { w, p } = start("wilds"), far = ["beat_delvers", "came_witness", "pact_delvers", "urg_foe"], here = [...new Set(mapOf("wilds").foes!.map((f) => f.band))].slice(0, 2).map((b) => `beat_${b}`);
+    for (const f of [...far, ...here, "rask_foe"]) w.party.flags.add(f);
+    p.hp = 0;
+    p.saves = [0, 3];
+    run(w, 2);
+    w.act(p.id, { kind: "reset" });
+    run(w, 2);
+    expect(p.hp).toBe(p.maxHp);
+    for (const f of far) expect([...w.party.flags], f).toContain(f);
+    for (const f of [...here, "rask_foe"]) expect([...w.party.flags], f).not.toContain(f);
+  });
+  it("경계하다 멀어진 적도 경계를 풀고 나서 존다. 그래야 길을 떠날 수 있다", () => {
+    const { w, p } = start("wilds"), e = [...w.ents.values()].find((q) => q.mind && q.hp > 0)!;
+    run(w, 40);
+    const far = [...w.ents.values()].filter((q) => q.mind && q.hp > 0).sort((a, b) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(a.x - p.x, a.z - p.z))[0] ?? e;
+    expect(far.asleep).toBe(true);
+    far.wary = 0.6;
+    far.asleep = false;
+    expect(w.fight.calm()).toBe(false);
+    run(w, 30 * 60);
+    expect(far.wary).toBeLessThan(0.3);
+    expect(w.fight.calm()).toBe(true);
+  });
+  it("서로 다른 지역의 무리는 이름을 나누어 쓰지 않는다", () => {
+    // 이긴 싸움과 맺은 약속은 무리의 이름에 붙는다. 이름이 같으면 소굴의 암호가 황야의 오크에게도 통한다
+    const LAND: Partial<Record<MapId, string>> = { low: "wilds", meadow: "forest", grove: "forest", drift: "forest", cinder: "tor" }, people = new Set(Object.values(PEOPLE).map((q) => q.band)), at = new Map<string, Set<string>>();
+    for (const id of MAP_IDS) for (const f of mapOf(id).foes ?? []) if (f.band && !(people.has(f.band) && !mapOf(id).foes!.some((q) => q.band === f.band && !q.when))) at.set(f.band, (at.get(f.band) ?? new Set()).add(LAND[id] ?? id));
+    expect([...at].filter(([, v]) => v.size > 1).map(([k, v]) => `${k}: ${[...v]}`)).toEqual([]);
+  });
+  it("이름이 겹치던 때의 저장은 바로잡아 읽는다", () => {
+    const { w, p } = start("lair", "beat_gate", "pact_guard", "pact_patrol", "pella_met"), s = saveOf(w, p.id), site = s.sites.lair!;
+    for (const f of site.foes) if (f.band === "pen") f.band = "kennel";
+    const q = tidySave(JSON.parse(JSON.stringify(s)))!;
+    expect(q.party.flags).toEqual(expect.arrayContaining(["beat_mouth", "pact_guard", "pact_rounds", "pella_met"]));
+    expect(q.party.flags).not.toContain("beat_gate");
+    expect(q.party.flags).not.toContain("pact_patrol");
+    expect(q.sites.lair!.foes.filter((f) => f.band === "pen").length).toBe(3);
+    // 성에 다녀온 사람의 표시는 성의 것이다
+    s.party.flags = ["castle_in", "beat_gate", "tor_guest", "pact_patrol"];
+    expect(tidySave(JSON.parse(JSON.stringify(s)))!.party.flags).toEqual(s.party.flags);
   });
 });

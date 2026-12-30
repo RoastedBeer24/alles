@@ -104,7 +104,7 @@ describe("대본", () => {
   it("조건에 쓰는 일은 모두 어딘가에서 일어난다", () => {
     const text = JSON.stringify(SCENES), made = new Set([...(text + JSON.stringify(TELLS)).matchAll(/"(?:do|win)":\[(.*?)\]/g)].flatMap((m) => [...m[1].matchAll(/"flag":"(\w+)"/g)].map((q) => q[1])));
     // 규칙이 세우는 것: 싸움의 끝, 있는 곳, 야영지에 남거나 떠나거나 죽은 사람
-    for (const f of ["won", "won_boss", "camp", ...HEATH_FLAGS, ...MINE_FLAGS, ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
+    for (const f of ["won", "won_boss", "camp", "late", ...HEATH_FLAGS, ...MINE_FLAGS, ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
     for (const id of MAP_IDS) for (const f of mapOf(id).foes ?? []) if (f.band) made.add(`beat_${f.band}`);
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.drum, mapOf(id).works?.nap]) if (q) made.add(q.flag);
     for (const id of MAP_IDS) for (const f of mapOf(id).works?.feud?.over ?? []) made.add(f);
@@ -114,7 +114,7 @@ describe("대본", () => {
     for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe"]) made.add(`${who}_${k}`);
     const used = [...(text + JSON.stringify(TELLS)).matchAll(/"if":(\{.*?\})/g)].flatMap((m) => [...m[1].matchAll(/"(?:flag|not)":(\[.*?\]|"\w+")/g)].flatMap((q) => [JSON.parse(q[1])].flat() as string[]));
     expect(used.length).toBeGreaterThan(100);
-    for (const f of used) expect([...made], f).toContain(f);
+    expect(used.filter((f) => !made.has(f))).toEqual([]);
   });
 });
 

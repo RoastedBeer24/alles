@@ -280,6 +280,8 @@ export function createWilds(low = false): GameMap {
     if (cut) map.props.pop(), (map.props[i] = cut);
   });
   hem(map, plant);
+  // 숲지기의 옛 쉼터: 북서쪽 깊은 숲. 나중에 더한 것이라 번호가 밀리지 않게 맨 뒤에 놓는다
+  for (const [kind, x, z, t] of [["tent", 21, 54.8, 0.1], ["bedroll", 23.4, 56.4, 1.3], ["bedroll", 18.4, 56.6, -0.4], ["log", 20.8, 59.6, 0.2], ["cairn", 24, 59, 0]] as const) plant.put(kind, x, z, 0, false, true, t);
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z)) || !touches(cliffs[0], 200, 45)) throw new Error("맵의 높이를 구할 수 없다");
   return map;
 }
