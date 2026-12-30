@@ -40,14 +40,14 @@ export const TELLS: Record<string, Tell> = {
       { text: "당신이 숨어 있던 천이 저기 걸려 있다. 절반만 남았다.", if: { role: ["stowaway"] } },
     ],
     check: { skill: "지각", dc: 13 },
-    found: [{ text: "짐칸의 못이 안에서 바깥으로 휘었다. 무언가를 꺼내려고 부순 것이 아니라, 무언가가 나오려고 했다." }],
+    found: [{ text: "짐칸의 못이 안에서 밖으로 휘어 있다. 누가 부수고 꺼낸 게 아니다. 안에 든 무언가가 나오려 했다." }],
     win: [{ flag: "saw_nails" }, { xp: 25 }],
   },
   arrows: {
     look: "화살 살피기",
     lines: [{ text: "깃이 짧고 촉이 녹슨 화살. 고블린의 것이다. 하나만 다르다. 곧고, 비싸고, 깃이 검다." }],
     check: { skill: "조사", dc: 12 },
-    found: [{ text: "검은 깃의 화살은 마차가 아니라 고블린이 떨어진 자리에 박혀 있다. 누군가 뒤에서 그들을 재촉했다." }],
+    found: [{ text: "검은 깃 화살은 마차가 아니라 고블린이 쓰러진 자리에 박혀 있다. 누군가 뒤에서 고블린들을 몰아세웠다." }],
     do: [{ flag: "saw_fletch" }],
     win: [{ xp: 25 }],
   },
@@ -61,7 +61,7 @@ export const TELLS: Record<string, Tell> = {
   smoke: {
     lines: [{ text: "고기 타는 냄새. 웃음소리는 셋, 아니면 넷. 상단의 노래를 가사도 모르고 흥얼거린다." }],
     check: { skill: "생존", dc: 12 },
-    found: [{ text: "바람은 불에서 당신 쪽으로 분다. 저쪽에서는 당신의 냄새를 맡지 못한다." }],
+    found: [{ text: "바람이 불 쪽에서 당신 쪽으로 분다. 저들은 당신 냄새를 맡지 못한다." }],
   },
   creek: {
     lines: [
@@ -85,7 +85,7 @@ export const TELLS: Record<string, Tell> = {
       { text: "당신이 숨어 있던 천이 저기 걸려 있다. 절반만 남았다.", if: { role: ["stowaway"] } },
     ],
     check: { skill: "지각", dc: 12 },
-    found: [{ text: "바퀴 자국 하나가 유난히 깊다. 가운데 마차다. 그것만 길을 벗어나 북쪽 숲으로 끌려갔다." }],
+    found: [{ text: "바퀴 자국 하나가 유난히 깊다. 가운데 마차의 것이다. 그 마차만 길을 벗어나 북쪽 숲으로 끌려갔다." }],
     win: [{ xp: 25 }],
   },
   graves: {
@@ -94,7 +94,7 @@ export const TELLS: Record<string, Tell> = {
       { text: "티모라의 장례다. 저승의 노름판에서 첫 판돈으로 쓰라고 놓아 주는 동전이다.", if: { cls: ["cleric", "paladin"] } },
     ],
     check: { skill: "조사", dc: 11 },
-    found: [{ text: "삽 자국이 아니다. 둥글고 무거운 쇠로 땅을 두드려 팠다. 손잡이를 쥔 발자국은 작고 깊다." }],
+    found: [{ text: "삽 자국이 아니다. 둥글고 무거운 쇠로 땅을 두드려 팠다. 그걸 휘두른 이의 발자국은 작고 깊다." }],
     do: [{ flag: "saw_graves" }],
     win: [{ xp: 25 }],
   },
@@ -108,8 +108,8 @@ export const TELLS: Record<string, Tell> = {
   deadtree: {
     look: "벼락 맞은 나무 살피기",
     lines: [
-      { text: "속이 빈 나무다. 안쪽에 약초 다발이 거꾸로 매달려 있고, 짐승들의 발자국 모양이 숯으로 그려져 있다." },
-      { text: "숲지기의 표식이다. '다친 것은 무엇이든 가져가라'는 뜻이다.", if: { cls: ["druid", "ranger"] } },
+      { text: "속이 빈 나무다. 안쪽에 약초 다발이 거꾸로 매달려 있고, 짐승 발자국이 숯으로 그려져 있다." },
+      { text: "숲지기의 표식이다. 다친 사람이면 누구든 가져가라는 뜻이다.", if: { cls: ["druid", "ranger"] } },
       { text: "다발 하나에 작은 병이 묶여 있다. 마개에서 회복 물약 냄새가 난다." },
     ],
     do: [{ potion: 1 }],
@@ -117,7 +117,7 @@ export const TELLS: Record<string, Tell> = {
   cartear: {
     if: { not: "beat_cart" },
     lines: [
-      { text: "나무 사이로 목소리가 들린다. '상자 비었다. 왜 또 뒤지나.' '대장이 단추 하나까지 다 태우라고 했다.'" },
+      { text: "나무 사이로 목소리가 들린다. '상자 비었다. 왜 또 뒤져.' '대장이 단추 하나 안 남기고 다 태우랬다.'" },
       { text: "'빵 넣어 준 놈 누구냐.' '니브다.' '니브 멍청이.' 웃음소리. 셋이다." },
     ],
     check: { skill: "생존", dc: 11 },
@@ -128,7 +128,7 @@ export const TELLS: Record<string, Tell> = {
   corahail: { hail: "cora", if: { flag: "cora_out", not: "cora_met" } },
   lake: {
     lines: [
-      { text: "호수다. 넓고 잔잔하고, 가운데 섬 하나가 안개를 두르고 있다. 섬에 서 있는 것이 나무인지 돌인지 여기서는 모르겠다." },
+      { text: "호수다. 넓고 잔잔하고, 가운데 섬 하나가 안개를 두르고 있다. 섬 위에 선 것이 나무인지 돌인지 여기서는 알 수 없다." },
       { text: "갈대가 바람과 반대로 흔들린다. 두 군데서." , if: { flag: "wilds", not: "beat_reeds" } },
     ],
   },
@@ -142,7 +142,7 @@ export const TELLS: Record<string, Tell> = {
   wolfden: {
     lines: [
       { text: "뼈와 털이 흩어진 골짜기다. 회색 늑대들이 당신을 본다. 덤비지 않는다. 가운데서 쇠사슬 끌리는 소리가 난다." },
-      { text: "무리가 우두머리를 기다리고 있다. 건드리지 않으면 건드리지 않을 것이다.", if: { cls: ["druid", "ranger", "barbarian"] } },
+      { text: "무리가 우두머리를 기다리고 있다. 먼저 건드리지 않으면 저들도 건드리지 않는다.", if: { cls: ["druid", "ranger", "barbarian"] } },
     ],
   },
   grikhail: { hail: "grik", if: { not: "grik_met" } },
@@ -165,20 +165,20 @@ export const TELLS: Record<string, Tell> = {
   lairfront: {
     lines: [
       { text: "절벽이 입을 벌리고 있다. 크래그모의 굴이다. 안에서 불빛과 북소리, 그리고 여럿이 한꺼번에 떠드는 소리가 새어 나온다." },
-      { text: "입구의 돌이 새로 깎여 있다. 오래된 굴이 아니라, 오래된 굴을 누가 최근에 넓힌 것이다.", if: { race: ["dwarf", "gnome"] } },
-      { text: "목소리를 세다가 열둘에서 그만두었다. 지금의 당신이 정면으로 들어가 이길 수 있는 수가 아니다. 굴에는 대개 문이 하나만 있지 않다.", if: { under: 3, not: "gurz_dead" } },
+      { text: "입구의 돌에 새 정 자국이 있다. 오래된 굴을 누군가 최근에 넓혔다.", if: { race: ["dwarf", "gnome"] } },
+      { text: "목소리를 세다가 열둘에서 그만둔다. 지금의 당신이 정면으로 밀고 들어가 이길 수는 없다. 하지만 드나드는 구멍이 하나뿐인 굴은 드물다.", if: { under: 3, not: "gurz_dead" } },
     ],
     check: { skill: "지각", dc: 13 },
-    found: [{ text: "수레바퀴 자국이 들어갔다가 나왔다. 나온 자국이 더 얕지 않다. 실려 온 것이 그대로 실려 나갔다." }],
+    found: [{ text: "수레바퀴 자국이 들어갔다가 나왔다. 나온 자국도 들어간 자국만큼 깊다. 싣고 온 것을 그대로 싣고 나갔다." }],
     win: [{ flag: "moved_on" }, { xp: 50 }],
   },
   lairlow: {
     lines: [
-      { text: "절벽 밑동에 물이 고여 있다. 물 위로 굴의 천장이 한 뼘쯤 보인다. 찬 바람이 거기서 나온다. 안은 넓다는 뜻이다.", if: { not: "sluice_open" } },
+      { text: "절벽 밑동에 물이 고여 있다. 물 위로 굴의 천장이 한 뼘쯤 보인다. 찬 바람이 그 틈으로 새어 나온다. 안쪽이 넓다는 뜻이다.", if: { not: "sluice_open" } },
       { text: "물이 빠진 자리에 낮은 굴이 드러났다. 이끼가 아직 젖어 있다. 안쪽에서 사람의 기침 소리가 들린 것 같다.", if: { flag: "sluice_open" } },
     ],
     check: { skill: "생존", dc: 12 },
-    found: [{ text: "바위에 물 높이의 자국이 층층이 남아 있다. 상류의 수문이 닫힌 뒤로 이만큼 차오른 것이다." }],
+    found: [{ text: "바위에 물 높이의 자국이 층층이 남아 있다. 상류의 수문이 닫힌 뒤로 물이 이만큼 차올랐다." }],
   },
   lairvent: {
     lines: [{ text: "바위 틈에서 따뜻한 연기가 올라온다. 고기 기름 냄새." }, { text: "아래에서 굵은 목소리가 무언가를 세고 있다. 여섯 다음이 아홉이다.", if: { not: ["gurz_dead", "gurz_gone"] } }],
@@ -188,7 +188,7 @@ export const TELLS: Record<string, Tell> = {
   },
   shrine: {
     lines: [
-      { text: "호숫가의 작은 사당. 웃는 여신의 돌상은 비바람에 닳아 코가 없다. 그래도 웃고 있다는 것은 알겠다." },
+      { text: "호숫가의 작은 사당. 웃는 여신의 돌상은 비바람에 닳아 코가 없다. 그래도 웃고 있는 건 알아보겠다." },
       { text: "'용감한 자에게 미소를.' 티모라의 말이다. 누군가 그 밑에 '그리고 운 좋은 자에게도'라고 덧붙여 새겼다.", if: { cls: ["cleric", "paladin"] } },
     ],
   },
@@ -201,7 +201,7 @@ export const TELLS: Record<string, Tell> = {
   pier: {
     lines: [
       { text: "나루다. 배는 묶여 있지만 바닥이 새고, 사공은 오래전에 떠났다. 섬은 바로 저기인데, 물이 깊다.", if: { not: "sluice_open" } },
-      { text: "판자 틈으로 물밑의 돌길이 보인다. 섬까지 곧게 이어진다. 물이 이만큼만 낮아진다면.", if: { cls: ["rogue", "ranger", "wizard"], not: "sluice_open" } },
+      { text: "판자 틈으로 물밑의 돌길이 보인다. 섬까지 곧게 이어진다. 물이 조금만 빠진다면.", if: { cls: ["rogue", "ranger", "wizard"], not: "sluice_open" } },
       { text: "나루가 진흙 위에 멋쩍게 서 있다. 물이 있던 자리에 돌길이 드러나, 섬까지 이어진다.", if: { flag: "sluice_open" } },
     ],
   },
@@ -219,12 +219,12 @@ export const TELLS: Record<string, Tell> = {
       { text: "물레방아가 멎었다. 물 없는 물길에 물고기 한 마리가 퍼덕인다.", if: { flag: "sluice_open" } },
     ],
     check: { skill: "지각", dc: 12 },
-    found: [{ text: "헛간 앞의 짚에 붉은 것이 말라붙어 있다. 닭을 잡은 자국치고는 헛간 안쪽으로만 이어진다." }],
+    found: [{ text: "헛간 앞 짚더미에 붉은 것이 말라붙어 있다. 닭 잡은 자국이라기엔, 핏자국이 헛간 안쪽으로만 이어진다." }],
   },
   scarecrow: {
     look: "허수아비 살피기",
     lines: [
-      { text: "허수아비가 좋은 외투를 입고 있다. 가슴에 상단의 표식, 옆구리에는 꿰맨 자국. 핏자국을 빨다가 만 모양이다." },
+      { text: "허수아비가 제법 좋은 외투를 입고 있다. 가슴에는 상단의 표식, 옆구리에는 꿰맨 자국. 피를 빨아 내다 만 얼룩이 있다." },
       { text: "대열에서 당신 옆을 걷던 사람의 외투다. 이름은 도란이라고 했다.", if: { role: ["guard", "scout"] } },
     ],
     do: [{ flag: "saw_coat" }],
@@ -232,7 +232,7 @@ export const TELLS: Record<string, Tell> = {
   cairn: {
     look: "돌무더기 길표 살피기",
     lines: [
-      { text: "돌을 쌓아 만든 화살표가 북쪽을 가리킨다. 그런데 화살표가 놓인 자리의 이끼는 동쪽을 가리키고 있다." },
+      { text: "돌을 쌓아 만든 화살표가 북쪽을 가리킨다. 그런데 돌 밑에 눌린 이끼 자국은 동쪽을 향해 있다." },
       { text: "며칠 전 당신이 앞서 지날 때, 이 길표는 틀림없이 동쪽을 가리켰다.", if: { role: ["scout"] } },
     ],
     check: { skill: "조사", dc: 12 },
@@ -245,13 +245,13 @@ export const TELLS: Record<string, Tell> = {
   ledger: { look: "장부 훔쳐보기", scene: "ledger" },
   eastroad: {
     lines: [
-      { text: "길 끝에 판달린의 지붕들이 보인다. 굴뚝마다 연기가 오른다. 따뜻한 저녁을 먹는 사람들의 마을이다." },
-      { text: "그러나 당신이 찾는 자국은 저 마을로 가지 않았다. 등 뒤, 북쪽의 굴로 갔다.", if: { not: ["castle_name", "castle"] } },
+      { text: "길 끝에 판달린의 지붕들이 보인다. 굴뚝마다 연기가 오른다. 저 지붕 밑에서는 다들 따뜻한 저녁을 먹고 있을 것이다." },
+      { text: "하지만 당신이 쫓는 자국은 마을로 가지 않았다. 등 뒤, 북쪽의 굴로 이어졌다.", if: { not: ["castle_name", "castle"] } },
       { text: "크래그모 성. 사흘 거리. 저 지붕 밑의 누군가는 그 자리를 알고 있을 것이다.", if: { flag: "castle_name", not: "castle" } },
     ],
   },
   cabin: {
-    lines: [{ text: "빈 오두막이다. 난로의 재는 사흘쯤 식었다. 문은 잠기지 않았고, 화살 깎은 부스러기가 문턱에 쌓여 있다." }],
+    lines: [{ text: "빈 오두막이다. 난로의 재는 식은 지 사흘쯤 됐다. 문은 잠기지 않았고, 화살 깎은 부스러기가 문턱에 쌓여 있다." }],
     check: { skill: "생존", dc: 11 },
     found: [{ text: "침상은 하나, 그릇은 둘. 그릇 하나는 오래 쓰지 않았는데도 먼지 없이 닦여 있다." }],
   },
@@ -274,14 +274,14 @@ export const TELLS: Record<string, Tell> = {
   camp: {
     lines: [
       { text: "바위 턱이 바람을 막고, 못이 달을 받는다. 누가 먼저 쓰던 자리인지 돌이 둥글게 놓여 있다." },
-      { text: "불의 연기가 턱을 타고 흩어진다. 자리를 고른 사람은 싸움을 아는 사람이다.", if: { back: ["soldier", "outlander"] } },
+      { text: "연기가 바위 턱을 타고 흩어진다. 이 자리를 고른 사람은 싸울 줄 알았다.", if: { back: ["soldier", "outlander"] } },
     ],
   },
   pond: {
     look: "못 들여다보기",
     lines: [{ text: "검은 물 위에 달이 하나, 그 옆에 당신의 얼굴이 하나. 둘 다 조금 떨린다." }],
     check: { skill: "종교", dc: 12 },
-    found: [{ text: "바닥에 은화가 가지런히 놓여 있다. 달의 여신 셀루네에게 길을 묻던 사람들의 것이다. 하나도 줄지 않았다." }],
+    found: [{ text: "바닥에 은화가 가지런히 놓여 있다. 달의 여신 셀루네에게 길을 묻던 사람들의 것이다. 아무도 손대지 않았다." }],
     win: [{ xp: 25 }],
   },
 
@@ -299,7 +299,7 @@ export const TELLS: Record<string, Tell> = {
     look: "탁자 살피기",
     lines: [{ text: "손가락뼈로 하는 놀이판이다. 판돈은 단추와 이빨, 그리고 상단의 납봉인 하나. 단추를 건 쪽이 이기고 있었다." }],
     check: { skill: "조사", dc: 11 },
-    found: [{ text: "탁자 밑에 술 심부름 순번이 새겨져 있다. 다섯이 마시면 한 시간이면 모두 잠든다는 불평도 함께." }],
+    found: [{ text: "탁자 밑에 술 심부름 순번이 새겨져 있다. 투덜거린 낙서도 있다. '다섯이 마시면 한 시간이면 다 곯아떨어짐.'" }],
     win: [{ flag: "feast_hint" }, { xp: 25 }],
   },
   kennel: {
@@ -309,8 +309,8 @@ export const TELLS: Record<string, Tell> = {
   wolfpen: { look: "늑대 살피기", scene: "wolfpen", if: { not: ["wolves_loose", "beat_pen", "lair_alarm"] } },
   lairpond: {
     lines: [
-      { text: "굴이 갑자기 하늘만큼 넓어진다. 검은 못이 있고, 못 위로 다리 하나가 흔들리고, 건너편 턱에서 물이 떨어진다." },
-      { text: "숨을 곳이 없다. 턱 위에 활이 있다면, 다리를 건너는 사람은 처음부터 끝까지 보일 것이다.", if: { cls: ["ranger", "rogue", "fighter"] } },
+      { text: "굴이 갑자기 탁 트인다. 검은 못 위로 다리 하나가 흔들리고, 건너편 바위 턱에서 물이 떨어진다." },
+      { text: "숨을 곳이 없다. 턱 위에 활잡이가 있다면, 다리를 건너는 내내 과녁이 된다.", if: { cls: ["ranger", "rogue", "fighter"] } },
       { text: "물속의 푸른빛은 버섯이다. 먹으면 죽지는 않는다. 다만 하루쯤 죽고 싶어진다.", if: { cls: ["druid"] } },
     ],
     check: { skill: "지각", dc: 13 },
@@ -337,12 +337,12 @@ export const TELLS: Record<string, Tell> = {
     if: { not: ["feast_asleep", "beat_feast"] },
     lines: [{ text: "노래가 들린다. 가사는 하나뿐이고, 상단을 몇이나 죽였는지 세는 노래다. 절마다 숫자가 는다." }],
     check: { skill: "통찰", dc: 12 },
-    found: [{ text: "혀가 이미 꼬였다. 가까이서 조용히 기다리기만 하면, 이 잔치는 스스로 끝난다." }],
+    found: [{ text: "다들 혀가 꼬였다. 가까이 숨어서 조금만 기다리면, 이 잔치는 알아서 끝난다." }],
     win: [{ flag: "feast_hint" }, { xp: 25 }],
   },
   feastnap: { if: { flag: "feast_asleep" }, lines: [{ text: "불은 타고 고블린은 잔다. 하나는 웃는 얼굴로, 하나는 남의 발을 베고. 잠든 얼굴은 누구나 조금 어려 보인다." }] },
   casks: { look: "술통 살피기", scene: "casks", if: { not: ["feast_asleep", "beat_feast", "lair_alarm", "casks_done"] } },
-  westramp: { lines: [{ text: "비탈의 흙에 맨발 자국이 어지럽다. 오르는 자국은 깊고 내려오는 자국은 얕다. 위로 무엇을 많이 날랐다는 뜻이다." }] },
+  westramp: { lines: [{ text: "비탈의 흙에 맨발 자국이 어지럽다. 오르는 자국은 깊고 내려오는 자국은 얕다. 위로 무언가를 잔뜩 날랐다." }] },
   ledge: { lines: [{ text: "턱 끝에 서면 못 전체가 손바닥처럼 보인다. 아래에서 올려다볼 때보다 훨씬 가깝다. 활잡이들이 이 자리를 좋아하는 까닭을 알겠다." }] },
   dam: { look: "둑 살피기", scene: "dam", if: { not: "dam_broken" } },
   mokhail: { hail: "mok" },
@@ -350,18 +350,18 @@ export const TELLS: Record<string, Tell> = {
   bosshall: {
     lines: [
       { text: "공기가 다르다. 고기 냄새, 쇠 냄새, 그리고 오래 이긴 자의 냄새. 천장의 틈으로 연기가 빠져나간다." },
-      { text: "기둥이 셋, 모두 새것이다. 받치는 것이 없다. 위엄을 세우려고 세운 기둥이다.", if: { back: ["noble"] } },
+      { text: "기둥이 셋, 모두 새것이다. 아무것도 받치지 않는다. 위엄을 부리려고 세운 기둥이다.", if: { back: ["noble"] } },
       { text: "옥좌 곁의 자들은 아래층의 고블린들과 서 있는 품이 다르다. 투구를 썼고, 떠들지 않는다.", if: { under: 4, not: "beat_throne" } },
     ],
   },
   gurzhail: { hail: "gurz" },
-  chimney: { lines: [{ text: "재가 허리까지 쌓여 있다. 올려다보면 별만 한 하늘이 보인다. 다시 올라갈 수는 없다. 내려온 사람은 이 방의 문으로 나가야 한다." }] },
+  chimney: { lines: [{ text: "재가 허리까지 쌓여 있다. 올려다보면 하늘이 별만 하게 보인다. 다시 올라갈 길은 없다. 나가려면 이 방의 문을 지나야 한다." }] },
   letter: { look: "방석 밑 살피기", scene: "letter", if: { not: "saw_letter", none: "gurz" } },
   hoard: {
     lines: [
       { text: "당신이 아는 물건들이 모르는 모양으로 쌓여 있다. 짐칸에서는 가지런했다." },
       { text: "당신이 적은 꼬리표들이다. 물건은 줄었는데 글씨는 그대로다. 장부의 마지막 줄을 당신은 아직 비워 두었다.", if: { role: ["clerk"] } },
-      { text: "저 매듭은 당신이 묶었다. 풀지 못해 자른 것이다. 조금 뿌듯하고, 많이 슬프다.", if: { role: ["porter"] } },
+      { text: "저 매듭은 당신이 묶었다. 저들은 풀지 못해 잘라 냈다. 조금 뿌듯하고, 많이 슬프다.", if: { role: ["porter"] } },
     ],
     check: { skill: "조사", dc: 12 },
     found: [{ text: "짚 속에 주머니 하나가 남아 있다. 부두목의 셈에서 빠진 것이 틀림없다." }],
@@ -372,7 +372,7 @@ export const TELLS: Record<string, Tell> = {
   digpath: { lines: [{ text: "여기부터는 새 굴이다. 흙이 아직 축축하고, 곡괭이 자루가 부러진 채 버려져 있다. 고블린은 까닭 없이 파지 않는다. 누가 시켰다." }] },
   dwarfwall: {
     lines: [
-      { text: "굴이 돌벽에서 끊긴다. 자연의 것이 아니다. 종이 한 장 들어가지 않게 맞춘 돌에, 망치와 물결 무늬가 끝없이 되풀이된다." },
+      { text: "굴이 돌벽에서 끊긴다. 저절로 생긴 벽이 아니다. 종이 한 장 들어갈 틈 없이 맞춘 돌에, 망치와 물결 무늬가 끝없이 되풀이된다." },
       { text: "당신의 할머니가 부르던 노래에 이 무늬가 나온다. 파도 메아리. 마법을 두드려 넣던 대장간. 그 노래의 끝은 늘 문을 닫는 소리였다.", if: { race: ["dwarf"] } },
       { text: "노움이 놓은 돌이 드워프의 돌 사이에 섞여 있다. 함께 짓고, 함께 닫았다. 다시 열 때 필요한 것은 열쇠가 아니라고 적혀 있다.", if: { race: ["gnome"] } },
     ],
@@ -386,14 +386,14 @@ export const TELLS: Record<string, Tell> = {
   castleroad: {
     lines: [
       { text: "사흘. 언덕이 낮아지고 숲이 마르고, 까마귀가 늘었다. 넷째 날 저녁, 나무들 위로 이가 빠진 성벽이 나타난다." },
-      { text: "마차 자국이 하나 앞서 갔다. 무거운 것을 싣고 가서, 싣고 돌아오지 않았다.", if: { role: ["scout"] } },
-      { text: "성벽 위의 그림자들은 소굴의 고블린과 다르다. 투구를 쓰고, 줄을 맞춰 걷고, 떠들지 않는다. 정면으로 부딪치면 당신이 먼저 줄어든다.", if: { under: 5 } },
+      { text: "마차 자국이 하나 앞서 갔다. 갈 때는 무거웠고, 돌아올 때는 가벼웠다.", if: { role: ["scout"] } },
+      { text: "성벽 위의 그림자들은 소굴의 고블린과 다르다. 투구를 쓰고, 줄을 맞춰 걷고, 떠들지 않는다. 정면으로 부딪치면 먼저 쓰러지는 쪽은 당신이다.", if: { under: 5 } },
     ],
     do: [{ flag: "castle_found" }],
   },
   castleview: {
     lines: [
-      { text: "성은 둘로 갈라져 있다. 언제인가 땅이 벌어지며 마당 한가운데를 삼켰고, 아무도 그것을 메우지 못했다. 양쪽에서 불빛이 따로 샌다." },
+      { text: "성은 둘로 갈라져 있다. 언젠가 땅이 벌어져 마당 한가운데를 삼켰고, 아무도 메우지 못했다. 양쪽에서 불빛이 따로 샌다." },
       { text: "문은 남쪽에 하나. 서쪽 성벽은 허물어졌고, 동쪽으로는 물소리가 난다." },
       { text: "성벽의 돌은 엘프가 고르고 사람이 쌓았다. 백 년을 버틸 솜씨다. 천 년은 아니었다.", if: { race: ["elf", "halfelf", "drow"] } },
       { text: "지키기 좋은 성이었다. 한쪽 편이 양쪽을 다 가졌을 때는.", if: { back: ["soldier"] } },
@@ -461,7 +461,7 @@ export const TELLS: Record<string, Tell> = {
   ladder: { lines: [{ text: "쇠사다리가 북쪽 벽을 따라 오른다. 발판마다 국물 자국이 말라붙었다. 밥은 매일 이 길로 내려온다." }], do: [{ flag: "ladder_hint" }] },
   northcourt: {
     lines: [
-      { text: "이쪽은 조용하다. 불은 작고, 짐은 벌써 꾸려져 있다. 떠날 준비를 사흘 전에 마친 사람들의 야영이다." },
+      { text: "이쪽은 조용하다. 불은 작고, 짐은 벌써 꾸려져 있다. 언제든 떠날 수 있게 사흘 전에 짐을 다 싸 둔 야영이다." },
       { text: "바람에 향냄새가 섞인다. 구르즈의 편지에 배어 있던 그 냄새다.", if: { flag: "gurz_letter" } },
     ],
   },
@@ -492,7 +492,7 @@ export const TELLS: Record<string, Tell> = {
   phandalinview: {
     lines: [
       { text: "판달린이다. 밭 위에 광장, 광장 위에 윗마을, 그 위에 지붕 없는 저택. 마을 전체가 저택을 올려다보며 앉아 있다." },
-      { text: "저녁 무렵인데 골목에 아이가 없다. 창문은 불이 들어오는 대로 하나씩 닫힌다." },
+      { text: "저녁 무렵인데 골목에 아이가 없다. 등불이 켜지는 족족 창이 하나씩 닫힌다." },
       { text: "빨랫줄에 널린 것이 전부 어두운 색이다. 붉은 옷은 아무도 입지 않는다.", if: { cls: ["rogue", "bard", "ranger"] } },
     ],
   },
@@ -501,7 +501,7 @@ export const TELLS: Record<string, Tell> = {
     if: { not: "town_free" },
     lines: [
       { text: "광장은 넓고, 넓은 만큼 비었다. 서른 명이 앉을 자리에 노파 하나와 사과 네 알이 있다." },
-      { text: "종 하나가 광장 한가운데에 매달려 있다. 줄은 누구의 손도 닿지 않게 묶여 있다." },
+      { text: "종 하나가 광장 한가운데에 매달려 있다. 종 줄은 아무 손도 닿지 않는 높이에 묶여 있다." },
     ],
   },
   townfree: {
@@ -524,7 +524,7 @@ export const TELLS: Record<string, Tell> = {
   innhall: {
     lines: [
       { text: "화덕에서 양파가 익는다. 탁자는 여섯 사람 몫인데 의자는 모두 벽을 보고 놓여 있다. 문을 등지고 앉으면 누가 들어오는지 보지 않아도 된다." },
-      { text: "동쪽 벽 너머에서 무엇인가 일정하게 두드리는 소리가 난다. 셋, 쉬고, 둘.", if: { not: ["roywyn_in", "roywyn_camp", "roywyn_gone", "roywyn_dead"] } },
+      { text: "동쪽 벽 너머에서 무언가를 일정하게 두드리는 소리가 난다. 셋, 쉬고, 둘.", if: { not: ["roywyn_in", "roywyn_camp", "roywyn_gone", "roywyn_dead"] } },
     ],
   },
   gnomedesk: { look: "도면 살피기", scene: "gnomedesk" },
@@ -534,7 +534,7 @@ export const TELLS: Record<string, Tell> = {
   exchangein: {
     lines: [
       { text: "마을에서 가장 깨끗한 바닥이다. 의자는 편하다. 오래 앉아 있을수록 이쪽에 불리한 방이다." },
-      { text: "벽의 증서들이 이어져 하나의 지도가 된다. 조각조각 사들인 산이다.", if: { cls: ["wizard", "rogue", "bard"] } },
+      { text: "벽의 증서를 이어 붙이면 지도 한 장이 된다. 누군가 산을 조각조각 사들였다.", if: { cls: ["wizard", "rogue", "bard"] } },
     ],
   },
   vault: { look: "궤짝 살피기", scene: "vault" },
@@ -556,7 +556,7 @@ export const TELLS: Record<string, Tell> = {
   tavernin: {
     if: { not: "town_free" },
     lines: [
-      { text: "'잠자는 거인'. 주인은 달아났고 술은 남았다. 잔을 씻는 사람은 없고, 쓰지 않은 잔이 떨어지면 다음 술집으로 옮길 모양이다." },
+      { text: "'잠자는 거인'. 주인은 달아났고 술은 남았다. 잔을 씻는 사람은 없다. 깨끗한 잔이 바닥나면 다른 술집으로 옮길 모양이다." },
       { text: "탁자 위의 금화가 전부 새것이다. 노름판의 돈은 원래 그렇게 깨끗하지 않다.", if: { cls: ["rogue", "bard", "warlock"] } },
     ],
   },
@@ -580,7 +580,7 @@ export const TELLS: Record<string, Tell> = {
     found: [{ text: "바닥에 새 발자국이 있다. 누군가 요즘도 밤마다 여기서 자고, 해 뜨기 전에 나간다." }],
     win: [{ xp: 25 }],
   },
-  carterhome: { if: { not: "horses_home" }, lines: [{ text: "마부의 집이다. 벽에 마구가 걸려 있다. 일곱 벌. 말은 한 마리도 없다. 마구마다 기름칠은 되어 있다." }] },
+  carterhome: { if: { not: "horses_home" }, lines: [{ text: "마부의 집이다. 벽에 마구가 일곱 벌 걸려 있는데, 말은 한 마리도 없다. 그래도 마구마다 기름칠이 되어 있다." }] },
   eastbend: { if: { not: "logs_open" }, lines: [{ text: "길은 동쪽으로 굽어 산으로 들어간다. 통나무가 길을 막고 있고, 막은 사람은 보이지 않는다. 광산으로 가던 길이다." }], do: [{ flag: "mine_watch" }] },
   orchardstone: {
     look: "작은 돌 살피기",
@@ -603,7 +603,7 @@ export const TELLS: Record<string, Tell> = {
   },
   graveyard: {
     lines: [
-      { text: "마을의 무덤 뒤로 줄이 다른 비석들이 서 있다. 흩어진 것이 아니라 정렬한 것이다. 죽어서도 대열이다." },
+      { text: "마을 무덤 뒤편에 결이 다른 비석들이 서 있다. 아무렇게나 선 게 아니라 줄을 맞췄다. 죽어서도 대열이다." },
       { text: "그 대열의 맨 끝에, 살아 있는 사람이 하나 서 있다.", if: { not: ["westra_in", "westra_camp", "westra_gone", "westra_dead"] } },
     ],
   },
@@ -612,13 +612,13 @@ export const TELLS: Record<string, Tell> = {
   culvertmouth: {
     lines: [{ text: "개울은 바위 밑의 굴에서 나온다. 돌을 짜 맞춘 솜씨가 저택의 벽과 같다." }],
     check: { skill: "생존", dc: 11 },
-    found: [{ text: "굴에서 나오는 물이 미지근하다. 안쪽 어딘가에서 하늘로 열려 있다. 그리고 진흙에는 아이의 신발 자국이 있다." }],
+    found: [{ text: "굴에서 나오는 물이 미지근하다. 안쪽 어딘가가 하늘로 트여 있다. 그리고 진흙에는 아이의 신발 자국이 있다." }],
     win: [{ flag: "culvert" }, { xp: 25 }],
   },
   manorview: {
     lines: [
       { text: "트레센다 저택. 이 마을을 세운 집안의 집이고, 그 집안이 끝난 집이다. 앞벽이 무너져, 방들이 무대처럼 마을을 내려다본다." },
-      { text: "무대 위에 모닥불이 하나, 붉은 망토가 둘. 둘 다 안이 아니라 밖을 보고 있다. 안쪽을 보고 싶지 않은 사람들의 자세다.", if: { not: "town_free" } },
+      { text: "무대 위에 모닥불이 하나, 붉은 망토가 둘. 둘 다 안이 아니라 밖을 보고 있다. 안쪽은 쳐다보기도 싫다는 듯이.", if: { not: "town_free" } },
       { text: "안마당의 양쪽 끝이 내려앉았다. 땅이 집을 한 입 베어 문 것 같다. 그 밑에 무엇이 묻혔는지 아는 사람은 많지 않다.", if: { flag: "door_buried" } },
     ],
   },
@@ -637,13 +637,13 @@ export const TELLS: Record<string, Tell> = {
   // ---- 트레센다 저택 지하
   manorfoot: {
     lines: [
-      { text: "벽돌 계단이 끝나고 저택의 배 속이 시작된다. 위층의 공기는 술 냄새이고, 아래층에서 올라오는 것은 돌의 냄새다." },
+      { text: "벽돌 계단이 끝나고 저택의 배 속이 시작된다. 위에서는 술 냄새가 났는데, 아래에서는 돌 냄새가 올라온다." },
       { text: "횃불은 새것인데 그을음은 석 달 치다. 꾸준히 드나드는 사람이 있다는 뜻이다.", if: { cls: ["rogue", "ranger"] } },
       { text: "벽돌이 끝나는 곳부터 돌의 결이 바뀐다. 집은 사람이 지었고, 집이 앉은 자리는 드워프가 지었다.", if: { race: ["dwarf"] } },
-      { text: "벽의 칼자국이 깊고 깨끗하다. 여기서 칼을 쓴 사람은 급하지 않았다. 마을에서 통행세를 걷던 자들과는 손이 다르다. 맞서기보다 말을 섞는 편이 오래 살 것이다.", if: { under: 4, not: "manor_free" } },
+      { text: "벽의 칼자국이 깊고 깨끗하다. 여기서 칼을 쓴 사람은 급하지 않았다. 마을에서 통행세를 걷던 자들과는 손이 다르다. 칼을 섞기보다 말을 섞는 편이 오래 산다.", if: { under: 4, not: "manor_free" } },
     ],
     check: { skill: "지각", dc: 11 },
-    found: [{ text: "세는 소리는 바로 앞의 계단 밑에서 난다. 사람들은 계단 쪽에 등을 대지 않으려 한다.", if: { not: ["counter_rest", "counter_dead", "counter_gone"] } }, { text: "서쪽에서는 술병이, 동쪽에서는 장작이 소리를 낸다." }],
+    found: [{ text: "세는 소리는 바로 앞의 계단 밑에서 난다. 여기 사람들은 그 계단에 등을 보이지 않으려 한다.", if: { not: ["counter_rest", "counter_dead", "counter_gone"] } }, { text: "서쪽에서는 술병이, 동쪽에서는 장작이 소리를 낸다." }],
     do: [{ flag: "manor_deep" }],
     win: [{ xp: 25 }],
   },
@@ -670,11 +670,11 @@ export const TELLS: Record<string, Tell> = {
   cryptstep: {
     lines: [
       { text: "트레센다 집안의 납골당이다. 관은 여섯, 벽감의 뼈는 그보다 많다. 푸른 버섯이 촛불을 대신한다." },
-      { text: "관 옆에 갑옷 입은 뼈가 기대앉아 있다. 다섯이 모두 제단을 본다. 발소리가 날 때마다 턱이 조금씩 이쪽으로 돈다.", if: { not: ["crypt_rest", "beat_crypt"] } },
-      { text: "서 있는 채로 묻힌 사람들을 안다. 이들은 지키라는 말을 들었고, 그만두라는 말을 못 들었다.", if: { cls: ["cleric", "paladin"] } },
+      { text: "관 옆에 갑옷 입은 해골 다섯이 기대앉아 제단을 보고 있다. 발소리가 날 때마다 턱이 조금씩 이쪽으로 돈다.", if: { not: ["crypt_rest", "beat_crypt"] } },
+      { text: "당신은 이런 이들을 안다. 지키라는 명은 받았고, 그만두라는 명은 끝내 받지 못한 이들이다.", if: { cls: ["cleric", "paladin"] } },
     ],
     check: { skill: "종교", dc: 11 },
-    found: [{ text: "북서쪽 벽에 이름을 새긴 판이 있다. 죽은 사람의 집에서는 이름부터 읽는 것이 예의다. 조용히 다가간다면." }],
+    found: [{ text: "북서쪽 벽에 이름을 새긴 판이 있다. 죽은 이의 집에서는 이름부터 읽는 게 예의다. 조용히 다가가기만 한다면." }],
     win: [{ xp: 25 }],
   },
   famplaque: { look: "벽의 판 살피기", scene: "famplaque" },
@@ -695,7 +695,7 @@ export const TELLS: Record<string, Tell> = {
       { text: "난간 너머로 바닥이 꺼진다. 아래에는 집보다 오래된 홀이 있다. 기둥마다 망치와 물결." },
       { text: "푸른빛이 난간 바로 밑에서 새어 나와 천장에 물무늬를 그린다.", if: { not: "door_buried" } },
       { text: "빛이 있던 자리에는 돌 더미뿐이다. 천장의 물무늬도 사라졌다.", if: { flag: "door_buried" } },
-      { text: "빛은 발밑에서 나온다. 난간이 선 이 벽의, 바로 아래쪽 얼굴에서.", if: { not: ["door_seen", "door_buried"] } },
+      { text: "빛은 발밑에서 나온다. 난간이 선 바로 이 벽의 아래쪽 면에서.", if: { not: ["door_seen", "door_buried"] } },
     ],
     do: [{ flag: "door_glow" }],
   },
@@ -715,7 +715,7 @@ export const TELLS: Record<string, Tell> = {
   digpit: {
     lines: [{ text: "파다 만 굴이다. 도면대로라면 문의 뒤로 돌아 들어갈 셈이었던 모양이다. 불기름 세 통이 바위 앞에 얌전히 앉아 있다. 불만 기다리면서." }],
     check: { skill: "조사", dc: 12 },
-    found: [{ text: "굴의 버팀목은 새 나무인데, 옛 문 앞의 둘만 다른 솜씨다. 빼라고 세운 버팀목이다." }],
+    found: [{ text: "굴의 버팀목은 새 나무인데, 옛 문 앞의 둘만 솜씨가 다르다. 뽑으라고 세운 것이다." }],
     win: [{ flag: "sag_hint" }, { xp: 25 }],
   },
   stablesmell: {
@@ -734,8 +734,8 @@ export const TELLS: Record<string, Tell> = {
     lines: [
       { text: "하루를 걸어 숲에 들었다. 빛이 줄기마다 비스듬히 걸리고, 새가 운다. 아직은 숲이다." },
       { text: "다만 바람이 북쪽에서 올 때마다 화덕 냄새가 난다. 오래전에 꺼진 화덕이다." },
-      { text: "나무들이 모두 남쪽으로 조금씩 기울었다. 등을 돌린 사람들처럼.", if: { cls: ["druid", "ranger"] } },
-      { text: "활을 쥔 손에 땀이 밴다. 여기까지 오는 동안 늑대의 발자국을 하나도 보지 못했다. 늑대가 피하는 곳에 당신이 들어와 있다.", if: { under: 4 } },
+      { text: "나무들이 모두 남쪽으로 조금씩 기울었다. 북쪽에 등을 돌린 듯이.", if: { cls: ["druid", "ranger"] } },
+      { text: "손바닥에 땀이 밴다. 여기까지 오는 동안 늑대의 발자국을 하나도 보지 못했다. 늑대가 피하는 곳에 당신이 들어와 있다.", if: { under: 4 } },
     ],
   },
   forestsign: {
@@ -780,7 +780,7 @@ export const TELLS: Record<string, Tell> = {
   valespring: { look: "돌무더기 살피기", scene: "cairn" },
   pirnrocks: {
     if: { not: ["pirn_home", "pirn_dead", "pirn_met"] },
-    lines: [{ text: "바위 틈에 불을 피웠던 자리가 있다. 재가 아니라 진짜 숯이다. 누군가 여기서 여러 밤을 지냈고, 아직 있다." }, { text: "되돌아간 발자국이 여기서 끝난다.", if: { flag: "pirn_track" } }],
+    lines: [{ text: "바위 틈에 불을 피웠던 자리가 있다. 숲에 내린 재가 아니라, 장작이 타고 남은 진짜 숯이다. 누군가 여기서 여러 밤을 지냈고, 아직 있다." }, { text: "되돌아간 발자국이 여기서 끝난다.", if: { flag: "pirn_track" } }],
   },
   vinegate: { look: "덩굴 살피기", scene: "vinegate" },
   ashline: {
@@ -911,14 +911,14 @@ export const TELLS: Record<string, Tell> = {
     lines: [
       { text: "고개를 넘자 나무가 끝난다. 마른 풀이 허리까지 오고, 바람이 그 위를 손바닥으로 쓸듯 지나간다." },
       { text: "말굽처럼 휜 능선이 앞을 막아선다. 그 안쪽에서 연기 한 줄기가 오른다. 북쪽 봉우리 둘레로는 까마귀가 돌지 않는다. 다른 것이 돌기 때문이다." },
-      { text: "아직은 버거운 땅이다. 풀을 스치는 발자국이 모두 당신의 것보다 크다.", if: { under: 4 } },
+      { text: "아직은 버거운 땅이다. 풀밭에 찍힌 발자국이 하나같이 당신 것보다 크다.", if: { under: 4 } },
     ],
   },
   torwest: {
     lines: [
       { text: "길은 풀밭으로 들어서며 흐려진다. 수레바퀴 자국은 모두 이쪽으로 나오는 것이다. 들어간 것은 하나도 없다." },
       { text: "북쪽 언덕 위에 돌로 쌓은 단이 서 있다. 남쪽 부들 너머로는 땅이 거울처럼 번들거린다." },
-      { text: "바람에 실려 오는 냄새만으로도 알 수 있다. 지금의 당신에게는 벅찬 곳이다.", if: { under: 4 } },
+      { text: "바람에 실려 오는 냄새만 맡아도 안다. 지금의 당신에게는 벅찬 곳이다.", if: { under: 4 } },
     ],
   },
   toreast: { lines: [{ text: "성에서 내려온 길이다. 풀이 넓게 누웠고, 버린 도끼 한 자루가 이정표처럼 꽂혀 있다. 자루의 피는 오래전에 검게 말랐다." }], do: [{ flag: "warpath_seen" }] },
@@ -947,8 +947,8 @@ export const TELLS: Record<string, Tell> = {
     lines: [{ text: "구덩이에서 고기 썩는 냄새가 올라온다. 쇠사슬이 끌리는 소리. 그리고 낮고 굵은 목소리가 무언가를 센다." }, { text: "\"하나, 둘, 셋. 하나, 둘, 셋.\" 셋 다음은 없는 모양이다." }],
   },
   ridge: { lines: [{ text: "능선에 올라서자 바람이 귀를 막는다. 발밑의 분지에서는 오크들이 콩알만 하다. 이만큼 높으면 싸움도 콩알만 할 것이다." }] },
-  ridgerope: { look: "바위에 감긴 밧줄 살피기", if: { not: "tor_rope" }, lines: [{ text: "파수가 오르내리던 밧줄이 바위에 감겨 있다. 매듭을 풀자 분지 쪽 벼랑으로 스르르 풀려 내려간다. 끝이 땅에 닿는 소리가 났다." }], do: [{ flag: "tor_rope" }] },
-  ridgewest: { lines: [{ text: "바위에 거북이 등처럼 금이 갔다. 금마다 작은 흰 꽃이 피었다. 아무도 보지 않는 높이에서." }] },
+  ridgerope: { look: "바위에 감긴 밧줄 살피기", if: { not: "tor_rope" }, lines: [{ text: "파수가 오르내리던 밧줄이 바위에 감겨 있다. 매듭을 풀자 분지 쪽 벼랑으로 스르르 풀려 내려간다. 끝이 땅에 닿는 소리가 난다." }], do: [{ flag: "tor_rope" }] },
+  ridgewest: { lines: [{ text: "바위에 거북 등처럼 금이 갔다. 금마다 작은 흰 꽃이 피었다. 아무도 보지 않는 높이에서." }] },
   beaconfire: { look: "봉화대 살피기", scene: "beaconfire" },
   beaconview: { if: { flag: "beacon_dead" }, lines: [{ text: "파수 둘이 화톳불 옆에 누워 있다. 화살은 등에 있다. 귀가 없다. 네 개 모두." }], do: [{ flag: "ears_seen" }] },
   beaconslab: {

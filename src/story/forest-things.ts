@@ -13,7 +13,7 @@ export const lastbell: Scene = {
     open: {
       lines: [
         n("종루는 허리까지 재에 잠겼고, 종은 목까지 찼다. 밧줄은 위로 뻗어 있다. 누군가 당기던 모양 그대로 굳은 손자국이 재에 남아 있다."),
-        n("당겼던 것이다. 늦었을 뿐이다.", { flag: "bell_word" }),
+        n("누군가 당기기는 했다. 늦었을 뿐이다.", { flag: "bell_word" }),
       ],
       do: [{ flag: "bell_seen" }],
       opts: [
@@ -27,7 +27,7 @@ export const lastbell: Scene = {
     dug: { lines: [n("얼마나 팠을까. 삽 끝에서 둔한 소리가 아니라 맑은 소리가 난다. 아주 작게. 광장을 걷던 이들이 일제히 멈췄다가, 다시 걷는다.")], do: CLEAR, to: "ready" },
     hole: { lines: [n("북쪽 밑돌 하나가 다른 돌보다 차다. 밀자 안으로 쑥 들어간다. 재가 한숨처럼 쏟아져 나오고, 종이 제 무게로 천천히 내려앉는다."), n("광장을 걷던 이들이 일제히 멈췄다가, 다시 걷는다.")], do: CLEAR, to: "ready" },
     ready: {
-      lines: [n("청동 종이 드러나 있다. 밧줄을 당기면 울린다. 저녁을 알리는 종이다."), n("광장에서는 아직 장이 서 있다. 아무도 하늘을 보지 않는다. 일부러 그러는 것처럼."), re("…준비되면. 나는 여기 있어.", "calm", { with: "reshana" })],
+      lines: [n("청동 종이 드러나 있다. 밧줄을 당기면 울린다. 저녁을 알리는 종이다."), n("광장에서는 아직 장이 서 있다. 아무도 하늘을 보지 않는다. 일부러 외면하는 듯하다."), re("…준비되면. 나는 여기 있어.", "calm", { with: "reshana" })],
       opts: [
         { text: "밧줄을 당긴다.", if: { flag: ["bell_word"] }, to: "sure" },
         { text: "밧줄을 당긴다.", if: { not: "bell_word" }, to: "ring" },
@@ -43,9 +43,9 @@ export const lastbell: Scene = {
         n("당신은 당긴다."),
         n("첫 소리는 재에 먹힌다. 두 번째 소리는 광장에 닿는다. 세 번째 소리에 모두가 고개를 든다."),
         n("장사꾼이 좌판을 덮는다. 빵집의 여자가 앞치마를 벗어 접는다. 산파가 가방을 내려놓고 문지방에 앉는다. 긴 하루였다는 듯이, 다들 어깨를 두드린다."),
-        n("그리고 앉은 자리에서, 하나씩, 흙이 된다. 무너지는 것이 아니다. 잠드는 것이다."),
+        n("그리고 앉은 자리에서, 하나씩, 흙이 된다. 무너지는 게 아니라 잠드는 것이다."),
         n("재 위로 풀이 돋는다. 스무 해 동안 기다린 풀이다."),
-        s("…저녁이 됐네요.", "sad", { with: "surina" }), v("다들, 잘 자.", "sad", { with: "vistra" }), w("근무 끝.", "calm", { with: "westra" }), gu("평안히 가십시오.", "calm", { with: "gureum" }), t("저 소리, 별까지 갔을 거예요.", "smile", { with: "tallis" }),
+        s("…저녁이 되었습니다.", "sad", { with: "surina" }), v("다들, 잘 자.", "sad", { with: "vistra" }), w("근무 끝이다.", "calm", { with: "westra" }), gu("평안히 가십시오.", "calm", { with: "gureum" }), t("저 소리, 별까지 갔을 거예요.", "smile", { with: "tallis" }),
       ],
       do: [{ flag: "bell_tolled" }, { flag: "diggers_left" }, { xp: 300 }],
     },
@@ -65,7 +65,7 @@ export const midwifebox: Scene = {
   start: [{ if: { flag: "ledger_have", not: "ledger_done" }, to: "again" }, { if: { not: ["ledger_have", "ledger_done"] }, to: "open" }],
   beats: {
     open: {
-      lines: [n("재가 문지방을 넘어 방 안까지 쌓였다. 침대는 정갈하고, 그 밑에 납작한 함이 있다. 재 위에 손자국 하나 없다."), n("당신이 먼저다.", { flag: "doret_met" })],
+      lines: [n("재가 문지방을 넘어 방 안까지 쌓였다. 침대는 정갈하고, 그 밑에 납작한 함이 있다. 재 위에 손자국 하나 없다."), n("도레트보다 당신이 먼저 왔다.", { flag: "doret_met" })],
       opts: [
         { text: "노파의 말대로 침대 다리를 돌려 함을 꺼낸다.", if: { flag: "ledger_where" }, to: "take" },
         { text: "함을 끌어낸다.", if: { not: "ledger_where" }, check: { skill: "조사", dc: 13, ok: "take", no: "stuck", react: { cora: [["침대 다리가 열쇠였어! 이 할머니, 우리 쪽 사람이네.", "laugh"], ["당기지 마. 돌려. 뭔가를 돌려야 돼.", "blink"]] } } },
@@ -76,7 +76,7 @@ export const midwifebox: Scene = {
     take: { lines: [n("딸깍. 함이 미끄러져 나온다. 안에는 기름종이로 싼 장부와, 배냇저고리 하나."), ...PAGES, k("이런 걸 찾는 사람은 대답이 필요한 게 아니야. 종이가 필요한 거지.", "calm", { with: "callista" })], do: [{ flag: "ledger_have" }, { flag: "ledger_word" }, { flag: "noble_book" }, { xp: 125 }], to: "choose" },
     again: { lines: [n("빈 함이다. 장부는 당신이 가지고 있다. 마지막 장은 여전히 번져 있다.")], to: "choose" },
     choose: {
-      lines: [n("장부를 어떻게 할까. 바라는 사람은 여럿이다.")],
+      lines: [n("장부를 어떻게 할까. 이걸 탐내는 사람은 여럿이다.")],
       opts: [
         { text: "로완에게 건넨다.", if: { with: "rowan" }, to: "rowan" },
         { text: "태운다.", to: "burn" },
@@ -111,12 +111,12 @@ export const burrowmap: Scene = {
       ],
       do: [{ flag: "plan_seen" }],
       opts: [
-        { text: "재가 물을 따라간다면, 이것은 무엇을 하려는 그림일까?", if: { not: "plan_known" }, check: { skill: "자연", dc: 12, adv: { cls: ["druid", "ranger"] }, ok: "know", no: "dont", react: { naivara: [["둑 셋을 옮기면 사흘이다. …누가 이걸 매일 셈하고 있었다.", "sad"], ["물길을 읽는 데는 시간이 든다.", "calm"]], vistra: [["그림 잘 그린다! …어, 이거 우리 마을이야?", "surprise"], ["그냥 예쁜 그림 같은데.", "blink"]] } } },
+        { text: "재가 물을 따라간다면, 이건 무엇을 하려는 그림일까?", if: { not: "plan_known" }, check: { skill: "자연", dc: 12, adv: { cls: ["druid", "ranger"] }, ok: "know", no: "dont", react: { naivara: [["둑 셋을 옮기면 사흘이다. …누가 이걸 매일 셈하고 있었다.", "sad"], ["물길을 읽는 데는 시간이 든다.", "calm"]], vistra: [["그림 잘 그린다! …어, 이거 우리 마을이야?", "surprise"], ["그냥 예쁜 그림 같은데.", "blink"]] } } },
         { text: "손대지 않고 물러선다." },
       ],
     },
-    know: { lines: [n("둑의 자리가 셋 표시되어 있다. 그 셋을 옮기면 이 숲의 물이 모두 판달린 쪽으로 간다. 물이 가면 재도 간다."), n("그림의 숯은 오래된 것과 새것이 겹쳐 있다. 매일 밤 새로 그리고, 한 번도 하지 않은 사람의 그림이다.")], do: [{ flag: "plan_known" }, { xp: 75 }] },
-    dont: { lines: [n("물줄기와 집과, 지운 사과. 그 셋이 무엇을 뜻하는지는 그린 사람에게 물어야겠다.")] },
+    know: { lines: [n("둑의 자리가 셋 표시되어 있다. 그 셋을 옮기면 이 숲의 물이 모두 판달린 쪽으로 간다. 물이 가면 재도 간다."), n("그림의 숯은 오래된 것과 새것이 겹쳐 있다. 매일 밤 새로 그리기만 하고 한 번도 실행하지 않은 사람의 그림이다.")], do: [{ flag: "plan_known" }, { xp: 75 }] },
+    dont: { lines: [n("물줄기와 집과, 지운 '미안'. 그 셋이 무엇을 뜻하는지는 그린 사람에게 물어야겠다.")] },
   },
 };
 
@@ -152,7 +152,7 @@ export const vinegate: Scene = {
       ],
     },
     hack: { lines: [n("덩굴은 끊어질 때마다 휘둘러 온다. 백 번쯤 베자 팔이 온통 피투성이다. 백 번쯤 더 벤다."), n("동쪽으로 난 오솔길이 드러난다. 바람에서 돌과 물의 냄새가 난다. 성 쪽이다."), n("등 뒤에서 잘린 매듭들이 천천히 시든다. 누군가 여러 해를 들여 엮은 것이었다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { flag: "vines_cut" }, { wear: 0.35 }, { xp: 50 }] },
-    scorch: { lines: [n("산 덩굴은 잘 타지 않는다. 타지 않는 만큼 오래 비명을 지른다. 나무가 비명을 지를 리 없는데도."), n("검은 줄기 사이로 동쪽 오솔길이 드러난다. 돌과 물의 냄새. 성 쪽이다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { flag: "vines_cut" }, { xp: 50 }] },
+    scorch: { lines: [n("산 덩굴은 잘 타지 않는다. 잘 타지 않는 만큼 오래 비명을 지른다. 나무가 비명을 지를 리 없는데도."), n("검은 줄기 사이로 동쪽 오솔길이 드러난다. 돌과 물의 냄새. 성 쪽이다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { flag: "vines_cut" }, { xp: 50 }] },
     tight: { lines: [n("풀수록 조인다. 덩굴이 당신을 가늠하고, 아직은 아니라고 정한 것 같다. 이 길을 아는 사람에게 물어야겠다.")] },
     opened: { lines: [n("마지막 매듭이 풀리자 덩굴이 스스로 양옆으로 물러난다. 그 너머로 동쪽으로 난 오솔길이 있다. 발자국은 짐승의 것과, 맨발의 것뿐이다."), n("바람에서 돌과 물의 냄새가 난다. 성 쪽이다.")], do: [{ flag: "warden_way" }, { flag: "castle" }, { flag: "edran_ways" }, { xp: 100 }] },
   },
@@ -172,7 +172,7 @@ export const spireroot: Scene = {
       ],
     },
     holds: { lines: [n("돌이 손가락 한 마디쯤 움직인다. 탑이 끙 하고 앓는다. 머리 위에서 재가 한 줄기 흘러내린다. 아직은 버틴다.")] },
-    down: { lines: [n("돌이 빠진다. 탑은 잠시 그대로 서 있다. 무슨 일이 일어났는지 모르는 것처럼."), n("그러고는 안다."), n("스무 해 치의 재가 폭포처럼 용의 등 위로 쏟아진다.", { here: "irsas" })], do: [{ flag: "tower_down" }, { flag: "irsas_ashed" }, { xp: 75 }, { rouse: "drake" }] },
+    down: { lines: [n("돌이 빠진다. 탑은 잠시 그대로 서 있다. 무슨 일이 일어났는지 모르는 듯이."), n("그러고는 안다."), n("스무 해 치의 재가 폭포처럼 용의 등 위로 쏟아진다.", { here: "irsas" })], do: [{ flag: "tower_down" }, { flag: "irsas_ashed" }, { xp: 75 }, { rouse: "drake" }] },
   },
 };
 
@@ -191,7 +191,7 @@ export const voicejars: Scene = {
       ],
     },
     free: { lines: [n("마개가 하나씩 열린다. 목소리들이 한꺼번에 쏟아져 나와, 잠깐 동안 탑 둘레가 장날처럼 시끄럽다. 그러고는 조용해진다."), n("먼 데서 누군가 제 이름을 듣고 돌아보았을지도 모른다."), c("야, 방금 우리 엄마 목소리 있었던 것 같은데. …아니겠지.", "sad", { with: "cora" })], do: FREED },
-    caught: { lines: [n("'내려놔.' 등 뒤에서 말하는 것은 당신의 목소리다."), n("용의 숨이 뒷목에 닿는다. 당신은 아주 천천히 내려놓는다. 이번 한 번은, 하고 용이 봐준 것 같다.")] },
+    caught: { lines: [n("'내려놔.' 등 뒤에서 말하는 것은 당신의 목소리다."), n("용의 숨이 뒷목에 닿는다. 당신은 아주 천천히 내려놓는다. 용이 이번 한 번은 봐주는 모양이다.")] },
     loot: { lines: [n("용은 금에 관심이 없었지만, 금을 가진 사람들은 여기서 목소리를 두고 갔다. 급히 떠난 이들의 물건이 재 속에 묻혀 있다.")], do: [{ flag: "irsas_hoard" }, { gold: 90 }, { potion: 1 }, { item: "focusring" }] },
   },
 };

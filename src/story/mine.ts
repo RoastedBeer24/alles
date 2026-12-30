@@ -31,13 +31,13 @@ export const gaspa: Scene = {
         { text: "당신들의 품삯 장부를 읽었소. 마지막 장까지.", if: { flag: "payroll", not: "mercs_doubt" }, to: "ledger" },
         { text: "오크들도 새 금화를 받았소. 윗줄만 금이고, 밑은 납이었소.", if: { flag: "lead_known", not: "mercs_doubt" }, to: "lead" },
         { text: "함을 열어 봤소. 당신들 몫도 밑은 납이오.", if: { flag: "pay_lead" }, to: "proof" },
-        { text: "남은 자들까지 치우는 일이오. 오늘 떠나시오.", if: { flag: "mercs_doubt", not: "pay_lead" }, check: { skill: "설득", dc: 15, adv: { flag: ["payroll", "lead_known"] }, ok: "proof2", no: "need", react: { surina: [["부하를 살리는 명령이었습니다. 좋은 대장입니다.", "smile"], ["저라도 증거를 보자고 했을 겁니다.", "calm"]], vistra: [["아무도 안 죽었다! 열둘이나!", "laugh"], ["함을 열어 보면 되잖아. 저기 있는데.", "blink"]] } } },
+        { text: "남은 자들까지 치우는 일이오. 오늘 떠나시오.", if: { flag: "mercs_doubt", not: "pay_lead" }, check: { skill: "설득", dc: 15, adv: { flag: ["payroll", "lead_known"] }, ok: "proof2", no: "need", react: { surina: [["부하를 살리는 명령이었습니다. 좋은 대장입니다.", "smile"], ["저라도 증거를 보자고 했을 겁니다.", "calm"]], vistra: [["열둘이나 살렸어! 아무도 안 죽고!", "laugh"], ["함을 열어 보면 되잖아. 저기 있는데.", "blink"]] } } },
         { text: "누구를 위해 일하오?", once: true, to: "who" },
         { text: "비켜 주지 않으면 뚫고 가겠소.", do: [{ turn: true }] },
         { text: "지나가는 길이오.", to: "pass" },
       ],
     },
-    guise: { lines: [n("그는 당신을 위에서 아래로, 다시 아래에서 위로 본다."), g("단상은 저 위다. 계단으로 가라. 물 빠질 때 가. 물 들어올 때 말고."), g("그리고 나리가 사과를 권하면, 먹어라. 거절하면 서운해하더라.", "smile")], do: [{ flag: "mine_guise" }, { xp: 75 }], to: "ask" },
+    guise: { lines: [n("그가 당신을 위아래로 훑어보고, 한 번 더 훑어본다."), g("단상은 저 위다. 계단으로 가라. 물 빠질 때 가. 물 들어올 때 말고."), g("그리고 나리가 사과를 권하면, 먹어라. 거절하면 서운해하더라.", "smile")], do: [{ flag: "mine_guise" }, { xp: 75 }], to: "ask" },
     caught: { lines: [g("자루는 셋이었고, 셋 다 내가 맸다."), n("화를 내지는 않는다. 다만 불가의 세 사람이 숟가락을 내려놓는다."), g("다음 거짓말은 숫자부터 세고 해라.")], to: "ask" },
     pay: { lines: [g("반은 받았다. 반은 저 마차 함에 있고. 열쇠는 일 끝나면 준다더군."), n("그의 눈이 마차 쪽으로 한 번 갔다 온다. 하루에도 여러 번 그러는 눈이다.")], do: [{ flag: "chest_word" }], to: "ask" },
     who: { lines: [g("돈 주는 사람. 나리 위에 누가 있다는 건 안다. 이름은 안 물었다. 이 장사에서 이름은 덤이 아니라 빚이거든."), k("현명한데, 조금 슬프네.", "calm", { with: "callista" })], to: "ask" },
@@ -50,14 +50,14 @@ export const gaspa: Scene = {
       do: [{ flag: "mercs_doubt" }, { xp: 100 }], to: "ask",
     },
     lead: { lines: [g("납?"), n("그가 허리춤에서 금화 하나를 꺼내 문다. 진짜다. 그는 그 진짜를 못마땅하게 본다."), g("앞줄은 늘 진짜지. 그래야 뒷줄을 안 세니까.", "sad")], do: [{ flag: "mercs_doubt" }, { xp: 100 }], to: "ask" },
-    need: { lines: [g("말은 누구나 한다. 나는 열두 목숨을 말 한마디로 옮기지 않아."), g("함을 열어 보여라. 납이면, 그때는 말이 필요 없지.")], do: [{ flag: "chest_word" }], to: "ask" },
+    need: { lines: [g("말은 누구나 한다. 나는 말 한마디에 열두 목숨을 움직이지 않아."), g("함을 열어 보여라. 납이면, 그때는 말이 필요 없지.")], do: [{ flag: "chest_word" }], to: "ask" },
     proof: { lines: [n("당신이 납덩이 하나를 불가에 던진다. 금칠이 벗겨진 자리가 회색으로 웃는다."), g("…열두 개를 저렇게 칠하느라 고생했겠군.")], to: "leave" },
     proof2: { lines: [n("그는 불을 오래 본다. 그러다 불에 물을 붓는다. 솥째로."), v("내 저녁, 아니, 저 사람들 저녁…", "sad", { with: "vistra" })], to: "leave" },
     leave: {
       lines: [
         g("일어나. 짐 싸라. 마차는 두고 말만 끌고 간다. 단상 애들도 불러.", "calm"),
         g("나리한테는 안부 전해 주고. 나쁜 애는 아니었어. 나쁜 데서 자란 애지."),
-        n("열두 사람이 짐을 싸는 데 노래 한 곡이 걸리지 않는다. 마지막에 떠나는 요리사가 솥을 메고 뒤를 돌아본다."),
+        n("노래 한 곡이 끝나기도 전에 열두 사람이 짐을 다 싼다. 맨 마지막에 떠나는 요리사가 솥을 멘 채 뒤를 돌아본다."),
       ],
       do: pack,
     },
@@ -76,7 +76,7 @@ export const gaspa: Scene = {
 export const dill: Scene = {
   start: [{ if: { flag: "dill_met" }, to: "ask" }, { to: "open" }],
   beats: {
-    open: { lines: [n("솥을 젓던 하플링이 국자로 당신을 가리킨다. 위협이 아니라 식사 권유다."), d("배고프지? 배고픈 얼굴이야. 여기 오면 다들 배고픈 얼굴이 돼. 해가 안 뜨니까 배도 때를 모르거든.", "smile")], do: [{ flag: "dill_met" }], to: "ask" },
+    open: { lines: [n("솥을 젓던 하플링이 국자로 당신을 가리킨다. 위협이 아니라 먹고 가라는 뜻이다."), d("배고프지? 배고픈 얼굴이야. 여기 오면 다들 배고픈 얼굴이 돼. 해가 안 뜨니까 배도 때를 모르거든.", "smile")], do: [{ flag: "dill_met" }], to: "ask" },
     ask: {
       lines: [d("이름은 딜. 요리사. 칼은 양파한테만 써.")],
       opts: [
@@ -86,11 +86,11 @@ export const dill: Scene = {
         { text: "솥을 잘 지키시오." },
       ],
     },
-    eat: { lines: [n("양파, 마른 고기, 버섯. 버섯에 대해서는 묻지 않기로 한다. 맛있다. 억울할 만큼."), d("비결은 소금이야. 그리고 아무도 안 울 때 끓이는 거.", "smile"), ro("…하나 더 줘.", "shy", { with: "rowan" })], do: [{ heal: true }, { food: 2, what: "stew" }], to: "ask" },
+    eat: { lines: [n("양파, 마른 고기, 버섯. 무슨 버섯인지는 묻지 않기로 한다. 억울할 만큼 맛있다."), d("비결은 소금이야. 그리고 아무도 안 울 때 끓이는 거.", "smile"), ro("…하나 더 줘.", "shy", { with: "rowan" })], do: [{ heal: true }, { food: 2, what: "stew" }], to: "ask" },
     warn: {
       lines: [
         d("물. 못으로 쏙 빠지면 이제 들어온다는 거야. 두 번 쿵쿵하고. 낮은 데 서 있던 마르셀이 못까지 갔다 왔어. 신발만 안 왔고."),
-        d("그리고 물이 들면 그 양반들이 일어나. 서쪽은 광부, 동쪽은 오크. 우리한텐 관심 없는데, 길에 서 있으면 있어."),
+        d("그리고 물이 들면 그 양반들이 일어나. 서쪽은 광부, 동쪽은 오크. 우리한텐 관심 없는데, 길을 막고 서 있으면 얘기가 달라."),
         d("남쪽 굴은 등불이 파래지면 불 끄고 나와. 파란 불은 예쁜데, 예쁜 게 다가 아니더라고.", "sad"),
       ],
       do: [{ flag: "tide_known" }, { flag: "gas_known" }, { xp: 50 }], to: "ask",
@@ -109,17 +109,17 @@ const grunt = (id: Npc, first: Line[], opts: { ask: string; say: Line[]; do?: Ef
 });
 
 const od = voice("odil"), ma = voice("marcel"), fi = voice("finch"), rs = voice("ross"), yu = voice("yuta"), ka = voice("kamil");
-export const odil = grunt("odil", [n("활에 시위를 건 여자가 당신의 발부터 본다. 발이 먼저 거짓말을 한다고 믿는 사람 같다."), od("여기서부터는 천천히 걸어. 빠르면 짐승으로 친다.")],
+export const odil = grunt("odil", [n("활에 시위를 건 여자가 당신의 발부터 본다. 발이 먼저 거짓말을 한다고 믿는 눈치다."), od("여기서부터는 천천히 걸어. 빠르면 짐승으로 친다.")],
   [
     { ask: "무엇을 기다리고 있소?", say: [od("물이 빠지기를. 그다음엔 들어오기를. 하루에 스무 번 넘게 기다리지."), od("파도가 울릴 땐 바로 뒤에서 소리쳐도 못 들어. 나라면 그때 움직인다. 나라면 말이야.", "wink")], do: [{ flag: "tide_known" }] },
     { ask: "숲에서 온 사람 같소.", say: [od("네버윈터 숲. 재가 내리기 전까지. 돌아가기엔 아직 하늘이 회색이라더군.", "sad"), od("종이 울렸다던데. 사실이야?", "surprise", { flag: "bell_tolled" })] },
   ], od("대장이 화살을 세라더군. 떠날 때 하는 짓이야.", "calm"), "천천히 걷겠소.");
 export const marcel = grunt("marcel", [n("반쯤 오크인 거한이 한쪽 발만 맨발로 서 있다."), ma("신발. 못. 봤으면 줘.")],
   [
-    { ask: "신발은 어쩌다 잃었소?", say: [ma("파도. 신발만 갔다. 신발이 나보다 가벼워서."), n("그는 이 일에 대해 꽤 오래 생각한 듯하다."), ma("그 뒤로 상자가 떠오르는 걸 본다. 상자는 안 가라앉아. 상자 위에 서면 되나.", "blink")] },
-    { ask: "저쪽에 누운 오크들과 이야기해 봤소?", say: [ma("말 걸었다. '형제, 끝났어.' 안 듣더라. 이백 년 귀가 막혔지.", "sad"), vo("…내가 해도 안 들을까.", "sad", { with: "vola" })] },
+    { ask: "신발은 어쩌다 잃었소?", say: [ma("파도. 신발만 갔다. 신발이 나보다 가벼워서."), n("그는 이 일에 대해 꽤 오래 생각한 듯하다."), ma("그 뒤로 상자 떠오르는 거 봤다. 상자는 안 가라앉아. 상자 위에 서면 되나.", "blink")] },
+    { ask: "저쪽에 누운 오크들과 이야기해 봤소?", say: [ma("말 걸었다. '형제, 끝났어.' 안 듣더라. 이백 년 동안 귀가 막혔다.", "sad"), vo("…내가 해도 안 들을까.", "sad", { with: "vola" })] },
   ], ma("납은 먹으면 안 된다. 어머니가 그랬다."), "신발을 보면 말해 주겠소.");
-export const finch = grunt("finch", [n("하플링 하나가 마차 그늘에서 주사위를 굴리고 있다. 혼자서. 지고 있는 듯하다."), fi("어, 나 놀고 있는 거 아냐. 이쪽 어귀를 지키는 거야. 지금 막.", "blink")],
+export const finch = grunt("finch", [n("하플링 하나가 마차 그늘에서 혼자 주사위를 굴리고 있다. 혼자 하는데도 지고 있는 모양이다."), fi("어, 나 놀고 있는 거 아냐. 이쪽 어귀를 지키는 거야. 지금 막.", "blink")],
   [
     { ask: "빚이 있소?", say: [fi("다들 있지. 난 좀 많고. 이거 끝나면 끝이야. 진짜로. 이번엔 진짜."), c("그 말 하는 사람, 부두에서 많이 봤어. 다 거기 있어. 아직도.", "sad", { with: "cora" })] },
     { ask: "나리는 어떤 사람이오?", say: [fi("안 때려. 소리도 안 질러. 근데 밤에 가끔 저 문 앞에 가서 한 손을 들고 서 있어. 안 대고. 그냥 들고만."), fi("한 번은 새벽까지 그러고 있더라고.", "sad")], do: [{ flag: "emil_night" }] },
@@ -128,7 +128,7 @@ export const ross = grunt("ross", [n("단 가장자리의 용병이 하품을 �
   [{ ask: "저 문은 정말 열리오?", say: [rs("열리는 걸 세 번 봤어. 연습할 때. 끈 당기면 확 하고."), rs("…이거 말해도 되나?", "blink")], do: [{ flag: "rite_trick" }, { xp: 50 }] }],
   rs("대장이 애들을 부르는 눈치던데. 나 짐 별로 없어. 금방 싸."), "선은 지키겠소.");
 export const yuta = grunt("yuta", [n("뿔이 난 여자가 탁자에 기대어 푸른 돌 하나를 굴리고 있다. 돌은 굴러도 소리가 나지 않는다."), yu("가까이 오지 마. 네가 싫은 게 아니라, 이 산이 싫은 거야. 화풀이할까 봐.")],
-  [{ ask: "산이 왜 싫소?", say: [yu("저 문 뒤에 있는 거. 불인데 숨을 쉬어. 나하고 계약한 분이 그 얘기만 나오면 입을 다물어. 원래 말 많은 분인데."), voice("tallis")("저희 쪽도요. 추워지기만 하세요.", "surprise", { with: "tallis" }), yu("…너도? 앉아. 이런 얘기 할 사람이 없었어.", "surprise", { with: "tallis" })], do: [{ xp: 50 }] }],
+  [{ ask: "산이 왜 싫소?", say: [yu("저 문 뒤에 있는 거. 불인데 숨을 쉬어. 나하고 계약한 분이 그 얘기만 나오면 입을 다물어. 원래 말 많은 분인데."), voice("tallis")("제 쪽 분도요. 그 얘기만 나오면 차가워지세요.", "surprise", { with: "tallis" }), yu("…너도? 앉아. 이런 얘기 할 사람이 없었어.", "surprise", { with: "tallis" })], do: [{ xp: 50 }] }],
   yu("납은 저주가 안 붙어. 순수하게 치사한 금속이지.", "smile"), "멀찍이 돌아가겠소.");
 export const kamil = grunt("kamil", [n("계단 밑의 궁수가 못 건너편을 보고 있다. 눈 밑이 검다."), ka("조용히. 지금 누워 있어. 깨우지 마.")],
   [
@@ -159,7 +159,7 @@ export const bruno: Scene = {
 export const renka: Scene = {
   start: [{ if: { flag: "crowned" }, to: "won" }, { if: { flag: "rite_over" }, to: "after" }, { if: { flag: "mercs_doubt", not: "renka_doubt" }, to: "doubt" }, { if: { flag: "renka_met" }, to: "ask" }, { to: "open" }],
   beats: {
-    open: { lines: [n("부관인 듯한 여자가 막아서지 않고 옆에 선다. 달아날 쪽을 막은 것이다."), rk("나리가 부르셨으면 오른쪽, 안 부르셨으면 뒤쪽이다."), w("그 서는 법은 기사단의 것이다. 어디서 배웠나.", "surprise", { with: "westra" }), rk("…기사단에서. 오래전 얘기다.", "sad", { with: "westra" })], do: [{ flag: "renka_met" }], to: "ask" },
+    open: { lines: [n("부관인 듯한 여자가 막아서지 않고 옆에 선다. 달아날 쪽을 막은 것이다."), rk("나리가 부르셨으면 오른쪽, 안 부르셨으면 뒤쪽이다."), w("그 서는 자리는 기사단식이군. 어디서 배웠나.", "surprise", { with: "westra" }), rk("…기사단에서. 오래전 얘기다.", "sad", { with: "westra" })], do: [{ flag: "renka_met" }], to: "ask" },
     ask: {
       lines: [rk("짧게 해.")],
       opts: [

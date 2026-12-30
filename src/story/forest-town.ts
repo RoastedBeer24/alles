@@ -48,14 +48,14 @@ export const doret: Scene = {
       ],
     },
     hire: { lines: [dt("좋아. 규칙 셋. 천으로 입 가려. 재가 걷는 걸 보면 비켜 줘. 새가 안 울면 지붕 밑으로 뛰어."), n("그녀가 새 천과 삽을 던져 준다. 천에서 사과 냄새가 난다."), dt("넷째. 산파네 집은 내가 들어가. 아무도 먼저 안 들어가.", "fight")], do: [{ flag: "digger_in" }, { flag: "gale_hint" }, { gold: 3 }, { xp: 50 }], to: "ask" },
-    seek: { lines: [dt("책. 낡은 장부 하나. 금붙이는 나오는 대로 나눠 갖고, 책은 나한테 가져와."), dt("산파가 쓰던 거야. 받은 아이를 적어 둔.")], do: [{ flag: "ledger_word" }], to: "ask" },
-    boss: { lines: [dt("몰라. 진짜야. 젊은 남자가 왔어. 웃으면서, 사과를 깎으면서. 껍질을 한 번도 안 끊더라."), dt("선금이 다 새 돈이야. 이 금이 하나도 안 갔어. 그런 돈은 묻는 순간 끊겨."), c("또 그 사람이야? 그 사람은 사과값만으로 망하겠다.", "blink", { with: "cora" })], do: [{ flag: "town_coin" }, { flag: "peel_seen" }, { flag: "ledger_word" }, { flag: "noble_book" }, { xp: 50 }], to: "ask" },
+    seek: { lines: [dt("책. 낡은 장부 하나. 금붙이는 나오는 대로 나눠 갖고, 책은 나한테 가져와."), dt("산파가 쓰던 거야. 자기가 받은 아이들을 적어 둔 거.")], do: [{ flag: "ledger_word" }], to: "ask" },
+    boss: { lines: [dt("몰라. 진짜야. 젊은 남자가 왔어. 웃으면서, 사과를 깎으면서. 껍질을 한 번도 안 끊더라."), dt("선금이 전부 새 돈이야. 긁힌 자국 하나 없어. 그런 돈은 캐묻는 순간 끊겨."), c("또 그 사람이야? 그 사람은 사과값만으로 망하겠다.", "blink", { with: "cora" })], do: [{ flag: "town_coin" }, { flag: "peel_seen" }, { flag: "ledger_word" }, { flag: "noble_book" }, { xp: 50 }], to: "ask" },
     noboss: { lines: [dt("돈 주는 사람. 더 알면 덜 받아.")], to: "ask" },
-    nochild: { lines: [dt("파다 보면 알게 돼. 집은 다 비슷하게 생겼으니까."), n("그녀의 대답은 조금 빨랐다.")], to: "ask" },
+    nochild: { lines: [dt("파다 보면 알게 돼. 집은 다 비슷하게 생겼으니까."), n("대답이 조금 빠르다.")], to: "ask" },
     child: {
       lines: [
-        n("그녀는 삽날의 재를 턴다. 한참."),
-        dt("다섯 살이었어. 우물 속에 있었고. 누가 두레박에 넣어서 내렸대. 누가인지는 기억 안 나."),
+        n("그녀는 한참 동안 삽날의 재를 턴다."),
+        dt("다섯 살이었어. 우물 속에 있었고. 누가 두레박에 넣어서 내렸대. 누가 그랬는지는 기억 안 나."),
         dt("그 산파 책에 내 이름도 있을 거야. 누구 딸이었는지. 그거 하나 보고 넘길 거야.", "sad"),
       ],
       do: [{ flag: "doret_child" }, { flag: "ledger_word" }, { xp: 75 }],
@@ -63,9 +63,9 @@ export const doret: Scene = {
     },
     mother: {
       lines: [
-        n("삽이 쓰러진다. 줍지 않는다."),
+        n("삽이 쓰러진다. 그녀는 줍지 않는다."),
         dt("…그 이름, 아무한테도 말한 적 없는데.", "surprise"),
-        n("그녀는 입을 가린 천을 벗는다. 그리고 사람들에게 손짓한다. 삽을 놓으라고."),
+        n("그녀는 입을 가린 천을 벗고, 사람들에게 삽을 놓으라고 손짓한다."),
         dt("밥 먹으러 간다고 해 줘. 늦었다고. …아니야. 내가 말할게.", "sad"),
         n("그녀는 빵집 쪽으로 걷는다. 뛰지 않으려고 애쓰는 걸음이다."),
       ],
@@ -104,9 +104,9 @@ export const doret: Scene = {
     },
     peek: { lines: [dt("…왕의 아이. 그래, 들었어. 문 하나 열겠다고 아이를 찾는 거라며."), n("그녀는 돈주머니를 도로 묶는다."), dt("내 줄만 보여 줘. 나머지는 못 본 걸로 할게. 못 찾았다고 하지, 뭐. 재 속에 뭐가 남겠어.")], do: [{ flag: "doret_page" }, { xp: 100 }, ...AWAY], to: "peeked" },
     peeked: { lines: [n("그녀는 '도레트. 크게 울었음.'이라는 줄을 손끝으로 짚고 웃는다. 그날 저녁, 천막이 걷힌다.")], do: [{ leave: true }] },
-    sold: { lines: [n("그녀는 책을 천에 세 번 싼다. 한 장만 먼저 펴 보고 싶은 얼굴로. 그러고는 펴지 않는다."), dt("끝났다! 짐 싸!", "shout"), ro("…저기 내가 있었을지도 모르는데.", "sad", { with: "rowan" })], do: [{ flag: "ledger_sold" }, { flag: "ledger_done" }, { gold: 120 }, { xp: 50 }, ...AWAY, { leave: true }] },
+    sold: { lines: [n("그녀는 책을 천으로 세 번 싼다. 한 장만이라도 펴 보고 싶은 얼굴이지만, 끝내 펴지 않는다."), dt("끝났다! 짐 싸!", "shout"), ro("…저기 내가 있었을지도 모르는데.", "sad", { with: "rowan" })], do: [{ flag: "ledger_sold" }, { flag: "ledger_done" }, { gold: 120 }, { xp: 50 }, ...AWAY, { leave: true }] },
     nobell: { lines: [dt("종? 종은 녹이면 값이 나가지. 울려서 뭐 하게."), n("그녀는 종루 쪽을 보지 않는다. 일부러 보지 않는 것 같다.")], to: "ask" },
-    scared: { lines: [n("뒤에서 삽 소리가 멎는다. 다들 듣고 있었다."), dt("…알아. 첫날 밤부터 알았어."), dt("짐 싸. 돈은 내가 어떻게든 할게."), n("천막이 걷히는 데는 놀랄 만큼 짧은 시간이 걸린다. 모두 진작부터 그러고 싶었던 것처럼.")], do: [{ xp: 150 }, ...AWAY, { leave: true }] },
+    scared: { lines: [n("뒤에서 삽 소리가 멎는다. 다들 듣고 있었다."), dt("…알아. 첫날 밤부터 알았어."), dt("짐 싸. 돈은 내가 어떻게든 할게."), n("천막은 놀랄 만큼 빨리 걷힌다. 다들 진작부터 그러고 싶었던 모양이다.")], do: [{ xp: 150 }, ...AWAY, { leave: true }] },
     laughs: { lines: [dt("여기 여섯이서 한 달을 잤어. 밤마다 천막 밖으로 재가 걸어 다니는데."), dt("그런 데서 자는 사람을 뭘로 겁줘?", "smile")], to: "ask" },
     tolled: {
       lines: [
@@ -131,7 +131,7 @@ export const hask: Scene = {
         { text: "계속해요." },
       ],
     },
-    water: { lines: [hs("재는 젖으면 굳는다. 지난주에 하나가 물통에 부딪혔다. 물이 쏟아지고, 그대로 섰다. 석상처럼."), hs("윌라는 울었다. 나는 물통을 문 앞에 하나씩 놨다. 자기 전에.")], do: [{ flag: "water_hint" }, { xp: 25 }], to: "open" },
+    water: { lines: [hs("재는 젖으면 굳는다. 지난주에 하나가 물통에 부딪혔다. 물을 뒤집어쓰더니 그대로 섰다. 석상처럼."), hs("윌라는 울었다. 나는 물통을 문 앞에 하나씩 놨다. 자기 전에.")], do: [{ flag: "water_hint" }, { xp: 25 }], to: "open" },
     art: { lines: [hs("아버지가 무덤을 팠다. 네모가 반듯해야 편히 잔다고 했다."), hs("여긴 다 비뚤다. 그래서 못 자는 거다.", "sad")], to: "open" },
   },
 };
@@ -214,7 +214,7 @@ export const orsa: Scene = {
   start: [{ if: { with: "rowan", not: "orsa_rowan" }, to: "rowan" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("재로 된 노파가 멈춰 선다. 한 손에는 들지 않은 가방을 들었고, 눈은 감겨 있다. 당신을 듣고 있다. 다만 스무 해 전에서."), or("비켜 주게. 물 끓는 소리가 나는데 산파가 길에 서 있으면 쓰나.", { not: "orsa_met" })],
+      lines: [n("재로 된 노파가 멈춰 선다. 한 손은 있지도 않은 가방을 든 모양이고, 눈은 감겨 있다. 당신 쪽으로 귀를 기울이지만, 그 귀는 스무 해 전에 머물러 있다."), or("비켜 주게. 물 끓는 소리가 나는데 산파가 길에 서 있으면 쓰나.", { not: "orsa_met" })],
       do: [{ flag: "orsa_met" }],
       opts: [
         { text: "장부는 어디 있어요?", if: { not: "ledger_where" }, once: true, to: "deaf" },
@@ -230,7 +230,7 @@ export const orsa: Scene = {
         n("노파의 등이 펴진다. 감긴 눈꺼풀 밑에서 눈이 움직인다."),
         or("이런, 벌써! 물부터 끓이게. 깨끗한 천, 제일 깨끗한 걸로!", "surprise"),
         or("장부는 두고 왔어. 동쪽 방 침대 밑, 함 속에. 적는 건 나중이야. 우선 울려야지, 애를."),
-        n("그녀는 당신이 왔던 쪽으로 서둘러 간다. 세 걸음 만에 다시 느려진다. 어디로 가던 길이었는지 잊은 사람처럼."),
+        n("그녀는 당신이 왔던 쪽으로 서둘러 간다. 세 걸음 만에 다시 느려진다. 어디로 가던 길인지 잊어버린 듯하다."),
         s("…스무 해 동안, 한 번도 늦지 않으려고 하신 거군요.", "sad", { with: "surina" }),
       ],
       do: [{ flag: "ledger_where" }, { flag: "ledger_word" }, { xp: 75 }],
@@ -241,7 +241,7 @@ export const orsa: Scene = {
         or("누가 누구냐고? 벗겨 놓으면 똑같아. 둘 다 빨갛고, 둘 다 울었네."),
         n("그녀가 웃는다. 입가에서 재가 떨어진다."),
         or("그거면 됐지. 울면 산 거야.", "smile"),
-        w("왕의 산파가 그렇게 말했다면, 근위병이 더 물을 것은 없다.", "calm", { with: "westra" }),
+        w("왕의 산파가 그렇다면 그런 거지. 근위병이 더 물을 건 없다.", "calm", { with: "westra" }),
       ],
       do: [{ flag: "ledger_both" }, { flag: "ledger_word" }, { xp: 100 }],
     },
@@ -251,7 +251,7 @@ export const orsa: Scene = {
         n("노파의 걸음이 뚝 멎는다. 처음으로, 감긴 눈이 정확히 한 사람을 향한다. 로완이다."),
         or("…컸구나."),
         ro("나? 나를 알아?", "surprise"),
-        n("재로 된 손이 로완의 뺨 가까이 왔다가, 닿기 전에 멈춘다. 묻을까 봐 그러는 것이다."),
+        n("재로 된 손이 로완의 뺨 가까이 왔다가, 닿기 전에 멈춘다. 재가 묻을까 봐서다."),
         or("울음소리가 좋았지. 온 집이 다 깼어.", "smile"),
         ro("둘 중에 누구였어? 비단이야, 무명이야? 저기, 할머니!", "sad"),
         n("그녀는 벌써 걷고 있다. 물이 끓는 집을 향해."),
@@ -266,7 +266,7 @@ export const maud: Scene = {
   start: [{ if: { flag: "doret_mother" }, to: "with" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("빵집 앞에서 재로 된 여자가 반죽을 민다. 반죽은 없다. 손만 있다. 그러다 고개를 들고 골목을 살핀다."), ma("도리야! 밥 먹어라! 얘가 또 우물가에 갔나.")],
+      lines: [n("빵집 앞에서 재로 된 여자가 반죽을 민다. 반죽은 없고 손만 움직인다. 그러다 고개를 들고 골목을 살핀다."), ma("도리야! 밥 먹어라! 얘가 또 우물가에 갔나.")],
       do: [{ flag: "maud_dori" }],
       opts: [
         { text: "도리는 금방 온대요.", to: "soon" },
@@ -344,7 +344,7 @@ export const irsas: Scene = {
         { text: "사과를 깎는 젊은 남자가 왔었죠?", if: { flag: "irsas_owes", not: "irsas_told" }, to: "apple" },
         { text: "산파의 장부가 어디 있는지 알아요?", if: { flag: "irsas_owes", not: ["ledger_where", "ledger_have"] }, to: "book" },
         { text: "산파의 장부를 줄게요. 왕의 아이가 적힌 책이에요.", if: HOLDS, to: "ledger" },
-        { text: "밤에 사람들을 부르는 건 그만둬요.", if: { flag: "irsas_word", not: "irsas_hush" }, check: { skill: "설득", dc: 14, adv: { flag: "irsas_liked" }, ok: "hush", no: "nohush", react: { vistra: [["거봐, 말하면 듣잖아! 착하네!", "laugh"], ["너무해. 다들 그 목소리 보고 싶어 하는 건데.", "sad"]], tallis: [["외로우면 소리를 모으게 돼요. 저는 세었지만요.", "sad"], ["혼자 있는 별이네요, 저 용도.", "sad"]] } } },
+        { text: "밤에 사람들을 부르는 건 그만둬요.", if: { flag: "irsas_word", not: "irsas_hush" }, check: { skill: "설득", dc: 14, adv: { flag: "irsas_liked" }, ok: "hush", no: "nohush", react: { vistra: [["거봐, 말하면 듣잖아! 착하네!", "laugh"], ["너무해. 다들 그 목소리를 그리워하는 건데.", "sad"]], tallis: [["외로우면 소리를 모으게 돼요. 저는 세었지만요.", "sad"], ["혼자 있는 별이네요, 저 용도.", "sad"]] } } },
         { text: "이 숲에서 나가요. 재바람이 불면 못 난다는 거 알아요.", if: { flag: "gale_hint" }, check: { skill: "위협", dc: 16, adv: { flag: "tower_hint" }, ok: "scare", no: "noscare", react: { surina: [["용을 물러나게 하셨습니다. 말로요.", "surprise"], ["제 뒤로 오십시오. 천천히.", "fight"]], westra: [["대담하군.", "smile"], ["한 걸음 물러서라. 지금.", "shout"]] } } },
         { text: "다시 올게요, 이르사스." },
         { text: "무기를 든다.", do: [{ turn: true }] },

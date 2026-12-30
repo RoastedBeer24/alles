@@ -8,7 +8,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   minegate: {
     lines: [
       { text: "산이 숨을 쉰다. 어귀에서부터 바람이 들어갔다가, 한참 뒤에 젖은 채로 나온다. 레일은 녹이 슬었는데 그 위의 바큇자국은 새것이다." },
-      { text: "이 앞은 지금까지와 다르다. 벽에 등을 대고 걷는 편이 좋겠다. 아니면, 더 자란 뒤에 오거나.", if: { under: 7 } },
+      { text: "이 앞은 지금까지와 다르다. 벽에 등을 대고 걷는 편이 좋겠다. 아니면, 더 강해진 뒤에 오거나.", if: { under: 7 } },
       { text: "거래소의 지도에 적힌 말이 떠오른다. '파도가 두 번 울리면 문 앞이다.'", if: { flag: "mine_map" } },
     ],
   },
@@ -20,7 +20,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   },
   minewestx: { if: { flag: "door_buried" }, lines: [{ text: "옛 문의 안쪽이다. 문틈마다 흙이 비집고 들어와 있다. 저쪽에서 당신이 무너뜨린 흙이다. 이 길로는 아무도 드나들지 못한다." }] },
   minebog: { lines: [{ text: "천장에서 늪이 샌다. 머리 위 어딘가에 황야가 있고, 갈대 뿌리가 바위틈으로 내려와 있다. 붙잡고 오르면 못 오를 것도 없다." }], do: [{ flag: "boghole" }] },
-  minewood: { if: { flag: "bell_tolled" }, lines: [{ text: "뿌리가 재를 헤치고 내려와 길을 텄다. 풀 냄새가 난다. 숲이 살아나면서 제일 먼저 한 일이, 길을 내는 것이었나 보다." }], do: [{ flag: "wood_path" }] },
+  minewood: { if: { flag: "bell_tolled" }, lines: [{ text: "뿌리가 재를 헤치고 내려와 길을 텄다. 풀 냄새가 난다. 숲이 살아나 맨 먼저 한 일이 길을 내는 일이었나 보다." }], do: [{ flag: "wood_path" }] },
   minewoodroot: { if: { flag: "village_rooted" }, lines: [{ text: "굵은 뿌리가 막힌 굴을 억지로 벌려 놓았다. 숲은 부탁하지 않는다. 그래도 사람 하나 지나갈 틈은 있다." }], do: [{ flag: "wood_path" }] },
   minewoodshut: { if: { not: ["bell_tolled", "village_rooted"] }, lines: [{ text: "길은 위로 이어지다가 재에 막혔다. 손으로 파면 파는 만큼 흘러내린다. 위의 숲이 저 모양인 동안에는 열리지 않을 것이다." }] },
 
@@ -28,11 +28,11 @@ export const MINE_TELLS: Record<string, Tell> = {
   noblecamp: {
     if: { not: ["mercs_gone", "rite_left"] },
     lines: [
-      { text: "불빛, 마른 장작 냄새, 양파 볶는 소리. 산속에 이렇게 살림을 차린 것을 보면 하루 이틀 머물 생각이 아니었다." },
-      { text: "골짜기에서 본 것과 같은 새 금화가 불가에서 손을 바꾸고 있다.", if: { flag: "payroll" } },
+      { text: "불빛, 마른 장작 냄새, 양파 볶는 소리. 산속에 이만큼 살림을 차렸으면 하루 이틀 묵을 생각은 아니었다." },
+      { text: "골짜기에서 본 것과 같은 새 금화가 불가에서 이 손 저 손으로 오간다.", if: { flag: "payroll" } },
     ],
     check: { skill: "조사", dc: 14 },
-    found: [{ text: "열두 사람인데 물통은 여섯이다. 돌아갈 날짜만큼의 물은 없다. 싸 온 사람은 알고 있었을 것이다." }],
+    found: [{ text: "열두 사람인데 물통은 여섯이다. 돌아가는 길까지 버틸 물은 없다. 짐을 싼 사람은 알고 있었을 것이다." }],
     win: [{ flag: "gear_known" }, { xp: 75 }],
   },
   noblecampoff: { if: { flag: ["mercs_gone"] }, lines: [{ text: "불은 꺼졌고 솥은 엎어져 있다. 자리마다 납덩이가 하나씩 놓여 있다. 놓고 간 것이 아니라, 던지고 간 것이다." }] },
@@ -75,14 +75,14 @@ export const MINE_TELLS: Record<string, Tell> = {
   },
 
   // ---- 갱도의 방들
-  deadhall: { lines: [{ text: "막사다. 침상마다 뼈가 누워 있고, 장화는 가지런히 벗어 두었다. 누군가는 이불을 턱까지 덮었다." }, { text: "자다가 일하러 가고, 일하러 갔다가 돌아와 눕는 것이다. 이백 년째." }] },
+  deadhall: { lines: [{ text: "막사다. 침상마다 뼈가 누워 있고, 장화는 가지런히 벗어 두었다. 누군가는 이불을 턱까지 덮었다." }, { text: "자다 일어나 일하러 가고, 일하고 돌아와 다시 눕는다. 이백 년째." }] },
   deadroster: { look: "마지막 교대표 읽기", scene: "deadroster" },
   deadbell: { look: "교대의 종 살피기", scene: "deadbell" },
   deadhelms: { look: "광부의 투구 살피기", scene: "deadhelms" },
   gasmouth: { if: { not: ["gas_burnt", "gas_clear"] }, lines: [{ text: "등불이 파랗게 질린다. 불꽃이 가늘고 길어진다. 이 안의 공기는 불을 좋아한다. 너무 좋아한다." }], do: [{ flag: "gas_known" }] },
   gascage: { look: "새장 살피기", lines: [{ text: "빈 새장에 깃털이 하나 남아 있다. 이름표가 달려 있다. '빌리. 우리보다 먼저 아는 놈.'" }], do: [{ flag: "gas_known" }, { xp: 50 }] },
   gaschest: { look: "함 열기", if: { flag: "gas_burnt" }, lines: [{ text: "그을린 함이 무너진 벽 너머에 앉아 있다. 광부들이 막장 뒤에 감춰 둔 몫이다. 은괴 몇 개와, 접은 편지. 편지는 재가 되어 읽을 수 없다." }], do: [{ gold: 90 }, { potion: 2 }, { xp: 150 }] },
-  rustden: { if: { not: ["rust_lured", "pact_rust"] }, lines: [{ text: "레일이 중간에서 끊겼다. 끊긴 것이 아니라 먹혔다. 쇠에 잇자국이 나 있다. 갑옷을 입은 사람은 여기서 한 번 더 생각하는 게 좋다." }] },
+  rustden: { if: { not: ["rust_lured", "pact_rust"] }, lines: [{ text: "레일이 중간에서 사라졌다. 끊긴 게 아니라 먹혔다. 쇠에 잇자국이 나 있다. 갑옷을 입었다면 여기서 한 번 더 생각하는 게 좋다." }] },
   rustscrap: { look: "못 무더기 살피기", scene: "rustscrap" },
   wheelroom: { lines: [{ text: "물레바퀴가 돈다. 물은 산이 숨을 내쉴 때마다 밀려와 바퀴를 밀고, 들이쉴 때는 바퀴가 제 무게로 돈다. 멈춘 적이 없는 것 같다.", if: { not: "fan_stopped" } }, { text: "멈춘 물레바퀴에서 물이 똑, 똑 떨어진다. 이백 년 만에 쉬는 소리다.", if: { flag: "fan_stopped" } }] },
   wheelgear: { look: "톱니 살피기", scene: "wheelgear" },
@@ -94,7 +94,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   },
   wizardhall: { lines: [{ text: "책장과 책상, 마른 잉크병. 마법사들이 살던 방이다. 벽 하나가 유난히 따뜻하다. 책은 모두 그 벽에서 멀찍이 꽂혀 있다." }] },
   wizardlectern: { look: "펼쳐진 책 읽기", scene: "wizardlectern" },
-  wizardshelf: { look: "책장 살피기", lines: [{ text: "'별을 줄이는 법', '별을 줄이는 법 (고침)', '별을 줄이는 법 (정말 마지막)'. 네 번째 권은 표지만 있다." }, { text: "로이윈이 네 번째 권을 품에 안는다. 내가 쓸 거야, 라고 작게 말한다.", if: { with: "roywyn" } }], do: [{ flag: "star_known" }, { xp: 75 }] },
+  wizardshelf: { look: "책장 살피기", lines: [{ text: "'별을 줄이는 법', '별을 줄이는 법 (고침)', '별을 줄이는 법 (정말 마지막)'. 네 번째 권은 표지만 있다." }, { text: "로이윈이 네 번째 권을 품에 꼭 안는다. 이건 내가 쓸 거야, 하고 작게 중얼거린다.", if: { with: "roywyn" } }], do: [{ flag: "star_known" }, { xp: 75 }] },
   windwest: { look: "따뜻한 벽 살피기", scene: "windwest" },
   drainbars: { look: "물 빠지는 쇠살 살피기", scene: "drainbars" },
   starpit: { look: "별 조각 살피기", scene: "starpit" },
@@ -126,17 +126,17 @@ export const MINE_TELLS: Record<string, Tell> = {
       { text: "마을이 조용하다. 아무도 까닭을 모르지만, 다들 어젯밤에는 잘 잤다고 한다. 늘 들리던 먼 파도 소리가 멎었다는 것을 알아챈 사람은 아직 없다.", if: { flag: "star_slept" } },
       { text: "먼 파도 소리가 아직 들린다. 이제 당신은 그 소리가 무엇인지 안다. 누군가 문 안쪽에서 하루를 세는 소리다.", if: { flag: "star_kept", not: "star_locked" } },
       { text: "파도 소리가 닫힌 문 너머에서 난다. 열쇠는 당신이 아는 사람의 주머니에 있다.", if: { flag: "star_locked" } },
-      { text: "광장에 새 천막이 섰다. 곡괭이를 산 사람이 줄을 섰고, 곡괭이의 값이 사흘 만에 두 배가 되었다. 다들 웃고 있다. 아무도 산 쪽을 오래 보지 않는다.", if: { flag: "star_town" } },
+      { text: "광장에 새 천막이 섰다. 곡괭이를 사려는 사람들이 줄을 섰고, 값은 사흘 만에 두 배로 뛰었다. 다들 웃고 있다. 아무도 산 쪽을 오래 보지 않는다.", if: { flag: "star_town" } },
       { text: "새벽마다 산에서 망치 소리가 한 번 난다. 하루에 하나. 마을 사람들은 그 소리에 맞춰 빵을 굽기 시작했다.", if: { flag: "star_scholar" } },
       { text: "검은 뱀을 새긴 마차가 광장을 지나간다. 값을 치르고, 인사를 하고, 길가의 집을 하나씩 산다. 협박은 없다. 그럴 필요가 없다.", if: { flag: "star_black" } },
       { text: "네버윈터의 깃발을 든 기수들이 산길을 오르내린다. 마을 사람들은 빵값을 묻기 전에 먼저 고개를 숙이는 법을 배웠다.", if: { flag: "star_noble" } },
-      { text: "산은 조용한데, 조용한 쪽이 이쪽을 보고 있는 것 같다. 강아지들이 산 쪽으로는 가지 않는다.", if: { flag: "star_voice" } },
+      { text: "산은 조용하다. 그런데 그 조용함이 이쪽을 지켜보는 것 같다. 강아지들이 산 쪽으로는 가지 않는다.", if: { flag: "star_voice" } },
     ],
   },
   aftertents: {
     if: { flag: "star_done" },
     lines: [
-      { text: "천막이 반으로 줄었다. 나머지 반은 짐을 싸는 중이다. 쫓겨 가는 짐이 아니라, 일하러 가는 짐이다.", if: { flag: ["grun_mine"] } },
+      { text: "천막이 반으로 줄었다. 나머지 반은 짐을 싸는 중이다. 쫓겨서 싸는 짐이 아니라, 일하러 가려고 싸는 짐이다.", if: { flag: ["grun_mine"] } },
       { text: "천막은 그대로다. 솥 주위에서 이야기 소리가 난다. 산이 다시 열렸다고, 아니 닫혔다고. 말하는 사람마다 다르다.", if: { not: "grun_mine" } },
     ],
   },
@@ -147,7 +147,7 @@ export const MINE_TELLS: Record<string, Tell> = {
       { text: "당신도 그 자리에 있었다. 무엇을 보았는지는 묻는 사람이 없다.", if: { flag: "rite_over" } },
     ],
   },
-  afterpay: { if: { flag: "mercs_gone" }, lines: [{ text: "길가에 용병 몇이 앉아 빵을 나눠 먹는다. 칼은 팔았는지 빈 칼집뿐이다. 당신을 알아본 하나가 손을 들었다가, 쑥스러운 듯 내린다." }] },
+  afterpay: { if: { flag: "mercs_gone" }, lines: [{ text: "길가에 용병 몇이 앉아 빵을 나눠 먹는다. 칼은 팔았는지 빈 칼집뿐이다. 당신을 알아본 하나가 손을 들다가, 쑥스러운지 슬그머니 내린다." }] },
   afterwood: {
     if: { flag: "star_done" },
     lines: [

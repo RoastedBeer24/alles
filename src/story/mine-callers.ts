@@ -16,7 +16,7 @@ export const CALL = {
     mine: {
       lines: [
         n("물가의 어둠에 도끼를 짚은 오크가 서 있다. 혼자다. 바닥의 물이 드나드는 것을 오래 보고 있었던 모양이다."),
-        ka("소리가 황야까지 들렸다. 두 번. 늙은 것들이 그 소리를 듣고 울더군. 할아버지들이 여기서 안 돌아왔거든."),
+        ka("소리가 황야까지 들렸다. 두 번. 늙은이들이 그 소리를 듣고 울더군. 할아버지들이 여기서 안 돌아왔거든."),
         vo("카르가. 왔네.", "surprise", { with: "vola" }), ka("왔다. 네가 가는 데는 늘 시끄러우니 찾기 쉽다.", "smile", { with: "vola" }),
       ],
       opts: [
@@ -31,11 +31,11 @@ export const CALL = {
       ],
     },
     mineDead: { lines: [ka("보았다. 도끼 드는 법이 우리 부족 것이다. 삼백 번을 싸우고도 이름이 안 남았어.", "sad"), ka("끝내 줘라. 이기게 하든, 눕게 하든. 저건 싸움이 아니라 병이다.")], do: [{ flag: "karga_dead_word" }, { xp: 50 }], to: "mine" },
-    mineRest: { lines: [n("그녀는 못 동쪽에 누운 뼈들을 하나씩 돌아보고 온 뒤다. 도끼마다 풀잎이 하나씩 놓여 있다. 황야의 풀이다."), ka("빚이 생겼군. 죽은 자의 빚은 비싸다.", "calm"), ka("황야에서 네 이름은 길세를 안 낸다. 내 다음 대장도 그렇게 알 거다.")], do: [{ flag: "karga_debt" }, { xp: 200 }], to: "mine" },
-    mineWant: { lines: [ka("아무도 저걸 못 쓰는 것. 새 칼 천 자루가 나오면, 그 칼이 제일 먼저 어디로 오겠나."), n("그녀는 황야 쪽을 턱으로 가리킨다. 산이 가로막고 있지만 방향은 틀리지 않다.")], do: [{ flag: "karga_ask" }, { xp: 50 }], to: "mine" },
+    mineRest: { lines: [n("그는 못 동쪽에 누운 뼈들을 하나하나 둘러보고 온 참이다. 도끼마다 풀잎이 하나씩 놓여 있다. 황야의 풀이다."), ka("빚이 생겼군. 죽은 자의 빚은 비싸다.", "calm"), ka("황야에서 네 이름은 길세를 안 낸다. 내 다음 대장도 그렇게 알 거다.")], do: [{ flag: "karga_debt" }, { xp: 200 }], to: "mine" },
+    mineWant: { lines: [ka("아무도 저걸 못 쓰는 것. 새 칼 천 자루가 나오면, 그 칼이 제일 먼저 어디로 오겠나."), n("그가 황야 쪽을 턱으로 가리킨다. 산이 가로막고 있지만 방향은 틀리지 않다.")], do: [{ flag: "karga_ask" }, { xp: 50 }], to: "mine" },
     mineSlept: { lines: [ka("그래서 조용하군. 두 번째 소리를 기다리다가 바보가 된 줄 알았다.", "smile"), ka("잘했다. 이 말은 일 년에 한 번만 한다.")], do: bye("karga", { xp: 200 }) },
     mineKept: { lines: [ka("닫힌 문은 언젠가 열린다. 우리 할아버지들도 그렇게 들었지."), ka("그래도 오늘 닫혔으면, 오늘은 됐다.", "calm")], do: bye("karga", { xp: 100 }) },
-    mineUsed: { lines: [n("그녀는 도끼를 어깨에 멘다. 화가 난 것이 아니라, 짐을 싸는 사람의 손놀림이다."), ka("그럼 우리는 더 동쪽으로 간다. 네 이름은 기억하겠다. 좋은 쪽으로도, 다른 쪽으로도.", "sad")], do: bye("karga", { flag: "karga_moves" }) },
+    mineUsed: { lines: [n("그가 도끼를 어깨에 멘다. 화가 나서가 아니라, 짐을 꾸리는 손놀림이다."), ka("그럼 우리는 더 동쪽으로 간다. 네 이름은 기억하겠다. 좋은 쪽으로도, 다른 쪽으로도.", "sad")], do: bye("karga", { flag: "karga_moves" }) },
   },
   urg: {
     mine: {
@@ -139,6 +139,6 @@ export const CALL = {
     mineWave: { lines: [ir("두 번째? 두 번째만?", "blink"), n("그녀는 파도가 올 때까지 기다린다. 그리고 울림을, 정확히 두 번째 것만, 따라 한다. 산이 헷갈려서 잠깐 조용해진다."), ir("아. 이거 좋다. 이걸로 됐어. 이제 산이 나한테 대답할 거야.", "laugh")], do: [{ clear: "irsas_owes" }, { flag: "irsas_paid" }, { xp: 200 }], to: "mine" },
     mineKnock: { lines: [n("톡톡톡. 톡. 톡톡톡. 발톱 끝으로, 그녀가 조심스럽게 따라 한다."), ir("'나 여기 있다.' …혼자 있는 소리네. 이런 건 처음 모아 봐.", "sad"), ir("답도 가르쳐 줘. 나중에 누가 두드리면 해 주게.")], do: [{ clear: "irsas_owes" }, { flag: "irsas_paid" }, { flag: "irsas_liked" }, { xp: 300 }], to: "mine" },
     mineVoice: { lines: [ir("숲에 한 번 왔어. 가마를 타고. 가마에서 안 내렸어. 신발은 못 봤는데, 손은 봤지. 반지 자국이 있는데 반지가 없더라."), ir("판 거야. 반지를. 그런데 왕을 산대. 이상한 살림이지?", "smile")], do: [{ flag: "noble_hint" }, { flag: "noble_ring" }, { xp: 150 }], to: "mine" },
-    mineFire: { lines: [ir("탐나지. 그런데 저건 뜨겁지도 않고 말도 안 해. 말 안 하는 걸 어디다 써.", "blink"), ir("그래도 산이 터지면 내 숲이 또 회색이 되잖아. 회색은 안 어울려, 내 비늘에."), a("드물게 옳은 말을 하는군.", "calm", { with: "naivara" }), v("나 저 용 조금 좋아질 것 같아. 큰일이다.", "blink", { with: "vistra" })], do: [{ xp: 50 }], to: "mine" },
+    mineFire: { lines: [ir("탐나지. 그런데 저건 뜨겁지도 않고 말도 안 해. 말 안 하는 걸 어디다 써.", "blink"), ir("그래도 산이 터지면 내 숲이 또 회색이 되잖아. 회색은 안 어울려, 내 비늘에."), a("웬일로 옳은 말을 한다.", "calm", { with: "naivara" }), v("나 저 용 조금 좋아질 것 같아. 큰일이다.", "blink", { with: "vistra" })], do: [{ xp: 50 }], to: "mine" },
   },
 } satisfies Record<string, Record<string, Beat>>;
