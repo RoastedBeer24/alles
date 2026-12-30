@@ -38,8 +38,11 @@ export class Site {
   private at: { x: number; z: number } | null = null;
   private lines: THREE.LineSegments | null = null;
   private movedKey = "";
+  /** 이야기에 따라 생기거나 사라지는 소품만. 틱마다 수만 개를 훑지 않게. */
+  private gated: { p: PropInst; i: number }[];
 
   constructor(readonly map: GameMap, aniso: number, private fx: FxLayer, private loose: LooseModels) {
+    this.gated = map.props.flatMap((p, i) => (p.if || p.not ? [{ p, i }] : []));
     this.terrain = new Terrain(map, aniso);
     this.props = new PropLayer(map, (catalog ??= buildCatalog()));
     this.models = new PropModels(map);
@@ -67,7 +70,7 @@ export class Site {
     const gate = this.map.cave?.stream?.flag;
     if (this.cave) this.cave.full = gate ? raised.includes(gate) : !things.some((t) => t.kind === "dam");
     if (this.cave) this.cave.raised = raised;
-    const gone = [...things.filter((t) => t.from >= 0).map((t) => t.from), ...this.map.props.flatMap((p, i) => ((p.if && !raised.includes(p.if)) || (p.not && raised.includes(p.not)) ? [i] : []))], key = gone.join();
+    const gone = [...things.filter((t) => t.from >= 0).map((t) => t.from), ...this.gated.filter(({ p }) => (p.if && !raised.includes(p.if)) || (p.not && raised.includes(p.not))).map(({ i }) => i)], key = gone.join();
     if (key === this.movedKey) return;
     this.movedKey = key;
     const set = new Set(gone);

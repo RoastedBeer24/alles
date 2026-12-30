@@ -37,6 +37,7 @@ import wheat0 from "../art/model/wheat-0.gltf?raw";
 import wheat1 from "../art/model/wheat-1.gltf?raw";
 import { heightAt, type GameMap } from "../sim/map";
 import { evenLight, bodyStencil, lineStencil, nextId, OUTLINE_COLOR } from "./models";
+import { MODELS } from "../maps/solids";
 import { Bins, type Frame } from "./near";
 import { bake } from "./prop-models";
 import { blow, windTime } from "./wind";
@@ -68,13 +69,13 @@ interface Plant {
   x: number;
   y: number;
   z: number;
-  yaw: number;
   size: number;
   kind: string;
   stock: Stock;
   /** 맵의 몇 번째 소품인가. */
   n: number;
-  /** 지금 놓인 순번. -1이면 멀어서 그리지 않는다. */
+  at: THREE.Matrix4;
+  /** 지금 놓인 순번. -1이면 화면에 들지 않아 그리지 않는다. */
   i: number;
   /** 마지막으로 흔들린 때와 세기, 방향. */
   shook: [number, number, number, number] | null;
@@ -84,29 +85,77 @@ interface Stock {
   mesh: THREE.InstancedMesh | null;
   hull: THREE.InstancedMesh | null;
   shake: THREE.InstancedBufferAttribute | null;
+  /** 둘레에 있는 것들과, 그 가운데 화면에 드는 것들. */
+  near: Plant[];
   shown: Plant[];
+  tall: number;
+  wide: number;
 }
 interface Built {
+  /** 크기 1일 때의 키와 반지름 (칸). */
+  tall: number;
+  wide: number;
   mesh: THREE.InstancedMesh;
   hull: THREE.InstancedMesh;
   shake: THREE.InstancedBufferAttribute | null;
 }
+/** 해가 지는 쪽(그림자는 화면 오른쪽 위로 길게 눕는다)과, 동굴에서 위로부터 드는 빛 (game-view.ts가 같은 값을 쓴다). 그림자는 그 반대로, 키의 이만큼씩 뻗는다. */
+export const SUN = new THREE.Vector3(-12, 11, 8), ABOVE = new THREE.Vector3(-3, 16, 6);
+const CAST = { x: -SUN.x / SUN.y, z: -SUN.z / SUN.y };
+/** 카메라가 이만큼 움직이면 화면에 드는 것을 다시 고른다. 고를 때는 그보다 넉넉히 잡는다. 벼랑 위의 것은 그림자가 이만큼 더 아래로 뻗을 수 있다. */
+const STIR = 1, ROOM = 2, DROP = 3;
+
+/**
+ * 몸을 그릴 때와 그림자를 그릴 때 저마다 결코 보이지 않는 면을 뺀다. 카메라와 해의 방향이 정해져 있어서 그럴 수 있다.
+ * 색인을 [몸의 면들][그림자의 면들]로 이어 붙이고, 그릴 때 범위만 바꾼다 (onBeforeShadow).
+ */
+function thin(g: THREE.BufferGeometry, turn: number, back: boolean): [body: number, shadow: number] {
+  const p = g.attributes.position, old = g.index!, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3();
+  const views: THREE.Vector3[] = [], suns: THREE.Vector3[] = [], steps = 12, days = [SUN, ABOVE].map((v) => v.clone().normalize());
+  for (let i = 0; i <= steps; i++) {
+    const yaw = ((i / steps) * 2 - 1) * turn + (back ? Math.PI : 0);
+    // 원근이 있어 화면 끝에서는 옆과 위아래로 비껴 본다
+    for (const az of [-0.65, 0, 0.65]) for (const el of [0.25, 0.58, 0.9]) views.push(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).applyAxisAngle(up, -yaw));
+    suns.push(...days.map((v) => v.clone().applyAxisAngle(up, -yaw)));
+  }
+  const seen: number[] = [], shade: number[] = [];
+  for (let i = 0; i < old.count; i += 3) {
+    const t = [old.getX(i), old.getX(i + 1), old.getX(i + 2)];
+    a.fromBufferAttribute(p, t[0]), b.fromBufferAttribute(p, t[1]), c.fromBufferAttribute(p, t[2]);
+    n.crossVectors(b.sub(a), c.sub(a)).normalize();
+    // 바람에 눕는 만큼 넉넉히 남긴다. 그림자는 해를 등진 면으로 그린다
+    if (views.some((v) => n.dot(v) > -0.12)) seen.push(...t);
+    if (suns.some((v) => n.dot(v) < 0.12)) shade.push(...t);
+  }
+  g.setIndex([...seen, ...shade]);
+  g.setDrawRange(0, seen.length);
+  return [seen.length, shade.length];
+}
 /** 모델은 한 번만 읽고, 맵이 바뀌어도 그대로 쓴다. */
 const built = new Map<string, Promise<Built>>();
 
-async function stockOf(kind: string, src: string): Promise<Built> {
+const ids = new Map<string, number>();
+/** back이면 뒤로 돌아선 것들이다. 조금만 돌려 놓는 것들은 앞뒤를 나누면 안 보이는 면을 더 많이 뺄 수 있다. */
+async function stockOf(kind: string, src: string, back: boolean): Promise<Built> {
   const b = await bake(src), sway = SWAY[kind];
   // 같은 모델끼리는 번호를 함께 쓰므로, 서로 겹친 자리의 외곽선은 생략된다
-  const id = nextId();
+  if (!ids.has(src)) ids.set(src, nextId());
+  const id = ids.get(src)!;
   const body = new THREE.MeshLambertMaterial({ map: b.map, alphaTest: 0.5, ...bodyStencil(id) });
   const light = (sh: THREE.WebGLProgramParametersWithUniforms) => void (sh.vertexShader = evenLight(sh.vertexShader, 0.35));
   const line = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, map: b.map, alphaTest: 0.5, ...lineStencil(id) });
   const cut = (sh: THREE.WebGLProgramParametersWithUniforms) => void (sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;"));
+  b.body.computeBoundingBox();
+  const box = b.body.boundingBox!, tall = box.max.y, wide = Math.max(box.max.x, -box.min.x, box.max.z, -box.min.z), turn = MODELS[kind]?.turn ?? Math.PI;
+  const [own, cast] = thin(b.body, turn, back);
+  thin(b.hull, turn, back);
   const mesh = new THREE.InstancedMesh(b.body, body, MOST), hull = new THREE.InstancedMesh(b.hull, line, MOST);
   // 외곽선은 몸과 같은 자리에 선다
   hull.instanceMatrix = mesh.instanceMatrix;
   mesh.customDepthMaterial = b.depth;
   mesh.castShadow = mesh.receiveShadow = true;
+  mesh.onBeforeShadow = () => b.body.setDrawRange(own, cast);
+  mesh.onAfterShadow = () => b.body.setDrawRange(0, own);
   mesh.frustumCulled = hull.frustumCulled = false;
   mesh.count = hull.count = 0;
   hull.renderOrder = 0.5;
@@ -123,7 +172,7 @@ async function stockOf(kind: string, src: string): Promise<Built> {
     body.onBeforeCompile = light;
     line.onBeforeCompile = cut;
   }
-  return { mesh, hull, shake };
+  return { mesh, hull, shake, tall, wide };
 }
 
 export class NatureModels {
@@ -135,27 +184,32 @@ export class NatureModels {
   private frame: Frame | null = null;
   private gone: ReadonlySet<number> = new Set();
 
+  private cave: boolean;
+
   constructor(map: GameMap) {
+    this.cave = !!map.cave;
     const jobs: Promise<void>[] = [], all: Plant[] = [];
     for (const [kind, gltf] of Object.entries(GLTF)) {
       const list = map.props.map((p, n) => ({ ...p, n })).filter((p) => p.kind === kind);
-      gltf.forEach((src, v) => {
-        const mine = list.filter((p) => p.variant % gltf.length === v);
-        if (!mine.length) return;
-        const stock: Stock = { mesh: null, hull: null, shake: null, shown: [] };
+      const split = (MODELS[kind]?.turn ?? Math.PI) < 1;
+      for (const [v, src] of gltf.entries()) for (const back of split ? [false, true] : [false]) {
+        const mine = list.filter((p) => p.variant % gltf.length === v && (!split || Math.cos(p.place!.yaw) < 0 === back));
+        if (!mine.length) continue;
+        const stock: Stock = { mesh: null, hull: null, shake: null, near: [], shown: [], tall: 0, wide: 0 };
         this.stocks.push(stock);
         for (const p of mine) {
           const { x, z, yaw, scale } = p.place!;
-          all.push({ x, y: p.place!.y ?? heightAt(map, x, z), z, yaw, size: scale, kind, stock, n: p.n, i: -1, shook: null });
+          const y = p.place!.y ?? heightAt(map, x, z);
+          all.push({ x, y, z, at: new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y, z), size: scale, kind, stock, n: p.n, i: -1, shook: null });
         }
-        const key = `${kind}:${v}`;
-        if (!built.has(key)) built.set(key, stockOf(kind, src));
+        const key = `${kind}:${v}:${back}`;
+        if (!built.has(key)) built.set(key, stockOf(kind, src, back));
         jobs.push(built.get(key)!.then((b) => {
           Object.assign(stock, b);
           this.group.add(b.mesh, b.hull);
           this.fill(stock);
         }));
-      });
+      }
     }
     this.count = all.length;
     this.bins = new Bins(all, (p) => p);
@@ -168,25 +222,49 @@ export class NatureModels {
     if (this.frame) this.show(this.frame);
   }
 
-  /** 카메라 둘레의 것만 놓는다. */
+  /** 카메라 둘레의 것을 추려 둔다. */
   show(f: Frame): void {
     this.frame = f;
-    for (const s of this.stocks) {
-      for (const p of s.shown) p.i = -1;
-      s.shown = [];
-    }
-    for (const p of this.bins.within(f.x0, f.z0, f.x1, f.z1)) if (p.stock.shown.length < MOST && !this.gone.has(p.n)) p.i = p.stock.shown.push(p) - 1;
+    for (const s of this.stocks) s.near = [];
+    for (const p of this.bins.within(f.x0, f.z0, f.x1, f.z1)) if (!this.gone.has(p.n)) p.stock.near.push(p);
+    for (const s of this.stocks) this.fill(s);
+  }
+
+  private eye = new THREE.Vector3(1e9, 0, 0);
+  private lens = 0;
+  private view: THREE.Frustum | null = null;
+  /** 화면에 드는 것(그림자만 드는 것까지)만 놓는다. 틱마다 불러도 카메라가 움직였을 때만 고른다. */
+  trim(camera: THREE.PerspectiveCamera): void {
+    if (this.eye.distanceTo(camera.position) < STIR && this.lens === camera.aspect) return;
+    this.eye.copy(camera.position);
+    this.lens = camera.aspect;
+    this.view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const s of this.stocks) this.fill(s);
   }
 
   private fill(s: Stock): void {
     if (!s.mesh || !s.hull || !this.frame) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
-    s.shown.forEach((p, i) => {
-      s.mesh!.setMatrixAt(i, m.compose(at.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), size.set(p.size, p.size, p.size)));
+    for (const p of s.shown) p.i = -1;
+    s.shown = [];
+    const ball = new THREE.Sphere(), sun = !this.cave;
+    for (const p of s.near) {
+      if (s.shown.length >= MOST) break;
+      const h = s.tall * p.size;
+      let on = !this.view;
+      // 밑동에서 그림자의 끝까지 몇 군데를 짚어 본다
+      for (let k = 0; k <= 3 && !on; k++) {
+        const far = sun ? ((h + DROP) * k) / 3 : 0;
+        ball.center.set(p.x + CAST.x * far, p.y + h / 2, p.z + CAST.z * far);
+        ball.radius = Math.max(h / 2, s.wide * p.size) + ROOM;
+        on = this.view!.intersectsSphere(ball);
+      }
+      if (on) p.i = s.shown.push(p) - 1;
+    }
+    for (const p of s.shown) {
+      s.mesh.setMatrixAt(p.i, p.at);
       const k = p.shook ?? [-99, 0, 0, 0];
-      s.shake?.setXYZW(i, k[0], k[1], k[2], k[3]);
-    });
+      s.shake?.setXYZW(p.i, k[0], k[1], k[2], k[3]);
+    }
     s.mesh.count = s.hull.count = s.shown.length;
     s.mesh.instanceMatrix.needsUpdate = true;
     if (s.shake) s.shake.needsUpdate = true;

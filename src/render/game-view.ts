@@ -22,6 +22,7 @@ import type { AimPlan } from "../sim/aim";
 import { Shade } from "./shade";
 import { GroundLayer } from "./ground";
 import { LooseModels, PEEK } from "./prop-models";
+import { ABOVE, SUN } from "./nature-models";
 import { Site } from "./site";
 import { Marks } from "./marks";
 import { SHAKE_RATE, windTime } from "./wind";
@@ -65,8 +66,6 @@ const TINT: Record<DmgType, string[]> = {
 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-/** 해가 지는 쪽. 그림자는 화면 오른쪽 위로 길게 눕는다. */
-const SUN = new THREE.Vector3(-12, 11, 8);
 
 /** 미리 만들어 두는 불빛의 수. 늘 켜진 불과 잠깐 터지는 빛이 나눠 쓴다. */
 const LIGHTS = 4;
@@ -91,7 +90,6 @@ const SKY = {
   cave: { far: "#05060b", air: "#6a78b8", earth: "#2a2030", fill: 1.3, sun: "#8a98d0", key: 0.7 },
 };
 /** 굴속에서 빛이 드는 쪽. 거의 바로 위다. */
-const ABOVE = new THREE.Vector3(-3, 16, 6);
 
 /** 크게 터지는 주문이 둘레를 비추는 세기. */
 const BIG: Record<string, number> = { "explosions/big-explosion": 1.8, "holy/holy-pillar": 1.6, "lightning/lightning-strike": 1.4, "shadow/dark-explosion": 0.5 };
@@ -182,6 +180,9 @@ export class GameView {
   scale = 1;
   /** 한 게임 픽셀이 화면에서 차지하는 픽셀 수(초점 거리 기준). */
   zoom = 3;
+  /** 화면 1픽셀에 드는 캔버스의 픽셀. 틱마다 다시 물으면 브라우저가 화면을 다시 재느라 느려진다. */
+  private dense = 1;
+  private rect = { left: 0, top: 0, width: 1, height: 1 };
 
   constructor(private canvas: HTMLCanvasElement, public map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: "high-performance" });
@@ -269,6 +270,8 @@ export class GameView {
     const dpr = low ? own / (this.scale === 1 ? 1 : Math.max(1, Math.round(own / (2 * this.scale)))) : Math.min(own, 2) * this.scale;
     const w = Math.max(2, Math.round(this.canvas.clientWidth * dpr));
     const h = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
+    this.rect = this.canvas.getBoundingClientRect();
+    this.dense = w / Math.max(1, this.canvas.clientWidth);
     this.renderer.setSize(w, h, false);
     this.post.resize(w, h);
     this.ghosts.resize(w, h);
@@ -641,7 +644,7 @@ export class GameView {
 
   /** 화면의 한 점이 가리키는, 높이 y의 자리. 겨눌 때 쓴다. */
   aim(clientX: number, clientY: number, y: number): { x: number; z: number } | null {
-    const r = this.canvas.getBoundingClientRect();
+    const r = this.rect;
     this.ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
     const { origin: o, direction: d } = this.ray.ray, k = (y - o.y) / d.y;
     return k > 0 ? { x: o.x + d.x * k, z: o.z + d.z * k } : null;
@@ -650,7 +653,7 @@ export class GameView {
   /** 장면의 한 점이 화면에서 놓이는 자리 (CSS 픽셀). */
   project(x: number, y: number, z: number): { x: number; y: number } | null {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
-    return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight };
+    return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : { x: ((v.x + 1) / 2) * this.rect.width, y: ((1 - v.y) / 2) * this.rect.height };
   }
 
   /** 지금 화면에 그려진 캐릭터들. */
@@ -789,6 +792,7 @@ export class GameView {
       this.jolt *= Math.exp(-dt * 12);
     }
     this.camera.updateMatrixWorld();
+    this.site.nature.trim(this.camera);
     // 초점은 조종하는 캐릭터에 맞춘다
     this.focus = found ? (fz - this.camera.position.z) * -Math.cos(PITCH) + (this.camera.position.y - fy - 0.6) * Math.sin(PITCH) : dist;
 
@@ -821,7 +825,7 @@ export class GameView {
     }
     this.busts.dim = this.talkTo !== null ? 0.34 : 0;
     this.busts.update(dt);
-    this.fx.update(dt);
+    this.fx.update(dt, this.camera);
     this.site.cave?.update(dt, this.target.x, this.target.z);
     this.marks.update(dt);
     this.debris.update(dt);
@@ -857,7 +861,7 @@ export class GameView {
     this.ghosts.draw(this.renderer, this.camera, [...this.actors.values()].some((a) => a.sprite instanceof ActorModel && a.sprite.shining), this.canvas.height / 360);
     if (this.postOn) this.post.render(this.scene, this.camera, this.focus);
     else this.renderer.render(this.scene, this.camera);
-    this.busts.draw(this.renderer, this.canvas.width, this.canvas.height, (this.canvas.width / Math.max(1, this.canvas.clientWidth)) * this.uiScale);
+    this.busts.draw(this.renderer, this.canvas.width, this.canvas.height, this.dense * this.uiScale);
   }
 
   stats(): { calls: number; triangles: number; fx: number; props: number } {

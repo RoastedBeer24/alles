@@ -59,6 +59,7 @@ D&D / 포가튼 렐름 기반 반오픈월드 픽셀아트 RPG (HD-2D, 웹, 1~4�
 ```
 npm run dev      # 개발 서버
 npm run tour -- wilds   # 넓은 맵의 여러 자리를 한 번에 찍는다 (records/tour)
+npm run perf -- 앞      # 삼각형과 한 틱의 계산을 재고 화면을 남긴다. 고친 뒤 `-- 뒤 --as 앞`이면 그림이 그대로인지 화소마다 견준다 (tools/perf.mjs)
 npm run world   # 1막의 세계 지도: 맵과 맵을 잇는 길을 한 장에 그린다 (records/world.png). 새 길을 냈는데 지도에 없으면 알려 준다
 npm run cast    # 인물을 한 줄로 세워 찍고 얼굴을 표정마다 모은다 (records/cast)
 npm run poses -- cora goblin   # 인물의 동작을 자세마다 모은다 (records/poses)

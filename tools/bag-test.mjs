@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-const PORT = 4193, OUT = "records/bag";
+const PORT = 4194, OUT = "records/bag";
 mkdirSync(OUT, { recursive: true });
 const srv = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore", detached: true });
 const bad = [];

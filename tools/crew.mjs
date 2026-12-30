@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const PORT = 4193, U = `http://localhost:${PORT}/?shot`, S = "records/crew/";
+const PORT = 4195, U = `http://localhost:${PORT}/?shot`, S = "records/crew/";
 mkdirSync(S, { recursive: true });
 const srv = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => srv.kill());

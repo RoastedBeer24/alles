@@ -265,7 +265,19 @@ export class FxLayer {
     for (const it of this.live) if (!it.loop || it.left !== Infinity) it.left = 0;
   }
 
-  update(dt: number): void {
+  private view = new THREE.Frustum();
+  private ball = new THREE.Sphere();
+  /** 화면에 드는가. 조금 넉넉히 잡는다. */
+  private seen(m: THREE.Mesh): boolean {
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    this.ball.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+    this.ball.radius += 0.5;
+    return this.view.intersectsSphere(this.ball);
+  }
+
+  /** 화면 밖의 것은 시간만 흐르고 그리지 않는다. 둘레를 비추는 것은 불빛이 화면에 닿을 수 있으므로 늘 그린다. */
+  update(dt: number, camera: THREE.Camera): void {
+    this.view.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (let i = this.live.length - 1; i >= 0; i--) {
       const it = this.live[i];
       it.fx.update(dt);
@@ -286,7 +298,7 @@ export class FxLayer {
         this.live.splice(i, 1);
         continue;
       }
-      if (it.acc >= FRAME_TIME) {
+      if (it.acc >= FRAME_TIME && (it.light || this.seen(it.mesh))) {
         it.acc %= FRAME_TIME;
         this.redraw(it);
       }
