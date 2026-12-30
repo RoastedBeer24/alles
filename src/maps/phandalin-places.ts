@@ -204,6 +204,11 @@ export function raise(map: GameMap, plant: Planter, land: { stream: Pt[]; level:
   for (const x of [171.2, 173.2, 175.2]) plant.put("rail", x, 123.4, x > 172 ? 0 : 1, false, false, 0);
   put("shoring", 175.6, 123.4, Math.PI / 2);
   put("spoil", 170.4, 116.4, 0.4, 1); put("spoil", 173.4, 116.2, -0.3, 0);
+  // 밤이면 여관과 선술집, 대장간, 성소만 불을 켜 둔다
+  for (const l of map.lamps!) {
+    const h = HOUSES.find((q) => (l.x > q.box.x0 && l.x < q.box.x1 && l.z > q.box.z0 && l.z < q.box.z1) || (l.x === q.door + 1.5 && l.z === q.z + 1));
+    if (h && !["inn", "tavern", "smith", "shrine"].includes(h.id)) l.not = "dark";
+  }
 }
 /** 잠그고 여는 문. */
 export const doorAt = (map: GameMap, plant: Planter, x: number, z: number, turn: number, flag: string): void => {

@@ -27,6 +27,7 @@ import { barkmark, hollowlist, westroad, coffer, ledger, nest, offering, sluice,
 import { word } from "./gossip";
 import { daylight, nights } from "./hearts";
 import { captive, parley } from "./mercy";
+import { doorstep, intruder, nightcall } from "./night";
 import { caught } from "./theft";
 import { mended, rift, sung } from "./rift";
 import { tiebranch, tiebuckle, tiecards, tiedoor, tieknee, tiewater } from "./ties";
@@ -54,7 +55,7 @@ export const SCENES = {
   celljory, cellpetra, famplaque, fambook, tombrob, draftdesk, cloakpeg, spillway, littleshoe, olddoor, eastlogs,
   emil, ella, adela, ino, perr, gaspa, dill, odil, marcel, finch, ross, yuta, kamil, bruno, renka, bella, tod, brina,
   campswitch, forkswitch, noblewagon, ritemirror, sealfront, deadroster, deadbell, deadhelms, rustscrap, wheelgear, wizardlectern, windwest, drainbars, starpit, starfire,
-  tiewater, tiebuckle, tiecards, tiedoor, tieknee, tiebranch, word, caught, captive, parley,
+  tiewater, tiebuckle, tiecards, tiedoor, tieknee, tiebranch, word, caught, captive, parley, doorstep, nightcall, intruder,
   riftsurina: rift("surina"), riftvistra: rift("vistra"), riftcora: rift("cora"), riftnaivara: rift("naivara"), riftcallista: rift("callista"), riftrowan: rift("rowan"),
   riftgureum: rift("gureum"), riftroywyn: rift("roywyn"), riftwestra: rift("westra"), rifttallis: rift("tallis"), riftreshana: rift("reshana"), riftvola: rift("vola"),
   heartsurina: su[0], vowsurina: su[1], nightsurina: su[2], heartcallista: ca[0], vowcallista: ca[1], nightcallista: ca[2],

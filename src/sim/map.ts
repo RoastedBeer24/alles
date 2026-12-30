@@ -90,6 +90,22 @@ export interface House { name: string; x0: number; z0: number; x1: number; z1: n
 /** (x, z)가 몇 번째 집 안인가. 밖이면 -1. */
 export const houseAt = (m: GameMap, x: number, z: number): number => m.houses?.findIndex((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) ?? -1;
 
+/** 밤에 이 사람이 있는 자리. 자리를 적지 않으면 낮의 자리 그대로다. */
+export interface NightSpot {
+  x?: number;
+  z?: number;
+  yaw?: number;
+  /** 침대나 바닥에 눕거나, 앉아 졸거나, 깨어 있다. */
+  how: "bed" | "floor" | "chair" | "up";
+  if?: string | string[];
+  not?: string | string[];
+  /** 깨어 오가는 자리들: x, z, 거기서 머무는 틱. from은 처음 가는 자리의 번호다. */
+  path?: [number, number, number][];
+  from?: number;
+  /** 걸음을 맞추는 짝. */
+  mate?: Npc;
+}
+
 /** 깐 바닥: 널, 낡은 붉은 융단을 깐 돌, 무늬 타일, 판석. */
 export interface Floor { x0: number; z0: number; x1: number; z1: number; floor: "wood" | "red" | "tile" | "stone"; round?: boolean;
   /** 깨져 나간 정도 (0..1). */
@@ -270,6 +286,8 @@ export interface GameMap {
   camp?: { fire: { x: number; z: number }; seats: { x: number; z: number }[]; beds: { x: number; z: number; yaw: number }[] };
   /** 하늘. 없으면 해 질 녘이다. */
   sky?: "night" | "cave" | "eve" | "late" | "wood" | "moor";
+  /** 밤의 모습: 사람마다의 자리(맞는 첫 번째를 쓴다), 빗장을 지르는 집의 번호, 밤에도 깨어 있는 무리. */
+  night?: { folk: Partial<Record<Npc, NightSpot[]>>; shut: number[]; wake?: string[] };
   /** 밖에 켜 둔 불빛. 굴속이면 cave.lamps에 적는다. */
   lamps?: Lamp[];
   /** 굴속이다. 하늘이 없고, 바위(rock이 양수인 곳)는 천장까지 막혀 있다. */

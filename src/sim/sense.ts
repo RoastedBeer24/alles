@@ -3,7 +3,7 @@
 
 import { GALE } from "./ashes";
 import { heightAt, inRock } from "./map";
-import { eyeOf, HEAR, SNEAK, type Sight } from "./rules";
+import { eyeOf, HEAR, NIGHT, SNEAK, type Sight } from "./rules";
 import { topAt, turnGap, yawOf, type Ent, type World } from "./world";
 
 interface Spot {
@@ -44,12 +44,14 @@ export class Senses {
 
   /** a의 눈에 b가 들어온다. k는 숨어 다니는 상대에게 줄어드는 거리. */
   sees(a: Ent, b: Ent, k = 1): boolean {
+    if (a.slumber || a.nod) return false;
     const d = gap(a, b), veil = this.world.inBush(b.x, b.z, b.y) ? BUSH_SIGHT : this.world.works.heath.smoky(b.x, b.z) ? SMOKE_SIGHT : 99, r = Math.min(veil, this.eye(a).range) * k * (a.mind || a.npc ? this.world.traces.dark(a, b) : 1);
     return d < r && this.inCone(a, b) && this.clear(a, b);
   }
 
   /** a의 눈에 바닥에 쓰러진 몸 b가 들어온다. 누운 몸은 낮아서 통이나 상자 하나에도 가려진다. */
   spots(a: Ent, b: Ent): boolean {
+    if (a.slumber || a.nod) return false;
     const d = gap(a, b), r = (this.world.inBush(b.x, b.z, b.y) ? 1.1 : this.eye(a).range * 0.9) * this.world.traces.dark(a, b);
     return d < r && this.inCone(a, b) && this.clear(a, { x: b.x, y: b.y - 0.5, z: b.z });
   }
@@ -59,12 +61,14 @@ export class Senses {
     // 파도의 울림이 지나는 동안에는 바로 곁의 소리만 들린다
     if (this.world.works.mine.loud) return gap(a, b) < 1.1;
     const eye = this.eye(a), loud = b.swing || (b.task && !["search", "pick", "pocket", "knack"].includes(b.task.kind)) ? HEAR.fight : b.speed < 0.3 ? 0 : b.speed > 4.2 && !b.buffs.has("stride") ? HEAR.run : HEAR.walk;
+    // 자는 귀에는 절반쯤만 닿는다. 숨죽인 걸음은 닿지 않는다
+    if (a.slumber || a.nod) return !(b.sneak && quiet) && gap(a, b) < Math.max(eye.near, loud * (eye.ears ?? 1)) * NIGHT.near;
     return gap(a, b) < (b.sneak ? eye.near * (quiet ? 0.6 : 1) : Math.max(eye.near, loud * (eye.ears ?? 1)));
   }
 
   /** 멀리서 다가오는 사람을 알아보고 말을 걸 만한가. 숨어 다니는 사람은 부르지 않는다. */
   notices(a: Ent, b: Ent): boolean {
-    return !b.sneak && !a.stunned && (this.hears(a, b) || (this.inCone(a, b) && this.clear(a, b)));
+    return !b.sneak && !a.stunned && !a.slumber && (this.hears(a, b) || (this.inCone(a, b) && this.clear(a, b)));
   }
 
   /** a가 b를 보거나 들어 알아챌 수 있는가. quiet는 은신 판정의 결과 (숨지 않았으면 false). */

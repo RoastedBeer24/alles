@@ -32,6 +32,7 @@ import { Traces } from "./traces";
 import { Guises } from "./guise";
 import { CHANTS, Knacks } from "./knack";
 import { Mercy } from "./mercy";
+import { Night } from "./night";
 import { Theft } from "./theft";
 import { mineEnter } from "./mine";
 import { Ground } from "./ground";
@@ -160,6 +161,7 @@ export class World {
   readonly trade: Trade;
   readonly traces: Traces;
   readonly theft: Theft;
+  readonly night: Night;
   readonly mercy: Mercy;
   readonly guise: Guises;
   readonly knack: Knacks;
@@ -185,6 +187,7 @@ export class World {
     this.climbs = new Climbs(this);
     this.traces = new Traces(this);
     this.theft = new Theft(this);
+    this.night = new Night(this);
     this.mercy = new Mercy(this);
     this.guise = new Guises(this);
     this.knack = new Knacks(this);
@@ -265,6 +268,7 @@ export class World {
       const e = this.raise(f.who, f), hero = e.hero;
       if (f.sits) e.resting = 1;
       if (f.hurt) hero ? (e.hp = Math.ceil(e.maxHp / 2)) : ((e.hp = 3), (e.stunned = true), (e.pace = 0.6));
+      if (!e.stunned) this.night.place(e);
     }
   }
 
@@ -348,6 +352,7 @@ export class World {
     if (a.kind === "table") return this.camp.lay(a.auto);
     if (e.abed) return void (e.abed = false);
     if (a.kind === "lie") return this.camp.lie(e, true);
+    if (a.kind === "night") return this.nightfall(e);
     if (a.kind === "grow") {
       const t = a.who === undefined ? e : this.ents.get(a.who);
       return void (t && (t === e || t.bot?.leader === id) && this.fight.grow(t, { path: a.path, boons: a.boons }));
@@ -488,6 +493,15 @@ export class World {
   toCamp(p: Ent): void {
     if (!this.map.camp && this.fight.calm() && !this.fight.safe(p)) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why: "near" });
     this.leave(p, -1, p, this.map.camp ? 99 : 9);
+  }
+
+  /** 야영지에서 자지 않고 해가 지기를 기다려 길을 나선다. */
+  private nightfall(p: Ent): void {
+    if (!this.map.camp || this.camp.phase !== "eve" || this.party.flags.has("dark")) return;
+    const why = this.held(p, 99);
+    if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
+    this.party.flags.add("dark");
+    this.leave(p, -1, p, 99);
   }
 
   /** 지도에서 고른 곳으로 지나온 길을 따라간다. 이웃한 지역("@지역")이면 그리로 난 문까지 가서 나선다. */
@@ -693,7 +707,7 @@ export class World {
     const ps = this.party.all();
     for (const e of this.ents.values())
       // 낌새를 챈 채로 재우면 그 낌새가 영영 남아, 떠나지도 저장하지도 못한다
-      e.asleep = (!!e.mind || !!e.npc) && (e.hp <= 0 || e.wary <= 0) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && !(e.npc && e.home) && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
+      e.asleep = (!!e.mind || !!e.npc) && (e.hp <= 0 || e.wary <= 0) && e.grounded && !e.lifted && e.speed === 0 && !e.swing && !e.task && !e.talk && !(e.npc && (e.home || this.night.roams(e))) && e.kx === 0 && e.kz === 0 && e.prone <= 0 && (!e.mind || (!this.works.fraying && this.fight.idle(e))) && !ps.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < SLEEP);
   }
 
   step(): void {
@@ -708,6 +722,11 @@ export class World {
         continue;
       }
       if (e.asleep) continue;
+      // 침대나 의자에서 자는 사람은 누운 그대로다
+      if (e.slumber) {
+        e.speed = 0;
+        continue;
+      }
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
       e.still = e.stop > 0;
@@ -866,6 +885,7 @@ export class World {
     this.bonds.step();
     this.traces.step();
     this.theft.step();
+    this.night.step();
     this.mercy.step();
     this.guise.step();
     this.knack.step();
@@ -956,6 +976,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z, loot }) => ({ id, x, y, z, arm: lone(loot) })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, told: this.mercy.text, rack: this.guise.text, out: this.traces.text, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, bonds: this.bonds.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z, loot }) => ({ id, x, y, z, arm: lone(loot) })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, told: this.mercy.text, dark: this.night.on, rack: this.guise.text, out: this.traces.text, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, bonds: this.bonds.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
   }
 }

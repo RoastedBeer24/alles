@@ -266,6 +266,10 @@ export interface Body {
   food: Pantry;
   /** 야영지의 잠자리에 누워 있다. */
   abed: boolean;
+  /** 밤이라 자고 있다: 0 깸, 1 앉아서, 2 바닥에서, 3 침대에서 (night.ts). */
+  slumber: number;
+  /** 밤이라 교대로 자는 적이다. mind.doze와 함께 선다. */
+  nod: boolean;
   /** 바닥 효과에 다시 다치거나 미끄러질 수 있는 틱. */
   sting: number;
   slipAt: number;
@@ -305,7 +309,7 @@ export const mighty = (e: { buffs: Map<BuffId, unknown> }): boolean => e.buffs.h
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, level = BASE_LEVEL[kind], sheet = sheetOf(kind, level, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
   return {
-    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
+    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, slumber: 0, nod: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
@@ -1033,7 +1037,7 @@ export class Fight {
         const spot = w.tells.near(p), by = spot ? Math.hypot(spot.x - p.x, spot.z - p.z) : 1e9;
         // 살림을 가리키고 있으면 곁의 사람보다 그것이 먼저다
         const nook = w.theft.near(p, ax, az), meant = nook >= 0 && !!folk && w.theft.points(nook, ax, az) && Math.hypot(folk.x - ax, folk.z - az) > 0.7;
-        if (folk && !meant && gap(folk, p) < by && (!loot || gap(folk, p) < gap(loot, p))) return at("talk", folk);
+        if (folk && !meant && gap(folk, p) < by && (!loot || gap(folk, p) < gap(loot, p))) return folk.slumber ? { ...at("talk", folk), label: "깨우기" } : at("talk", folk);
         if (loot) return at("loot", loot);
         const limp = pick(all, TALK.reach, (e) => w.mercy.limp(e));
         if (limp) return w.mercy.prompt(limp);
@@ -1066,7 +1070,7 @@ export class Fight {
     if (thing && (!body || far(thing) <= far(body))) return { ...at("grab", thing), ...need(massOf(thing)) };
     if (body) return { ...at("hoist", body), ...need(this.weigh(body)) };
     const door = grabs || fight ? null : w.things.doorBy(p);
-    if (door) return { ...at("door", door), y: door.y + 0.6, label: door.open ? "문 닫기" : "문 열기" };
+    if (door) return { ...at("door", door), y: door.y + 0.6, label: door.open ? "문 닫기" : w.night.bolted(door, p) ? "잠긴 문" : "문 열기" };
     const pal = grabs || fight ? null : pick(all, TALK.reach, (e) => !!e.bot && !!e.who && e.hp > 0);
     return pal && at("talk", pal);
   }
@@ -1079,7 +1083,7 @@ export class Fight {
     if (q.does === "aid") this.aid(p, to!);
     else if (q.does === "loot") this.loot(p, { x: q.x, z: q.z });
     else if (q.does === "pick") this.pick(p, this.world.things.drops.find((d) => d.id === q.to)!);
-    else if (q.does === "talk") to!.mind ? this.world.mercy.talk(p, to!) : this.world.talks.greet(p, to!);
+    else if (q.does === "talk") to!.mind ? this.world.mercy.talk(p, to!) : to!.slumber ? this.world.night.shake(p, to!) : this.world.talks.greet(p, to!);
     else if (q.does === "bind") this.world.mercy.bind(to!, p);
     else if (q.does === "look") this.world.tells.look(p);
     else if (q.does === "meal") this.world.camp.supper(p);
@@ -1087,7 +1091,10 @@ export class Fight {
     else if (q.does === "ride") p.aboard ? this.world.works.mine.leave(p) : this.world.works.mine.ride(p, this.world.things.all.get(q.to)!);
     else if (q.does === "gate") this.world.depart(p, -1 - q.to);
     else if (q.does === "search") this.world.theft.use(p, q.to);
-    else if (q.does === "door") this.world.things.swing(this.world.things.all.get(q.to)!, p.id);
+    else if (q.does === "door") {
+      const t = this.world.things.all.get(q.to)!;
+      this.world.night.bolted(t, p) ? this.world.night.door(p, t) : this.world.things.swing(t, p.id);
+    }
     else if (q.does === "fire") this.world.traces.turn(q.to, this.world.traces.out.has(q.to), p.id);
   }
 
@@ -2279,7 +2286,7 @@ export class Fight {
     // 이 무리와 한패인 인물도 나선다
     if (g.band) for (const e of [...this.world.ents.values()]) if (e.npc && !e.away && PEOPLE[e.npc].band === g.band) this.against(e, g);
     // 자다가 맞닥뜨리면 기습이다
-    if (g.foes.some((e) => e.mind!.doze && e.hp > 0)) (surprise = true), this.world.works.rouse(g.band!), this.world.works.mine.rouse(g);
+    if (g.foes.some((e) => e.mind!.doze && e.hp > 0)) (surprise = true), this.world.works.rouse(g.band!), this.world.works.mine.rouse(g), this.world.night.rouse(g);
     const you = this.d20(p) + p.sheet.mods.dex + p.sheet.perks.init, foe = this.dice.d(20) + (g.foes[0].hero ? g.foes[0].sheet.mods.dex : STATS[g.foes[0].kind].dex), ambush = !surprise && g.foes.some((e) => e.hp > 0 && e.mind!.hidden > 0), first = surprise || (!ambush && you >= foe);
     g.state = "fight";
     g.lost = 0;

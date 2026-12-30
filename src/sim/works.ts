@@ -80,6 +80,7 @@ export class Works {
     });
     // 모델에 붙은 것이 달라지는 표시 (와이번의 날개에 박힌 창끝)
     if (w.map.paint.moor && flags.has("spear_out")) set.add("spear_out");
+    if (w.night?.on) set.add("dark");
     if ([...set].sort().join() !== this.set.join()) this.set = [...set].sort();
   }
 

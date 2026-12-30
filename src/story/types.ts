@@ -69,6 +69,10 @@ export interface Cond {
   veiled?: true;
   /** 들킨 자리에서: 따지는 사람이 주인이다. 값을 치를 만한 금화가 있다. */
   theirs?: true;
+  /** 마주 선 사람이 우리를 호감 넘게 여긴다, 오늘 밤 이미 깨워 보았다, 남의 집에서 이미 한 번 마주쳤다 (src/sim/night.ts). */
+  dear?: true;
+  cross?: true;
+  faced?: true;
   fee?: true;
   /** 붙잡은 적: 묶여 있는가, 고블린이나 오크인가, 이미 물어보았는가, 무엇을 아는가 (src/sim/mercy.ts). */
   bound?: boolean;
@@ -86,6 +90,8 @@ export type Answer = "sorry" | "clear" | "hushed" | "defied" | "caught" | "confe
 /** 훔치다 들킨 자리의 결말: 돌려놓음, 값을 치름, 없던 일이 됨, 을러서 가져감, 고함, 달아남, 싸움. */
 export type Caught = "back" | "pay" | "clean" | "cow" | "row" | "run" | "fight";
 /** 붙잡은 적의 뒷일과, 싸우다 말고 한 이야기의 결말: 비켜 주기, 값을 받고 비켜 주기, 물러나기, 항복한 척, 도로 싸움. */
+/** 밤의 결말. 문 앞: 두드림, 빗장을 땀, 따다 소리를 냄, 부숨, 못 부숨. 깨운 사람: 일어남, 도로 잠. 집 안: 있어도 됨, 나감, 넘어감, 을러 놓음, 고함, 달아남, 싸움. */
+export type Night = "knock" | "slip" | "click" | "bash" | "thud" | "up" | "bed" | "stay" | "out" | "clean" | "cow" | "row" | "run" | "fight";
 export type Captive = "free" | "tie" | "slay" | "tell" | "lie";
 export type Parley = "pass" | "pay" | "rout" | "feign" | "fight";
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
@@ -155,6 +161,10 @@ export type Effect =
   | { word: Answer }
   /** 훔치다 들킨 자리를 맺는다 (src/sim/theft.ts). */
   | { theft: Caught }
+  /** 밤의 문 앞과 남의 집에서 한 일을 맺는다 (src/sim/night.ts). */
+  | { night: Night }
+  /** 값을 치르고 해가 질 때까지 눈을 붙인다. */
+  | { dusk: number }
   /** 붙잡은 적의 뒷일을 정하거나, 멈춰 둔 싸움을 맺는다 (src/sim/mercy.ts). */
   | { mercy: Captive }
   | { parley: Parley }

@@ -1,7 +1,7 @@
 // 판달린의 사람들과 붉은 망토, 살필 자리, 드나드는 길, 마을의 장치. 하는 말은 src/story/phandalin.ts에 있다.
 
-import type { GameMap } from "../sim/map";
-import { within } from "./phandalin-places";
+import type { GameMap, NightSpot } from "../sim/map";
+import { HOUSES, OWNERS, within } from "./phandalin-places";
 
 /** (x, z)에 선 사람이 (tx, tz)를 보는 각도. */
 const look = (x: number, z: number, tx: number, tz: number) => Math.atan2(x - tx, z - tz);
@@ -61,6 +61,28 @@ export function settle(map: GameMap): void {
     at("oda", 94.6, 21.6, 95, 30, free),
     at("sten", 98.2, 21, 97, 30, free),
   ];
+  // 밤의 자리. 적지 않은 사람은 낮과 같다. 침대에는 머리가 베개에 닿게 발치로 조금 내려 눕는다
+  const bed = (id: string, x: number, z: number): NightSpot => ({ ...within(id, x, z + 0.26), yaw: 0, how: "bed" });
+  const mat = (x: number, z: number, yaw: number): NightSpot => ({ x: x + Math.sin(yaw) * 0.2, z: z + Math.cos(yaw) * 0.2, yaw, how: "floor" });
+  const nod: NightSpot = { how: "chair" }, deal = ["cedric_quit", "cedric_dead", "mirna_dead", "rowan_sold_town", "mine_map", "vault_open", "deal_heard"];
+  // 붉은 망토 둘이 저택의 짐을 동쪽 통나무 앞까지 지고 갔다가 빈손으로 돌아온다
+  const haul: [number, number, number][] = [[94.6, 23, 300], [88, 23, 0], [82, 30, 0], [80.6, 40, 0], [84, 49, 0], [89.6, 56, 0], [92, 70, 0], [91, 79, 0], [106, 84, 0], [130, 86.2, 0], [150, 86, 0], [154, 96, 0], [156, 106, 0], [153, 117, 0], [169, 119.6, 360]];
+  const trip = [...haul, ...haul.slice(1, -1).reverse()], beside = trip.map(([x, z, n]): [number, number, number] => [x + 0.5, z + 0.9, n]), walk = { how: "up" as const, not: ["town_free", "logs_open"] };
+  map.night = {
+    shut: HOUSES.map((h, i) => (["shop", "exchange", "hall", "farm", "elder"].includes(h.id) && OWNERS[h.id] ? i : -1)).filter((i) => i >= 0),
+    wake: ["tavern", "tollgate"],
+    folk: {
+      hilde: [{ how: "up" }], felik: [nod], roywyn: [bed("inn", 8.4, 4)], pella: [bed("inn", 6, -3.7)], otto: [bed("inn", 8.4, -3.7)], adan: [nod],
+      barsen: [bed("shop", 5.5, 2.8)], dagna: [{ how: "up", not: ["dagna_blades", "town_free"] }, bed("smith", 5, -2.9)],
+      mirna: [{ x: 143.8, z: 71, yaw: look(143.8, 71, 141.9, 70.8), how: "up", not: deal }, nod], bekk: [nod],
+      cedric: [{ x: 141.9, z: 70.8, yaw: look(141.9, 70.8, 143.8, 71), how: "up", not: deal }, bed("hall", 7, -3)], harlan: [nod],
+      yeva: [bed("shrine", -3.9, 3.3)], mila: [bed("farm", 3.6, -2.3)], edran: [bed("elder", 3.7, -2)],
+      nan: [{ x: 141, z: 46, yaw: look(141, 46, 139.6, 43.6), how: "up" }], maren: [bed("carter", -3.2, -2)], tam: [{ ...within("carter", -0.6, 0.6), yaw: 0.6, how: "chair" }],
+      jory: [mat(166.6, 104.6, 0.4)], petra: [mat(169, 104.4, -0.3)], obb: [nod], grun: [nod], asha: [nod], pirn: [nod],
+      pol: [nod], rik: [{ ...within("tavern", 7, 3.2), yaw: 0.2, how: "floor" }],
+      oda: [{ ...walk, x: 94.6, z: 23, yaw: 0, path: trip, mate: "sten" }], sten: [{ ...walk, x: 95.1, z: 23.9, yaw: 0, path: beside, mate: "oda" }],
+    },
+  };
   map.tells = [
     // ---- 들머리와 광장
     { id: "phandalinview", x: 16, z: 116, r: 5 },

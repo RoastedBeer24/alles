@@ -1,3 +1,4 @@
+import { EAVES } from "../src/story/night";
 import { describe, expect, it } from "vitest";
 import { MAP_IDS, mapOf } from "../src/maps";
 import { createAmbushSite } from "../src/maps/ambush-site";
@@ -104,7 +105,7 @@ describe("대본", () => {
   it("조건에 쓰는 일은 모두 어딘가에서 일어난다", () => {
     const text = JSON.stringify(SCENES), made = new Set([...(text + JSON.stringify(TELLS)).matchAll(/"(?:do|win)":\[(.*?)\]/g)].flatMap((m) => [...m[1].matchAll(/"flag":"(\w+)"/g)].map((q) => q[1])));
     // 규칙이 세우는 것: 싸움의 끝, 있는 곳, 야영지에 남거나 떠나거나 죽은 사람
-    for (const f of ["won", "won_boss", "camp", "late", ...HEATH_FLAGS, ...MINE_FLAGS, ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
+    for (const f of ["won", "won_boss", "camp", "late", "dark", ...Object.values(EAVES).flatMap((q) => [q.flag, ...(q.also ?? [])]), ...HEATH_FLAGS, ...MINE_FLAGS, ...MAP_IDS.flatMap((id) => mapOf(id).mark ?? [])]) made.add(f);
     for (const id of MAP_IDS) for (const f of mapOf(id).foes ?? []) if (f.band) made.add(`beat_${f.band}`);
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.drum, mapOf(id).works?.nap]) if (q) made.add(q.flag);
     for (const id of MAP_IDS) for (const f of mapOf(id).works?.feud?.over ?? []) made.add(f);
@@ -249,7 +250,7 @@ describe("대화", () => {
     expect(seen.size).toBe(2);
   });
   it("길에서 하는 모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
-    const all = Object.entries(SCENES).filter(([id]) => !["word", "caught", "captive", "parley"].includes(id) && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
+    const all = Object.entries(SCENES).filter(([id]) => !["word", "caught", "captive", "parley", "doorstep", "nightcall", "intruder"].includes(id) && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
     expect(all.length).toBeGreaterThan(40);
     for (const { id, who } of all) {
       expect(who.length > 0, id).toBe(id !== "wake");

@@ -477,7 +477,7 @@ export class Things {
       const { mx, mz } = e.input;
       if (e.hp <= 0 || e.lifted || !(mx || mz) || (!e.bot && !e.npc && (!e.mind || isBeast(e.kind)))) continue;
       const t = shut.find((q) => !q.open && Math.hypot(q.x - e.x, q.z - e.z) < 1.05 && Math.abs(q.y - e.y) < 0.8 && (q.x - e.x) * mx + (q.z - e.z) * mz > 0);
-      if (t) this.swing(t, e.id);
+      if (t && !w.night.bolted(t, e)) this.swing(t, e.id);
     }
   }
   /** 닫아 둔 문의 번호 (save.ts). */

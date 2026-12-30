@@ -4,6 +4,7 @@ import { countOf, FOODS, meatOf, mix, type Pantry, rollFood, take } from "./food
 import { SCENES, type SceneId } from "../story";
 import { PEOPLE } from "../story/cast";
 import { quipOf } from "../story/quips";
+import { FINDS, WAKES } from "../story/night";
 import { CRIES } from "../story/theft";
 import { PALS } from "../story/deeds";
 import type { Beat, Cond, Effect, Line, Npc, Opt, Pal, Quip, Scene } from "../story/types";
@@ -42,7 +43,7 @@ export interface Talk {
 const AFAR = ["phandalin_in", "castle_in", "forest_in", "manor_in", "tor_in", "mine_in"];
 
 const beatOf = (scene: SceneId, id: string): Beat => (SCENES[scene].beats as Record<string, Beat>)[id];
-const turns = (list?: Effect[]): boolean => !!list?.some((e) => "turn" in e || ("theft" in e && (e.theft === "fight" || e.theft === "row")) || ("parley" in e && e.parley === "fight"));
+const turns = (list?: Effect[]): boolean => !!list?.some((e) => "turn" in e || ("theft" in e && (e.theft === "fight" || e.theft === "row")) || ("night" in e && (e.night === "fight" || e.night === "row")) || ("parley" in e && e.parley === "fight"));
 /** 이 마디로 들어서면 끝내 어떻게 되는가: 싸움이 나거나, 고를 것 없이 끝나거나, 이어진다. */
 function fate(scene: SceneId, to?: string): "fight" | "end" | "on" {
   for (let i = 0; to && i < 20; i++) {
@@ -54,7 +55,7 @@ function fate(scene: SceneId, to?: string): "fight" | "end" | "on" {
   return to ? "on" : "end";
 }
 /** 거듭 벌어지는 장면. 무엇을 골랐는지 기억하지 않는다. */
-const PASSING = new Set<SceneId>(["word", "caught", "captive", "parley"]);
+const PASSING = new Set<SceneId>(["word", "caught", "captive", "parley", "doorstep", "nightcall", "intruder"]);
 /** 고르면 벌어질 일. */
 export function outcome(scene: SceneId, o: Opt): Pick<TalkOpt, "ends" | "fight"> {
   if (turns(o.do)) return { ends: true, fight: "sure" };
@@ -78,6 +79,7 @@ export class Talks {
     if (c.love && (b.heart(c.love[0], seat) < c.love[1] || b.heart(c.love[0], seat) > (c.love[2] ?? 3))) return false;
     if (c.single && b.hearts.has(c.single) && b.hearts.get(c.single)!.step > 0 && b.hearts.get(c.single)!.seat !== seat) return false;
     if ((c.torn && !b.torn(c.torn, seat)) || (c.free && b.torn(c.free, seat)) || (c.owes && !b.owes(c.owes, seat)) || (c.tame !== undefined && b.tame.has(seat) !== c.tame)) return false;
+    if ((c.dear || c.cross || c.faced) && !this.nightly(p, c)) return false;
     if ((c.theirs && !this.world.theft.theirs(p)) || (c.fee && !(this.world.theft.fee(p) > 0 && p.gold >= this.world.theft.fee(p)))) return false;
     if ((c.bound ?? c.brute ?? c.quizzed ?? c.news ?? c.losing ?? c.toll) !== undefined && !this.world.mercy.meets(p, c)) return false;
     if ((c.guise && !this.world.guise.worn(p, this.world.ents.get(p.talk?.to ?? 0) ?? null, c.guise)) || (c.charmed && !this.world.knack.charmed(this.world.ents.get(p.talk?.to ?? 0), p))) return false;
@@ -87,6 +89,13 @@ export class Talks {
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
       && (!c.at || c.at === this.world.map.id) && (!c.under || p.level < c.under) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
+
+  private nightly(p: Ent, c: Cond): boolean {
+    const to = this.world.ents.get(p.talk?.to ?? this.facing), n = this.world.night, b = this.world.bonds;
+    return !!to?.npc && (!c.dear || b.stage(to.npc, b.seatOf(p)) >= 3) && (!c.cross || n.isCross(to)) && (!c.faced || n.isFaced(to));
+  }
+  /** 막 말을 걸려는 상대. 장면의 첫 마디를 고를 때 쓴다. */
+  private facing = 0;
 
   /** 곁에 서 있는 일행 who. */
   private beside(p: Ent, who: Npc): Ent | null {
@@ -108,6 +117,7 @@ export class Talks {
   /** 말을 건다. */
   open(p: Ent, scene: SceneId, to: Ent | null): void {
     if (p.talk || p.hp <= 0 || !p.hero) return;
+    this.facing = to?.id ?? 0;
     const start = SCENES[scene].start.find((s) => this.meets(p, s.if));
     if (!start) return;
     // 상대 하나, 물건 하나와는 한 사람만 이야기한다
@@ -117,8 +127,8 @@ export class Talks {
     p.swing = p.task = null;
     p.input = { mx: 0, mz: 0, run: false };
     if (to) p.yaw = yawOf(to.x - p.x, to.z - p.z);
-    const cry = scene === "caught" && to?.who ? CRIES[to.who] : undefined;
-    const hail: Talk["hail"] & { matter?: string } | null = cry ? { line: { by: to!.who!, text: cry, mood: "surprise" }, mark: `$${to!.who}` } : to && to.who === scene ? this.world.bonds.greet(p, to.who) : null;
+    const first = scene === "caught" ? (["$", CRIES] as const) : scene === "nightcall" ? (["~", WAKES] as const) : scene === "intruder" ? (["#", FINDS] as const) : null, cry = to?.who && first?.[1][to.who];
+    const hail: Talk["hail"] & { matter?: string } | null = cry ? { line: { by: to!.who!, text: cry, mood: "surprise" }, mark: `${first![0]}${to!.who}` } : to && to.who === scene ? this.world.bonds.greet(p, to.who) : null;
     p.talk = { to: to?.id ?? 0, scene, beat: "", lines: [], at: 0, opts: [], due: false, told: new Set(), hail, roll: null };
     this.world.events.push({ kind: "talk", tick: this.world.tick, by: p.id, on: true });
     // 나쁜 말을 들은 사람과는 그 이야기부터 한다
@@ -138,7 +148,7 @@ export class Talks {
 
   /** 지난 대화에 적는다. */
   private note(p: Ent, mark: string): void {
-    const t = p.talk!, say = mark[0] === "^" || mark[0] === "$" ? mark : stamp(t.scene, t.beat, mark);
+    const t = p.talk!, say = "^$~#".includes(mark[0]) ? mark : stamp(t.scene, t.beat, mark);
     if (t.told.has(say)) return;
     t.told.add(say);
     this.world.party.note(say, p.hero!.name, this.world.bonds.seatOf(p));
@@ -219,7 +229,7 @@ export class Talks {
   private go(p: Ent, to?: string, again = false): void {
     if (!p.talk) return;
     if (to) this.enter(p, to, again);
-    else if (p.talk.scene === "word") this.resume(p);
+    else if (p.talk.scene === "word" || (p.talk.scene === "nightcall" && this.world.night.isUp(this.world.ents.get(p.talk.to)))) this.resume(p);
     else this.close(p);
   }
 
@@ -326,6 +336,13 @@ export class Talks {
         w.theft.settle(p, e.theft);
         if (rough) return p;
       }
+      else if ("night" in e) {
+        const rough = e.night === "fight" || e.night === "run" || e.night === "row", at = p.talk?.to ?? 0;
+        // 문을 두드리거나 부순 뒤에는 바로 움직일 수 있어야 한다
+        if (rough || !at) w.night.act(p, e.night), p.talk && this.cut(p);
+        else w.night.act(p, e.night);
+        if (rough || !at) return p;
+      }
       else if ("mercy" in e) {
         const at = p.talk?.to ?? 0;
         if (e.mercy === "slay") this.cut(p);
@@ -370,6 +387,7 @@ export class Talks {
       }
       else if ("shop" in e) this.cut(p), w.trade.open(p, e.shop);
       else if ("lodge" in e) this.cut(p), w.camp.lodge(p, e.lodge);
+      else if ("dusk" in e) this.cut(p), w.camp.lodge(p, e.dusk, true);
       else if ("lose" in e) {
         // 일행이거나 야영지에 있을 때만 떠난다. 아직 만나지 않은 사람은 제자리에 그대로 있다
         const q = [...w.ents.values()].find((r) => r.who === e.lose);
@@ -471,7 +489,7 @@ export class Talks {
         if (to && !to.mind) to.yaw = turnTo(to.yaw, yawOf(e.x - to.x, e.z - to.z), 0.16);
       }
       if (e.npc && e.away) this.wander(e);
-      else if (e.npc && !e.asleep && !e.soar && !w.traces.lead(e) && !(w.traces.strays(e) ? false : w.manners.back(e))) this.heed(e);
+      else if (e.npc && !e.asleep && !e.soar && !w.night.lead(e) && !w.traces.lead(e) && !(w.traces.strays(e) ? false : w.manners.back(e))) this.heed(e);
     }
   }
 

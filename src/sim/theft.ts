@@ -183,7 +183,7 @@ export class Theft {
   }
   /** 이쪽을 보고 있다. */
   private faces(e: Ent, p: Ent): boolean {
-    return !e.stunned && !e.mind?.doze && this.world.fight.senses.inCone(e, p);
+    return !e.stunned && !e.slumber && !e.mind?.doze && this.world.fight.senses.inCone(e, p);
   }
 
   private roll(p: Ent, how: "pick" | "pry" | "pocket", dc: number, at: { x: number; z: number }, adv = 0): boolean {

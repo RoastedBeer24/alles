@@ -27,7 +27,7 @@ export class Supper {
   update(me: EntityState, night: NightState | null): void {
     if (!this.open) return;
     if (!night?.eve || me.talk) return this.toggle(false);
-    const bed = me.near?.does === "bed", key = JSON.stringify([me.food, night.table, bed]);
+    const bed = me.near?.does === "bed", key = JSON.stringify([me.food, night.table, bed, night.out]);
     if (key === this.key) return;
     this.key = key;
     const at = (this.root.contains(document.activeElement) && (document.activeElement as HTMLElement).dataset.f) || "", scroll = this.root.querySelector(".foods")?.scrollTop ?? 0;
@@ -45,6 +45,7 @@ export class Supper {
     foot.append(auto, clear);
     if (bed) foot.append(btn("sleep", full ? "자리에 눕기" : "이대로 눕기", () => (this.act({ kind: "lie" }), this.toggle(false))));
     else foot.append(el("small", "", "잠자리에 누우면 먹고 잔다"));
+    if (night.out) foot.append(btn("out", "밤에 나선다", () => (this.act({ kind: "night" }), this.toggle(false))));
     auto.dataset.f = "auto";
     clear.dataset.f = "clear";
     this.root.replaceChildren(head, gauge, list, foot);

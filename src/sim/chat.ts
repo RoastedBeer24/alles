@@ -70,7 +70,7 @@ export class Chats {
   remark(p: Ent, who: Pal, id: string): void {
     const done = this.world.party.done, v = VALUES[who], good = weigh(who, id) > 0;
     // 그 일의 까닭 가운데 이 사람이 마음에 두는 것
-    const t = (deedOf(id)?.traits ?? []).find((q) => (good ? v.likes : v.hates).includes(q)) ?? (deedOf(id)?.traits ?? []).find((q) => q === "filch" || q === "fleece" || q === "spare" || q === "reap"), k = (REMARKS[who][t!] ?? []).findIndex((_, i) => !done.has(`rmk:${who}.${t}.${i}`));
+    const t = (deedOf(id)?.traits ?? []).find((q) => (good ? v.likes : v.hates).includes(q)) ?? (deedOf(id)?.traits ?? []).find((q) => q === "filch" || q === "fleece" || q === "spare" || q === "reap" || q === "prowl"), k = (REMARKS[who][t!] ?? []).findIndex((_, i) => !done.has(`rmk:${who}.${t}.${i}`));
     if (t && k >= 0 && !this.after.some((q) => q.who === who || q.id === id)) this.after.push({ p: p.id, who, id, text: REMARKS[who][t]![k], key: `rmk:${who}.${t}.${k}`, from: this.world.tick });
   }
   private after: { p: number; who: Pal; id: string; text: string; key: string; from: number }[] = [];

@@ -173,7 +173,7 @@ export class Heath {
     if ((this.live.size || this.fumes.size) && w.tick % BLAZE.every === 0) this.spread();
     if (this.live.size) this.sear();
     if (this.dirty && w.tick % 15 === 0) (this.text = writeBurn(this.cells)), (this.dirty = false);
-    if (w.tick % 10 === 0) this.graze(), this.trek(), this.shy();
+    if (w.tick % 10 === 0) w.night.on || this.graze(), this.trek(), this.shy();
     if (this.fled > 0) this.trample();
     this.fly();
     this.referee();
@@ -555,7 +555,7 @@ export class Heath {
     if (e.away) return;
     const s = this.sky;
     if (!s) {
-      if (w.tick < this.next || e.lifted || e.prone > 0 || w.party.all().some((p) => p.talk?.to === e.id || (p.hp > 0 && gap(p, e) < 9))) return;
+      if (w.night.on || w.tick < this.next || e.lifted || e.prone > 0 || w.party.all().some((p) => p.talk?.to === e.id || (p.hp > 0 && gap(p, e) < 9))) return;
       const prey = this.choose(e);
       this.hunts++;
       this.next = w.tick + (flags.has("eggs_gone") ? SKY.angry : SKY.rest);

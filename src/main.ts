@@ -100,7 +100,7 @@ function start(): void {
   let hushed: unknown[] = [];
   /** 손님으로 들어와 있을 때, 나 말고 함께하는 사람들의 이름. */
   let mates: string[] | null = null;
-  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], out: [], told: [], rack: [], gale: 0, tide: 0 };
+  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], out: [], told: [], rack: [], gale: 0, tide: 0, dark: false };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;
@@ -130,7 +130,7 @@ function start(): void {
       mates = now;
     }
     chart = s.chart;
-    view.sky = s.party.night?.dawn ? "dawn" : (session.map.sky ?? "dusk");
+    view.sky = s.party.night?.dawn ? "dawn" : s.party.dark ? "night" : (session.map.sky ?? "dusk");
     veil.night(s.party.night);
     // 함께 온 사람이 모두 누워야 밤이 된다
     const [lain, need] = s.party.night?.abed ?? [0, 0];
@@ -463,7 +463,7 @@ function start(): void {
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
     if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), squad.told, !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, bonds, me, view.shown(), squad.told);
     if (me) guide.update(dt, { me, all: foes, squad, trek: tale.trek.length, bag: bag.open, book: book.open, camp: !!session.map.camp }, !!me.talk || veil.down || !!squad.night?.dark || bag.open || book.open || supper.open || shop.open || menu.open);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp, squad.rack), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, session instanceof GuestSession ? session.key : "", foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp, squad.rack), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp, !!squad.night?.out)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, session instanceof GuestSession ? session.key : "", foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

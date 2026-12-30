@@ -35,7 +35,7 @@ export interface Scene {
   hurt: string[];
 }
 
-const WHY = { rough: "간신히 이긴 싸움이 막 끝났다", rest: "앉아서 짧게 숨을 돌리고 막 일어섰다", road: "별일 없이 길을 걷고 있다", guise: "이 사람을 이끄는 이가 방금 남의 편 옷으로 갈아입었다", dead: "일행의 성직자가 죽은 이에게 말을 물었고, 시신이 대답했다" };
+const WHY = { rough: "간신히 이긴 싸움이 막 끝났다", rest: "앉아서 짧게 숨을 돌리고 막 일어섰다", road: "별일 없이 길을 걷고 있다", guise: "이 사람을 이끄는 이가 방금 남의 편 옷으로 갈아입었다", dead: "일행의 성직자가 죽은 이에게 말을 물었고, 시신이 대답했다", night: "자지 않고 밤길에 막 나섰다" };
 
 export function brief(who: Cue["who"]): string {
   const p = PEOPLE[who];

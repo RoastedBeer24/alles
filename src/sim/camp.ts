@@ -29,6 +29,8 @@ export class Camp {
   private set: Pantry = {};
   /** 야영지가 아니라 여관방에서 보내는 밤이다. */
   private inn = false;
+  /** 아침이 아니라 해 질 녘에 깨워 달라고 했다. */
+  private late = false;
 
   constructor(private world: World) {}
 
@@ -112,7 +114,7 @@ export class Camp {
   }
 
   /** 값을 치르고 여관방에 묵는다. 사람이 조종하는 캐릭터가 모두 같은 집에 있어야 한다. */
-  lodge(p: Ent, price: number): void {
+  lodge(p: Ent, price: number, dusk = false): void {
     const w = this.world, house = houseAt(w.map, p.x, p.z), no = (why: "apart" | "gold") => w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why });
     if (this.inn || w.map.camp || p.mode === "combat") return;
     if (!w.fight.calm() || this.sleepers().some((e) => houseAt(w.map, e.x, e.z) !== house)) return void no("apart");
@@ -120,8 +122,9 @@ export class Camp {
     w.party.purse.gold -= price;
     for (const e of this.sleepers()) w.talks.cut(e), w.fight.rouse(e), Object.assign(e, { input: { mx: 0, mz: 0, run: false } });
     this.inn = true;
+    this.late = dusk;
     this.night = null;
-    this.text = "지붕 아래의 밤";
+    this.text = dusk ? "해가 지기를 기다린다" : "지붕 아래의 밤";
     this.go("fall");
   }
 
@@ -147,6 +150,12 @@ export class Camp {
       return this.go("fall");
     }
     if (this.phase === "fall" && this.t >= (this.night ? CAMP.fall : CAMP.quiet)) {
+      if (this.late) {
+        this.late = false;
+        w.party.flags.add("dark");
+        this.text = "해가 졌다";
+        return this.go("dawn");
+      }
       if (!this.night) return this.dawn();
       w.party.flags.add(`night_${this.night.scene}`);
       if (this.night.back) w.party.flags.add(`rest_${this.night.scene}`);
@@ -203,6 +212,7 @@ export class Camp {
     party.luck = true;
     party.nights++;
     party.flags.add("slept");
+    party.flags.delete("dark");
     w.bonds.dawn();
     w.theft.dawn();
     // 미뤄 둔 이야기는 하룻밤을 건너고 다시 온다
@@ -216,9 +226,9 @@ export class Camp {
 
   state(): NightState | null {
     const w = this.world;
-    if (this.inn) return { dawn: false, dark: true, text: this.text, abed: [0, 0], table: {}, eve: false };
+    if (this.inn) return { dawn: false, dark: true, text: this.text, abed: [0, 0], table: {}, eve: false, out: false };
     if (!w.map.camp) return null;
     const all = this.sleepers();
-    return { dawn: this.phase === "dawn" || this.phase === "morn", dark: this.phase === "fall" || this.phase === "dawn" || (this.phase === "night" && !!this.night?.dark), text: this.phase === "night" ? "" : this.text, abed: [all.filter((p) => p.abed).length, all.length], table: this.table, eve: this.phase === "eve" };
+    return { dawn: this.phase === "dawn" || this.phase === "morn", dark: this.phase === "fall" || this.phase === "dawn" || (this.phase === "night" && !!this.night?.dark), text: this.phase === "night" ? "" : this.text, abed: [all.filter((p) => p.abed).length, all.length], table: this.table, eve: this.phase === "eve", out: this.phase === "eve" && !w.party.flags.has("dark") };
   }
 }

@@ -63,6 +63,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "table"; auto: boolean }
   /** 상을 덜 차렸어도 잠자리에 든다. */
   | { kind: "lie" }
+  /** 야영지에서 자지 않고 밤길에 나선다. */
+  | { kind: "night" }
   /** 곁의 것과 어울린다: 들고 있으면 내려놓고, 뒤질 것이 있으면 뒤지고, 통이나 상자가 있으면 든다. */
   | { kind: "interact" }
   /** 가리킨 쪽의 상대나 물건을 민다. */
@@ -301,6 +303,8 @@ export interface PartyState {
   gale: number;
   /** 파도가 치는 곳에서 지금의 수면이 평소보다 높은 만큼. */
   tide: number;
+  /** 지금 이 땅이 밤이다 (src/sim/night.ts). */
+  dark: boolean;
 }
 /** 야영지의 하늘과 잠자리. */
 export interface NightState {
@@ -315,6 +319,8 @@ export interface NightState {
   table: Pantry;
   /** 아직 저녁이라 상을 차릴 수 있다. */
   eve: boolean;
+  /** 자지 않고 밤길에 나설 수 있다. */
+  out: boolean;
 }
 
 export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "pebble" | "vial" | "arm" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring" | "minecart";

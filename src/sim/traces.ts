@@ -75,7 +75,7 @@ export class Traces {
 
   /** (x, z)의 밝기 (0..1). */
   light(x: number, z: number): number {
-    const m = this.world.map, base: number = m.cave ? SKY.cave! : m.sky ? (SKY[m.sky] ?? 1) : 1;
+    const m = this.world.map, base: number = m.cave ? SKY.cave! : this.world.night.on ? SKY.night! : m.sky ? (SKY[m.sky] ?? 1) : 1;
     if (base >= 1) return 1;
     const home = houseAt(m, x, z);
     let lit = 0;
@@ -137,6 +137,7 @@ export class Traces {
   noise(at: Spot, r: number, by: number): void {
     const w = this.world, s = w.fight.senses;
     if (w.works.mine.loud || w.map.camp) return;
+    w.night.stir(at, r, by);
     // 벽 너머에서는 작게 들린다
     this.draw(at, by, (e) => {
       const d = gap(e, at), k = (eyeOf(e.kind, !!e.npc || !!e.mind).ears ?? 1) * r;
@@ -168,7 +169,7 @@ export class Traces {
       e.mind!.pry = { ...at, until: w.tick + TRACE.ticks, there: false, yaw: e.yaw, ...(fire >= 0 ? { fire } : {}) };
     }
     let gone = false;
-    for (const e of [...w.ents.values()].filter((q) => q.npc && q.hp > 0 && !q.away && !q.soar && !q.lifted && !q.stunned && !q.abed && gap(q, at) < 16).sort((a, b) => gap(a, at) - gap(b, at))) {
+    for (const e of [...w.ents.values()].filter((q) => q.npc && q.hp > 0 && !q.away && !q.soar && !q.lifted && !q.stunned && !q.abed && !q.slumber && gap(q, at) < 16).sort((a, b) => gap(a, at) - gap(b, at))) {
       if (!heard(e) || w.party.all().some((p) => p.talk?.to === e.id)) continue;
       if (e.heed) (e.heed.until = w.tick + 90), (e.heed.at = { x: at.x, z: at.z });
       // 앉아 쉬거나 매인 사람은 고개만 돌린다. 한 자리에서 한 사람만 간다

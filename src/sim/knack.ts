@@ -101,7 +101,7 @@ export class Knacks {
         const list: Grip[] = [
           ...w.things.drops.map((d) => ({ x: d.x, y: d.y, z: d.z, run: () => ((w.things.drops = w.things.drops.filter((q) => q !== d)), f.pocket(p, d.loot, d)) })),
           ...w.traces.fires.map((q, i) => ({ x: q.x, y: q.y, z: q.z, run: () => w.traces.turn(i, w.traces.out.has(i), p.id) })),
-          ...[...w.things.all.values()].filter((t) => t.hinge).map((t) => ({ x: t.x, y: t.y, z: t.z, run: () => w.things.swing(t, p.id) })),
+          ...[...w.things.all.values()].filter((t) => t.hinge).map((t) => ({ x: t.x, y: t.y, z: t.z, run: () => w.night.unlatch(t, p) })),
           ...w.theft.loose().map(([n, i]) => ({ x: n.x, y: heightAt(w.map, n.x, n.z), z: n.z, run: () => w.theft.lift(p, i) })),
         ].filter((q) => near(q, REACH.hand) && Math.hypot(q.x - x, q.z - z) < 1.2 && Math.abs(q.y - p.y) < 4 && s.clear(p, q));
         return this.closest(list, x, z) ?? null;

@@ -106,6 +106,8 @@ export interface SavedSite {
   doors?: number[];
   /** 들어서 지도에 적은 자리 (mercy.ts). */
   told?: number[][];
+  /** 밤의 모습으로 떠났다. 그 밤에 빗장이 풀린 집의 번호와, 들어와도 된다고 한 집(+100) (night.ts). */
+  dusk?: number[];
 }
 export interface Save {
   v: 2;
@@ -156,7 +158,14 @@ const siteOf = (w: World): SavedSite => ({
   ...(w.theft.pack().length ? { nooks: w.theft.pack() } : {}),
   ...(w.mercy.pack().length ? { told: w.mercy.pack() } : {}),
   ...(w.things.shutDoors().length ? { doors: w.things.shutDoors() } : {}),
+  ...(w.night.pack() ? { dusk: w.night.pack()! } : {}),
 });
+
+/** 하룻밤 사이에 오갈 만큼 가까운 두 맵. */
+const nearby = (a: MapId, b: MapId): boolean => {
+  const [p, q] = [a, b].map((id) => mapOf(id).site ?? id);
+  return p === q || a === "camp" || b === "camp" || [["wilds", "lair"], ["phandalin", "manor"]].some((r) => r.includes(p) && r.includes(q));
+};
 
 /** 일행이 gate로 나가 다른 맵에 들어선 판. 떠난 맵은 그대로 남는다. */
 export function moved(s: Save, gate: Gate): Save | null {
@@ -164,6 +173,8 @@ export function moved(s: Save, gate: Gate): Save | null {
   const at = mapNow(gate.to, s.party.flags);
   if (gate.stay) return { ...s, at };
   // 겹쳐 서지 않게 조금씩 벌려 세운다
+  // 먼 길을 걷는 동안 날이 밝는다. 가까운 굴과 지하, 야영지를 오가는 동안에는 밤이 이어진다
+  if (s.party.flags.includes("dark") && !nearby(s.at, at)) s = { ...s, party: { ...s.party, flags: [...s.party.flags.filter((f) => f !== "dark"), "daybreak"] } };
   const { x, z, yaw } = gate.at, put = <T extends SavedHero>(c: T, i: number): T => ({ ...c, x: x + (i % 2 ? 0.9 : -0.1) * (i > 1 ? -1 : 1), z: z + Math.floor(i / 2) * 0.9, yaw, sneak: false });
   return { ...s, at, crew: s.crew.map(put), ...(s.away ? { away: s.away.map(put) } : {}) };
 }
@@ -253,6 +264,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   w.theft.load(s.party.theft);
   w.guise.load(s.party.guise, ids.map((id) => w.ents.get(id)!));
   w.things.shutAll(here?.doors);
+  w.night.load(here?.dusk);
   for (const e of w.ents.values()) if (e.npc && here?.folk[e.npc]) e.hp = Math.min(e.maxHp, here.folk[e.npc]!);
   w.tick = s.tick;
   w.fight.dice.state = s.dice;
@@ -348,6 +360,7 @@ function tidySite(v: unknown, at?: MapId): SavedSite {
     ...(isBurn(o.heath) ? { heath: o.heath } : {}),
     ...(list(o.out).length ? { out: list(o.out, 200).map((n) => whole(n, 0, 999)) } : {}),
     ...(list(o.nooks).length ? { nooks: list(o.nooks, 400).map((r) => list(r, 5)).filter((r) => r.length === 5).map((r) => [whole(r[0], 0, 9999), whole(r[1], 0, 9999), whole(r[2], 0, 2), whole(r[3], 0, 9), whole(r[4], 0, 9999)]) } : {}),
+    ...(Array.isArray(o.dusk) ? { dusk: list(o.dusk, 80).map((n) => whole(n, 0, 199)) } : {}),
     ...(list(o.told).length ? { told: list(o.told, 13).map((r) => list(r, 3)).filter((r) => r.length === 3).map((r) => [whole(r[0], 0, 9999), whole(r[1], 0, 9999), whole(r[2], 0, 2)]) } : {}),
     ...(list(o.doors).length ? { doors: list(o.doors, 100).map((n) => whole(n, 0, 9999)) } : {}),
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),

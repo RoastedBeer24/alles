@@ -487,6 +487,17 @@ export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 4
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 
 /** 적으로 돌아선 인물. 사람과 같은 숫자로 싸우되, 보고 피할 수 있게 휘두르기만 느리다. */
+/**
+ * 밤 (night.ts). mattress는 침대의 높이, ear와 wall은 자는 사람에게 닿는 소리의 비율(같은 집 안, 벽 너머), dc는 숨죽여 지나갈 때의 난이도.
+ * settle은 깬 사람이 도로 눕기까지의 틱, reach는 그때 제자리에서 떨어져 있어도 되는 거리, call은 두드린 문까지 나오는 틱, hail은 문을 연 사람이 말을 거는 거리.
+ * click, bash, thud는 빗장을 따다 난 소리, 부순 소리, 부딪힌 소리가 닿는 거리. grace는 나가겠다고 한 뒤의 말미다.
+ */
+export const NIGHT = {
+  mattress: 0.53, ear: 0.7, wall: 0.45, near: 0.6, dc: 8, settle: 300, reach: 2.6, call: 600, hail: 4,
+  click: 5, bash: 14, thud: 9, grace: 600, rise: 18, listen: 6.5, roam: 240, range: 7,
+  /** 밤이면 교대로 자는 것들. 고블린과 늑대, 죽은 것은 자지 않는다. */
+  sleeps: ["bandit", "captain", "chief", "sellsword", "zhent", "orc", "orc-spear", "orc-chief", "ogre"] as string[],
+};
 export const RIVAL = { rate: 0.6 };
 
 /** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
