@@ -242,7 +242,7 @@ export const tea: Scene = {
     },
     master: { lines: [gu("도둑을 붙잡으면 저녁을 먹이셨습니다. 다음 날 그 도둑이 다시 오면, 이번에는 설거지를 시키셨지요."), gu("마지막으로 하신 말씀이 '네가 문을 열어라'였습니다. 무슨 문인지는 끝내 말씀해 주지 않으셨지요.", "sad")], do: [{ flag: "gureum_night" }] },
     sip: { lines: [n("차는 처음엔 쓰고 끝맛이 달다. 물이 다 식을 때까지 둘 다 아무 말도 하지 않는다. 구름의 얼굴을 보니, 꽤 좋은 대화였던 모양이다.")], do: [{ flag: "gureum_night" }] },
-    call: { lines: [ro("나 안 자는 거 어떻게 알았어?", "surprise"), gu("숨소리는 거짓말을 못 하거든."), n("구름이 반말하는 건 처음 듣는다. 로완 앞에서만 그러는 모양이다.")], do: [{ flag: "gureum_night" }] },
+    call: { lines: [ro("나 안 자는 거 어떻게 알았어?", "surprise"), gu("숨소리는 거짓말을 못 하거든."), n("구름이 반말을 한다. 로완 앞에서만 나오는 말투다.")], do: [{ flag: "gureum_night" }] },
   },
 };
 
@@ -376,7 +376,7 @@ export const bigtent: Scene = {
  * who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다.
  * 앞에서부터 고르되, 첫 지역을 떠난 뒤로는 하루 걸러 뒤에서부터 고른다 (sim/camp.ts). 늦게 만난 사람의 밤이 끝내 오지 않는 일이 없다.
  */
-export const NIGHTS: { scene: SceneId; who?: Npc; dark?: boolean; if?: Cond; /** 조건이 맞는 밤마다 다시 온다. */ again?: true }[] = [
+export const NIGHTS: { scene: SceneId; who?: Npc; dark?: boolean; if?: Cond; /** 조건이 맞는 밤마다 다시 온다. */ again?: true; /** 이야기가 나아갈 때까지 하룻밤씩 걸러 다시 온다. */ back?: true }[] = [
   // 떠나겠다는 말은 무엇보다 먼저다
   ...PALS.map((who) => ({ scene: `rift${who}` as SceneId, who, if: { bond: [who, 0, 1] } as Cond, again: true as const })),
   { scene: "dream", dark: true },
@@ -402,8 +402,8 @@ export const NIGHTS: { scene: SceneId; who?: Npc; dark?: boolean; if?: Cond; /**
   // 마음의 밤은 그 사람에게만 온다. 이미 다른 사람과 마음을 나누었으면 저쪽에서 먼저 다가오지 않는다.
   // 뒤에서부터 고르는 밤에도 하던 이야기가 먼저 이어지도록, 첫째 밤들을 앞에 둔다
   ...LOVES.map((who) => ({ scene: `heart${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 0, 0], single: who, free: who, ...READY[who] } as Cond })),
-  ...LOVES.map((who) => ({ scene: `vow${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 1, 1] } as Cond })),
-  ...LOVES.map((who) => ({ scene: `night${who}` as SceneId, who, if: { bond: [who, 4], love: [who, 2, 2] } as Cond })),
+  ...LOVES.map((who) => ({ scene: `vow${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 1, 1] } as Cond, back: true as const })),
+  ...LOVES.map((who) => ({ scene: `night${who}` as SceneId, who, if: { bond: [who, 4], love: [who, 2, 2] } as Cond, back: true as const })),
 ];
 
 /** 아무 일도 없는 밤. */

@@ -127,7 +127,9 @@ export class Muse {
   /** 한마디를 묻는다. 쓸 수 없으면 null. */
   async say(c: Cue, s: Scene, haste = HASTE): Promise<string | null> {
     if (!this.key) return null;
-    const { default: Api } = await import("@anthropic-ai/sdk");
+    // 새로 배포된 뒤의 옛 창이거나 인터넷이 끊겼으면 이 조각부터 받지 못한다
+    const Api = await import("@anthropic-ai/sdk").then((m) => m.default, () => null);
+    if (!Api) return (this.trouble = "AI 기능을 내려받지 못했다. 인터넷을 확인하고 페이지를 새로 고친다."), (this.still = Date.now() + REST), null;
     try {
       // 이 브라우저의 주인이 제 열쇠를 제 브라우저에서 쓴다. 다른 사람에게 가지 않는다
       this.client ??= new Api({ apiKey: this.key, dangerouslyAllowBrowser: true });

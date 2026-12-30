@@ -82,7 +82,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** 가게에서 하나를 사거나, 가방의 장비를 판다. */
   | { kind: "buy"; shop: ShopId; item: Good }
   | { kind: "sell"; shop: ShopId; item: ItemId }
-  | { kind: "say"; n: number }
+  /** at은 무엇을 보고 한 대답인가 (TalkState.at). 그사이 이야기가 나아갔으면 버린다. */
+  | { kind: "say"; n: number; at?: string }
   | { kind: "leave" }
   /** 새 이야기의 첫 장면을 연다. */
   | { kind: "wake" }
@@ -217,6 +218,8 @@ export interface TalkState {
   who: Npc | null;
   to: number;
   beat: string;
+  /** 지금 보이는 자리의 이름표. 대답에 붙여 보낸다. */
+  at: string;
   line: { by: Npc | "n"; name: string; text: string; mood: Mood } | null;
   /** 이 마디의 마지막 줄이다. */
   last: boolean;
@@ -247,6 +250,8 @@ export interface LogRow {
   say: string;
   /** 이야기한 사람의 이름. */
   by: string;
+  /** 이야기한 사람의 자리 (판을 연 사람은 빈 글). 혼자만 겪은 장면을 가르는 데 쓴다. 옛 저장에는 없다. */
+  seat?: string;
 }
 export interface PartyState {
   order: Order;

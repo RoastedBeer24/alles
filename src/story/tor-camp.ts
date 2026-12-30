@@ -55,7 +55,7 @@ export const karga: Scene = {
         { text: "고기는 그쪽이 될 텐데. (무기를 든다)", do: [{ turn: true }] },
       ],
     },
-    sore: { lines: [n("솥이 엎어져 있고, 땅에 핏자국이 있다. 카르가는 부러진 창을 지팡이 삼아 짚고 서 있다."), ka("뭉이 왔다 갔다. 누가 사슬을 풀었더군. 너냐?", "fight")], do: [{ flag: "karga_met" }], opts: [{ text: "그래, 내가 풀었다.", to: "challenge" }, { text: "사슬이 삭았던 모양이죠.", check: { skill: "기만", dc: 14, ok: "guest", no: "smell", react: { cora: [["손에 녹 묻은 거, 닦았지? 응. 잘했어.", "wink"], ["녹. 손에 녹!", "surprise"]] } } }] },
+    sore: { lines: [n("솥이 엎어져 있고, 땅에 핏자국이 있다. 카르가는 부러진 창을 지팡이 삼아 짚고 서 있다."), ka("뭉이 왔다 갔다. 누가 사슬을 풀었더군. 너냐?", "fight")], do: [{ flag: "karga_met" }], opts: [{ text: "그래, 내가 풀었다.", to: "challenge" }, { text: "사슬이 삭았던 모양이오.", check: { skill: "기만", dc: 14, ok: "guest", no: "smell", react: { cora: [["손에 녹 묻은 거, 닦았지? 응. 잘했어.", "wink"], ["녹. 손에 녹!", "surprise"]] } } }] },
     smell: { lines: [ka("손에서 녹 냄새가 나는데! 하! 거짓말도 도전으로 쳐 주지. 돌에서 보자.", "laugh")], to: "challenge" },
     guest: {
       lines: [

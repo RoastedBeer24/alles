@@ -98,7 +98,7 @@ export const wolfpen: Scene = {
       do: [{ rout: "cooks", n: 2 }, { rout: "feast", n: 1 }, { gone: "pen" }, { flag: "wolves_loose" }, { xp: 75 }],
     },
     home: { lines: [n("늑대들은 달리지 않는다. 걷는다. 묶여 있던 만큼 걷고, 거기서 한 걸음 더 내딛고 나서야 뛴다."), a("길을 기억하고 있다. 다행이다.", "smile", { with: "naivara" }), n("먼 곳에서 긴 울음 하나가 대답한다.", { flag: "greyjaw_free" })], do: [{ gone: "pen" }, { flag: "wolves_loose" }, { xp: 100 }] },
-    stay: { lines: [n("늑대들이 앞발에 턱을 얹는다. 당신이 다시 지나가도 짖지 않을 것이다. 이 굴에서 당신 편은 이 셋뿐이다. 먹여 준 쪽을 잊지 않는 놈들이다.")] },
+    stay: { lines: [n("늑대들이 앞발에 턱을 얹는다. 당신이 다시 지나가도 짖지 않을 것이다. 먹여 준 쪽을 잊지 않는 놈들이다.")] },
   },
 };
 
@@ -131,7 +131,7 @@ const cellDoor = (title: string, flag: string, look: string, open: string): Scen
   },
 } as Scene);
 
-export const cellmaren = cellDoor("마부의 우리", "maren_out", "쇠를 덧댄 우리 안에 머리가 센 여자가 등을 곧게 펴고 앉아 있다. 두 손은 채찍을 쥐던 모양 그대로 굳어 있다.", "문이 열린다. 여자는 바로 나오지 않는다. 먼저 옆 우리를 가리킨다. '저 애부터.' 그러다 당신 얼굴을 보고, 말하지 않아도 그럴 참이었다는 것을 알아챈다.");
+export const cellmaren = cellDoor("마부의 우리", "maren_out", "쇠를 덧댄 우리 안에 머리가 센 여자가 등을 곧게 펴고 앉아 있다. 두 손은 채찍을 쥐던 모양 그대로 굳어 있다.", "문이 열린다. 여자는 바로 나오지 않는다. 먼저 옆 우리를 가리킨다. '저 애부터.' 그러다 당신 얼굴을 보고, 이미 그랬거나 그러려던 참이라는 것을 알아챈다.");
 export const celltam = cellDoor("짐꾼의 우리", "tam_out", "우리 안쪽 구석에 하플링 소년이 짐짝처럼 몸을 말고 있다. 당신이 다가가자 눈만 움직인다.", "문이 열리자 소년이 네 발로 기어 나온다. 일어서는 법을 잊어서가 아니다. 천장 낮은 데 너무 오래 있었다.");
 
 export const maren: Scene = {

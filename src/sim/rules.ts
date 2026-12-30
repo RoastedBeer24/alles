@@ -426,7 +426,7 @@ export const REST = { ticks: 100, times: 2, die: 10, mod: 2, near: 6 };
 /** 지도에 가 본 곳이 적히는 거리. far는 밖, dim은 굴속. cell과 fine은 그 격자의 크기, skin은 벽이 보이는 두께, every는 다시 보는 틱. */
 export const CHART = { far: 19, dim: 10, cell: 4, fine: 2, skin: 1.6, every: 10 };
 /** 지나온 길(trail.ts): 적는 간격(틱), 점 사이의 거리, 이만큼 가까우면 같은 점, 이보다 크게 옮겼으면 이어 걸은 것이 아니다, 되오를 수 없는 높이, 적이 이만큼 가까우면 그 앞에서 멈춘다. */
-export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5, spot: 9, here: 10, foe: 13, most: 900 };
+export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5, spot: 9, here: 10, foe: 13, most: 2400 };
 /** 길에서의 말(chat.ts): 살피는 간격, 이 땅에 들어서서 첫말까지 걷는 틱, 잡담 사이에 걷는 틱, 한마디를 정하고 말하기까지, 주고받는 틈, 글자마다의 틱, 곁의 거리, 적이 이만큼 가까우면 입을 다문다, 한마디의 길이. */
 export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */

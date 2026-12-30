@@ -7,8 +7,7 @@ import { BUFFS, CLASSES, costOf, SKILLS } from "../sim/classes";
 import { PATHS } from "../sim/growth";
 import { ABIL_NAME, ABILS, BACKS, modOf, RACES, ROLES } from "../sim/hero";
 import { FOOD_IDS, type FoodId, FOODS } from "../sim/food";
-import { canUse, ITEMS, type ItemId, LEVEL_XP, type Sheet, sheetOf, type SlotName } from "../sim/items";
-import { STAMINA } from "../sim/rules";
+import { canUse, ITEMS, type ItemId, LEVEL_XP, rollCost, type Sheet, sheetOf, type SlotName } from "../sim/items";
 import type { Action, EntityState } from "../sim/types";
 import { btn, el, signed } from "./dom";
 import { GrowPage, pending } from "./grow";
@@ -39,7 +38,7 @@ export function facts(id: ItemId, s: Sheet): Fact[] {
   if (it.slot === "armor") return [["방어도", String(s.ac), s.ac]];
   const NAME = { ac: "방어도", stealth: "은신", magic: "주문 명중과 난이도", saves: "내성 굴림" };
   const gives = (Object.entries(it.boost ?? {}) as [keyof typeof NAME, number][]).map(([k, n]): Fact => [NAME[k], signed(n), n]);
-  return gives.length ? gives : [["구르기 스태미나", String(STAMINA.roll - s.rollEase), s.rollEase]];
+  return gives.length ? gives : [["구르기 스태미나", String(rollCost(s)), s.rollEase]];
 }
 
 /** 목록에 적는 한 줄. */

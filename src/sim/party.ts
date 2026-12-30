@@ -74,8 +74,8 @@ export class Party {
   constructor(private world: World) {}
 
   /** 지난 대화에 한 줄을 적는다. */
-  note(say: string, by: string): void {
-    this.log = [...this.log.slice(1 - TALK.log), { id: ++this.lines, say, by }];
+  note(say: string, by: string, seat?: string): void {
+    this.log = [...this.log.slice(1 - TALK.log), { id: ++this.lines, say, by, ...(seat === undefined ? {} : { seat }) }];
   }
 
   /** e의 짐을 함께 쓰는 짐으로 잇는다. 이미 지닌 것은 보탠다. */
@@ -130,6 +130,21 @@ export class Party {
     return (e.bot && this.world.ents.get(e.bot.leader)) || e;
   }
 
+  /** e를 이끄는 사람의 본 캐릭터. 동료를 조종하고 있어도 사람은 하나다. */
+  self(e: Ent): Ent {
+    const l = this.lead(e);
+    return !l.who ? l : (this.all().find((q) => !q.who && q.bot?.leader === l.id) ?? l);
+  }
+  /** 사람이 조종하던 동료에게서 손을 떼고 본 캐릭터로 돌아온다. 하던 이야기도 옮긴다. 돌려주는 것은 이제 조종하는 캐릭터. */
+  handBack(e: Ent): Ent {
+    const me = this.self(e), talk = e.talk;
+    if (e.bot || e.npc || me === e) return e;
+    e.talk = null;
+    this.control(e.id, me.id);
+    me.talk = talk;
+    return me;
+  }
+
   /** 함께 움직이는 사람들의 id. 본 것을 서로 나눈다. */
   linked(id: number): number[] {
     const e = this.world.ents.get(id);
@@ -150,6 +165,8 @@ export class Party {
     const a = this.world.ents.get(from), b = this.world.ents.get(to);
     if (!a || !b?.bot || b.bot.leader !== from || a.bot) return false;
     this.world.talks.close(a);
+    // 마저 치른 결과로 그 동료가 떠났으면 이미 본 캐릭터로 돌아와 있다
+    if (!this.world.ents.has(from) || a.bot || a.npc) return true;
     // 뽑아 둔 무기는 손을 떼면 넣는다. 그대로 두면 일행이 싸우는 중으로 남아 길을 떠나지 못한다
     if (!a.bot && !this.world.fight.inFight(a)) (a.drawn = a.bare = false), (a.sheathe = 0);
     b.bot = null;

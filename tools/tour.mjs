@@ -20,7 +20,7 @@ const SPOTS = {
   camp: { fire: [24, 21], beds: [19, 19], pond: [30, 25] },
   ambush: { wreck: [22.4, 24.6], stream: [45.5, 27.4] },
 };
-const spots = want.length ? want.map((s) => [s.replace(",", "-"), s.split(",").map(Number)]) : Object.entries(SPOTS[id]);
+let spots = want.length ? want.map((s) => [s.replace(",", "-"), s.split(",").map(Number)]) : Object.entries(SPOTS[id] ?? {});
 mkdirSync(OUT, { recursive: true });
 if (!process.env.SHOT_SKIP_BUILD) execSync("npx vite build", { stdio: "ignore" });
 const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore", detached: true });
@@ -38,6 +38,8 @@ try {
   // TOUR_SOLIDS=1 이면 막히는 선을 띄워 찍는다
   if (process.env.TOUR_SOLIDS) await page.evaluate(() => window.__game.set({ post: false, solids: true }));
   let first = true;
+  // 자리를 정해 두지 않은 맵은 지도에 적힌 장소를 모두 돈다
+  if (!spots.length) spots = await page.evaluate((id) => { const g = window.__game; if (g.map.id !== id) g.go(id, 20, 20); return (g.map.places ?? []).map((p) => [`${id}-${p.id}`, [p.x, p.z]]); }, id);
   for (const [name, [x, z]] of spots) {
     const r = await page.evaluate(async ([id, x, z, live]) => {
       const g = window.__game, t = performance.now();

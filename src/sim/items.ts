@@ -5,7 +5,7 @@ import type { Dice } from "./rng";
 import { type ClassId, CLASSES, SKILLS, type DmgType, type ShotLook, type SkillId } from "./classes";
 import { type Abil, ABILS, type Abils, BACKS, DEFAULT_HERO, type Hero, modOf, SKILL_ABIL, type SkillName } from "./hero";
 import { NO_PERKS, type Perks, perksOf, skillsOf } from "./growth";
-import { isBeast, STATS, stepsOf } from "./rules";
+import { isBeast, STAMINA, STATS, stepsOf } from "./rules";
 import type { Kind } from "./types";
 
 export type ItemId =
@@ -129,6 +129,8 @@ export const knows = (h: Hero, n: SkillName): boolean => BACKS[h.back].skills.in
 export const floorOf = (e: { hero: Hero | null; level: number }, n: SkillName, die: number): number => (e.hero && perksOf(e.hero, e.level).reliable && knows(e.hero, n) ? Math.max(10, die) : die);
 /** 판정에 더하는 값: 능력치 보정에 숙련과 특성. */
 export const skillBonus = (h: Hero, n: SkillName, level = 1): number => modOf(h.abil[SKILL_ABIL[n]]) + trained(h, n, level, perksOf(h, level)) + (n === "운동" ? perksOf(h, level).brawn : n === "은신" ? perksOf(h, level).stealth : n === "지각" ? perksOf(h, level).seek : 0);
+/** 한 번 구르는 데 드는 스태미나. */
+export const rollCost = (s: Pick<Sheet, "rollEase" | "ease">): number => Math.round((STAMINA.roll - s.rollEase) * s.ease);
 /** 레벨과 장비를 모두 셈한 싸움의 숫자. */
 export interface Sheet {
   ac: number;
@@ -138,6 +140,8 @@ export interface Sheet {
   reach: number;
   rate: number;
   tire: number;
+  /** 구르기와 달리기에 드는 스태미나의 배율. */
+  ease: number;
   /** 이 눈부터 치명타다. */
   crit: number;
   rollEase: number;
@@ -168,7 +172,7 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | 
   const s = STATS[kind], w = gear?.weapon ? ITEMS[gear.weapon].weapon! : null, armor = gear?.armor ? ITEMS[gear.armor] : null;
   if (!h) {
     const mods = { ...zero(), ...s.mods }, up = stepsOf(kind, level);
-    return { ac: s.ac + Math.floor(up / 3), hit: s.hit + Math.ceil(up / 2), mod: s.mod + Math.round(up * 0.75), dice: s.dice, reach: s.reach, rate: 1, tire: 1, crit: 20, rollEase: 0, type: s.bolt?.type ?? "물리", shot: s.bolt ? { style: "focus", look: s.bolt.look } : null, mods, saves: up ? (Object.fromEntries(ABILS.map((a) => [a, mods[a] + Math.floor(up / 2)])) as Abils) : mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null, perks: NO_PERKS };
+    return { ac: s.ac + Math.floor(up / 3), hit: s.hit + Math.ceil(up / 2), mod: s.mod + Math.round(up * 0.75), dice: s.dice, reach: s.reach, rate: 1, tire: 1, ease: 1, crit: 20, rollEase: 0, type: s.bolt?.type ?? "물리", shot: s.bolt ? { style: "focus", look: s.bolt.look } : null, mods, saves: up ? (Object.fromEntries(ABILS.map((a) => [a, mods[a] + Math.floor(up / 2)])) as Abils) : mods, magic: { hit: 0, dc: 10, mod: 0 }, brawn: Math.max(mods.str, mods.dex), stealth: mods.dex, seek: 0, pace: 1, die: 8, slots: 0, ki: 0, sneakDice: 0, skills: [], bonus: null, perks: NO_PERKS };
   }
   const c = CLASSES[h.cls], prof = profOf(level), k = perksOf(h, level), mods = Object.fromEntries(ABILS.map((a) => [a, modOf(h.abil[a])])) as Abils, dex = mods.dex;
   const know = (n: SkillName) => trained(h, n, level, k);
@@ -188,7 +192,7 @@ export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | 
     hit: prof + mods[by] + k.hit + (w?.shot?.style === "bow" ? k.bow : 0) + plus + (focus ? magic : 0),
     // 캔트립에는 보정이 붙지 않는다. 워락은 2레벨부터 붙는다.
     mod: (focus ? (h.cls === "warlock" && level >= 2 ? spell : 0) : mods[by]) + plus + more,
-    dice, reach: w?.reach ?? s.reach, rate: w?.rate ?? 1, tire: (w?.tire ?? 1) * Math.max(0.5, 1 - k.ease),
+    dice, reach: w?.reach ?? s.reach, rate: w?.rate ?? 1, tire: (w?.tire ?? 1) * Math.max(0.5, 1 - k.ease), ease: Math.max(0.5, 1 - k.ease),
     crit: 20 - k.crit,
     rollEase: (gear?.charm && ITEMS[gear.charm].rollEase) || 0,
     type: w?.shot?.type ?? "물리", shot: w?.shot ? { style: w.shot.style, look: w.shot.look } : null,

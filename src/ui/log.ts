@@ -36,8 +36,8 @@ export class LogPanel {
     if (!on) this.list.replaceChildren();
   }
 
-  /** talking은 지금 이야기하는 상대. 대화 중이 아니면 undefined. friends는 함께하는 다른 사람들의 이름. */
-  update(log: LogRow[], talking: Npc | null | undefined, friends: string[]): void {
+  /** talking은 지금 이야기하는 상대. 대화 중이 아니면 undefined. mine은 이 사람의 자리, friends는 함께하는 다른 사람들의 이름 (자리를 적지 않던 때의 줄에만 쓴다). */
+  update(log: LogRow[], talking: Npc | null | undefined, mine: string, friends: string[]): void {
     if (!this.open || (log === this.last && this.scene === talking)) return;
     // 맨 아래를 보고 있었으면 새 줄을 따라간다
     const l = this.list, low = !this.last || l.scrollHeight - l.scrollTop - l.clientHeight < 40;
@@ -47,7 +47,7 @@ export class LogPanel {
     let with_ = "";
     for (const r of log) {
       const s = recall(r.say);
-      if (!s || (s.own && friends.includes(r.by))) continue;
+      if (!s || (s.own && (r.seat == null ? friends.includes(r.by) : r.seat !== mine))) continue;
       const block = s.scene ? `${s.scene}|${r.by}` : "~";
       if (block !== with_) {
         with_ = block;

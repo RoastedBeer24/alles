@@ -14,6 +14,7 @@ import { Climbs } from "./climb";
 import { Trade } from "./trade";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
+import { rollCost } from "./items";
 import type { Save, SavedSite } from "./save";
 import { GRADE, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
@@ -199,12 +200,12 @@ export class World {
       if (list) list.push(b);
       else this.grid.set(k, [b]);
     }
-    if (scan) this.fight?.nav.rescan(b.x, b.z, b.shape.reach + 0.6);
+    if (scan) for (const nav of [this.fight?.nav, this.fight?.rubble]) nav?.rescan(b.x, b.z, b.shape.reach + 0.6);
   }
 
   removeBlock(b: Block, scan = true): void {
     for (const k of this.cells(b)) this.grid.set(k, (this.grid.get(k) ?? []).filter((q) => q !== b));
-    if (scan) this.fight?.nav.rescan(b.x, b.z, b.shape.reach + 0.6);
+    if (scan) for (const nav of [this.fight?.nav, this.fight?.rubble]) nav?.rescan(b.x, b.z, b.shape.reach + 0.6);
   }
 
   /** 다른 맵들에 남겨 두고 온 것. 저장할 때 함께 적는다. */
@@ -240,7 +241,9 @@ export class World {
       // 등을 돌리고 떠난 동료는 본래의 자리가 아니라 간 곳에 있다
       if (has(`${f.who}_left`) !== ("if" in f && f.if === `${f.who}_left`)) continue;
       if ((!this.map.camp && has(`${f.who}_camp`)) || ("if" in f && f.if && !has(f.if)) || ("not" in f && f.not && has(f.not))) continue;
-      if ([...this.ents.values()].some((e) => e.who === f.who) || has(`${f.who}_in`) || has(`${f.who}_dead`) || ("back" in f && f.back ? has(`${f.who}_away`) : has(`${f.who}_gone`) || has(`${f.who}_free`))) continue;
+      if ([...this.ents.values()].some((e) => e.who === f.who) || has(`${f.who}_in`) || has(`${f.who}_dead`)) continue;
+      // 야영지로 오라고 한 사람은 앞서 어디로 사라진 적이 있어도 와 있다
+      if (!has(`${f.who}_camp`) && ("back" in f && f.back ? has(`${f.who}_away`) : has(`${f.who}_gone`) || has(`${f.who}_free`))) continue;
       const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[f.who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
       e.who = f.who;
       e.npc = f.who;
@@ -302,7 +305,7 @@ export class World {
       return void (by?.hold && this.things.putDown(by, true));
     }
     if (e.hp <= 0 || e.lifted) return;
-    if (a.kind === "say") return this.talks.say(e, a.n);
+    if (a.kind === "say") return this.talks.say(e, a.n, a.at);
     if (a.kind === "leave") return this.talks.close(e);
     if (a.kind === "wake") return this.talks.open(e, "wake", null);
     if (e.talk || this.camp.busy) return;
@@ -356,7 +359,7 @@ export class World {
       // 넘어졌으면 굴러서 일찍 일어난다
       if (e.prone > TRIP.ticks - TRIP.rollAfter) return;
       if (e.mode === "combat") {
-        const cost = STAMINA.roll - e.sheet.rollEase;
+        const cost = rollCost(e.sheet);
         if (e.stamina < cost) return void this.events.push({ kind: "tired", tick: this.tick, by: id });
         this.fight.spend(e, cost);
       }
@@ -410,6 +413,7 @@ export class World {
     e.y = this.floor(x, z);
     e.vy = 0;
     e.climb = null;
+    e.aboard = 0;
     e.grounded = true;
     e.roll = 0;
   }
@@ -592,7 +596,7 @@ export class World {
 
   /** (x, z)로 뛴다: 떠 있는 동안 그 자리로 나아간다. low면 턱에서 가볍게 내려선다. */
   leap(e: Ent, x: number, z: number, low: boolean): void {
-    if (!e.grounded || e.roll > 0 || e.prone > 0 || e.hurt > 0 || e.hold) return;
+    if (!e.grounded || e.roll > 0 || e.prone > 0 || e.hurt > 0 || e.hold || e.buffs.has("held")) return;
     e.vy = low ? HOP.low : HOP.high;
     e.grounded = false;
     e.peak = e.y;
@@ -705,7 +709,7 @@ export class World {
           if (len > 1) (mx /= len), (mz /= len);
           // 전투 상태의 달리기는 스태미나를 쓴다. 바닥나면 숨을 고를 때까지 걷는다.
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
-          if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT);
+          if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT * e.sheet.ease);
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
           sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;

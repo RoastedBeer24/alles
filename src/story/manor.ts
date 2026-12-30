@@ -238,7 +238,7 @@ export const hester: Scene = {
 };
 export const gav: Scene = {
   start: [{ to: "open" }],
-  beats: { open: { lines: [n("그가 당신을 본다. 칼자루에 얹힌 엄지가 천천히 자루를 두드린다. 하나, 둘, 하나, 둘."), n("말을 걸어도 그쪽으로 귀를 돌리지 않는다. 왼쪽 귀가 먹은 모양이다.", { flag: "gav_ear" })] } },
+  beats: { open: { lines: [n("그가 당신을 본다. 칼자루에 얹힌 엄지가 천천히 자루를 두드린다. 하나, 둘, 하나, 둘."), n("왼쪽에서 말을 걸면 돌아보지 않는다. 그쪽 귀가 먹은 모양이다.", { flag: "gav_ear" })] } },
 };
 
 // ---- 굴 파는 곳

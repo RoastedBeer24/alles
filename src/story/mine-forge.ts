@@ -218,7 +218,7 @@ export const starfire: Scene = {
         t("…조용해요. 처음으로, 저 혼자예요.", "surprise"), t("혼자인 별도 있다고 하셨죠. 이런 기분이구나.", "sad"),
         n("산 위의 하늘에 못 보던 별이 하나 있을 것이다. 그 별은 이쪽을 본다."),
       ],
-      do: end("star_given", { flag: "star_voice" }, { flag: "tallis_free" }, { flag: "star_turned" }, { flag: "star_slept" }, { clear: "star_fed" }),
+      do: end("star_given", { flag: "star_voice" }, { flag: "tallis_loose" }, { flag: "star_turned" }, { flag: "star_slept" }, { clear: "star_fed" }),
     },
     held: { lines: [n("손이 얼음 같다. 놓지 않는다. 한참 뒤에야 손이 그녀의 것으로 돌아온다."), t("…안 놓으셨네요. 저는 늘, 놓는 쪽만 봤어요.", "shy"), t("계약은 제가 끊을게요. 제 입으로요. 언젠가. 지금은 이걸로 됐어요.", "calm")], do: [{ flag: "tallis_held" }, { flag: "tallis_trust" }, { xp: 300 }], to: "ask" },
   },

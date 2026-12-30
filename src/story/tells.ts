@@ -461,7 +461,7 @@ export const TELLS: Record<string, Tell> = {
   ladder: { lines: [{ text: "쇠사다리가 북쪽 벽을 따라 오른다. 발판마다 국물 자국이 말라붙었다. 밥은 매일 이 길로 내려온다." }], do: [{ flag: "ladder_hint" }] },
   northcourt: {
     lines: [
-      { text: "이쪽은 조용하다. 불은 작고, 짐은 벌써 꾸려져 있다. 언제든 떠날 수 있게 사흘 전에 짐을 다 싸 둔 야영이다." },
+      { text: "이쪽은 조용하다. 불은 작고, 짐은 벌써 꾸려져 있다. 사흘 전부터 언제든 떠날 수 있게 해 둔 야영이다." },
       { text: "바람에 향냄새가 섞인다. 구르즈의 편지에 배어 있던 그 냄새다.", if: { flag: "gurz_letter" } },
     ],
   },

@@ -115,15 +115,19 @@ export class TalkBox {
   next(): void {
     if (this.shown < this.full.length) return void (this.shown = this.full.length);
     if (this.state?.opts.length) return;
-    this.act({ kind: "say", n: -1 });
+    this.say(-1);
+  }
+
+  private say(n: number): void {
+    this.act({ kind: "say", n, at: this.state?.at });
   }
 
   choose(n: number): void {
     const t = this.state;
     if (!t) return;
-    if (t.roll) return void (this.roll.done && (t.roll.luck && n === 0 ? this.act({ kind: "say", n: 0 }) : this.next()));
+    if (t.roll) return void (this.roll.done && (t.roll.luck && n === 0 ? this.say(0) : this.next()));
     if (this.shown < this.full.length) return void (this.shown = this.full.length);
-    if (n < t.opts.length) this.act({ kind: "say", n });
+    if (n < t.opts.length) this.say(n);
   }
 
   update(dt: number, me: EntityState, all: EntityState[]): void {
@@ -272,7 +276,7 @@ export class TalkBox {
     this.stage.dataset.tone = r.ok ? "ok" : "bad";
     const [, , , sum, act] = [...this.stage.children] as HTMLElement[];
     sum.append(el("span", "", `${r.die} ${signed(r.bonus)} = ${r.die + r.bonus}`), el("strong", "", r.die === 20 ? "대성공" : r.die === 1 ? "대실패" : r.ok ? "성공" : "실패"));
-    if (r.luck) act.append(btn("luck", "1  티모라께 여쭙는다 (한 번 더 굴린다)", () => this.act({ kind: "say", n: 0 })));
-    act.append(btn("", "계속", () => this.act({ kind: "say", n: -1 })));
+    if (r.luck) act.append(btn("luck", "1  티모라께 여쭙는다 (한 번 더 굴린다)", () => this.say(0)));
+    act.append(btn("", "계속", () => this.say(-1)));
   }
 }

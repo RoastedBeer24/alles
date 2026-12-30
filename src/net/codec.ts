@@ -16,7 +16,7 @@ const THING: Digits<ThingState> = { id: 0, kind: 0, variant: 0, x: 3, y: 3, z: 3
 const PATCH: Digits<PatchState> = { id: 0, kind: 0, x: 2, y: 3, z: 2, r: 2, left: 1 };
 const SHOT: Digits<ShotState> = { id: 0, x: 3, y: 3, z: 3, dx: 3, dy: 3, dz: 3, stuck: 0, look: 0 };
 const DROP: Digits<DropState> = { id: 0, x: 2, y: 3, z: 2 };
-const LOG: Digits<LogRow> = { id: 0, say: 0, by: 0 };
+const LOG: Digits<LogRow> = { id: 0, say: 0, by: 0, seat: 0 };
 const LISTS = [["entities", ENTITY], ["things", THING], ["patches", PATCH], ["shots", SHOT], ["drops", DROP], ["log", LOG]] as const;
 const COLS = LISTS.map(([, d]) => Object.entries(d) as [string, number][]);
 

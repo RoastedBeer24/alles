@@ -18,7 +18,7 @@ import { lineOf } from "../story/quests";
 import { CLASSES, type SkillId, SKILLS } from "./classes";
 import { ABILS, BACKS, type Hero, RACES, ROLES } from "./hero";
 import { canUse, type Gear, gearFor, type ItemId, ITEMS, levelFor, type Loot, type SlotName } from "./items";
-import { packLog, type SavedLog, unpackLog } from "./log";
+import { isKey, packLog, type SavedLog, unpackLog } from "./log";
 import { newBot, type Order } from "./party";
 import { CAMP, foeHp, STATS, TALK } from "./rules";
 import { FIRST, isMap, mapNow, mapOf, type MapId } from "../maps";
@@ -43,6 +43,8 @@ export interface SavedHero {
   ki: number;
   uses: Partial<Record<SkillId, number>>;
   endure: boolean;
+  /** 쓰러지지 않고 버티는 힘 (휴식마다 한 번). */
+  stand: boolean;
   rests: number;
   sneak: boolean;
 }
@@ -123,7 +125,7 @@ export function restful(w: World): boolean {
 
 /** 캐릭터 하나를 적는다. */
 export const packHero = (e: Ent): SavedHero => ({
-  who: e.who, hero: e.who ? null : rawOf(e.hero!), ...(e.hero!.grow ? { grow: { path: e.hero!.grow.path, boons: [...e.hero!.grow.boons] } } : {}), x: e.x, z: e.z, yaw: e.yaw, xp: e.xp, hp: Math.max(1, e.hp), gear: { ...e.gear! }, slots: e.slots, ki: e.ki, uses: { ...e.uses }, endure: e.endure, rests: e.rests, sneak: e.sneak,
+  who: e.who, hero: e.who ? null : rawOf(e.hero!), ...(e.hero!.grow ? { grow: { path: e.hero!.grow.path, boons: [...e.hero!.grow.boons] } } : {}), x: e.x, z: e.z, yaw: e.yaw, xp: e.xp, hp: Math.max(1, e.hp), gear: { ...e.gear! }, slots: e.slots, ki: e.ki, uses: { ...e.uses }, endure: e.endure, stand: e.stand, rests: e.rests, sneak: e.sneak,
 });
 
 /** 지금 맵에 남은 것을 적는다. */
@@ -174,7 +176,7 @@ export function saveOf(w: World, id: number, own = ""): Save {
 
 /** 적어 둔 캐릭터를 세우고 id를 돌려준다. */
 export function unpackHero(w: World, c: SavedHero, look?: Pick<Hero, "name" | "looks">): number {
-  const id = w.addPlayer(c.who ? PEOPLE[c.who].hero! : { ...c.hero!, ...look }), e = w.ents.get(id)!;
+  const id = w.addPlayer(c.who ? PEOPLE[c.who].hero! : { ...c.hero!, ...(look && { name: look.name, looks: look.looks }) }), e = w.ents.get(id)!;
   e.who = c.who;
   e.gear = { ...c.gear };
   // 레벨을 다시 밟아 올라가면 최대 체력과 숫자가 저절로 맞는다
@@ -186,6 +188,7 @@ export function unpackHero(w: World, c: SavedHero, look?: Pick<Hero, "name" | "l
   e.ki = Math.min(c.ki, e.sheet.ki);
   e.uses = { ...c.uses };
   e.endure = c.endure;
+  e.stand = c.stand !== false;
   e.rests = c.rests;
   e.sneak = c.sneak;
   e.yaw = c.yaw;
@@ -198,7 +201,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   const p = w.party;
   for (const f of s.party.flags) p.flags.add(f);
   for (const d of s.party.done) p.done.add(d);
-  for (const [say, by] of unpackLog(s.log)) p.note(say, by);
+  for (const [say, by, seat] of unpackLog(s.log)) p.note(say, by, seat);
   const { [w.map.site ?? w.map.id]: here, ...rest } = s.sites;
   w.elsewhere = rest;
   if (here) {
@@ -267,7 +270,7 @@ function tidyGear(v: unknown, h: Hero): Gear {
 }
 
 /** 손님을 알아보는 열쇠로 쓸 수 있는 글인가. */
-export const isKey = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{4,20}$/.test(v);
+export { isKey };
 
 function tidySaved(v: unknown): SavedHero | null {
   const c = obj(v), who = typeof c.who === "string" && Object.hasOwn(PEOPLE, c.who) && PEOPLE[c.who as Npc].hero ? (c.who as Npc) : null, hero = who ? PEOPLE[who].hero! : tidyHero(c.hero);
@@ -277,7 +280,7 @@ function tidySaved(v: unknown): SavedHero | null {
     const most = Object.hasOwn(SKILLS, k) ? usesOf(k as SkillId, levelFor(xp), perks.uses) : 0;
     if (most > 0) uses[k as SkillId] = whole(n, 0, most);
   }
-  return { who, hero: who ? null : hero, ...(grow ? { grow } : {}), x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
+  return { who, hero: who ? null : hero, ...(grow ? { grow } : {}), x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, stand: c.stand !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
 }
 
 const rows = (v: unknown) => list(v).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n)));
@@ -291,6 +294,9 @@ const RENAMED: Partial<Record<MapId, Record<string, string>>> = {
 function untangle(flags: string[]): string[] {
   const has = (f: string) => flags.includes(f), off = new Set<string>(), on: string[] = [];
   if (!has("castle_in")) for (const [a, b] of [["gate", "mouth"], ["kennel", "pen"]]) if (has(`beat_${a}`)) off.add(`beat_${a}`), on.push(`beat_${b}`);
+  // 볼라의 이야기와 탈리스의 계약이 "떠났다", "떠나보냈다"는 표시와 같은 이름을 쓰던 때가 있었다
+  if (has("vola_left") && !has("vola_warned")) off.add("vola_left"), on.push("vola_why");
+  if (has("tallis_free")) off.add("tallis_free"), on.push("tallis_loose");
   if (has("pact_patrol") && !has("tor_guest") && !has("vola_led")) off.add("pact_patrol"), on.push("pact_rounds");
   return off.size ? [...new Set([...flags.filter((f) => !off.has(f)), ...on])] : flags;
 }
@@ -345,7 +351,7 @@ export function tidySave(v: unknown): Save | null {
   return {
     v: 2, at, sites, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
     party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: party.food === undefined ? START_FOOD : readFood(party.food), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: untangle(words(party.flags)), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}), ...(Array.isArray(party.bonds) ? { bonds: tidyBonds(party.bonds) } : {}) },
-    ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
+    ...(log.length ? { log: packLog(log.map(([say, by, seat], id) => ({ id, say, by, seat }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),
     ...(isMap(back.at) && back.at !== "camp" ? { back: { at: back.at, x: real(back.x, -1), z: real(back.z, -1), yaw: real(back.yaw) } } : {}),
@@ -362,5 +368,5 @@ export function turnTo(s: Save, key: string, or: string): Save | null {
   const me = s.away?.find((a) => a.key === key), at = s.crew.findIndex((c) => !c.who), was = s.crew[at];
   if (!me || !was) return null;
   const { key: _, ...mine } = me, { x, z, yaw } = was;
-  return { ...s, own: key, lead: at, party: { ...s.party, ...(s.party.bonds ? { bonds: reseat(s.party.bonds, own, key) } : {}) }, crew: s.crew.map((c, i) => (i === at ? { ...mine, x, z, yaw } : c)), away: [...s.away!.filter((a) => a !== me), { key: own, ...was }] };
+  return { ...s, own: key, lead: at, party: { ...s.party, ...(s.party.bonds ? { bonds: reseat(s.party.bonds, own, key) } : {}) }, ...(s.log?.seats ? { log: { ...s.log, seats: s.log.seats.map((q) => (q === "" ? own : q === key ? "" : q)) } } : {}), crew: s.crew.map((c, i) => (i === at ? { ...mine, x, z, yaw } : c)), away: [...s.away!.filter((a) => a !== me), { key: own, ...was }] };
 }

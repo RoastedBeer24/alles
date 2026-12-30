@@ -3,7 +3,7 @@
 import { FOOD_IDS, FOODS, foodText } from "../sim/food";
 import { glyph, icon, type IconName } from "../art/icons";
 import { BUFFS, costOf, SKILLS } from "../sim/classes";
-import { ITEMS, LEVEL_XP, maxHpOf, sheetOf } from "../sim/items";
+import { ITEMS, LEVEL_XP, maxHpOf, rollCost, sheetOf } from "../sim/items";
 import { SAVE_ROLL_TICKS, STAMINA } from "../sim/rules";
 import { el } from "./dom";
 import { news, pending } from "./grow";
@@ -277,7 +277,7 @@ export class Hud {
     this.slots.roll.shade.style.height = `${Math.min(1, me.rollWait) * 100}%`;
     this.windFill.style.width = `${(100 * me.stamina) / STAMINA.max}%`;
     this.wind.classList.toggle("winded", me.winded);
-    this.slots.roll.root.classList.toggle("empty", me.mode === "combat" && me.stamina < STAMINA.roll - s.rollEase);
+    this.slots.roll.root.classList.toggle("empty", me.mode === "combat" && me.stamina < rollCost(s));
     this.slots.potion.shade.style.height = `${Math.min(1, me.bonusWait / 6) * 100}%`;
     this.slots.potion.count.textContent = String(me.potions);
     this.slots.potion.root.classList.toggle("empty", me.potions === 0);

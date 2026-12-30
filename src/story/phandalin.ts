@@ -467,7 +467,7 @@ export const cedric: Scene = {
       lines: [
         n("로완이 당신을 오래 바라본다. 얼굴을 외워 두려는 듯이."),
         ro("오늘이 며칠인지 알아? 나는 알아. 적어 둘 거야.", "sad"),
-        s("…저는 이런 일을 두 번 겪었습니다. 두 번째는 당신 손으로였습니다.", "fight", { with: "surina" }),
+        s("…저는 이런 일을 두 번 겪었습니다. 두 번째는 당신이 하신 일입니다.", "fight", { with: "surina" }),
         gu("탓하지 않겠습니다. 탓하는 동안 멀어지니까요.", "calm", { with: "gureum" }),
         n("구름은 이미 신발 끈을 묶고 있다. 로완이 간 쪽을 보면서.", { with: "gureum" }),
         we("맹세를 마저 지키러 가겠다. 자네와는 여기까지다.", "fight", { with: "westra" }),
@@ -501,7 +501,7 @@ export const hilde: Scene = {
         { text: "방 하나 주세요. (열 닢. 내일 아침까지 쉰다)", if: { gold: 10, not: "town_free" }, do: [{ lodge: 10 }] },
         { text: "방 하나 주세요. (내일 아침까지 쉰다)", if: { flag: "town_free" }, to: "free" },
         { text: "먹을 걸 좀 사고 싶어요.", do: [{ shop: "hilde" }] },
-        { text: "바닥을 두드리는 손님이 있다던데요.", if: { not: ["roywyn_in", "roywyn_camp", "roywyn_paid", "roywyn_gone", "roywyn_dead"] }, once: true, to: "gnome" },
+        { text: "바닥을 두드리는 손님이 있다던데요.", if: { not: ["roywyn_in", "roywyn_camp", "roywyn_left", "roywyn_paid", "roywyn_gone", "roywyn_dead"] }, once: true, to: "gnome" },
         { text: "로이윈의 방값, 조금만 봐주세요.", if: { flag: "roywyn_rent", not: ["roywyn_paid", "roywyn_gone", "roywyn_dead"] }, check: { skill: "설득", dc: 13, ok: "waive", no: "firm", react: { roywyn: [["방금 뭐 한 거야? 말로 돈을 없앴어!", "surprise"], ["난 저 표정 알아. 찻잔 표정이야.", "sad"]] } } },
         { text: "요즘 마을은 어때요?", if: { not: "town_free" }, once: true, to: "town" },
         { text: "요즘 마을은 어때요?", if: { flag: "town_free" }, once: true, to: "loud" },
@@ -739,7 +739,7 @@ export const grun: Scene = {
     fed: { lines: [n("아무도 말하지 않는다. 한동안 숟가락 소리만 난다."), gr("…소금이 들어갔네.", "sad"), gr("빚졌다. 드워프는 밥값을 떼먹지 않아.", "smile"), v("맞아, 다른 건 떼먹어도.", "laugh", { with: "vistra" })], to: "ask" },
     moor: {
       lines: [
-        n("솥 둘레에 앉은 몇 사람의 등이 한꺼번에 굳는다. 그중 천막 둘은 황야에서 내려온 사람들이다."),
+        n("솥 둘레에 앉은 몇 사람의 등이 한꺼번에 굳는다. 황야에서 내려온 천막 두 집 사람들이다."),
         gr("…저 집 꼬마가 걔네야. 밤마다 휘파람을 불어. 양도 없는데."),
         n("휘파람 소리가 들린다. 서툴지만, 끊기지는 않는다."),
         gr("전해 줬으니 됐다. 가고 말고는 저희 발이 정하겠지.", "smile"),

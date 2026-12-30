@@ -114,17 +114,20 @@ export class Camp {
       for (const p of all) if (p.abed && (Math.hypot(p.input.mx, p.input.mz) > 0.1 || p.mode === "combat")) p.abed = false;
       if (!all.length || !all.every((p) => p.abed) || !w.fight.calm()) return;
       // 떠나겠다는 말은 모두에게서 마음이 멀어졌을 때만, 둘만의 밤은 그 사람에게만 온다
-      const fits = (n: (typeof NIGHTS)[number]) => (n.again ? all.every((p) => w.talks.meets(p, n.if)) : all.some((p) => w.talks.meets(p, n.if)));
-      const due = NIGHTS.filter((n) => (n.again || !w.party.flags.has(`night_${n.scene}`)) && (!n.who || this.find(n.who)) && fits(n));
-      this.night = (due[0]?.who && !due[0].again && w.party.nights % 2 && w.talks.meets(all[0], { flag: "late" }) ? due.at(-1) : due[0]) ?? null;
+      // 동료를 조종한 채 누워도 밤을 겪는 것은 본 캐릭터다
+      const souls = all.map((p) => w.party.self(p)).filter((p) => p.hp > 0), fits = (n: (typeof NIGHTS)[number]) => (n.again ? souls.every((p) => w.talks.meets(p, n.if)) : souls.some((p) => w.talks.meets(p, n.if)));
+      const due = NIGHTS.filter((n) => souls.length && (n.again || !w.party.flags.has(`${n.back ? "rest" : "night"}_${n.scene}`)) && (!n.who || this.find(n.who)) && fits(n));
+      this.night = (due[0]?.who && !due[0].again && w.party.nights % 2 && w.talks.meets(souls[0], { flag: "late" }) ? due.at(-1) : due[0]) ?? null;
       this.text = this.night ? "밤이 깊어 간다" : QUIET[w.party.nights % QUIET.length];
       return this.go("fall");
     }
     if (this.phase === "fall" && this.t >= (this.night ? CAMP.fall : CAMP.quiet)) {
       if (!this.night) return this.dawn();
       w.party.flags.add(`night_${this.night.scene}`);
+      if (this.night.back) w.party.flags.add(`rest_${this.night.scene}`);
       this.go("night");
-      const p = all.find((q) => w.talks.meets(q, this.night!.if)) ?? all[0];
+      for (const p of all) this.swap(p);
+      const up = this.sleepers(), p = up.find((q) => w.talks.meets(q, this.night!.if)) ?? up[0];
       p.abed = !this.night.who;
       const to = this.night.who ? this.find(this.night.who) : null;
       return w.talks.open(p, this.night.scene, to);
@@ -138,6 +141,14 @@ export class Camp {
       for (const p of w.ents.values()) p.abed = false;
       this.go("morn");
     }
+  }
+
+  /** 어두운 동안 본 캐릭터가 동료와 자리를 바꾸어 눕는다. */
+  private swap(p: Ent): void {
+    const at = (e: Ent) => ({ x: e.x, y: e.y, z: e.z, yaw: e.yaw }), me = this.world.party.self(p), [a, b] = [at(p), at(me)];
+    if (me === p || me.hp <= 0 || this.world.party.handBack(p) !== me) return;
+    Object.assign(p, b, { abed: false });
+    Object.assign(me, a, { abed: true, sneak: false, swing: null, task: null });
   }
 
   private find(who: Npc): Ent | null {
@@ -168,6 +179,8 @@ export class Camp {
     party.nights++;
     party.flags.add("slept");
     w.bonds.dawn();
+    // 미뤄 둔 이야기는 하룻밤을 건너고 다시 온다
+    for (const f of [...party.flags]) if (f.startsWith("rest_") && f !== `rest_${this.night?.scene}`) party.flags.delete(f);
     const words = [heathDawn(party.flags), mineDawn(party.flags)], p0 = party.all().find((p) => !p.bot);
     if (p0) for (const word of words) if (word) w.events.push({ kind: "tell", tick: w.tick, by: p0.id, text: word, tag: "", found: false });
     this.text = full ? "아침이 밝았다" : part > 0 ? "조금 허기진 채 아침을 맞았다" : "배를 곯은 채 아침을 맞았다";

@@ -11,6 +11,9 @@ import type { Beat, Mood, Npc, Scene } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";
 
+/** 손님의 열쇠처럼 생겼는가 (save.ts의 isKey와 같다. 서로 부르지 않게 여기에 둔다). */
+export const isKey = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{4,20}$/.test(v);
+
 const FORM = /^([a-z][a-z0-9]{0,23})\/([A-Za-z][A-Za-z0-9]{0,23})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
 /** 소문이나 기색으로 꺼낸 첫마디: ^사람/일/부풀었는가·처음인가, 일이 없으면 ^사람//단계. */
 const HAIL = /^\^([a-z]{2,20})\/([\w.:]{0,50})\/(\d{1,2})$/;
@@ -58,18 +61,20 @@ function read(say: string): (Said & { scene: SceneId | null }) | null {
 /** 저장하는 꼴: 이야기한 사람의 이름들과, "이름의 번호 자리"들. */
 export interface SavedLog {
   names: string[];
+  /** 이름마다의 자리. 옛 저장에는 없고, 모르면 null. */
+  seats?: (string | null)[];
   rows: string[];
 }
 export function packLog(log: LogRow[]): SavedLog {
-  const names = [...new Set(log.map((r) => r.by))];
-  return { names, rows: log.map((r) => `${names.indexOf(r.by)} ${r.say}`) };
+  const keyOf = (r: LogRow) => JSON.stringify([r.by, r.seat ?? null]), who = [...new Set(log.map(keyOf))], all = who.map((q) => JSON.parse(q) as [string, string | null]);
+  return { names: all.map((q) => q[0]), seats: all.map((q) => q[1]), rows: log.map((r) => `${who.indexOf(keyOf(r))} ${r.say}`) };
 }
-/** 저장된 것에서 읽을 수 있는 줄만 [자리, 이름]으로 돌려준다. */
-export function unpackLog(v: unknown): [string, string][] {
-  const o = (v && typeof v === "object" ? v : {}) as { names?: unknown; rows?: unknown };
+/** 저장된 것에서 읽을 수 있는 줄만 [대본의 자리, 이름, 사람의 자리]로 돌려준다. */
+export function unpackLog(v: unknown): [string, string, string?][] {
+  const o = (v && typeof v === "object" ? v : {}) as { names?: unknown; seats?: unknown; rows?: unknown }, seats = Array.isArray(o.seats) ? o.seats : [];
   const names = (Array.isArray(o.names) ? o.names : []).slice(0, 40), rows = Array.isArray(o.rows) ? o.rows : [];
-  return rows.flatMap((r): [string, string][] => {
+  return rows.flatMap((r): [string, string, string?][] => {
     const m = typeof r === "string" ? /^(\d{1,2}) (\S{3,60})$/.exec(r) : null, by = m && names[Number(m[1])];
-    return m && typeof by === "string" && by && by.length <= 12 && recall(m[2]) ? [[m[2], by]] : [];
+    return m && typeof by === "string" && by && by.length <= 12 && recall(m[2]) ? [[m[2], by, ...(seats[+m[1]] === "" || isKey(seats[+m[1]]) ? [seats[+m[1]] as string] : [])] as [string, string, string?]] : [];
   });
 }

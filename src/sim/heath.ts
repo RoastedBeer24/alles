@@ -4,7 +4,7 @@
 
 import type { Group } from "./fight";
 import { type GameMap, heightAt, houseAt, waterDepth } from "./map";
-import { foeXp, isBeast } from "./rules";
+import { isBeast } from "./rules";
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
 import { DT } from "./types";
@@ -185,6 +185,9 @@ export class Heath {
     this.left = flags.has("orcs_march") || flags.has("camp_fled");
     if (flags.has("orcs_march") || flags.has("camp_fled")) for (const b of d.camp.bands) f.dismiss(b);
     if (flags.has("beacon_dead")) f.rout("beacon", 9);
+    // 타는 동안 자리를 떴어도 돌아와 보면 다 탄 뒤다
+    this.fuels();
+    if (this.burnt > this.stock * BLAZE.most) flags.add("heath_burnt");
   }
 
   // ---- 불
@@ -418,7 +421,7 @@ export class Heath {
         const dx = q.x - e.x, dz = q.z - e.z, l = Math.hypot(dx, dz) || 1;
         w.fight.harm(null, q, w.fight.dice.roll(...HERD.dice), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: dx / l, dz: dz / l, push: HERD.push });
         if (q.hp > 0) w.fight.cast.topple(q);
-        else if (q.mind && this.scarer && !w.ents.get(this.scarer)?.mind) w.fight.award(foeXp(q.kind, q.level));
+        else if (q.mind && this.scarer && !w.ents.get(this.scarer)?.mind) w.fight.bounty(q);
       }
     }
   }
@@ -439,6 +442,11 @@ export class Heath {
   }
 
   // ---- 봉화
+
+  /** 봉화를 보고 나선 이가 떠나온 자리. */
+  homeOf(g: Group, e: Ent): [number, number] | null {
+    return this.treks.get(g)?.homes.get(e.id) ?? null;
+  }
 
   private trek(): void {
     const w = this.world, d = this.data!, flags = w.party.flags;

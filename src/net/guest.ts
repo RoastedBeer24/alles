@@ -52,7 +52,7 @@ export class GuestSession implements Session {
   private sent = 1;
   private urgent = false;
 
-  constructor(public map: GameMap, private key: string, private hero: Hero, code: string, openers: Opener[] = OPENERS, private uid = "") {
+  constructor(public map: GameMap, readonly key: string, private hero: Hero, code: string, openers: Opener[] = OPENERS, private uid = "") {
     for (const open of openers) {
       let wire: Wire | null = null;
       void open(code, "guest", (text) => wire && this.hear(text, wire)).then((w) => {

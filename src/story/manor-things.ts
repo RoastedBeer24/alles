@@ -292,7 +292,7 @@ export const eastlogs: Scene = {
   start: [{ if: { flag: "logs_open" }, to: "clear" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("통나무 열둘을 사슬로 엮어 길을 막았다. 그 뒤로 비탈에 굴이 하나 입을 벌리고 있다. 바큇자국은 굴로 들어갔다가 더 깊게 패여 나온다. 무언가 무거운 것을 실어 내는 중이다."), n("흙이다. 땅속에서 막 나온, 젖은 흙.")],
+      lines: [n("통나무 열둘을 사슬로 엮어 길을 막았다. 그 뒤로 비탈에 굴이 하나 입을 벌리고 있다. 바큇자국은 굴로 들어갔다가 더 깊게 파여 나온다. 무언가 무거운 것을 실어 내는 중이다."), n("흙이다. 땅속에서 막 나온, 젖은 흙.")],
       do: [{ flag: "mine_watch" }, { flag: "cart_hint" }],
       opts: [
         { text: "통나무를 밀어 치운다.", check: { skill: "운동", dc: 13, adv: { with: "surina" }, ok: "push", no: "stuck", react: { surina: [["하나, 둘. …길이 열렸습니다.", "smile"], ["숨을 맞춥시다. 다시.", "calm"]], vistra: [["영차! 팔 두께는 내가 이겼다!", "laugh"], ["허리! 허리로 들어야지!", "shout"]] } } },

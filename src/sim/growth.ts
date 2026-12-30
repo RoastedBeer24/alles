@@ -166,7 +166,7 @@ export const GAINS: Record<ClassId, Steps> = {
   },
   rogue: {
     2: [learn("smoke")], 3: [has("깊어지는 암습", "두 레벨마다 암습의 주사위가 하나 는다", {})], 5: [has("틈 읽기", "일행이 붙은 적에게도 암습한다", { flank: 1 })],
-    6: [has("전문가", "은신, 손재주, 지각의 숙련이 두 배가 된다", { expert: ["은신", "손재주", "지각"] })], 7: [has("회피", "폭발과 숨결을 피하면 다치지 않고, 맞아도 절반이다", { evade: 1 })],
+    6: [has("전문가", "은신, 손재주, 지각의 숙련이 두 배가 된다", { expert: ["은신", "손재주", "지각"] })], 7: [has("회피", "폭발을 피하면 다치지 않고, 맞아도 절반이다", { evade: 1 })],
     11: [has("확실한 재주", "숙련한 판정에서 10보다 낮은 눈은 10으로 친다", { reliable: 1 })],
   },
   ranger: {
@@ -184,7 +184,7 @@ export const GAINS: Record<ClassId, Steps> = {
     3: [learn("moonbeam")], 5: [learn("calllightning")], 7: [learn("icestorm")], 8: [has("자연의 일격", "무기에 독 피해 1d6이 붙는다", { venom: 1 })], 9: [learn("swarm")], 11: [learn("sunbeam")],
   },
   bard: {
-    2: [has("만물박사", "모든 판정 +1", { jack: 1 })], 3: [learn("shatter")], 5: [learn("pattern"), has("샘솟는 영감", "횟수를 세는 기술을 한 번씩 더 쓴다", { uses: 1 })], 7: [learn("massheal")], 9: [has("달변", "말로 하는 판정 +2", { face: 2 })], 11: [learn("dirge")],
+    2: [has("만물박사", "익히지 않은 판정에 +1", { jack: 1 })], 3: [learn("shatter")], 5: [learn("pattern"), has("샘솟는 영감", "횟수를 세는 기술을 한 번씩 더 쓴다", { uses: 1 })], 7: [learn("massheal")], 9: [has("달변", "말로 하는 판정 +2", { face: 2 })], 11: [learn("dirge")],
   },
   monk: {
     2: [learn("wind"), has("빠른 걸음", "걸음이 1.15배 빨라진다", { pace: 0.15 })], 5: [learn("stunning"), has("추가 공격", "휘두를 때마다 한 번 더 때린다", { twin: 1 })], 7: [has("회피와 고요", "폭발을 흘려보내고, 겁먹거나 멍해지지 않는다", { evade: 1, calm: 1 })],

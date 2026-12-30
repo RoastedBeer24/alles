@@ -150,7 +150,7 @@ export class Brutes {
   }
 
   /** 달아날 곳: 가까운 다른 무리, 없으면 일행에게서 먼 자리. */
-  private refuge(g: Group, e: Ent): { x: number; z: number; y: number } | null {
+  refuge(g: Group, e: Ent): { x: number; z: number; y: number } | null {
     const near = this.fight.groups.filter((q) => q !== g && this.helps(q)).map((q) => q.foes.find((f) => f.hp > 0)!).filter((f) => gap(f, e) < FEAR.help).sort((a, b) => gap(a, e) - gap(b, e));
     for (const f of near) if (this.fight.nav.way(-9000 - f.id, e.x, e.z, e.y, f.x, f.z, f.y)) return { x: f.x, z: f.z, y: f.y };
     const ps = this.fight.players().filter((p) => p.hp > 0);
@@ -159,6 +159,13 @@ export class Brutes {
 
   private helps(q: Group): boolean {
     return q.state === "calm" && !this.fight.truce(q) && q.foes.some((f) => f.hp > 0 && !f.hero && !isBeast(f.kind));
+  }
+
+  /** 겁에 질린 인물. 무기를 거두고 달아난다. */
+  cower(g: Group, e: Ent): boolean {
+    const m = e.mind!, foe = this.targetOf(e);
+    if (!foe || e.swing || e.task || e.hurt > 0 || e.stop > 0 || !e.grounded || e.prone > 0) return m.fear--, true;
+    return this.flee(g, e, foe);
   }
 
   /** 겁먹은 동안. 도망치다 다른 무리에 닿으면 함께 되돌아오고, 막다른 데서는 돌아서서 싸운다. */
@@ -225,6 +232,7 @@ export class Brutes {
       let best = -1;
       if (e.buffs.has("daze")) return best;
       st.blows.forEach((b, n) => {
+        if (b.leap && e.buffs.has("held")) return;
         if (!b.use || d < b.use[0] || d > b.use[1] || (m.ready[n] ?? 0) > w.tick) return;
         if (!see || (!b.shot && Math.abs(t.y - e.y) > SWING_TALL)) return;
         // 부릴 졸개가 없으면 호령하지 않는다

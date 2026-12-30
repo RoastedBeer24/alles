@@ -3,7 +3,7 @@
 // 글은 빠질 수 있다. 손님이 어디까지 받았는지(ack)를 늘 알려 오므로, 그 뒤로 달라진 것과 일어난 일을 모두 담아 보내면
 // 몇 장이 빠져도 다음 한 장으로 따라잡는다. 다시 보내 달라고 하거나 순서를 맞출 일이 없다.
 
-import { readGrow } from "../sim/growth";
+import { rawOf, readGrow } from "../sim/growth";
 import { type FoodId, FOODS } from "../sim/food";
 import { seat, unseat } from "../sim/guests";
 import { ITEMS, type ItemId } from "../sim/items";
@@ -11,11 +11,12 @@ import { isKey, tidyHero } from "../sim/save";
 import { type Good, isShop } from "../sim/trade";
 import { type Action, type SimEvent, type Snapshot, TICK_HZ } from "../sim/types";
 import { diff, type Flat, flatten, lean } from "./codec";
+import type { Npc } from "../story/types";
 import type { HostSession } from "./session";
 import { type Opener, OPENERS, type Wire } from "./wire";
 
 /** 규칙이나 형식이 바뀌면 올린다. 다른 판끼리는 잇지 않는다. */
-export const VERSION = 7;
+export const VERSION = 8;
 export type No = "full" | "old" | "closed" | "same";
 /** 이만큼 조용하면 손을 놓은 것으로 보고, 더 지나면 떠난 것으로 본다 (틱). */
 const HUSH = TICK_HZ / 2, GONE = TICK_HZ * 12;
@@ -53,7 +54,7 @@ export function tidyAction(v: unknown): Action | null {
   if (a.kind === "sell" && isShop(a.shop) && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "sell", shop: a.shop, item: a.item as ItemId };
   if (a.kind === "trek" && typeof a.to === "string" && a.to.length < 24) return { kind: "trek", to: a.to };
   if (a.kind === "table") return { kind: "table", auto: a.auto === true };
-  if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number };
+  if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number, ...(typeof a.at === "string" && a.at.length < 100 ? { at: a.at } : {}) };
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };
   if (a.kind === "grow") {
     const g = readGrow(a);
@@ -94,21 +95,26 @@ export class Host {
   }
 
   /** 판을 새로 세웠다 (싸우기 전으로 돌아갔다). 있던 손님을 다시 앉힌다. */
-  bind(session: HostSession, heroes: Map<string, unknown>): void {
+  bind(session: HostSession, heroes: ReturnType<Host["heroes"]>): void {
     this.session = session;
     this.era++;
     this.flats.clear();
     this.log = [];
     for (const g of [...this.guests]) {
-      const hero = tidyHero(heroes.get(g.key)), id = hero && seat(session.world, g.key, hero, session.playerId);
-      if (id) (g.id = id), (g.ack = 0), (g.since = g.next = this.n);
+      const was = heroes.get(g.key), hero = tidyHero(was?.hero), id = hero && seat(session.world, g.key, hero, session.playerId);
+      if (id) {
+        (g.id = id), (g.ack = 0), (g.since = g.next = this.n);
+        // 데리고 다니던 동료는 새 땅에서도 그 사람을 따른다
+        for (const e of session.world.party.all()) if (e.bot && e.who && was!.crew.includes(e.who)) e.bot.leader = id;
+      }
       else this.dismiss(g, "closed");
     }
   }
 
-  /** 손님마다의 캐릭터 (bind에 넘긴다). */
-  heroes(): Map<string, unknown> {
-    return new Map(this.session.world.party.all().filter((e) => e.seat).map((e) => [e.seat, e.hero]));
+  /** 손님마다의 캐릭터와 데리고 있는 동료 (bind에 넘긴다). 단련이 더해진 능력치를 넘기면 앉힐 때 한 번 더 더해진다. */
+  heroes(): Map<string, { hero: unknown; crew: Npc[] }> {
+    const p = this.session.world.party, all = p.all();
+    return new Map(all.filter((e) => e.seat).map((e) => [e.seat, { hero: rawOf(e.hero!), crew: all.flatMap((q) => (q.who && p.self(q) === e ? [q.who] : [])) }]));
   }
 
   private say(w: Wire, to: string, no: No): void {

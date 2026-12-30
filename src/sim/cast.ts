@@ -4,6 +4,7 @@ import { PEOPLE } from "../story/cast";
 import { needPush, shoveWhom } from "./aim";
 import { type BuffId, costOf, type DmgType, type Form, formOf, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
+import { profOf } from "./items";
 import { heightAt } from "./map";
 import { heft, isBig, massOf, ROUND_TICKS, SHOVE, STATS, THROW, TRIP } from "./rules";
 import { DT, type PatchState, type SimEvent } from "./types";
@@ -113,6 +114,7 @@ export class Cast {
 
   use(p: Ent, id: SkillId | null | undefined): void {
     if (!id || p.hp <= 0 || p.roll > 0 || p.prone > 0 || !p.grounded || p.task || p.hold || p.fly > 0 || p.lifted) return;
+    if (p.buffs.has("daze")) return this.refuse(p, "wait");
     if (id === "surge") return this.fight.surge(p);
     const d = SKILLS[id], bonus = id === p.sheet.bonus, w = this.world, left = this.left(p, id), n = costOf(id);
     if ((p.ready[id] ?? 0) > w.tick || (bonus && p.bonus > 0)) return this.refuse(p, "wait");
@@ -122,6 +124,8 @@ export class Cast {
     // 휘두르던 것은 닿기 전이면 마저 휘두른다
     if (p.swing && p.swing.t < 14 && !bonus) return;
     const f = formOf(id, p.level);
+    // 묶인 몸으로는 미끄러져 나가지 못한다. 사라졌다 나타나는 것은 된다
+    if (f.kind === "dash" && !f.blink && p.buffs.has("held")) return this.refuse(p, "wait");
     let ax = p.input.ax ?? p.x - Math.sin(p.yaw) * 3, az = p.input.az ?? p.z - Math.cos(p.yaw) * 3, to: Ent | null = null;
     if ((f.kind === "burst" && f.one) || (f.kind === "buff" && f.foe)) {
       to = this.foeAt(p, ax, az, f.range ?? 8);
@@ -213,7 +217,7 @@ export class Cast {
   private effect(p: Ent, k: Task, nth: number): void {
     const w = this.world, f = this.fight, id = k.id!, d: SkillDef = SKILLS[id], form = formOf(id, p.level), to = k.to ? w.ents.get(k.to) : undefined, m = p.sheet.magic, perk = p.sheet.perks;
     // 원소 숙련과 강화된 방출: 주문이 주는 피해에 더한다
-    const plus = "type" in form && form.type !== "물리" && form.kind !== "zone" ? perk.spell + (perk.power && d.cost === "slot" ? Math.max(0, m.mod) : 0) : 0, burst = { dc: m.dc, plus, sculpt: !!perk.sculpt };
+    const more = perk.spell + (perk.power && d.cost === "slot" ? Math.max(0, m.mod) : 0), plus = "type" in form && form.type !== "물리" && form.kind !== "zone" ? more : 0, burst = { dc: m.dc, plus, sculpt: !!perk.sculpt };
     if (to) (k.ax = to.x), (k.az = to.z);
     const l = Math.hypot(k.ax - p.x, k.az - p.z), dx = l > 0.05 ? (k.ax - p.x) / l : -Math.sin(p.yaw), dz = l > 0.05 ? (k.az - p.z) / l : -Math.cos(p.yaw);
     if (nth === 0) this.say({ kind: "art", tick: w.tick, by: p.id, id, x: p.x, y: p.y, z: p.z, ax: k.ax, ay: w.floor(k.ax, k.az), az: k.az, yaw: p.yaw });
@@ -223,8 +227,8 @@ export class Cast {
         for (let i = 0; i < form.n; i++) {
           const turn = (i - (form.n - 1) / 2) * 0.35, c = Math.cos(turn), s = Math.sin(turn);
           f.bolt(p, dx * c - dz * s, dx * s + dz * c, {
-            look: form.look, speed: form.speed ?? 11, hit: weapon ? p.sheet.mods.dex + 2 : m.hit, dice: form.dice, mod: (form.plus === "mod" ? (weapon ? p.sheet.mods.dex : m.mod) : (form.plus ?? 0)) + (i ? 0 : plus), type,
-            sure: !!form.sure, id, buff: form.buff, burst: form.burst, dc: m.dc, push: 0.4,
+            look: form.look, speed: form.speed ?? 11, hit: weapon ? p.sheet.mods.dex + profOf(p.level) : m.hit, dice: form.dice, mod: (form.plus === "mod" ? (weapon ? p.sheet.mods.dex : m.mod) : (form.plus ?? 0)) + (i ? 0 : plus), type,
+            sure: !!form.sure, id, buff: form.buff, burst: form.burst && { ...form.burst, plus: form.burst.type === "물리" ? 0 : more, sculpt: !!perk.sculpt }, dc: m.dc, push: 0.4,
           });
         }
         return;
@@ -276,8 +280,9 @@ export class Cast {
         let other = false;
         for (const t of list) {
           const left = this.left(p, id), rolled = perk.fullHeal ? form.dice[0] * form.dice[1] : f.dice.roll(...form.dice);
-          const v = give(t, form.pool ? left : rolled + (form.plus === "level" ? p.level : form.plus === "level3" ? 3 * p.level : m.mod) + perk.heal);
-          if (form.pool) p.uses = { ...p.uses, [id]: left - v };
+          const v = give(t, form.pool ? left + perk.heal : rolled + (form.plus === "level" ? p.level : form.plus === "level3" ? 3 * p.level : m.mod) + perk.heal);
+          // 솜씨가 더해 준 만큼은 손에 남은 힘에서 빠지지 않는다. 그래도 한 번에 1은 쓴다
+          if (form.pool && v > 0) p.uses = { ...p.uses, [id]: left - Math.max(1, v - perk.heal) };
           other ||= t !== p && v > 0;
         }
         if (other && perk.kindred) give(p, 2 + p.level);
@@ -323,10 +328,12 @@ export class Cast {
     // 죽은 것과 거대한 것은 겁을 모른다
     if (id === "fear" && t.mind && !t.hero && STATS[t.kind].steady) return;
     if (by !== t && (id === "fear" || id === "daze") && (k.calm || (k.bold && t.buffs.has("rage")))) return;
+    // 숲길에 익은 발은 덩굴에 묶이지 않는다
+    if (id === "held" && k.sure && (focus === "ensnare" || focus === "entangle")) return;
     // 우두머리는 오래 붙들리지 않는다
     if (isBig(t.kind) && (id === "held" || id === "daze" || id === "fear")) ticks = Math.ceil(ticks / 2);
     t.buffs.set(id, { left: ticks, by: by.id, ...(frail ? { frail } : {}) });
-    if (id === "fear" && t.mind) t.mind.fear = Math.max(t.mind.fear, ticks);
+    if (id === "fear" && t.mind && by !== t) this.fight.dread(t, ticks);
     if (id === "held" || id === "daze") (t.swing = null), (t.aim = null);
     if (focus) {
       if (by.focus && by.focus.id !== focus) this.drop(by);
@@ -358,7 +365,7 @@ export class Cast {
     if (e.sheet.perks.spores && e.hp > 0 && (this.world.tick + e.id) % 60 === 0 && this.fight.inFight(e)) this.mist(e);
     if (e.focus?.zone) {
       if (!this.zones.some((q) => q.by === e.id && q.skill === e.focus!.id)) e.focus = null;
-    } else if (e.focus && !e.focus.on.some((id) => this.world.ents.get(id)?.buffs.has(e.focus!.buff))) e.focus = null;
+    } else if (e.focus && !e.focus.on.some((id) => this.world.ents.get(id)?.buffs.get(e.focus!.buff)?.by === e.id)) e.focus = null;
   }
 
   /** 포자의 고리: 곁에 붙은 적이 시든다. */
@@ -389,6 +396,8 @@ export class Cast {
       const y = w.floor(q.x, q.z), dc = by.sheet.magic.dc;
       for (const t of [...w.ents.values()]) {
         if (t.hp <= 0 || !f.hostile(by, t) || gap(t, q) > form.r + 0.15 || Math.abs(t.y - y) > 1.4 || t.safe) continue;
+        // 몸에 두른 것은 싸우고 있는 상대만 친다. 곁을 지났다고 약속이 깨지지 않는다
+        if (q.on && t.mind && t.mind.group.state !== "fight") continue;
         const s = this.save(t, form.save, dc), n = f.dice.roll(...form.dice) + by.sheet.perks.spell;
         f.harm(by, t, s.ok ? Math.floor(n / 2) : n, form.type, { ...s, dc, dx: 0, dz: 0, push: 0, soft: true });
         if (!s.ok && form.buff && t.hp > 0) this.put(by, t, ...form.buff);
@@ -498,7 +507,7 @@ export interface Bolt {
   sure: boolean;
   id: SkillId | null;
   buff?: [BuffId, number];
-  burst?: { r: number; dice: [number, number]; type: DmgType; save: Abil };
+  burst?: { r: number; dice: [number, number]; type: DmgType; save: Abil; plus: number; sculpt: boolean };
   dc: number;
   push: number;
 }

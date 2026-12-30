@@ -159,11 +159,17 @@ function start(): void {
   /** 손님이 받은 새 판의 수. */
   let fresh = 0;
   /** 문밖으로 나섰다. 화면을 어둡게 하고, 판을 연 쪽이 다음 맵에 새 판을 세운다. */
+  let leaving: Session | null = null;
   const depart = (gate: number) => {
-    const g = session.map.gates?.[gate];
-    if (!g && gate >= 0) return;
+    const g = session.map.gates?.[gate], from = session;
+    // 두 사람이 함께 누르거나 잇달아 눌렀다. 두 번 떠나면 왔던 자리로 되돌아온다
+    if ((!g && gate >= 0) || leaving === from) return;
+    leaving = from;
     if (!host?.guests.length) home.paused = session === home;
     void veil.drop(g ? (g.stay ? g.label : mapName(g.to)) : !session.map.camp ? mapName("camp") : session === home ? mapName(home.world.back?.at ?? FIRST) : "왔던 길로").then(() => {
+      leaving = null;
+      // 어두워지는 사이에 다른 판으로 바뀌었으면 떠날 까닭이 없다
+      if (session !== from) return void view.whole().then(() => veil.lift());
       if (session !== home) {
         // 판을 연 쪽이 그사이에 길을 접었으면 새 판이 오지 않는다. 가린 채로 두지 않는다
         const s = session, was = fresh;
@@ -310,6 +316,7 @@ function start(): void {
         hud.guest = true;
       } else if (view.map.id === session.map.id) hud.tell("되돌아왔다", "싸우기 전으로");
       fresh++;
+      hushed = [];
       clean();
     };
     g.onState = (state, why) => {
@@ -446,7 +453,7 @@ function start(): void {
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
     if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, bonds, me, view.shown());
     if (me) guide.update(dt, { me, all: foes, squad, trek: tale.trek.length, bag: bag.open, book: book.open, camp: !!session.map.camp }, !!me.talk || veil.down || !!squad.night?.dark || bag.open || book.open || supper.open || shop.open || menu.open);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, session instanceof GuestSession ? session.key : "", foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

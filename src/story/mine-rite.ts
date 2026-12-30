@@ -217,7 +217,7 @@ export const emil: Scene = {
     },
     rowanstage: {
       lines: [
-        ro("비켜. 내 차례래."), n("그녀가 단상을 가로지른다. 용병도, 증인도, 에밀도 비켜선다. 누가 비키라고 한 것도 아닌데."),
+        ro("비켜. 내 차례래."), n("그녀가 단상을 가로지른다. 용병도, 증인도, 에밀도 비켜선다. 다들 저도 모르게 발부터 움직인 얼굴이다."),
         ro("다들 잘 봐. 두 번은 안 해.", "fight"),
       ],
       opts: [
@@ -263,7 +263,7 @@ export const emil: Scene = {
         ro("나 내려간다. 여기 아무도 왕 아니야. 적어.", "fight"),
         e("…막지 마세요, 렌카.", "calm", { here: "renka" }), n("아무도 막지 않는다."),
       ],
-      do: [{ clear: "rowan_given" }, { clear: "rowan_sold_town" }, { flag: "rowan_back" }, { flag: "rowan_saved" }, { off: "rowan" }, { flag: "rowan_camp" }, { flag: "rowan_refused" }, ...over("rite_true", 800)], to: "lost",
+      do: [{ clear: "rowan_given" }, { clear: "rowan_sold_town" }, { flag: "rowan_back" }, { flag: "rowan_saved" }, { off: "rowan" }, { clear: "rowan_gone" }, { flag: "rowan_camp" }, { atone: "rowan" }, { flag: "rowan_refused" }, ...over("rite_true", 800)], to: "lost",
     },
     lost: {
       lines: [

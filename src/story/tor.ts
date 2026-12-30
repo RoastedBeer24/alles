@@ -22,7 +22,7 @@ const ASK: Opt[] = [
   { text: "누구의 무덤이에요?", once: true, to: "graves" },
   { text: "성에서 무슨 일이 있었어요?", if: { flag: "vola_graves" }, once: true, to: "wall" },
   { text: "무리는 왜 떠났어요?", if: { flag: "vola_graves" }, once: true, to: "left" },
-  { text: "그 일, 누가 물어 왔어요?", if: { flag: "vola_left", not: "vola_secret" }, check: { skill: "통찰", dc: 13, adv: { flag: "vola_help" }, ok: "secret", no: "shut", react: { callista: [["저 사람, 방금 도끼를 내려놨어. 말로는 안 할 사람이야.", "calm"], ["손이 도끼로 갔어. 오늘은 여기까지.", "blink"]], gureum: [["말씀하시지 않아도 됩니다. 이미 하셨습니다.", "sad"], ["기다리는 편이 빠르겠습니다.", "calm"]] } } },
+  { text: "그 일, 누가 물어 왔어요?", if: { flag: "vola_why", not: "vola_secret" }, check: { skill: "통찰", dc: 13, adv: { flag: "vola_help" }, ok: "secret", no: "shut", react: { callista: [["저 사람, 방금 도끼를 내려놨어. 말로는 안 할 사람이야.", "calm"], ["손이 도끼로 갔어. 오늘은 여기까지.", "blink"]], gureum: [["말씀하시지 않아도 됩니다. 이미 하셨습니다.", "sad"], ["기다리는 편이 빠르겠습니다.", "calm"]] } } },
   { text: "카르가가 무리를 이끌고 성으로 갔어요.", if: { flag: "orcs_march", not: "vola_march" }, to: "march" },
   { text: "이 무덤 밑에 왕이 있다던데요. 묻힌 왕이요.", if: { flag: "howe_truth", not: "vola_king" }, to: "king" },
 ];
@@ -106,7 +106,7 @@ export const vola: Scene = {
         n("그녀가 손바닥의 물집을 무심히 뜯는다."),
         vo("조용하더라."),
       ],
-      do: [{ flag: "vola_left" }, { flag: "karga_pride" }, { xp: 50 }],
+      do: [{ flag: "vola_why" }, { flag: "karga_pride" }, { xp: 50 }],
       to: "ask",
     },
     secret: {

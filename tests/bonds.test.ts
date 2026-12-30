@@ -112,10 +112,10 @@ describe("기억과 태도", () => {
     bad(g, "surina");
     const was = g.b.score("surina", "");
     expect(g.b.stage("surina", "")).toBe(0);
-    expect(g.b.owes("surina")).toBe(true);
-    g.b.atone("surina");
+    expect(g.b.owes("surina", "")).toBe(true);
+    g.b.atone("surina", g.me());
     expect(g.b.score("surina", "")).toBeGreaterThan(was);
-    expect(g.b.owes("surina")).toBe(false);
+    expect(g.b.owes("surina", "")).toBe(false);
   });
 });
 
@@ -164,7 +164,7 @@ describe("저장", () => {
     g.w.party.flags.add("surina_in");
     g.flag("surina_kind", "surina_names");
     g.b.love("surina", g.me(), 2);
-    g.b.atone("surina");
+    g.b.atone("surina", g.me());
     g.run(BOND.every + 1);
     const s = tidySave(JSON.parse(JSON.stringify(saveOf(g.w, "phandalin" as never, g.id as never))));
     expect(s).toBeTruthy();

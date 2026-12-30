@@ -311,7 +311,12 @@ class Sky implements Cloud {
         const there = (await get(this.at(`games/${id}/save`)).catch(() => null))?.val() as Saved | null | undefined;
         if (!there) return;
         // 같은 사람의 다른 창이면 이어서 적고, 다른 사람이 이어서 했으면 그쪽을 지킨다
-        if (there.by === this.uid) return this.mark(id, { rev: there.rev, dirty: true }), this.push(id, id).catch(() => {});
+        if (there.by === this.uid) {
+          // 서버에 닿지 못한 채 옛 진행으로 시작했을 수 있다. 더 나아간 쪽을 지우지 않고 남겨 둔다
+          const raw = this.home.save(id);
+          if (raw && raw !== there.raw && this.home.far(there.raw) > this.home.far(raw)) this.home.spare(id, there.raw);
+          return this.mark(id, { rev: there.rev, dirty: true }), this.push(id, id).catch(() => {});
+        }
         if (!this.told) (this.told = true), this.onTrouble("그사이 다른 사람이 이 판을 이어서 했다. 지금의 진행은 서버에 올라가지 않는다.");
       }
     });
