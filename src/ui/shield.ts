@@ -66,9 +66,12 @@ const tell = () => watchers.forEach((f) => f());
 /** 전체 화면이 바뀌거나 설치할 수 있게 되면 부른다. */
 export const onShield = (f: () => void): void => void (watchers = [...watchers, f]);
 
+/** 이 창을 전체 화면으로 바꿀 수 있는가. 크롬을 키오스크로 띄웠으면 이미 온 화면이고, 또 바꾸면 없던 안내만 뜬다. */
+export const widens = (): boolean => document.fullscreenEnabled && (!!document.fullscreenElement || !matchMedia("(display-mode: fullscreen)").matches);
+
 /** 주소창과 위쪽 띠를 걷어 낸다. 단추를 누른 그 순간에만 부를 수 있고, 막힌 곳에서는 조용히 넘어간다. */
 export function fullscreen(): void {
-  if (!document.fullscreenEnabled || document.fullscreenElement) return;
+  if (!widens() || document.fullscreenElement) return;
   document.documentElement
     .requestFullscreen({ navigationUI: "hide" })
     // PC에서는 Esc가 전체 화면을 끄지 않고 게임의 창을 닫게 한다. 길게 누르면 언제나 빠져나온다
@@ -77,6 +80,7 @@ export function fullscreen(): void {
 }
 /** 전체 화면을 켜고 끈다. 다음에 시작할 때도 그대로 한다. */
 export function wide(on: boolean): void {
+  if (!widens()) return;
   if (!TOUCH) settings.set("full", on);
   if (on) fullscreen();
   else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});

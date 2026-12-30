@@ -65,6 +65,7 @@
 - 원인: 크롬은 보통 탭에서 Ctrl+W, T, N을 페이지에 주지 않는다 (`browser_command_controller.cc`의 `IsReservedCommandOrKey`). 전체 화면과 설치한 앱의 창에서는 준다.
 - 해결: 전체 화면과 설치 단추를 눈에 띄는 데에 둔다. 페이지를 떠날 때 묻는 창(`beforeunload`)은 그 자체가 크롬의 알림이라 쓰지 않는다. 나가는 순간에 저장한다.
 - 전체 화면에서 Esc는 크롬의 것이다. `navigator.keyboard.lock(["Escape"])`를 걸어야 게임으로 온다. 페이지가 스스로 연 전체 화면에서만 되므로 F11도 게임이 받아서 연다.
+- 앱으로 설치한 창도 속은 크롬이라, 전체 화면으로 바꾸는 순간 안내가 뜬다. 페이지에서 끌 방법은 없다. 안내가 없는 것은 키오스크로 띄운 창뿐이다 (`exclusive_access_manager.cc`). 바로 가기는 `howto.md`에 적었다.
 - 비밀번호 칸(`type="password"`)은 저장 권유를 부른다. 글자만 가리려면 `-webkit-text-security`를 쓴다.
 
 ### 우두머리가 한 대도 때리지 못하고 끝난다

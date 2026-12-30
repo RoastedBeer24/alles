@@ -169,3 +169,15 @@ node tools/teaser/edit.mjs                              # 음악, 효과음, 자
 - 자막 글꼴은 `.cache/font`에서 읽는다: `npm pack @fontsource/nanum-myeongjo@6.0.0`으로 받아 `.cache/font/fontsource-nanum-myeongjo-6.0.0/`에 푼다.
 - 영상과 찍은 조각은 저장소에 올리지 않는다 (`records/`, `.cache/`).
 - 음악은 분당 96박이다. 장면의 길이를 박(0.625초)의 배수로 두면 편집점이 저절로 박에 맞는다.
+
+## 크롬의 안내 없이 놀기 (윈도우)
+
+바탕화면에 바로 가기를 만들고 위치에 아래를 넣는다. 주소는 배포된 주소로 바꾼다.
+
+```
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --app=<주소> --user-data-dir="C:\alles-chrome" --no-first-run --no-default-browser-check
+```
+
+- 처음부터 온 화면으로 열리고 전체 화면 안내가 없다. Alt+F4로 끝낸다.
+- `--user-data-dir`을 빼면 이미 켜 둔 크롬이 받아서 `--kiosk`가 먹지 않는다. 따로 둔 자리이므로 로그인과 설정을 처음 한 번 다시 한다.
+- 게임은 이 창을 알아보고 전체 화면을 따로 요청하지 않는다 (`shield.ts`의 `widens`).

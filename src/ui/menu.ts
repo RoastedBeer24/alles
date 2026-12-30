@@ -2,7 +2,7 @@
 
 import { ACTS, type Act, codeOf, type Options, settings, TOUCH } from "./settings";
 import { guess, MODELS, type Muse } from "./muse";
-import { fullscreen, onShield, wide } from "./shield";
+import { fullscreen, onShield, wide, widens } from "./shield";
 import { TOUCH_GUIDE } from "./touch";
 
 const money = (v: number): string => (v < 0.01 ? `${(v * 100).toFixed(2)}센트` : `${v.toFixed(2)}달러`);
@@ -211,7 +211,7 @@ export class Menu {
     else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"), this.slide("말소리 크기", "voice", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("대화할 때 말소리", "voiced", "인물마다 높낮이가 다른 짧은 소리. 지문에서는 나지 않는다"));
     else
       body.append(
-        ...(!TOUCH && document.fullscreenEnabled ? [this.row("전체 화면", this.box2(!!document.fullscreenElement, wide), "F11로도 켜고 끈다. Ctrl+W 같은 브라우저 단축키까지 막힌다. 빠져나오려면 Esc를 길게 누른다")] : []),
+        ...(!TOUCH && widens() ? [this.row("전체 화면", this.box2(!!document.fullscreenElement, wide), "F11로도 켜고 끈다. Ctrl+W 같은 브라우저 단축키까지 막힌다. 빠져나오려면 Esc를 길게 누른다")] : []),
         this.pick("해상도", "scale", [[0.5, "50%"], [0.67, "67%"], [0.75, "75%"], [1, "100%"]], "낮추면 빨라진다"),
         ...(TOUCH ? [] : [this.pick("글자와 창의 크기", "size", [[0.85, "작게"], [1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]], "큰 모니터에서는 저절로 커진다. 창이 잘릴 만큼은 커지지 않는다")]),
         this.check("후처리", "post", "먼 곳의 흐림과 빛 번짐"),

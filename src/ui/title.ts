@@ -16,7 +16,7 @@ import type { Cloud, Live } from "../cloud/cloud";
 import { btn, el, josa, signed } from "./dom";
 import { MOST, Roster, type Slot } from "./roster";
 import { TOUCH } from "./settings";
-import { install, installable, onShield, wide } from "./shield";
+import { install, installable, onShield, wide, widens } from "./shield";
 import { dropSave, readSave, readSpare, swapSpare } from "./saves";
 import { tidyCode } from "../net/wire";
 
@@ -309,7 +309,7 @@ export class Title {
       if (last) nav.append(btn("", "캐릭터 고르기", () => this.go("pick")));
       else nav.append(btn("", "준비된 캐릭터로 바로 시작", () => this.start(this.roster.add(DEFAULT_HERO))));
       nav.append(btn("", "친구의 판에 들어가기", () => (last || this.roster.add(DEFAULT_HERO), this.go("join"))), btn("", "설정", () => this.onOptions()));
-      if (!TOUCH && document.fullscreenEnabled && !document.fullscreenElement) nav.append(btn("", "전체 화면으로", () => wide(true)));
+      if (!TOUCH && widens() && !document.fullscreenElement) nav.append(btn("", "전체 화면으로", () => wide(true)));
       if (installable()) nav.append(btn("", "앱으로 설치", install));
       if (this.cloud) nav.append(this.account());
     } else if (this.page === "club") this.club(nav);
