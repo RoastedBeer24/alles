@@ -136,13 +136,6 @@ export function createAmbushSite(): GameMap {
   });
   // 바위는 땅에 칠하지 않고 소품으로 놓는다. 땅에는 암벽 밑의 돌부스러기만 그린다.
   const rock = Field.constant(W, H, 0);
-  const flow = {
-    along: F((x, z) => nearest(STREAM, x, z).along),
-    across: F((x, z) => {
-      const n = nearest(STREAM, x, z);
-      return n.d * n.side;
-    }),
-  };
 
   const map: GameMap = {
     id: "ambush",
@@ -156,7 +149,8 @@ export function createAmbushSite(): GameMap {
     props: [],
     spawn: { x: 22.3, z: roadZ(22.3) + 1.1 },
     ambient: [],
-    paint: { path, road, forest, rock, flow, scorch: [{ x: WAGON.x + 0.4, z: WAGON.z + 0.1, r: 3.0 }, { x: CAMP.x, z: CAMP.z, r: 0.8 }] },
+    currents: [{ from: [62, 26.8], to: [40.9, 42], pace: 1.4 }],
+    paint: { path, road, forest, rock, scorch: [{ x: WAGON.x + 0.4, z: WAGON.z + 0.1, r: 3.0 }, { x: CAMP.x, z: CAMP.z, r: 0.8 }] },
     view: { x0: 18, x1: 42, z0: 9, z1: 33 },
   };
 
@@ -338,7 +332,7 @@ export function createAmbushSite(): GameMap {
     { id: "creek", x: 38.6, z: 23.6, r: 3 },
     { id: "hill", x: 25.4, z: 17.4, r: 2.6 },
   ];
-  map.gates = [{ x: 49.8, z: roadZ(49.8), r: 2.2, to: "wilds", at: { x: 14, z: 183.4, yaw: -Math.PI / 2 }, label: "트라이보어 길 외곽으로 떠나기" }];
+  map.gates = [{ x: 49.8, z: roadZ(49.8), r: 2.2, dir: [1, 0], to: "wilds", at: { x: 14, z: 183.4, yaw: -Math.PI / 2 }, label: "트라이보어 길 외곽으로 떠나기" }];
   map.exit = { x: 12, z: 23.4 };
   // 세워 둘 자리의 높이를 한 번 읽어 맵이 온전한지 확인한다
   if (!Number.isFinite(heightAt(map, map.spawn.x, map.spawn.z))) throw new Error("맵의 높이를 구할 수 없다");

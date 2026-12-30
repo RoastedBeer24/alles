@@ -30,7 +30,7 @@ const DEAD = 30, GAP = 0.022;
 const sizeOf = (n: number): [number, number] => (n > 12 ? [72 + (n - 12) * 7, 146 + (n - 12) * 8] : [46, 124]);
 const NS = "http://www.w3.org/2000/svg";
 
-export function pies(me: EntityState, camp = false, out = false): Pie[] {
+export function pies(me: EntityState, camp = false, out = false, low = false): Pie[] {
   const own = me.hero && KNACKS[me.hero.cls], other = (k: string) => (me.hold && me.hold !== k ? "손에 든 것이 있다" : undefined);
   const fight = me.mode === "combat", cool = me.bonusWait > 0 ? `${me.bonusWait.toFixed(1)}초 뒤` : undefined;
   return [
@@ -49,6 +49,7 @@ export function pies(me: EntityState, camp = false, out = false): Pie[] {
     ...(out ? [{ name: "밤에 나선다", note: "자지 않고 해가 지기를 기다려 왔던 자리로 돌아간다. 사람들은 잠들고, 잠들지 않는 것들이 깨어난다", icon: "camp", action: { kind: "night" } } as Pie] : []),
     { name: "무기 뽑기 · 넣기", note: "싸울 채비를 한다", icon: "longsword", action: { kind: "draw" }, act: "draw", off: fight ? "싸우는 중이다" : undefined },
     { name: me.soft ? "살려 두기 끄기" : "살려 두기", note: me.soft ? "이제 근접 공격으로도 숨을 끊는다" : "근접 공격으로 쓰러진 적은 죽지 않고 기절한다. 활과 주문은 가리지 못한다", icon: "fists", action: { kind: "mercy" }, act: "mercy" },
+    ...(low ? [{ name: "숨통 끊기", note: "저항하지 못하는 적의 숨을 끊는다. 동료들은 본 것을 잊지 않는다", icon: "shortsword", action: { kind: "finish" }, off: me.hold ? "손에 든 것이 있다" : undefined } as Pie] : []),
     ...(fight ? [{ name: "무기를 내린다", note: "싸움을 멈추고 말을 건다. 한 싸움에 한 번뿐이다", icon: "hand", action: { kind: "parley" } } as Pie] : []),
     { name: "부수어 열기", note: "잠긴 궤짝이나 서랍을 힘으로 연다. 소리가 멀리 간다", icon: "warhammer", action: { kind: "pry" }, off: fight ? "싸우는 중이다" : me.near?.does === "search" ? undefined : "잠긴 것 앞에 서야 한다" },
     { name: "주머니 털기", note: "등 뒤에서 손을 넣는다. 숨어 있으면 유리하다", icon: "gold", action: { kind: "pocket" }, off: fight ? "싸우는 중이다" : me.hold ? "손에 든 것이 있다" : undefined },

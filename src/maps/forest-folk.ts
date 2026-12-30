@@ -116,10 +116,10 @@ export function settle(map: GameMap, mood: Mood): void {
   const turn = (to: string, label: string) => ({ x: THUNDER.x - 7, z: THUNDER.z + 6, r: 0, to, at: { x: THUNDER.x - 7, z: THUNDER.z + 6, yaw: 0 }, label, stay: true });
   map.gates = [
     turn("meadow", "종소리가 숲 끝까지 퍼진다"), turn("grove", "뿌리가 마을을 덮는다"), turn("drift", "재가 남쪽으로 흐른다"),
-    { x: 109.4, z: 160.6, r: 2, to: "phandalin", at: { x: 170.4, z: 45, yaw: S / 2 }, label: "판달린으로 떠나기 (하룻길)" },
-    { x: 6, z: 101.6, r: 2, to: "wilds", at: { x: 50.4, z: 131.4, yaw: S }, way: true, label: "높은 숲길로 떠나기 (벼락 맞은 나무)" },
-    { x: 234.9, z: 87.6, r: 1.8, to: "castle", at: { x: 70, z: 41.4, yaw: S }, if: "warden_way", way: true, label: "숲지기의 길로 떠나기 (하룻길)" },
-    { x: 7.2, z: 18, r: 1.9, to: "mine", at: { x: 5.6, z: 6.4, yaw: Math.PI }, if: "wood_path", way: true, label: "뿌리 밑의 굴로 들어가기 (파도 메아리 동굴)" },
+    { x: 109.4, z: 160.6, r: 2, dir: [0, 1], to: "phandalin", at: { x: 170.4, z: 45, yaw: S / 2 }, label: "판달린으로 떠나기 (하룻길)" },
+    { x: 6, z: 101.6, r: 2, dir: [-1, 0], to: "wilds", at: { x: 50.4, z: 131.4, yaw: S }, way: true, label: "높은 숲길로 떠나기 (벼락 맞은 나무)" },
+    { x: 234.9, z: 87.6, r: 1.8, dir: [1, 0], to: "castle", at: { x: 70, z: 41.4, yaw: S }, if: "warden_way", way: true, label: "숲지기의 길로 떠나기 (하룻길)" },
+    { x: 7.2, z: 18, r: 1.9, dir: [-1, 0], to: "mine", at: { x: 5.6, z: 6.4, yaw: Math.PI }, if: "wood_path", way: true, label: "뿌리 밑의 굴로 들어가기 (파도 메아리 동굴)" },
   ];
   const all = [{ flag: "bell_tolled", gate: 0 }, { flag: "village_rooted", gate: 1 }, { flag: "ash_loosed", gate: 2 }];
   if (mood === "forest") map.shift = all;

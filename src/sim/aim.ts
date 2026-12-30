@@ -7,7 +7,7 @@ import { perksOf } from "./growth";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
 import { type GameMap, heightAt, inBounds, solidTop } from "./map";
-import { FALL_UNIT, fixed, heft, HOIST, isBig, LEAP, liftOf, massOf, NOISE, PHYS, SHOVE, small, SPLASH, THROW, WEIGHT } from "./rules";
+import { FALL_UNIT, fixed, heft, HOIST, isBig, LEAP, liftOf, massOf, NOISE, PHYS, SHOVE, shoveOf, small, SPLASH, THROW, WEIGHT } from "./rules";
 import type { EntityState, Kind, ThingKind, ThingState } from "./types";
 
 export interface AimShape {
@@ -53,7 +53,7 @@ export const instant = (id: SkillId): boolean => {
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function planAim(me: EntityState, id: SkillId, ax: number, az: number, move: { x: number; z: number }, all: EntityState[], friendly: boolean): AimPlan {
-  const f: Form = formOf(id, me.level), foes = all.filter((e) => (e.foe ? e.seenBy.includes(me.id) : e.npc && me.bare) && !e.lifted && e.hp > 0), pals = all.filter((e) => !e.foe && !e.npc && e.saves[1] < 3);
+  const f: Form = formOf(id, me.level), foes = all.filter((e) => (e.foe ? e.seenBy.includes(me.id) : e.npc && me.bare) && !e.lifted && e.hp > 0), down = friendly ? all.filter((e) => e.lot === "out" && !e.lifted) : [], pals = all.filter((e) => !e.foe && !e.npc && e.saves[1] < 3);
   const out: AimPlan = { shapes: [], on: [], lost: false };
   let dx = ax - me.x, dz = az - me.z, l = Math.hypot(dx, dz);
   if (l < 0.05) (dx = -Math.sin(me.yaw)), (dz = -Math.cos(me.yaw)), (l = 1);
@@ -62,7 +62,8 @@ export function planAim(me: EntityState, id: SkillId, ax: number, az: number, mo
   // 주문 조형: 제 폭발은 일행을 비켜 간다
   const spare = !!me.hero && perksOf(me.hero, me.level).sculpt > 0;
   const hurt = (test: (e: EntityState) => boolean, self = false) => {
-    for (const e of foes) if (test(e)) out.on.push({ id: e.id, friend: false, good: false });
+    // 무릎 꿇었거나 기절한 적도 휩쓸린다
+    for (const e of [...foes, ...down]) if ((friendly || !e.lot) && test(e)) out.on.push({ id: e.id, friend: false, good: false });
     if (friendly && !spare) for (const e of pals) if (e.hp > 0 && (self || e.id !== me.id) && test(e)) out.on.push({ id: e.id, friend: true, good: false });
   };
   const one = (list: EntityState[], range: number, near: number) => {
@@ -94,7 +95,7 @@ export function planAim(me: EntityState, id: SkillId, ax: number, az: number, mo
         out.shapes.push({ kind: "line", x: me.x, z: me.z, r: to ? Math.max(0.6, gap(to, me)) : 9, yaw: to ? Math.atan2(me.x - to.x, me.z - to.z) : yaw - t, arc: 0 });
       }
       // 길목에 처음 걸리는 상대
-      if (!f.sure) hit = foes.filter((e) => at(e) > 0 && at(e) < 14 && Math.abs((e.x - me.x) * uz - (e.z - me.z) * ux) < 0.34).sort((p, q) => at(p) - at(q))[0];
+      if (!f.sure) hit = foes.filter((e) => (!e.lot || Math.hypot(e.x - ax, e.z - az) < 1) && at(e) > 0 && at(e) < 14 && Math.abs((e.x - me.x) * uz - (e.z - me.z) * ux) < 0.34).sort((p, q) => at(p) - at(q))[0];
       if (hit) {
         out.on.push({ id: hit.id, friend: false, good: false });
         if (f.burst) {
@@ -131,7 +132,7 @@ export function planAim(me: EntityState, id: SkillId, ax: number, az: number, mo
       const k = f.range ? Math.min(1, f.range / l) : 0, x = me.x + dx * k, z = me.z + dz * k;
       if (f.range) ring(f.range, true);
       ring(f.r, false, x, z);
-      for (const e of foes) if (Math.hypot(e.x - x, e.z - z) < f.r + 0.15) out.on.push({ id: e.id, friend: false, good: false });
+      for (const e of foes) if (!e.lot && Math.hypot(e.x - x, e.z - z) < f.r + 0.15) out.on.push({ id: e.id, friend: false, good: false });
       break;
     }
     case "ring":
@@ -213,14 +214,26 @@ export function pickShove<E extends At, T extends At, W extends At = T>(me: At &
 }
 
 /** 밀 상대를 고른다. 적과 물건이 먼저고, 일행과 남은 커서로 가리켰거나 달리 밀 것이 없을 때만 민다. */
-export function shoveWhom<E extends At & { foe?: unknown; mind?: unknown }, T extends At, W extends At = T>(me: At & { yaw: number }, ax: number, az: number, bodies: E[], things: T[], wild: W[] = []): ReturnType<typeof pickShove<E, T, W>> {
-  const foe = (e: E) => !!(e.foe ?? e.mind), mild = bodies.filter((e) => !foe(e));
+export function shoveWhom<E extends At & { hp: number; foe?: unknown; mind?: unknown }, T extends At, W extends At = T>(me: At & { yaw: number }, ax: number, az: number, bodies: E[], things: T[], wild: W[] = []): ReturnType<typeof pickShove<E, T, W>> {
+  const foe = (e: E) => !!(e.foe ?? e.mind) && e.hp > 0, mild = bodies.filter((e) => !foe(e) && e.hp > 0), low = bodies.filter((e) => e.hp <= 0);
   const aimed = pickShove<E, T, W>(me, ax, az, mild.filter((e) => Math.hypot(e.x - ax, e.z - az) < 0.5), []);
   if (aimed.body) return aimed;
   const first = pickShove<E, T, W>(me, ax, az, bodies.filter(foe), things);
+  // 쓰러진 몸은 맞설 적이 없을 때, 커서로 짚거나 달리 밀 것이 없으면 민다
+  const laid = first.body ? first : pickShove<E, T, W>(me, ax, az, low.filter((e) => Math.hypot(e.x - ax, e.z - az) < 0.5), []);
+  if (laid.body) return laid;
   if (first.body || first.thing) return first;
   const next = pickShove<E, T, W>(me, ax, az, mild, []);
-  return next.body ? next : pickShove<E, T, W>(me, ax, az, [], [], wild);
+  return next.body ? next : pickShove<E, T, W>(me, ax, az, low, [], wild);
+}
+/** 몸을 밀면 가는 거리. 늘어진 몸은 바닥에 끌려 덜 간다. */
+export const shoveFar = (lift: number, e: { hp: number }, pounds: number): number => SHOVE.dist * shoveOf(lift, pounds) * (e.hp > 0 ? 1 : SHOVE.limp);
+/** 이 몸을 미는 데 모자란 근력. 꿈쩍이라도 하면 0. */
+export function needShove(hero: Hero | null, raging: boolean, pounds: number): number {
+  const str = hero?.abil.str ?? 10;
+  let n = str;
+  while (SHOVE.dist * shoveOf(liftOf(n, raging), pounds) < SHOVE.least) n++;
+  return n > str ? n : 0;
 }
 
 /** 가까우면서 커서에도 가까운 몸. */
@@ -266,7 +279,7 @@ export const tossFar = (str: number, light: boolean) => THROW.far + Math.max(0, 
 /** 무게가 load인 것을 던질 수 있는 거리. 몸은 무거울수록 가까이 떨어진다. */
 export function tossOf(e: { hero: Hero | null }, str: number, raging: boolean, kind: ThingKind, load: number): number {
   const far = tossFar(str, small(kind));
-  return small(kind) ? far : Math.max(1.6, far * (1.1 - (kind === "body" ? 0.75 : 0.5) * Math.min(1, load / liftOf(e.hero?.abil.str ?? 10, raging))));
+  return small(kind) ? far : Math.max(1.6, far * (1.1 - (kind === "body" ? 0.85 : 0.8) * Math.min(1, load / liftOf(e.hero?.abil.str ?? 10, raging))));
 }
 
 const sheet = (e: EntityState) => sheetOf(e.kind, e.level, e.gear, e.hero);
@@ -316,23 +329,26 @@ const blank = (): HandPlan => ({ shapes: [], on: [], lost: false, body: 0, thing
 
 /** 밀기: 손이 닿는 부채꼴, 밀릴 상대, 밀려나 멈출 자리. */
 export function planShove(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[], m: GameMap): HandPlan {
-  const out = blank(), bodies = all.filter((e) => e.id !== me.id && (!e.foe || e.seenBy.includes(me.id)) && !e.lifted && e.hp > 0);
+  const out = blank(), bodies = all.filter((e) => e.id !== me.id && (!e.foe || e.hp <= 0 || e.seenBy.includes(me.id)) && !e.lifted);
   const { body, thing, fx, fz } = shoveWhom(me, ax, az, bodies, things.filter((t) => t.id > 0 && !t.by && !small(t.kind)), things.filter((t) => t.id < 0)), yaw = Math.atan2(-fx, -fz);
   out.shapes.push({ kind: "cone", x: me.x, z: me.z, r: SHOVE.reach, yaw, arc: Math.acos(SHOVE.wide) });
   const t = body ?? thing;
   if (!t) return (out.lost = true), out;
-  let far = SHOVE.dist * (body ? heft(weighOf(body)) : 0);
+  const lift = liftOf(me.hero?.abil.str ?? 10, raging(me));
+  let far = body ? shoveFar(lift, body, weighOf(body)) : 0;
   if (body) {
     out.body = body.id;
-    out.odds = contest(me, body, isBig(body.kind) ? SHOVE.brace : 0);
+    out.odds = body.hp > 0 && !(body.lot && body.lot !== "yield") ? contest(me, body, isBig(body.kind) ? SHOVE.brace : 0) : 1;
     out.on.push({ id: body.id, friend: !body.foe && !body.npc, good: false });
+    out.need = needShove(me.hero, raging(me), weighOf(body));
+    if (out.need) return out;
   } else if (thing) {
     out.thing = thing.id;
     out.need = needPush(me.hero, raging(me), massOf(thing));
     out.shapes.push(mark(thing, out.need ? TINT.bad : TINT.mark, 0.66));
     if (out.need) return out;
     // 누운 통은 굴러서 훨씬 멀리 간다
-    far = SHOVE.slide * heft(massOf(thing) * 2) * (thing.kind === "barrelDown" ? PHYS.grip / PHYS.roll : 1);
+    far = SHOVE.slide * shoveOf(lift, massOf(thing) * 2) * (thing.kind === "barrelDown" ? PHYS.grip / PHYS.roll : 1);
   }
   out.end = slideTo(m, things, t, fx, fz, far);
   const l = Math.hypot(out.end.x - t.x, out.end.z - t.z), tint = out.end.drop >= FALL_UNIT ? TINT.bad : TINT.way;
@@ -386,7 +402,7 @@ export function planToss(me: EntityState, ax: number, az: number, all: EntitySta
   if (me.hold === "pebble") out.shapes.push({ kind: "circle", x, z, r: NOISE.knock! * 1.2, yaw: 0, arc: 4, faint: true });
   for (const e of all) {
     if (e.id === me.id || e.lifted || e.hp <= 0 || Math.hypot(e.x - x, e.z - z) > r) continue;
-    if (e.foe ? e.seenBy.includes(me.id) : e.npc ? me.bare : friendly) out.on.push({ id: e.id, friend: !e.foe && !e.npc, good: false });
+    if (e.foe ? e.seenBy.includes(me.id) : e.npc ? me.bare || me.hold === "flask" : friendly) out.on.push({ id: e.id, friend: !e.foe && !e.npc, good: false });
   }
   return out;
 }

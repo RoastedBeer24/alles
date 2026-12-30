@@ -123,14 +123,13 @@ export function createManor(): GameMap {
   const bounds = F((x, z) => Math.min(-rock.at(x, z), W - 1.6 - x, z - 2.2));
   // 파낸 굴과 마구간의 바닥에만 흙이 있다. 쌓은 바닥은 paintCave가 종류를 보고 깐다
   const path = F((x, z) => (built.at(x, z) < 0.5 ? (x > 78 ? 1 : -0.1) : x > 106 && z > 64 ? 0.35 : -3) + 0.5 * noise2(x * 0.3, z * 0.3, 82));
-  const flow = { along: F((x) => x * 0.3), across: F((_, z) => z) };
 
   const fire = "#ff9a4a", cold = "#8fb4ff", old = "#5fd0e6", glow = "#58d8b8";
   const L = (x: number, z: number, color: string, power: number, r: number, y = 2.1): Lamp => ({ x, z, y, color, power: power * 1.7, r: r + 3, still: color !== fire });
   const map: GameMap = {
     id: "manor", name: "트레센다 저택 지하", mark: "manor_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "cave",
     props: [], spawn: { x: 62.5, z: 10 }, ambient: [],
-    paint: { path, road: Field.constant(W, H, 9), forest: Field.constant(W, H, 0), rock: Field.constant(W, H, 1), flow, scorch: [{ x: 95, z: 85, r: 1.4 }] },
+    currents: [{ from: [92, 45], to: [129, 47], pace: 0.7 }], paint: { path, road: Field.constant(W, H, 9), forest: Field.constant(W, H, 0), rock: Field.constant(W, H, 1), scorch: [{ x: 95, z: 85, r: 1.4 }] },
     cave: {
       rock, built,
       steps: FLIGHTS.map((f) => ({ x0: f.at[1] - 0.25, x1: f.at[3] + 0.25, z0: f.z0, z1: f.z1 })),

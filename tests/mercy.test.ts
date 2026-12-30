@@ -272,3 +272,110 @@ describe("글", () => {
     expect(hearsay("nan", "reap:tor", 1)?.text).toContain("손 들고");
   });
 });
+
+describe("저항하지 못하는 적에게 손대기", () => {
+  /** 살려 두기로 눕힌 고블린. */
+  const lying = (seed = 3) => {
+    const g = play(seed), { es: [e] } = g.foes([["goblin", 0.9, 0]]);
+    g.me.soft = true;
+    (e.hp = 1), (e.mind!.begged = true);
+    swing(g, e);
+    expect(g.w.mercy.lot(e)).toBe("out");
+    g.run(60);
+    return { g, e };
+  };
+  const reaped = (g: ReturnType<typeof play>) => [...g.w.bonds.pack()].some((r) => String(r).includes("reap:wilds"));
+  /** 무기를 들고 그 자리를 겨누어 한 번 친다. */
+  const hit = (g: ReturnType<typeof play>, e: { x: number; z: number }, until: () => boolean) => {
+    if (!g.me.drawn) g.w.act(g.id, { kind: "draw" });
+    g.run(20);
+    g.run(200, () => { g.hold({ ax: e.x, az: e.z, attack: g.w.tick % 14 < 5 }); return until(); });
+    g.hold({});
+  };
+
+  it("살려 두기를 켠 손은 기절한 몸을 치지 못하고, 끄면 숨을 끊는다", () => {
+    const { g, e } = lying(), xp = g.me.xp;
+    hit(g, e, () => g.log.some((q) => q.kind === "refuse" && q.why === "soft"));
+    expect(g.w.mercy.lot(e)).toBe("out");
+    expect(g.log.some((q) => q.kind === "refuse" && q.why === "soft")).toBe(true);
+    const spoils = e.spoils;
+    g.me.soft = false;
+    hit(g, e, () => g.w.mercy.lot(e) === "");
+    expect(g.w.mercy.lot(e)).toBe("");
+    expect(e.hp).toBe(0);
+    expect(e.spoils).toBe(spoils);
+    expect(g.me.xp).toBe(xp);
+    expect(reaped(g)).toBe(true);
+    // 죽은 몸은 깨어나지 않는다
+    g.run(MERCY.out + 100);
+    expect(e.hp).toBe(0);
+  });
+  it("F 휠의 숨통 끊기로도, 던진 불로도, 물에 두어도 죽는다", () => {
+    const a = lying();
+    a.g.hold({ ax: a.e.x, az: a.e.z });
+    a.g.w.act(a.g.id, { kind: "finish" });
+    a.g.run(40);
+    expect(a.g.w.mercy.lot(a.e)).toBe("");
+    const b = lying(5);
+    b.g.w.teleport(b.g.id, b.g.at.x - 6, b.g.at.z);
+    b.g.w.fight.flame(b.e.x, b.e.z, 1.2, b.g.id);
+    b.g.run(200, () => b.g.w.mercy.lot(b.e) === "");
+    expect(b.g.w.mercy.lot(b.e)).toBe("");
+  });
+  it("무기 기술도 커서로 짚으면 기절한 몸에 닿는다", () => {
+    const { g, e } = lying(), sweep = () => g.w.fight.sweep(g.me, (e.x - g.me.x) / Math.hypot(e.x - g.me.x, e.z - g.me.z), (e.z - g.me.z) / Math.hypot(e.x - g.me.x, e.z - g.me.z), { arc: 1.2, all: false, blow: 0 });
+    g.me.soft = false;
+    if (Math.hypot(e.x - g.me.x, e.z - g.me.z) > 1.2) g.w.teleport(g.id, e.x - 0.9, e.z);
+    g.me.input = { ...g.me.input, ax: e.x + 5, az: e.z };
+    sweep();
+    expect(g.w.mercy.lot(e)).toBe("out");
+    g.me.input = { ...g.me.input, ax: e.x, az: e.z };
+    sweep();
+    expect(g.w.mercy.lot(e)).toBe("");
+  });
+  it("무릎 꿇은 적도 칠 수 있다. 살면 도로 일어나 싸운다", () => {
+    const g = play(4), e = g.caught("orc"), xp = g.me.xp;
+    hit(g, e, () => e.hp < e.maxHp);
+    expect(e.hp).toBeLessThan(e.maxHp);
+    if (e.hp > 0) {
+      expect(g.w.mercy.captive(e)).toBe(false);
+      expect(g.w.fight.inFight(g.me)).toBe(true);
+      e.hp = 1;
+      hit(g, e, () => e.hp <= 0);
+    }
+    expect(e.hp).toBe(0);
+    expect(g.me.xp).toBe(xp);
+    expect(reaped(g)).toBe(true);
+  });
+  it("묶인 적은 맞고도 일어서지 못하고, 결국 죽는다", () => {
+    const g = play(4), e = g.caught("orc");
+    g.w.mercy.bind(e, g.me);
+    hit(g, e, () => e.hp < e.maxHp);
+    if (e.hp > 0) expect(g.w.mercy.captive(e)).toBe(true);
+    hit(g, e, () => e.hp <= 0);
+    g.run(10);
+    hit(g, e, () => e.hp <= 0);
+    expect(e.hp).toBe(0);
+    expect(g.w.mercy.lot(e)).toBe("");
+  });
+  it("달리 칠 적이 있으면 무릎 꿇은 적은 맞지 않는다", () => {
+    const g = play(6), e = g.caught("goblin"), { es: [b] } = g.foes([["orc", 1, 0.5]]);
+    b.hp = b.maxHp = 400;
+    g.run(120, () => { g.me.hp = g.me.maxHp; g.hold({ ax: b.x, az: b.z, attack: g.w.tick % 12 < 6 }); return false; });
+    expect(b.hp).toBeLessThan(400);
+    expect(e.hp).toBe(e.maxHp);
+  });
+  it("묶어 둔 기절한 적은 흔들어 깨울 수 있다", () => {
+    const { g, e } = lying();
+    g.w.fight.loot(g.me);
+    g.run(10);
+    expect(g.w.fight.prompt(g.me)).toMatchObject({ does: "bind", to: e.id });
+    g.w.act(g.id, { kind: "interact" });
+    g.run(10);
+    expect(g.w.fight.prompt(g.me)).toMatchObject({ does: "bind", to: e.id, label: "흔들어 깨우기" });
+    g.w.act(g.id, { kind: "interact" });
+    g.run(10);
+    expect(g.w.mercy.captive(e)).toBe(true);
+    expect(e.hp).toBeGreaterThan(0);
+  });
+});

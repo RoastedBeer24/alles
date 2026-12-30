@@ -105,7 +105,7 @@ export function paintCave(map: Soil, box: Box): Pix {
       const p = val[1] + noise2(x * 0.9, z * 0.9, 5) * 0.3 + (noise2(x * 2.6, z * 2.6, 6) * 0.5) * 0.4;
       if (wd > 0) {
         ramp = C.bed;
-        t = 0.8 - cl(wd / (DEEP * 1.6)) * 0.66 + blot * 0.12;
+        t = 0.8 - cl(wd / 0.6) * 0.5 + blot * 0.12;
         if (speck > 0.92) (ramp = C.rock), (t = 0.5 - cl(wd) * 0.4);
         alpha = mark(wd);
       } else if (kind && !(p > 0.12 + speck * 0.24) && pavedAt(kind, px, py, x, z, laid)) {

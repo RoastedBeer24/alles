@@ -17,7 +17,7 @@ export const TILE = 32;
  * 알파는 색이 아니라 물의 깊이를 적는 데 쓴다. 255는 땅이고, 250(물가)에서 50(깊은 곳)까지가 물이다.
  * 수면 셰이더가 이걸 읽어 물을 덮고 물가에 거품을 그린다.
  */
-export const DEEP = 0.3;
+export const DEEP = 0.6;
 const set = (pix: Pix, i: number, c: number, a = 255) => {
   pix.data[i] = c & 255;
   pix.data[i + 1] = (c >>> 8) & 255;
@@ -47,10 +47,7 @@ const RAMPS = [C.grass, C.autumn, C.dirt, C.mud, C.rock, C.moss, C.rock, C.wood,
 const green = (m: number) => m === M.Grass || m === M.Litter;
 
 /** 바닥을 그리는 데 드는 값만 추린 맵. 다른 스레드로 보낼 수 있다. */
-export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "surge" | "paint" | "cave"> & {
-  /** 물에 잠긴 돌. 둘레를 얕은 것으로 적는다. */
-  stones: { x: number; z: number; r: number }[];
-};
+export type Soil = Pick<GameMap, "w" | "h" | "base" | "cliffs" | "waterLevel" | "surge" | "paint" | "cave">;
 
 /** box에서 pad 안에 닿는 암벽들. */
 export const nearCliffs = (cliffs: Cliff[], b: Box, pad: number) => cliffs.filter(({ box: c }) => c.x0 < b.x1 + pad && c.x1 > b.x0 - pad && c.z0 < b.z1 + pad && c.z1 > b.z0 - pad);
@@ -170,13 +167,13 @@ export function paintGround(map: Soil, box: Box): Pix {
           else if (wd > 0) {
             // 물속 바닥. 얕은 곳은 모래와 자갈이 밝게 비치고, 깊어질수록 푸르게 가라앉는다. 물결은 렌더러가 위에 덮는다.
             m = M.Bed;
-            t = 0.86 - cl(wd / (DEEP * 1.3)) * 0.7 + pb * 0.12;
+            t = 0.86 - cl(wd / 0.5) * 0.5 + pb * 0.12;
             if (speck > 0.9 - (wd < 0.12 ? 0.12 : 0)) (m = M.Pebble), (t = cl(0.6 - wd * 1.3) * (0.5 + rand(px, py, 2) * 0.5));
             else if (speck < 0.06) t -= 0.14;
           } else if (wd > -0.035 + (cm - 0.5) * 0.04) {
             // 물이 닿는 젖은 자리. 좁은 띠이고, 군데군데 끊긴다.
             m = M.Mud;
-            t = 0.62 + pb * 0.3 + (speck < 0.08 ? -0.2 : 0);
+            t = 0.3 + cl(-wd / 0.05) * 0.34 + pb * 0.26 + (speck < 0.08 ? -0.16 : 0);
             if (speck > 0.8) (m = M.Pebble), (t = 0.26 + rand(px, py, 2) * 0.3);
           } else if (wd > -0.11 + wob * 0.05 && cm < 0.62 + (wd + 0.11) * 5) {
             // 물가의 자갈밭. 풀이 덩어리째 끼어든다.
@@ -272,16 +269,6 @@ export function paintGround(map: Soil, box: Box): Pix {
         const k = cl((1 - d) / 0.55);
         if (k > 0.75 || rand(px, py, 3) < k * 0.8) (mat[i] = M.Char), (tone[i] = 0.25 + rand(px, py, 4) * 0.5 + (1 - k) * 0.25);
         else tone[i] -= 0.16;
-      }
-  }
-
-  // 물에 잠긴 돌 둘레는 얕은 것으로 적어 둔다. 수면 셰이더가 그 둘레에 물살을 그린다.
-  for (const pr of map.stones) {
-    const R = pr.r, cx = pr.x * TILE - X0, cy = (pr.z - R * 0.4) * TILE - Y0, rp = R * TILE;
-    for (let py = Math.max(0, Math.floor(cy - rp)); py <= Math.min(H - 1, cy + rp); py++)
-      for (let px = Math.max(0, Math.floor(cx - rp * 1.5)); px <= Math.min(W - 1, cx + rp * 1.5); px++) {
-        const d = Math.hypot((px - cx) / 1.5, py - cy) / rp, i = py * W + px;
-        if (d < 1 && depth[i] > 0) depth[i] = Math.min(depth[i], 0.012 + d * d * 0.09);
       }
   }
 

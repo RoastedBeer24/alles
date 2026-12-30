@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { heightAt, houseAt, type GameMap, type Lamp } from "../sim/map";
 import { GHOST_LAYER } from "./ghosts";
 import { FLOOD } from "../sim/works";
-import { WATER } from "./terrain";
+import { WATER, waterLight } from "./water";
 
 /** 불을 끄고 자는 집 안에 남은 빛. 들어선 사람이 가구를 알아볼 만큼만 둔다. */
 const EMBER = 0.3;
@@ -85,25 +85,29 @@ export class CaveLayer {
     g.setAttribute("aFlow", new THREE.Float32BufferAttribute(uv, 3));
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uTime: this.time, uSwell: this.swell, uDeep: { value: new THREE.Color(WATER.deep) }, uShallow: { value: new THREE.Color(WATER.shallow) }, uLight: { value: new THREE.Color(WATER.light) }, uFoam: { value: new THREE.Color(WATER.foam) } },
+      uniforms: { uTime: this.time, uLight: waterLight.uLight, uSky: waterLight.uSky, uSwell: this.swell, uDeep: { value: new THREE.Color(WATER.deep) }, uShallow: { value: new THREE.Color(WATER.shallow) }, uFoam: { value: new THREE.Color(WATER.foam) } },
       vertexShader: `uniform float uSwell; attribute vec3 aFlow; varying vec3 vF; void main() { vF = aFlow; vec3 p = position; p.x += aFlow.y * uSwell * 1.3; p.y += uSwell * 0.16; p.z += aFlow.z * uSwell * 0.7; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uSwell; uniform vec3 uDeep, uShallow, uLight, uFoam; varying vec3 vF;
+        uniform float uTime, uSwell; uniform vec3 uDeep, uShallow, uFoam, uLight, uSky; varying vec3 vF;
         ${NOISE}
         void main() {
           // 게임 픽셀에 맞춰 뚝뚝 끊는다
-          float s = (floor(vF.x * 24.0) + 0.5) / 24.0, d = (floor(vF.y * 34.0) + 0.5) / 34.0, t = floor(uTime * 10.0) / 10.0, drop = vF.z;
+          float s = (floor(vF.x * 28.0) + 0.5) / 28.0, d = (floor(vF.y * 40.0) + 0.5) / 40.0, t = floor(uTime * 12.0) / 12.0, drop = vF.z;
           float edge = 1.0 - abs(d) + (noise(vec2(s * 1.6 - t * 0.6, 3.0 + sign(d))) - 0.5) * 0.34 + uSwell * 0.1;
           if (edge < 0.1) discard;
-          float speed = mix(1.6, 5.0, drop);
-          float n = noise(vec2((s - t * speed) * mix(1.4, 0.8, drop), d * mix(7.0, 11.0, drop))) * 0.6 + noise(vec2((s - t * speed * 1.4) * mix(3.0, 1.7, drop) + 5.0, d * 15.0)) * 0.4;
-          vec3 col = mix(uShallow, uDeep, 0.55 - drop * 0.35);
-          float a = mix(0.6, 0.82, drop);
-          if (n > mix(0.66, 0.5, drop)) { col = mix(col, uLight, mix(0.4, 0.7, drop)); a = 0.86; }
-          if (n > mix(0.8, 0.68, drop) ) { col = mix(uLight, uFoam, 0.4); a = 0.9; }
-          else if (edge < 0.2) { col = mix(col, uLight, 0.35); a = 0.5; }
-          // 굴속은 어둡다. 물만 스스로 빛나 보이지 않게 가라앉힌다
-          gl_FragColor = vec4(col * 0.42, a);
+          // 떨어지는 물은 가닥으로 갈라져 길게 늘어지고, 내려갈수록 빨라지며 희게 부서진다
+          float speed = mix(1.5, 4.6, drop), run = s - t * speed;
+          float strand = noise(vec2(run * 0.24, d * 9.0)) * 0.55 + noise(vec2(run * 0.5 + 9.0, d * 19.0)) * 0.45;
+          float brook = noise(vec2(run * 1.1, d * 6.0)) * 0.6 + noise(vec2(run * 2.6 + 5.0, d * 13.0)) * 0.4;
+          float n = mix(brook, strand, drop), mist = noise(vec2(run * 1.9, d * 14.0 + 4.0));
+          vec3 col = mix(mix(uShallow * 0.7, uDeep * 0.8, 0.5), uShallow, drop * 0.5) * uLight + uSky * 0.12;
+          col *= 0.7 + n * 0.7;
+          float a = mix(0.62, 0.5, drop) + (n - 0.5) * 0.3;
+          vec3 white = uFoam * (uLight * 0.7 + 0.03);
+          float w = mix(step(0.7, n) * 0.35 + step(0.8, n) * 0.35, step(0.5, n) * 0.35 + step(0.62, n) * 0.35, drop);
+          w = max(w, step(0.62, mist) * drop * 0.22);
+          w = max(w, (1.0 - smoothstep(0.1, 0.26, edge)) * 0.3 * step(0.4, mist));
+          gl_FragColor = vec4(mix(col, white, w), clamp(max(a, w + 0.15), 0.0, 0.94));
           #include <colorspace_fragment>
         }`,
     });
@@ -118,10 +122,10 @@ export class CaveLayer {
     const [x, z] = line[line.length - 1], g = new THREE.PlaneGeometry(pool.rx * 2, pool.rz * 2).rotateX(-Math.PI / 2).translate(pool.x, heightAt(this.map, pool.x, pool.z) + 0.07, pool.z);
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uTime: this.time, uAge: this.spread, uFrom: { value: new THREE.Vector2(x, z) }, uPool: { value: new THREE.Vector4(pool.x, pool.z, pool.rx, pool.rz) }, uDeep: { value: new THREE.Color(WATER.deep) }, uShallow: { value: new THREE.Color(WATER.shallow) }, uFoam: { value: new THREE.Color(WATER.foam) } },
+      uniforms: { uTime: this.time, uLight: waterLight.uLight, uAge: this.spread, uFrom: { value: new THREE.Vector2(x, z) }, uPool: { value: new THREE.Vector4(pool.x, pool.z, pool.rx, pool.rz) }, uDeep: { value: new THREE.Color(WATER.deep) }, uShallow: { value: new THREE.Color(WATER.shallow) }, uFoam: { value: new THREE.Color(WATER.foam) } },
       vertexShader: `varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uAge; uniform vec2 uFrom; uniform vec4 uPool; uniform vec3 uDeep, uShallow, uFoam; varying vec2 vP;
+        uniform float uTime, uAge; uniform vec2 uFrom; uniform vec4 uPool; uniform vec3 uDeep, uShallow, uFoam, uLight; varying vec2 vP;
         ${NOISE}
         void main() {
           vec2 p = (floor(vP * 32.0) + 0.5) / 32.0;
@@ -134,7 +138,7 @@ export class CaveLayer {
           float a = 0.62;
           if (front < 0.9 && uAge < 4.4) { col = mix(uShallow, uFoam, n > 0.4 ? 0.8 : 0.3); a = 0.9; }
           else if (n > 0.76) { col = mix(uShallow, uFoam, 0.3); a = 0.74; }
-          gl_FragColor = vec4(col * 0.42, a);
+          gl_FragColor = vec4(col * uLight, a);
           #include <colorspace_fragment>
         }`,
     });

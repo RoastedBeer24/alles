@@ -176,4 +176,23 @@ describe("사람에게 손대기", () => {
     hit();
     expect(t.mind).not.toBeNull();
   });
+
+  it("발치에 터진 불과 무거운 돌은 한 번에 돌아서게 하고, 곁을 그슬린 불은 한 번 참는다", () => {
+    const a = start(), t = who(a.w, "brum");
+    a.w.fight.flame(t.x + 1.1, t.z, 1.2, a.p.id);
+    expect(t.npc).toBe("brum");
+    a.w.fight.flame(t.x + 0.2, t.z, 1.2, a.p.id);
+    expect(t.mind).not.toBeNull();
+    const b = start(), u = who(b.w, "brum");
+    b.w.fight.crash(b.p.id, u, u.x, u.z, u.y, 3, 0, [3, 6]);
+    expect(u.mind).not.toBeNull();
+    expect(u.hp).toBeLessThan(u.maxHp);
+  });
+
+  it("돌멩이는 힘이 세어도 따끔할 뿐이다", () => {
+    const { w, p } = start(), t = who(w, "brum");
+    w.fight.provoke(t, p);
+    w.fight.crash(p.id, t, t.x, t.z, t.y, 3, 0, [1, 1], false);
+    expect(t.maxHp - t.hp).toBe(1);
+  });
 });

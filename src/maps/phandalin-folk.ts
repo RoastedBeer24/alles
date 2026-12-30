@@ -157,19 +157,19 @@ export function settle(map: GameMap): void {
   map.exit = { x: 8, z: 116 };
   // 번호는 바꾸지 않는다. 새 길은 뒤에 붙인다
   map.gates = [
-    { x: 6.8, z: 116, r: 2, to: "wilds", at: { x: 348.6, z: 121, yaw: Math.PI / 2 }, label: "트라이보어 길로 떠나기" },
-    { x: 174, z: 49, r: 2, to: "castle", at: { x: 15, z: 104, yaw: -Math.PI / 2 }, if: "castle", way: true, label: "크래그모 성으로 떠나기 (사흘 걸리는 길)" },
-    { x: 117.6, z: 35.4, r: 1.7, to: "phandalin", at: { x: 86.4, z: 12.6, yaw: Math.PI }, if: "culvert", label: "물 나오는 굴로 기어들기" },
+    { x: 6.8, z: 116, r: 2, dir: [-1, 0], to: "wilds", at: { x: 348.6, z: 121, yaw: Math.PI / 2 }, label: "트라이보어 길로 떠나기" },
+    { x: 174, z: 49, r: 2, dir: [1, 0], to: "castle", at: { x: 15, z: 104, yaw: -Math.PI / 2 }, if: "castle", way: true, label: "크래그모 성으로 떠나기 (사흘 걸리는 길)" },
+    { x: 117.6, z: 35.4, r: 1.7, dir: [0, -1], to: "phandalin", at: { x: 86.4, z: 12.6, yaw: Math.PI }, if: "culvert", label: "물 나오는 굴로 기어들기" },
     { x: 85.4, z: 13.4, r: 1.5, to: "phandalin", at: { x: 117.4, z: 37.4, yaw: Math.PI }, if: "culvert", label: "굴을 타고 개울로 내려가기" },
     { x: 112.6, z: 42, r: 1.5, to: "phandalin", at: { x: 116.8, z: 42, yaw: Math.PI / 2 }, climb: "rope", label: "밧줄을 타고 개울로 내려가기" },
     { x: 116.4, z: 42, r: 1.4, to: "phandalin", at: { x: 111.8, z: 42, yaw: Math.PI / 2 }, climb: "rope", label: "밧줄을 타고 올라가기" },
     // 저택 지하로 들어가는 세 길
     { x: 96, z: 11.4, r: 1.8, to: "manor", at: { x: 62.5, z: 7.4, yaw: Math.PI }, if: "hatch_open", way: true, label: "뚜껑문 아래로 내려가기" },
     { x: 119.2, z: 39, r: 1.3, to: "manor", at: { x: 123.4, z: 47, yaw: Math.PI / 2 }, if: "culvert", way: true, label: "굴의 옆길로 기어들기" },
-    { x: 171.6, z: 119.4, r: 2, to: "manor", at: { x: 123.4, z: 73.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "산길 끝의 마차굴로 들어가기" },
-    { x: 174, z: 44, r: 1.7, to: "forest", at: { x: 110.4, z: 155.6, yaw: 0 }, label: "네버윈터 숲으로 떠나기 (하룻길)" },
-    { x: 173.4, z: 128.6, r: 1.9, to: "tor", at: { x: 8.4, z: 142.4, yaw: -Math.PI / 2 }, label: "와이번 토르 황야로 떠나기 (하룻길)" },
-    { x: 174, z: 123.4, r: 1.8, to: "mine", at: { x: 90, z: 125.4, yaw: 0 }, if: "logs_open", way: true, label: "광산 옛길로 떠나기 (파도 메아리 동굴, 하룻길)" },
+    { x: 171.6, z: 119.4, r: 2, dir: [1, 0], to: "manor", at: { x: 123.4, z: 73.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "산길 끝의 마차굴로 들어가기" },
+    { x: 174, z: 44, r: 1.7, dir: [1, 0], to: "forest", at: { x: 110.4, z: 155.6, yaw: 0 }, label: "네버윈터 숲으로 떠나기 (하룻길)" },
+    { x: 173.4, z: 128.6, r: 1.9, dir: [1, 0], to: "tor", at: { x: 8.4, z: 142.4, yaw: -Math.PI / 2 }, label: "와이번 토르 황야로 떠나기 (하룻길)" },
+    { x: 174, z: 123.4, r: 1.8, dir: [1, 0], to: "mine", at: { x: 90, z: 125.4, yaw: 0 }, if: "logs_open", way: true, label: "광산 옛길로 떠나기 (파도 메아리 동굴, 하룻길)" },
   ];
   const up: [number, number][] = [[89.4, 56], [92, 72], [90, 81]];
   map.works = {

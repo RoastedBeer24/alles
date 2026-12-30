@@ -119,6 +119,10 @@ export interface Gate {
   z: number;
   /** 이 안에 들어서면 나갈 수 있다. */
   r: number;
+  /** 걸어서 나서는 쪽. 이쪽으로 걸어 문턱을 넘으면 저절로 나선다 (src/sim/sill.ts). 없으면 구덩이나 구멍이라 한가운데로 들어서야 한다. */
+  dir?: [number, number];
+  /** 눈앞에 문이 있는 것이 아니라 먼 길을 골라 떠나는 자리. 걸어 들어가지 않고 상호작용 키로 고른다. */
+  ask?: true;
   /** 가는 맵의 id와, 거기서 서는 자리와 보는 각도. */
   to: string;
   at: { x: number; z: number; yaw: number };
@@ -298,6 +302,8 @@ export interface GameMap {
   exit?: { x: number; z: number };
   /** 항상 켜져 있는 이펙트. */
   ambient: FxSpot[];
+  /** 흐르는 물: 들어오는 곳과 나가는 곳, 목에서 1초에 가는 칸. 어디로 어떻게 흐르는지는 flow.ts가 푼다. */
+  currents?: { from: [number, number]; to: [number, number]; pace: number }[];
   /** 바닥 그림을 정하는 값들. */
   paint: {
     /** 길과 다져진 땅: 양수면 흙, 0 근처가 가장자리. */
@@ -318,8 +324,6 @@ export interface GameMap {
     scorch: { x: number; z: number; r: number }[];
     /** 바닥을 깐 방. round면 네모에 꼭 드는 원이다. */
     floors?: Floor[];
-    /** 물길을 따라 잰 좌표. 물결이 이 방향으로 흐른다. */
-    flow?: { along: Field; across: Field };
   };
   /** 카메라가 따라갈 수 있는 범위. */
   view: { x0: number; x1: number; z0: number; z1: number };

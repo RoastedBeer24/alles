@@ -5,7 +5,7 @@
 import { paintCave } from "../art/cave";
 import { CLIFF, FRINGE, nearCliffs, paintGround, SKIRT, type Soil } from "../art/ground";
 import { type Box, Field, STEP } from "../sim/field";
-import { heightAt, wallHeight, waterDepth, type Cliff, type GameMap } from "../sim/map";
+import { heightAt, wallHeight, type Cliff, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { PITCH, PX, STAND } from "./angle";
 
@@ -32,7 +32,6 @@ export interface Piece {
 /** 맵에서 바닥을 그리는 데 드는 값만 추린다. */
 export const soilOf = (m: GameMap): Soil => ({
   w: m.w, h: m.h, base: m.base, cliffs: m.cliffs, waterLevel: m.waterLevel, surge: m.surge, paint: m.paint, cave: m.cave,
-  stones: m.props.filter((p) => p.kind === "rock" && waterDepth(m, p.x, p.z) >= 0.03).map((p) => ({ x: p.x, z: p.z, r: p.solid ? 0.42 : 0.3 })),
 });
 
 /** 다른 스레드로 건너온 맵에는 읽는 방법이 빠져 있다. 되살린다. */

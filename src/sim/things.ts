@@ -3,6 +3,7 @@
 
 import { pickThing } from "./aim";
 import { mighty } from "./fight";
+import { currentAt } from "./flow";
 import { heightAt, inBounds, type PropInst } from "./map";
 import { fixed, heft, HOIST, isBeast, liftOf, massOf, PARRY, PHYS, small, THROW, tossDice, tough } from "./rules";
 import { wildNear, wildOf } from "./boulders";
@@ -226,6 +227,7 @@ export class Things {
     k.ent = t.id;
     k.peak = 0;
     t.lifted = p.id;
+    t.asleep = false;
     (t.swing = null), (t.aim = null), (t.task = null), (t.fly = 0), (t.roll = 0), (t.prone = 0), (t.kx = t.kz = 0), (t.vy = 0);
     if (t.hold) this.putDown(t, true);
     this.take(p, k);
@@ -245,23 +247,29 @@ export class Things {
     this.remove(t);
     if (!e) return;
     e.lifted = 0;
+    e.asleep = false;
     e.y = Math.max(t.y, w.floor(t.x, t.z));
     e.grounded = false;
     e.vy = 0;
     e.peak = e.y;
   }
 
-  /** 든 것의 무게에 따라 느려지는 걸음. */
+  /** 든 것이 제 힘에 견주어 얼마나 무거운가: 0(가볍거나 빈손)에서 1(겨우 든다)까지. */
+  strain(e: Ent): number {
+    const t = this.held(e);
+    return t && !small(t.kind) ? Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, mighty(e))) : 0;
+  }
+  /** 든 것의 무게에 따라 느려지는 걸음. 한 손에 쥐는 것은 걸음을 막지 않는다. */
   burden(e: Ent): number {
     const t = this.held(e);
-    return t && !small(t.kind) ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, mighty(e)))) : THROW.slow;
+    return t && !small(t.kind) ? THROW.slow * (1.15 - 0.6 * this.strain(e)) : 0.92;
   }
 
   /** 들린 채로 이따금 버둥거린다. 이기면 빠져나와 곧바로 선다. */
   private squirm(t: Thing, holder: Ent): boolean {
     const w = this.world, e = w.ents.get(t.ent);
     if (!e) return this.remove(t), true;
-    if (e.hp <= 0 || !(e.mind || e.npc) || ++t.peak % HOIST.every !== 0 || e.stunned) return false;
+    if (e.hp <= 0 || !(e.mind || e.npc) || ++t.peak % HOIST.every !== 0 || e.stunned || w.mercy.helpless(e)) return false;
     // 들고 돌아다니면 참던 사람도 참지 않는다
     if (e.npc && w.manners.nudge(e, holder, "lift")) return true;
     if (w.fight.wrest(holder, e, false)) return false;
@@ -338,10 +346,13 @@ export class Things {
     this.world.events.push({ kind: "toss", tick: this.world.tick, by: e.id, what: t.kind, x: e.x, y: e.y + HAND, z: e.z });
   }
 
-  /** 바닥을 따라 dist만큼 밀려나게 한다. 무거울수록 덜 밀리고, 누운 통은 굴러간다. */
+  /** 터지거나 얻어맞아 dist만큼 밀려난다. 무거울수록 덜 밀리고, 누운 통은 굴러간다. */
   push(t: Thing, dx: number, dz: number, dist: number, by: number): void {
-    if (fixed(t.kind)) return;
-    this.nudge(t, dx, dz, Math.sqrt(2 * PHYS.grip * G * dist * heft(massOf(t) * 2)), by);
+    this.press(t, dx, dz, dist * heft(massOf(t) * 2), by);
+  }
+  /** 바닥을 따라 꼭 dist만큼 밀려날 빠르기로 떠민다. */
+  press(t: Thing, dx: number, dz: number, dist: number, by: number): void {
+    if (!fixed(t.kind)) this.nudge(t, dx, dz, Math.sqrt(2 * PHYS.grip * G * dist), by);
   }
 
   /** 폭발에 휩쓸려 떠오른다. */
@@ -672,6 +683,8 @@ export class Things {
       t.vx -= ((heightAt(m, t.x + h, t.z) - heightAt(m, t.x - h, t.z)) / (2 * h)) * G * DT * 0.8;
       t.vz -= ((heightAt(m, t.x, t.z + h) - heightAt(m, t.x, t.z - h)) / (2 * h)) * G * DT * 0.8;
     }
+    // 떠 있으면 물살과의 차이만큼만 물이 붙잡는다
+    const [cu, cv] = afloat ? currentAt(m, t.x, t.z) : [0, 0], run = Math.hypot(cu, cv) * 0.85;
     let v = Math.hypot(t.vx, t.vz);
     if (rolls && v > 0.2) {
       // 굴대가 가는 쪽과 직각이 되도록 돌아눕는다
@@ -680,12 +693,23 @@ export class Things {
       t.spin += ((back ? -1 : 1) * v * DT) / ROUND;
     } else t.spin *= 0.6;
     const drag = (afloat ? PHYS.afloat : rolls ? PHYS.roll : PHYS.grip) * G * DT, keep = v > 0 ? Math.min(PHYS.top, Math.max(0, v - drag)) / v : 0;
-    t.vx *= keep;
-    t.vz *= keep;
-    v *= keep;
-    if (v < 0.12) return this.settle(t);
+    if (run > 0.15) {
+      const x = t.vx - cu * 0.85, z = t.vz - cv * 0.85, d = Math.hypot(x, z), left = d > 0 ? Math.max(0, d - drag) / d : 0;
+      t.vx = cu * 0.85 + x * left;
+      t.vz = cv * 0.85 + z * left;
+      v = Math.hypot(t.vx, t.vz);
+    } else {
+      t.vx *= keep;
+      t.vz *= keep;
+      v *= keep;
+      if (v < 0.12) return this.settle(t);
+    }
     const nx = t.x + t.vx * DT, nz = t.z + t.vz * DT, fl = this.bed(t.kind, nx, nz);
-    if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) return void this.crash(t, nx, nz);
+    if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) {
+      // 떠내려가다 걸리면 거기 멎는다
+      if (!this.crash(t, nx, nz) && run > 0.15 && Math.hypot(t.vx, t.vz) < run + 0.3) this.settle(t);
+      return;
+    }
     (t.x = nx), (t.z = nz);
     if (t.y - fl > 0.25) return void Object.assign(t, { state: "fly", thrown: false, peak: t.y, vy: 0 });
     t.y = fl;

@@ -225,24 +225,6 @@ export function createWilds(low = false): GameMap {
     const edge = Math.min(x - 7, W - 5 - x, z - 5, H - 9 - z);
     return Math.max(0, Math.min(1, Math.max(f, 1 - (edge + 1.4) / 4)));
   });
-  const flow = {
-    along: F((x, z) => {
-      let d = 16, a = x * 0.5;
-      for (const r of RIVERS) {
-        const n = nearest(r.line, x, z, near, d);
-        if (n.d < d) (d = n.d), (a = n.along);
-      }
-      return a;
-    }),
-    across: F((x, z) => {
-      let d = 16, a = z;
-      for (const r of RIVERS) {
-        const n = nearest(r.line, x, z, near, d);
-        if (n.d < d) (d = n.d), (a = n.d * n.side);
-      }
-      return a;
-    }),
-  };
 
   const map: GameMap = {
     id: low ? "low" : "wilds",
@@ -256,7 +238,8 @@ export function createWilds(low = false): GameMap {
     props: [],
     spawn: { x: 52, z: 176.5 },
     ambient: [],
-    paint: { path, road, forest, rock: Field.constant(W, H, 0), flow, scorch: [] },
+    currents: low ? [{ from: [256, 151], to: [285, 218], pace: 1.2 }] : [{ from: [200.4, 49], to: [285, 218], pace: 1.5 }],
+    paint: { path, road, forest, rock: Field.constant(W, H, 0), scorch: [] },
     view: { x0: 14, x1: W - 12, z0: 10, z1: H - 13 },
   };
   // 길, 빈터, 시작하는 자리의 앞은 비워 둔다

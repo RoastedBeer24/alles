@@ -190,3 +190,57 @@ describe("몸의 물리", () => {
     expect(e.hp).toBe(hp);
   });
 });
+
+describe("힘과 무게", () => {
+  /** (10, 15)에 선 주인공이 동쪽의 kind를 민다. 간 거리와 미리 보여 준 거리. */
+  const push = (kind: Kind, str: number, ready?: (e: Ent) => void) => {
+    const g = begin(site({ foes: [[11, 15, kind]] }), str), e = g.foes()[0];
+    g.w.teleport(g.me.id, 10, 15);
+    e.hp = e.maxHp = 999;
+    (g.w.fight as unknown as { d20(): number }).d20 = () => 20;
+    ready?.(e);
+    g.run(2);
+    g.w.setInput(g.me.id, { mx: 0, mz: 0, run: false, ax: 13, az: 15 });
+    e.stunned = true;
+    const x = e.x;
+    g.w.act(g.me.id, { kind: "shove" });
+    g.run(70);
+    return { far: e.x - x, log: g.log, e };
+  };
+  it("같은 상대라도 힘센 사람이 더 멀리 밀고, 무거울수록 덜 밀린다", () => {
+    const [weak, strong] = [push("orc", 10).far, push("orc", 18).far], ogre = push("ogre", 18).far;
+    expect(weak).toBeGreaterThan(0.2);
+    expect(strong).toBeGreaterThan(weak * 1.8);
+    expect(ogre).toBeLessThan(strong * 0.6);
+  });
+  it("제 힘으로 꿈쩍도 않는 것은 못 민다", () => {
+    // 오거가 제 발로 옮기는 걸음은 셈에서 뺀다
+    const r = push("ogre", 8, (e) => (e.stop = 200));
+    expect(Math.abs(r.far)).toBeLessThan(0.05);
+    expect(r.log.some((v) => v.kind === "refuse" && v.why === "heavy")).toBe(true);
+  });
+  it("시신도 밀리고, 주사위를 굴리지 않는다", () => {
+    const r = push("goblin", 14, (e) => (e.hp = 0));
+    expect(r.far).toBeGreaterThan(0.8);
+    expect(r.log.some((v) => v.kind === "roll" && "check" in v)).toBe(false);
+  });
+  it("무거운 것을 들면 느려지고 덜 뛰어오른다", () => {
+    const top = (kind: string | null, str: number) => {
+      const g = begin(site({ props: kind ? [loose(kind, 11, 15)] : [] }), str);
+      g.w.teleport(g.me.id, 10, 15);
+      if (kind) g.throwAt(11, 15), g.run(3), expect(g.me.hold).toBeTruthy();
+      const z = g.me.z;
+      g.w.setInput(g.me.id, { mx: 0, mz: 1, run: true });
+      g.run(30);
+      const went = g.me.z - z;
+      let y = 0;
+      g.w.act(g.me.id, { kind: "jump" });
+      g.run(25, () => (y = Math.max(y, g.me.y)));
+      return { went, y };
+    };
+    const free = top(null, 14), light = top("crate", 18), heavy = top("water", 14);
+    expect(free.y).toBeGreaterThan(light.y);
+    expect(light.y).toBeGreaterThan(heavy.y + 0.1);
+    expect(light.went).toBeGreaterThan(heavy.went);
+  });
+});

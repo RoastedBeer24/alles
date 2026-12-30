@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { still, waterLight } from "./water";
 
 const QUAD_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -86,15 +87,21 @@ const GradeShader = {
 
 export class Post {
   private rt: THREE.WebGLRenderTarget;
+  /** 물을 그리기 직전의 화면. 물이 여기서 바닥과 비치는 것을 읽는다. */
+  private back: THREE.WebGLRenderTarget;
   private composer: EffectComposer;
   private dof: ShaderPass;
   private bloom: UnrealBloomPass;
 
   constructor(private renderer: THREE.WebGLRenderer, w: number, h: number) {
     // 깊이와 함께 스텐실도 둔다 (외곽선이 쓴다)
-    const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
-    depth.format = THREE.DepthStencilFormat;
-    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: depth, stencilBuffer: true });
+    const target = () => {
+      const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
+      depth.format = THREE.DepthStencilFormat;
+      return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: depth, stencilBuffer: true });
+    };
+    this.rt = target();
+    this.back = target();
     this.composer = new EffectComposer(renderer);
     // 첫 패스는 앞 패스의 결과 대신 우리가 그린 장면을 읽는다
     this.dof = new ShaderPass(DofShader, "none");
@@ -109,6 +116,7 @@ export class Post {
 
   resize(w: number, h: number): void {
     this.rt.setSize(w, h);
+    this.back.setSize(w, h);
     this.composer.setPixelRatio(1);
     this.composer.setSize(w, h);
     this.dof.uniforms.uTexel.value.set(1 / w, 1 / h);
@@ -121,9 +129,29 @@ export class Post {
     u.uNear.value = camera.near;
     u.uFar.value = camera.far;
     u.uFocus.value = focus;
+    let taken = false;
+    this.renderer.initRenderTarget(this.back);
+    still.take = () => {
+      if (taken) return;
+      taken = true;
+      this.copy();
+    };
+    waterLight.uMirror.value = 1;
+    waterLight.tStill.value = this.back.texture;
+    waterLight.tDeep.value = this.back.depthTexture;
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null);
+    still.take = null;
+    waterLight.uMirror.value = 0;
     this.composer.render();
+  }
+  /** 그리던 화면을 색과 깊이째 옮겨 담는다. 그리던 곳은 그대로 이어서 그린다. */
+  private copy(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, of = (t: THREE.WebGLRenderTarget) => (this.renderer.properties.get(t) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer, w = this.rt.width, h = this.rt.height;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, of(this.rt));
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, of(this.back));
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, of(this.rt));
   }
 }

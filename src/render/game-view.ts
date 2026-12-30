@@ -26,7 +26,7 @@ import { ABOVE, SUN } from "./nature-models";
 import { Site } from "./site";
 import { Marks } from "./marks";
 import { SHAKE_RATE, windTime } from "./wind";
-import { WATER } from "./terrain";
+import { WATER, waterLight } from "./water";
 import { FOV, PITCH } from "./view";
 
 interface Actor {
@@ -670,7 +670,7 @@ export class GameView {
   update(dt: number, alpha: number, focusId: number): void {
     this.time += dt;
     windTime.value = this.time;
-    this.site.terrain.waterTime.value = this.time;
+    waterLight.uTime.value = this.time;
     this.tide += (this.tideTo - this.tide) * (1 - Math.exp(-dt * 8));
     if (Math.abs(this.tideTo - this.tide) < 0.002) this.tide = this.tideTo;
     this.site.terrain.tide(this.tide);
@@ -825,6 +825,7 @@ export class GameView {
       if (k === 1 || Math.abs(s.key - this.sun.intensity) < 0.004) this.lit = sky;
       else this.lit ||= "~";
     }
+    this.shine(haze);
     this.busts.dim = this.talkTo !== null ? 0.34 : 0;
     this.busts.update(dt);
     this.fx.update(dt, this.camera);
@@ -845,6 +846,17 @@ export class GameView {
       const flask = me.curr.hold === "flask", far = me.curr.toss, l = Math.hypot(aim.x - me.x, aim.z - me.z) || 1, k = Math.min(1, far / l);
       this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, me.curr.hold === "body" ? 0.55 : me.curr.hold === "pebble" || me.curr.hold === "arm" ? 0.3 : me.curr.hold === "vial" ? SPLASH : THROW.splash, flask || me.curr.hold === "oil", this.time);
     } else this.marks.arc(null, { x: 0, z: 0 }, 0, false, 0);
+  }
+
+  /** 물에 드는 빛을 지금의 하늘에 맞춘다. */
+  private shine(fog: THREE.Fog): void {
+    const w = waterLight, sky = w.uSky.value.copy(this.air.color).multiplyScalar(this.air.intensity / Math.PI), sun = w.uSun.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI);
+    if (this.map.cave) sun.multiplyScalar(0.4); // 굴속에는 해가 들지 않는다
+    w.uLight.value.copy(sun).multiplyScalar(0.62).add(sky);
+    w.uFar.value.copy(fog.color);
+    w.uFog.value.set(fog.near, fog.far);
+    w.uProj.value.copy(this.camera.projectionMatrix);
+    w.uView.value.set(this.canvas.width, this.canvas.height, this.camera.near, this.camera.far);
   }
 
   /** 겨눈 범위와, 맞을 상대의 발밑에 두르는 고리. */

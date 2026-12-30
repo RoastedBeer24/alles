@@ -139,14 +139,13 @@ export function createLair(): GameMap {
     for (const r of [ROOMS.feast, ROOMS.guard, ROOMS.boss, ROOMS.deputy, ROOMS.captives]) yard = Math.max(yard, -oval({ ...r, rx: r.rx * 0.62, rz: r.rz * 0.62 }, x, z) + 0.9 * noise2(x * 0.3, z * 0.3, 83));
     return Math.max(-3, Math.max(yard, 1.25 + 0.4 * noise2(x * 0.3, z * 0.3, 82) - d));
   });
-  const flow = { along: F((x, z) => x * 0.35 + z * 0.12), across: F((x, z) => z) };
 
   const fire = "#ff9a4a", cold = "#7fa8ff", glow = "#58d8b8";
   const L = (x: number, z: number, color: string, power: number, r: number, y = 2.1): Lamp => ({ x, z, y, color, power: power * 1.7, r: r + 3, still: color !== fire });
   const map: GameMap = {
     id: "lair", name: "크래그모 소굴", mark: "lair", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "cave",
     props: [], spawn: { x: 76.4, z: 87.4 }, ambient: [],
-    paint: { path, road: Field.constant(W, H, 9), forest: Field.constant(W, H, 0), rock: Field.constant(W, H, 1), flow, scorch: [] },
+    paint: { path, road: Field.constant(W, H, 9), forest: Field.constant(W, H, 0), rock: Field.constant(W, H, 1), scorch: [] },
     cave: {
       rock,
       stream: { line: STREAM, w: 1.15, fall: { x: 55.8, z: 46.2 } },

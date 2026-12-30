@@ -6,10 +6,11 @@
 import { PEOPLE } from "../story/cast";
 import { PLEAS } from "../story/mercy";
 import { harmless, isPal } from "../story/deeds";
+import { pickBody } from "./aim";
 import type { Captive, Npc, Parley } from "../story/types";
 import type { Fight, Group } from "./fight";
 import type { Loot } from "./items";
-import { isBeast, isBig, isMute, MERCY, TRACE } from "./rules";
+import { isBeast, isBig, isMute, MERCY, TALK, TRACE } from "./rules";
 import type { Prompt } from "./types";
 import { type Ent, type World, turnTo, yawOf } from "./world";
 
@@ -105,14 +106,14 @@ export class Mercy {
     e.mind!.group = g;
   }
   /** 다른 무리에 넣는다. */
-  private lend(e: Ent, g: Group): void {
+  private lend(e: Ent, g: Group, heal = true): void {
     const f = this.fight, was = e.mind!.group, m = e.mind!;
     was.foes = was.foes.filter((q) => q !== e);
     if (was.held) f.groups = f.groups.filter((q) => q !== was);
     g.foes.push(e);
     Object.assign(m, { group: g, lot: "", bound: false, begged: false, wake: 0, fear: 0, feared: false, delay: 30, pry: null });
     g.edge = this.world.tick + TRACE.edge;
-    e.hp = Math.max(e.hp, Math.ceil(e.maxHp * MERCY.wakes));
+    if (heal) e.hp = Math.max(e.hp, Math.ceil(e.maxHp * MERCY.wakes));
     e.stunned = false;
     this.rejoin(e);
   }
@@ -126,6 +127,40 @@ export class Mercy {
     this.part(e);
     this.say(e, "yield");
     w.events.push({ kind: "yield", tick: w.tick, by: e.id, x: e.x, y: e.y, z: e.z });
+  }
+
+  /** 저항하지 못하는 적: 무릎을 꿇었거나, 묶였거나, 놓여나 달아나는 중이거나, 기절해 누웠다. 사람이 제 뜻으로만 다치게 한다. */
+  helpless(e: Ent): boolean {
+    return !!e.mind && (!!e.mind.group.held || (e.hp <= 0 && e.mind.lot === "out"));
+  }
+  /** 저항하지 못하는 채로 맞고도 살았다. 묶이지 않았으면 도로 일어나 싸운다. */
+  struck(e: Ent, by: Ent): void {
+    const m = e.mind!, f = this.fight;
+    if (m.lot !== "yield") return;
+    if (m.bound) return void (this.world.tick - (m.since ?? 0) > 60 && ((m.since = this.world.tick), this.say(e, "bear")));
+    const g = f.bandless();
+    this.lend(e, g, false);
+    m.begged = m.betrayed = true;
+    this.say(e, "turn");
+    f.engage(g, by, false);
+  }
+  /** 커서에 가까운, 손이 닿는 저항하지 못하는 적. */
+  atHand(p: Ent): Ent | null {
+    return pickBody(p, p.input.ax ?? p.x, p.input.az ?? p.z, TALK.reach, [...this.world.ents.values()].filter((e) => !e.lifted && this.helpless(e)));
+  }
+  /** 숨통을 끊으려고 몸을 숙인다. */
+  finish(p: Ent): void {
+    const w = this.world;
+    if (p.task || p.hold || !p.grounded || p.roll > 0 || p.prone > 0 || p.talk || p.lifted || p.hp <= 0) return;
+    const e = this.atHand(p);
+    if (!e) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "target" });
+    this.fight.rouse(p);
+    p.swing = null;
+    this.fight.cast.begin(p, "finish", e.x, e.z, 24, 15, null, e.id);
+  }
+  finished(p: Ent, id: number): void {
+    const e = this.world.ents.get(id);
+    if (e && this.helpless(e) && !e.lifted && gap(e, p) < TALK.reach + 0.5) this.fight.slay(e, p);
   }
 
   /** 살아서 무릎을 꿇었거나 묶여 있다. */
@@ -152,14 +187,15 @@ export class Mercy {
   // ---- 붙잡은 뒤
 
   prompt(e: Ent): Prompt {
-    return { does: "bind", to: e.id, x: e.x, y: e.y, z: e.z, label: "기절한 자 묶기" };
+    return { does: "bind", to: e.id, x: e.x, y: e.y, z: e.z, label: e.mind?.bound ? "흔들어 깨우기" : "기절한 자 묶기" };
   }
-  /** 기절해 누워 있고, 아직 묶지 않았다. */
+  /** 기절해 누워 있다. 뒤질 것은 이미 챙겼다. */
   limp(e: Ent): boolean {
-    return e.hp <= 0 && e.mind?.lot === "out" && !e.mind.bound && !e.spoils && !isBeast(e.kind);
+    return e.hp <= 0 && e.mind?.lot === "out" && !e.spoils && !isBeast(e.kind);
   }
   bind(e: Ent, p: Ent): void {
     if (!e.mind?.lot) return;
+    if (e.mind.bound && e.hp <= 0) return this.sitUp(e);
     if (!e.mind.bound) this.world.guise.strip(p, e, false);
     e.mind.bound = true;
     e.mind.night = this.world.party.nights;
@@ -253,7 +289,10 @@ export class Mercy {
     const e = g.foes[0], w = this.world, m = e?.mind;
     if (!e || !m || e.hp <= 0 || e.lifted) return;
     e.wary = 0;
-    if (m.lot !== "free") return;
+    // 묶이지 않았으면 무릎걸음으로라도 불을 피한다
+    const hot = m.bound ? null : w.ground.flee(e);
+    if (hot) return void (e.input = { mx: hot[0], mz: hot[1], run: false });
+    if (m.lot !== "free") return void (e.input = { mx: 0, mz: 0, run: false });
     // 우리에게서 멀어진다
     const from = w.party.all().filter((p) => p.hp > 0).sort((a, b) => gap(a, e) - gap(b, e))[0] ?? e, t = w.tick - (m.since ?? 0);
     if (t % 45 === 0 || !m.spot || gap(m.spot, e) < 0.8) m.spot = this.fight.nav.seek(-7000 - e.id, e.x, e.z, e.y, 12, (x, z, _y, far) => far * 0.2 - Math.hypot(from.x - x, from.z - z), () => true, 1);
@@ -290,16 +329,27 @@ export class Mercy {
       w.party.flags.delete(`${e.who}_foe`);
       return f.pacify(e);
     }
-    if (m.bound) {
-      // 묶인 채로 깨어나 앉는다
-      e.hp = Math.max(1, Math.ceil(e.maxHp * MERCY.wakes));
-      m.lot = "yield";
-      e.spoils = null;
-      return;
-    }
+    if (m.bound) return this.sitUp(e);
     const mate = isBeast(e.kind) || e.who ? undefined : f.groups.filter((g) => !g.held && g !== m.group && g.state === "calm" && !f.truce(g) && g.foes.some((q) => q.hp > 0 && !isMute(q.kind) && gap(q, e) < MERCY.mates))[0];
     if (mate) return e.spoils = null, this.lend(e, mate), this.say(e, "saved");
     this.slip(e, 14);
+  }
+
+  /** 묶인 채로 깨어나 앉는다. */
+  private sitUp(e: Ent): void {
+    e.hp = Math.max(1, Math.ceil(e.maxHp * MERCY.wakes));
+    e.mind!.lot = "yield";
+    e.spoils = null;
+  }
+
+  /** 기절한 채로 물에 잠겨 있으면 숨이 막힌다. 막히기 전에 한 번 알린다. */
+  private drown(e: Ent): void {
+    const m = e.mind!, w = this.world;
+    if (e.lifted || !e.grounded || w.wet(e) < MERCY.under) return void (m.gasp = 0);
+    const was = m.gasp ?? 0, tell = (text: string) => { for (const p of w.party.all()) if (!p.bot && p.hp > 0 && gap(p, e) < 14) w.events.push({ kind: "tell", tick: w.tick, by: p.id, text, tag: "", found: false }); };
+    m.gasp = was + 10;
+    if (!was) tell("기절한 몸이 물에 엎드려 있다. 코 밑에서 거품이 올라온다. 오래 두면 숨이 막힌다.");
+    else if (m.gasp > MERCY.drown) tell("거품이 멎었다."), this.fight.slay(e, null);
   }
 
   /** 제 편이 곁에 왔다. 깨우고 풀어 준다. */
@@ -390,6 +440,8 @@ export class Mercy {
     for (const e of [...w.ents.values()]) {
       const m = e.mind;
       if (!m?.lot) continue;
+      if (e.hp <= 0 && m.lot === "out") this.drown(e);
+      if (!m.lot) continue;
       const old = m.night < w.party.nights;
       if (m.lot === "free") w.tick - (m.since ?? 0) > MERCY.gone ? this.slip(e, 0) : this.slip(e, 11);
       else if (!this.rescue(e)) {

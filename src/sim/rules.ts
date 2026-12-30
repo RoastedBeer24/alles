@@ -447,9 +447,9 @@ export const THEFT = { reach: 1.05, arm: 1.35, script: 1.7, search: 34, pick: 54
  * 죽이지 않고 이기기. out: 기절해 있는 틱 (거기에 more까지 더), wakes: 깨어났을 때의 체력. mates: 깨어나 찾아갈 제 편의 거리.
  * hurt: 이보다 다치면 항복을 생각한다. near: 우리가 이만큼 가까워야 항복한다. help: 이 안에 도울 무리가 있으면 버틴다.
  * goblin, folk, orc: 항복할 확률, name: 우리의 이름 하나마다 더해진다. wait: 묶지 않고 두면 달아나는 틱, gone: 놓아준 뒤 사라지는 틱.
- * call: 말이 닿는 거리, grace: 비켜 주기로 한 동안, feign: 항복한 척이 통하는 동안.
+ * call: 말이 닿는 거리, grace: 비켜 주기로 한 동안, feign: 항복한 척이 통하는 동안. under와 drown: 기절한 몸의 숨을 막는 물의 깊이와 걸리는 틱.
  */
-export const MERCY = { out: 30 * 150, more: 30 * 60, wakes: 0.3, mates: 26, hurt: 0.3, near: 9, help: 13, goblin: 0.5, folk: 0.45, orc: 0.2, name: 0.08, wait: 30 * 40, gone: 30 * 14, call: 10, grace: 30 * 45, feign: 30 * 6 };
+export const MERCY = { out: 30 * 150, more: 30 * 60, wakes: 0.3, mates: 26, hurt: 0.3, near: 9, help: 13, goblin: 0.5, folk: 0.45, orc: 0.2, name: 0.08, wait: 30 * 40, gone: 30 * 14, call: 10, grace: 30 * 45, feign: 30 * 6, under: 0.24, drown: 30 * 12 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
 /** 셋 이상이 저마다 조종하면 적이 더 버틴다. 둘을 넘는 한 사람마다 체력이 이만큼 는다. near 안에 있는 사람만 센다. */
@@ -462,7 +462,7 @@ export const FALL_UNIT = 2;
  * 밀기: d20 + 근력(운동)을 10 + 상대의 근력과 민첩 가운데 높은 쪽과 견준다. 보조 행동이라 한 라운드에 한 번이다.
  * wide는 겨눈 쪽에서 벗어나도 되는 폭(코사인)이다. dist만큼 밀려나고, 못 이기면 fail만큼만 비틀거린다. 턱 너머로도 밀린다. 우두머리는 brace만큼 더 버틴다.
  */
-export const SHOVE = { reach: 1.35, wide: 0.35, dist: 2.3, fail: 0.35, air: 8, len: 16, hit: 6, daze: 26, brace: 2, slide: 1.9 };
+export const SHOVE = { reach: 1.35, wide: 0.35, dist: 2.3, fail: 0.35, air: 8, len: 16, hit: 6, daze: 26, brace: 2, slide: 1.9, least: 0.3, limp: 0.6 };
 /** 던지기: 드는 거리, 가장 먼 거리(근력 보정마다 plus칸 더), 빠르기(초당 칸), 둘레까지 맞는 반지름, 피해. */
 export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1, dice: [2, 4] as [number, number], len: 14, hit: 6, slow: 0.7 };
 /** 바닥 효과가 다시 작용하는 간격(틱)과 피해. */
@@ -521,8 +521,11 @@ export const PHYS = {
   gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
   brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, pebble: 0, vial: 99, arm: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12, minecart: 0 } as Record<ThingKind, number>,
 };
-/** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
+/** 터지거나 얻어맞아 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
 export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds))) * Math.min(1, 370 / pounds);
+
+/** 온 힘을 실어 민 것이 밀려나는 정도 (SHOVE.dist와 SHOVE.slide에 곱한다). lift는 미는 사람이 드는 무게다. 제 힘보다 가벼우면 멀리, 두 배보다 무거우면 꿈틀거리기만 한다. */
+export const shoveOf = (lift: number, pounds: number): number => Math.min(1.45, 0.85 * Math.sqrt(lift / pounds)) * Math.min(1, (2 * lift) / pounds);
 
 /** 도약: 근력이 셀수록 멀리 뛴다. 전투에서는 보조 행동과 스태미나를 쓴다. steep은 뛰어오를 수 있는 높이. */
 export const LEAP = { far: 2.3, plus: 0.32, stride: 1.1, might: 0.8, least: 0.8, steep: 0.95, cost: 22, bonus: 90, ticks: (far: number): number => Math.round(12 + far * 3.2) };

@@ -116,7 +116,7 @@ export function createTor(burnt = false): GameMap {
   const map: GameMap = {
     id: burnt ? "cinder" : "tor", name: "와이번 토르 황야", site: "tor", mark: "tor_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "moor",
     props: [], spawn: { x: 123.6, z: 197 }, ambient: [], lamps: [], houses: HOUSES.map((h) => ({ name: h.name, ...h.box })),
-    paint: { path: track, road: Field.constant(W, H, 9), forest, rock: Field.constant(W, H, 0), moor: { dry, heath, mire, char }, dusty: "straw", flow: { along: F((x, z) => (creek.at(x, z) < 11 ? nearest(BROOKS[z > 170 ? 1 : 0], x, z, near).along : x * 0.4)), across: F((x, z) => (creek.at(x, z) < 11 ? ((n) => n.d * n.side)(nearest(BROOKS[z > 170 ? 1 : 0], x, z, near)) : z)) }, scorch: [], floors: [] },
+    currents: BROOKS.map((b, k) => ({ from: b[0], to: b[b.length - 1], pace: k ? 1 : 1.4 })), paint: { path: track, road: Field.constant(W, H, 9), forest, rock: Field.constant(W, H, 0), moor: { dry, heath, mire, char }, dusty: "straw", scorch: [], floors: [] },
     view: { x0: 14, x1: W - 14, z0: 12, z1: H - 10 },
   };
   const plant = new Planter(map, (x, z) => Math.min(road.at(x, z) - 0.7, -track.at(x, z) - 0.3, clearing(x, z), homes.at(x, z) - 1.4, 1.5 - bog.at(x, z)));

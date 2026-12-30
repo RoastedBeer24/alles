@@ -4,14 +4,12 @@
 import * as THREE from "three";
 import { DEEP, type Dusty, paintCliff, paintFringe, paintSkirt } from "../art/ground";
 import { paintMasonry } from "../art/masonry";
-import { STEP, type Box } from "../sim/field";
+import type { Box } from "../sim/field";
 import type { GameMap } from "../sim/map";
 import { APRON, CHUNK, pieceOf, soilOf, wallsOf, type Mesh, type Piece, type Walls } from "./land";
 import { burning, BURNT, windTime } from "./wind";
 import { pixTexture } from "./view";
-
-/** 물의 색. 캐릭터의 물에 잠긴 부분도 같은 색으로 물든다. */
-export const WATER = { deep: "#0d2a36", shallow: "#2b6e68", light: "#7cc0ae", foam: "#d9efe0", glint: "#ffcf9a" };
+import { still, streamTexture, waterMaterial } from "./water";
 
 /** 카메라가 보는 곳을 가운데로, 이만큼의 둘레를 갖춰 둔다. 위(북쪽)로는 멀리까지 보인다. */
 export const SIGHT = { west: 30, east: 30, north: 40, south: 18 };
@@ -86,18 +84,16 @@ if (burn.r > 0.02) {
 
 export class Terrain {
   readonly group = new THREE.Group();
-  /** 매 프레임 시간을 넣어 준다. */
-  readonly waterTime = { value: 0 };
   private chunks = new Map<string, Chunk>();
   private walls: Map<string, Walls>;
   private crew: { w: Worker | null; busy: Chunk | null }[] = [];
   private soil;
-  private texFlow: THREE.DataTexture;
-  /** 파도: 가장 높이 찼을 때에 견준 지금의 깊이 (DEEP을 1로 친다). */
+  private stream: THREE.DataTexture | null = null;
+  /** 파도: 가장 높이 찼을 때에 견주어 지금 낮은 만큼 (칸). */
   private ebb = { value: 0 };
   private span: number;
   private sheets = new Set<THREE.Mesh>();
-  private rise = 0;
+  private rise = { value: 0 };
   private at = { x: 0, z: 0 };
   private waits: (() => void)[] = [];
   private gone = false;
@@ -105,17 +101,9 @@ export class Terrain {
   constructor(private map: GameMap, private aniso: number) {
     this.walls = wallsOf(map);
     this.soil = soilOf(map);
-    this.span = (DEEP + (map.surge ?? 0)) / DEEP;
+    this.span = DEEP + (map.surge ?? 0);
     this.tide(0);
-    // 물길을 따라 잰 좌표(흐르는 방향으로 along, 가로질러 across)를 텍스처로 올린다. 물결이 물길의 굽이를 따라 흐른다.
-    const flow = map.paint.flow, fc = flow ? flow.along.cols : 1, fr = flow ? flow.along.rows : 1, data = new Float32Array(fc * fr * 2);
-    if (flow)
-      for (let i = 0; i < fc * fr; i++) {
-        data[i * 2] = flow.along.data[i];
-        data[i * 2 + 1] = flow.across.data[i];
-      }
-    this.texFlow = new THREE.DataTexture(data, fc, fr, THREE.RGFormat, THREE.FloatType);
-    this.texFlow.needsUpdate = true;
+    if (map.waterLevel !== null) this.stream = streamTexture(map);
     const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
     for (let i = 0; i < n; i++) this.hire();
   }
@@ -228,9 +216,10 @@ export class Terrain {
       if (w.skirt.pos.length) add(geometry(w.skirt.mesh()), skirt, false);
     }
     if (p.water.pos.length) {
-      const wm = this.waterMaterial(tex, c.box, p.w, p.h), mesh = add(geometry(p.water), wm, false);
+      const wm = waterMaterial({ ground: tex, area: new THREE.Vector4(c.box.x0 - APRON, c.box.z0 - APRON, p.w / 32, p.h / 32), stream: this.stream!, level: this.map.waterLevel!, ebb: this.ebb, rise: this.rise, span: this.span }), mesh = add(geometry(p.water), wm, false);
       mesh.receiveShadow = false;
       mesh.renderOrder = 1;
+      mesh.onBeforeRender = () => still.take?.();
       own.push(wm);
       if (this.map.surge) {
         this.sheets.add(mesh);
@@ -248,102 +237,15 @@ export class Terrain {
   /** 수면을 평소보다 swell만큼 올린다. */
   tide(swell: number): void {
     const s = this.map.surge ?? 0;
-    this.ebb.value = (s - swell) / DEEP;
-    if (swell === this.rise) return;
-    this.rise = swell;
+    this.ebb.value = s - swell;
+    if (swell === this.rise.value) return;
+    this.rise.value = swell;
     for (const m of this.sheets) this.lift(m);
   }
   private lift(m: THREE.Mesh): void {
-    m.position.y = this.rise;
+    m.position.y = this.rise.value;
     m.updateMatrix();
     m.updateMatrixWorld(true);
-  }
-
-  private waterMaterial(ground: THREE.Texture, box: Box, w: number, h: number): THREE.ShaderMaterial {
-    const { along } = this.map.paint.flow ?? { along: null };
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        uTime: this.waterTime,
-        uEbb: this.ebb,
-        uSpan: { value: this.span },
-        tGround: { value: ground },
-        tFlow: { value: this.texFlow },
-        // 바닥 그림의 왼쪽 위 모서리와 크기 (칸)
-        uArea: { value: new THREE.Vector4(box.x0 - APRON, box.z0 - APRON, w / 32, h / 32) },
-        uGrid: { value: new THREE.Vector3(STEP, along?.cols ?? 1, along?.rows ?? 1) },
-        uDeep: { value: new THREE.Color(WATER.deep) },
-        uShallow: { value: new THREE.Color(WATER.shallow) },
-        uLight: { value: new THREE.Color(WATER.light) },
-        uFoam: { value: new THREE.Color(WATER.foam) },
-        uGlint: { value: new THREE.Color(WATER.glint) },
-        // 물은 빛을 따로 받지 않는다. 굴속에서는 혼자 밝아 보이지 않게 가라앉힌다
-        uDim: { value: this.map.cave ? 0.4 : 1 },
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vW;
-        void main() {
-          vW = position.xz;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime, uDim, uEbb, uSpan;
-        uniform sampler2D tGround, tFlow;
-        uniform vec4 uArea;
-        uniform vec3 uGrid, uDeep, uShallow, uLight, uFoam, uGlint;
-        varying vec2 vW;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-        }
-        // 격자에 적힌 값 넷을 읽어 그 사이를 잇는다
-        vec2 flowAt(vec2 g) {
-          ivec2 top = ivec2(uGrid.yz) - 1, a = clamp(ivec2(floor(g)), ivec2(0), top), b = min(a + 1, top);
-          vec2 f = clamp(g - vec2(a), 0.0, 1.0);
-          return mix(mix(texelFetch(tFlow, a, 0).rg, texelFetch(tFlow, ivec2(b.x, a.y), 0).rg, f.x), mix(texelFetch(tFlow, ivec2(a.x, b.y), 0).rg, texelFetch(tFlow, b, 0).rg, f.x), f.y);
-        }
-        void main() {
-          // 게임 픽셀 격자에 맞춰 계단지게 한다. 시간도 뚝뚝 끊어 프레임 애니메이션처럼 보이게 한다.
-          vec2 p = (floor(vW * 32.0) + 0.5) / 32.0;
-          // 바닥 그림의 알파에 물의 깊이가 적혀 있다 (255는 땅, 250은 물가, 50은 깊은 곳)
-          float mark = textureLod(tGround, (p - uArea.xy) / uArea.zw, 0.0).a * 255.0;
-          if (mark > 252.0) discard;
-          // 가장 깊은 값은 그보다 더 깊은 곳까지 뭉뚱그린 것이라, 물이 빠져도 깊은 채로 둔다
-          float depth = mark < 50.5 ? 1.0 : min(1.0, (250.0 - mark) / 200.0 * uSpan - uEbb);
-          if (depth <= 0.0) discard;
-          float t = floor(uTime * 8.0) / 8.0;
-          // 물길 좌표: s는 흐르는 방향, d는 가로지르는 방향
-          vec2 sd = flowAt(p / uGrid.x);
-          float s = sd.x, d = sd.y;
-
-          // 얕은 곳은 맑아서 바닥의 자갈이 비치고, 깊은 곳은 검푸르게 가라앉는다
-          vec3 col = mix(uShallow, uDeep, smoothstep(0.05, 0.75, depth));
-          float a = mix(0.2, 0.84, smoothstep(0.0, 0.7, depth));
-
-          // 물살: 흐르는 방향으로 길게 늘어진 밝고 어두운 결. 가운데가 가장자리보다 빨리 흐른다.
-          float speed = 0.9 + 0.9 * smoothstep(0.0, 0.5, depth);
-          float n1 = noise(vec2((s - t * speed) * 1.05, d * 6.5));
-          float n2 = noise(vec2((s - t * speed * 1.6) * 2.4 + 7.3, d * 12.0 + 3.1));
-          float streak = n1 * 0.62 + n2 * 0.38;
-          if (streak > 0.72) { col = mix(col, uLight, 0.36); a = min(1.0, a + 0.1); }
-          else if (streak < 0.3) { col *= 0.84; }
-          // 저녁 햇빛이 깊은 물 위에서 드문드문 반짝인다
-          if (uDim > 0.9 && depth > 0.35 && n2 > 0.84 && n1 > 0.62) { col = uGlint; a = 0.95; }
-
-          // 얕은 여울과 돌 둘레에서는 물이 부서져 희게 인다
-          float rough = noise(vec2((s - t * 1.8) * 3.2, d * 9.0 + 1.7));
-          float riffle = (1.0 - smoothstep(0.03, 0.22, depth)) * smoothstep(0.012, 0.05, depth);
-          if (riffle * rough > 0.56) { col = mix(uLight, uFoam, 0.45); a = 0.7; }
-          // 물가: 테를 두르지 않고, 들고 나는 잔물결이 군데군데 닿는다
-          float lap = 0.028 + 0.022 * sin(t * 1.9 + s * 2.3) + (noise(p * 5.0) - 0.5) * 0.03;
-          if (depth < lap && noise(vec2(s * 1.7 + t * 0.4, d * 2.0)) > 0.42) { col = mix(uShallow, uFoam, 0.6); a = 0.55; }
-          gl_FragColor = vec4(col * uDim, a);
-          #include <colorspace_fragment>
-        }`,
-    });
   }
 
   dispose(): void {
@@ -351,7 +253,7 @@ export class Terrain {
     for (const c of this.crew) c.w?.terminate();
     for (const c of this.chunks.values()) c.free();
     this.chunks.clear();
-    this.texFlow.dispose();
+    this.stream?.dispose();
     for (const r of this.waits.splice(0)) r();
   }
 }

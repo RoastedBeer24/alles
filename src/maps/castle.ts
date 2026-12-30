@@ -97,7 +97,7 @@ export function createCastle(): GameMap {
   const map: GameMap = {
     id: "castle", name: "크래그모 성", mark: "castle_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "eve",
     props: [], spawn: { x: 15, z: 104 }, ambient: [], lamps: [],
-    paint: { path, road: Field.constant(W, H, 9), forest, rock, flow: { along: F((x, z) => nearest(STREAM, x, z, near).along), across: F((x, z) => ((n) => n.d * n.side)(nearest(STREAM, x, z, near))) }, scorch: [{ x: 60, z: 74, r: 1.6 }], floors: [...ROOMS, ...PAVED] },
+    currents: [{ from: [32, 37.6], to: [149, 68], pace: 1.5 }], paint: { path, road: Field.constant(W, H, 9), forest, rock, scorch: [{ x: 60, z: 74, r: 1.6 }], floors: [...ROOMS, ...PAVED] },
     view: { x0: 13, x1: W - 10, z0: 12, z1: H - 9 },
   };
   // 길과 성 안, 틈 바닥에는 숲이 자라지 않는다

@@ -1,19 +1,19 @@
 // 기술과 주문, 몸에 걸리는 효과 (docs/design.md 8장). 기술마다의 숫자는 classes.ts에 있고, 여기서는 모양(form)대로 벌인다.
 
 import { PEOPLE } from "../story/cast";
-import { needPush, shoveWhom } from "./aim";
+import { needPush, needShove, shoveFar, shoveWhom } from "./aim";
 import { type BuffId, costOf, type DmgType, type Form, formOf, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { profOf } from "./items";
 import { heightAt } from "./map";
-import { heft, isBig, massOf, ROUND_TICKS, SHOVE, STATS, THROW, TRIP } from "./rules";
+import { heft, isBig, massOf, ROUND_TICKS, SHOVE, shoveOf, liftOf, STATS, THROW, TRIP } from "./rules";
 import { DT, type PatchState, type SimEvent } from "./types";
 import { type Fight, mighty } from "./fight";
 import { yawOf, type Ent, type World } from "./world";
 
 /** 시간이 걸리는 행동: 시전, 밀기, 던지기. */
 export interface Task {
-  kind: "cast" | "shove" | "throw" | "aid" | "search" | "pick" | "pry" | "pocket" | "knack";
+  kind: "cast" | "shove" | "throw" | "aid" | "search" | "pick" | "pry" | "pocket" | "knack" | "finish";
   id: SkillId | null;
   t: number;
   len: number;
@@ -186,6 +186,7 @@ export class Cast {
       else if (k.kind === "throw") this.world.things.toss(e, k.ax, k.az);
       else if (k.kind === "aid") this.fight.raise(e, k.to);
       else if (k.kind === "knack") this.world.knack.done(e, k.ax, k.az);
+      else if (k.kind === "finish") this.world.mercy.finished(e, k.to);
       else if (k.kind !== "cast") this.world.theft.done(e, k.kind, k.to);
       else this.effect(e, k, (k.t - k.hit) / 5);
     }
@@ -397,7 +398,7 @@ export class Cast {
       if ((form.ticks - q.left) % form.every !== 15) continue;
       const y = w.floor(q.x, q.z), dc = by.sheet.magic.dc;
       for (const t of [...w.ents.values()]) {
-        if (t.hp <= 0 || !f.hostile(by, t) || gap(t, q) > form.r + 0.15 || Math.abs(t.y - y) > 1.4 || t.safe) continue;
+        if (t.hp <= 0 || !f.hostile(by, t) || w.mercy.helpless(t) || gap(t, q) > form.r + 0.15 || Math.abs(t.y - y) > 1.4 || t.safe) continue;
         // 몸에 두른 것은 싸우고 있는 상대만 친다. 곁을 지났다고 약속이 깨지지 않는다
         if (q.on && t.mind && t.mind.group.state !== "fight") continue;
         const s = this.save(t, form.save, dc), n = f.dice.roll(...form.dice) + by.sheet.perks.spell;
@@ -443,7 +444,8 @@ export class Cast {
   }
 
   private shove(p: Ent, ax: number, az: number): void {
-    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = shoveWhom(p, ax, az, [...w.ents.values()].filter((e) => e !== p && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
+    const lift = liftOf(p.hero?.abil.str ?? 10, mighty(p));
+    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = shoveWhom(p, ax, az, [...w.ents.values()].filter((e) => e !== p && !e.lifted), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
     if (thing) {
       if (needPush(p.hero, mighty(p), massOf(thing))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });
@@ -451,10 +453,17 @@ export class Cast {
       if (!t) return;
       p.bonus = ROUND_TICKS / 6;
       this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: true, ...at });
-      return w.things.push(t, fx, fz, SHOVE.slide, p.id);
+      return w.things.press(t, fx, fz, SHOVE.slide * shoveOf(lift, massOf(t) * 2), p.id);
     }
     if (!best) return this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: false, ...at });
-    const t = best, pal = !t.mind && !t.npc, folk = !!t.npc && !t.mind;
+    const t = best, pal = !t.mind && !t.npc, folk = !!t.npc && !t.mind, far = shoveFar(lift, t, f.weigh(t));
+    if (needShove(p.hero, mighty(p), f.weigh(t))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });
+    if (t.hp <= 0) {
+      // 늘어진 몸은 버티지 않는다
+      p.bonus = ROUND_TICKS / 6;
+      this.say({ kind: "shove", tick: w.tick, by: p.id, to: 0, die: 0, bonus: 0, dc: 0, ok: true, ...at });
+      return this.send(t, fx, fz, far, true, p.id, true);
+    }
     p.bonus = pal ? ROUND_TICKS / 6 : ROUND_TICKS;
     w.manners.nudge(t, p, "shove");
     if (t.who && PEOPLE[t.who].stuck) return this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die: 0, bonus: 0, dc: 0, ok: false, x: t.x, y: t.y + 0.55, z: t.z });
@@ -462,25 +471,28 @@ export class Cast {
     if (pal) {
       // 일행은 버티지 않고 밀려 준다
       this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die: 0, bonus: 0, dc: 0, ok: true, x: t.x, y: t.y + 0.55, z: t.z });
-      return this.send(t, fx, fz, SHOVE.dist, true, p.id);
+      return this.send(t, fx, fz, far, true, p.id, true);
     }
     const unaware = folk || !!t.mind && (t.mind.group.state !== "fight" || t.stunned);
     if (t.mind?.hidden) f.reveal(t, p);
-    const die = f.d20(p, unaware ? 1 : 0), bonus = p.sheet.brawn + this.aid(p), dc = 10 + Math.max(t.sheet.mods.str, t.sheet.mods.dex) + (isBig(t.kind) ? SHOVE.brace : 0), ok = die + bonus >= dc && t.fly <= 0;
-    if (t.mind) f.drawIn(t.mind.group, p);
+    const die = f.d20(p, unaware ? 1 : 0), bonus = p.sheet.brawn + this.aid(p), dc = 10 + Math.max(t.sheet.mods.str, t.sheet.mods.dex) + (isBig(t.kind) ? SHOVE.brace : 0), limp = w.mercy.helpless(t), ok = (limp || die + bonus >= dc) && t.fly <= 0;
+    if (t.mind && !limp) f.drawIn(t.mind.group, p);
     this.say({ kind: "shove", tick: w.tick, by: p.id, to: t.id, die, bonus, dc, ok, x: t.x, y: t.y + 0.55, z: t.z });
     p.stop = 2;
-    this.send(t, fx, fz, ok ? SHOVE.dist : SHOVE.fail, ok, p.id);
+    this.send(t, fx, fz, ok ? far : Math.min(far, SHOVE.fail), ok, p.id, true);
   }
 
-  /** 상대를 dist만큼 밀어 보낸다. high면 발이 떠서 턱 너머로도 간다. */
-  send(t: Ent, dx: number, dz: number, dist: number, high: boolean, by = 0): void {
+  /** 상대를 dist만큼 밀어 보낸다. high면 발이 떠서 턱 너머로도 간다. sure면 무게를 이미 셈한 거리다. */
+  send(t: Ent, dx: number, dz: number, dist: number, high: boolean, by = 0, sure = false): void {
     if ((isBig(t.kind) && t.fly > 0) || t.lifted) return;
-    dist *= heft(this.fight.weigh(t));
+    if (!sure) dist *= heft(this.fight.weigh(t));
+    t.asleep = false;
     if (dist < 0.6 || !high) return void ((t.kx += dx * dist * 0.3), (t.kz += dz * dist * 0.3));
-    this.fight.rouse(t);
+    if (t.hp > 0) this.fight.rouse(t);
     (t.swing = null), (t.aim = null), (t.task = null), (t.roll = 0);
     if (t.mind) (t.hurt = SHOVE.daze), (t.mind.wait = Math.max(t.mind.wait, 20));
+    // 땅에 닿은 뒤 미끄러지는 몫까지 합쳐 dist가 된다
+    if (sure) dist /= 1.19;
     this.world.fling(t, dx * dist, dz * dist, SHOVE.air, true);
     t.tossed = by || -1;
   }

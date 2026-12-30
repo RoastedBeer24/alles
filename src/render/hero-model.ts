@@ -116,7 +116,7 @@ function sink(mat: THREE.Material, show: { value: number }, water: { value: numb
         // 시야에 들고 날 때 픽셀이 흩어지며 나타나고 사라진다
         if (uShow < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453) >= uShow) discard;
         float under = uWater - vWorldY;
-        if (under > ${(PX * 1.2).toFixed(5)}) diffuseColor.rgb = mix(diffuseColor.rgb, uWaterCol, 0.62);
+        if (under > ${(PX * 1.2).toFixed(5)}) diffuseColor.rgb = mix(diffuseColor.rgb, uWaterCol, 0.16);
         else if (under > 0.0) diffuseColor.rgb = uFoamCol;`,
       );
   };

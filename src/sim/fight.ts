@@ -122,6 +122,12 @@ export interface Mind {
   /** 죽이지 않고 이긴 상대의 처지 (mercy.ts): 기절, 무릎 꿇음, 놓여나 떠나는 중. */
   lot?: "" | "out" | "yield" | "free";
   bound?: boolean;
+  /** 손을 들었는데도 맞았다. */
+  betrayed?: boolean;
+  /** 기절한 채 물에 잠겨 있던 틱. */
+  gasp?: number;
+  /** 뒤진 몸이다. 다시 챙길 것이 없다. */
+  picked?: boolean;
   /** 항복을 이미 가늠했다. 물음에 답했다. */
   begged?: boolean;
   told?: boolean;
@@ -331,6 +337,8 @@ interface Shot extends ShotState {
   bolt: Bolt | null;
   /** 따라가는 상대. */
   to: number;
+  /** 사람이 콕 집어 겨눈, 저항하지 못하는 상대. */
+  mark: number;
   echo: boolean;
 }
 
@@ -549,12 +557,19 @@ export class Fight {
 
   /** a가 b를 다치게 할 수 있는가. 아직 어느 편도 아닌 인물은 무기를 뽑아 든 사람만 칠 수 있다. */
   hostile(a: Ent | null, b: Ent): boolean {
-    if (b.npc || b.mind?.group.held) return !!a && a !== b && this.bare(a);
+    // 무릎 꿇었거나 기절한 적은 사람이 제 손으로만 친다. 동료와 적은 건드리지 않는다
+    if (this.world.mercy.helpless(b)) return !!a && a !== b && !a.mind && !a.npc && !a.bot;
+    if (b.npc) return !!a && a !== b && this.bare(a);
     if (!a || a.npc) return false;
     if (a.mind && b.mind) return this.rivals(a.mind.group, b.mind.group);
     // 저희끼리 싸우는 무리는 건드리지 않은 일행을 치지 않고, 다른 싸움에 든 일행의 칼도 비켜 간다
     if (a.mind) return !b.mind && !this.truce(a.mind.group);
     return !!b.mind && !(b.mind.group.state === "fight" && this.truce(b.mind.group) && this.inFight(a));
+  }
+
+  /** 커서로 콕 집었다. */
+  private meant(a: Ent, t: Ent): boolean {
+    return Math.hypot((a.input.ax ?? 1e9) - t.x, (a.input.az ?? 1e9) - t.z) < 1;
   }
 
   /** 저희끼리도 싸우는 두 무리인가: 풀려난 짐승과 모두, 사이가 틀어진 두 패. */
@@ -975,6 +990,7 @@ export class Fight {
     if (!best) return false;
     const loot = best.spoils!;
     best.spoils = null;
+    if (best.mind) best.mind.picked = true;
     if (near > 0.05) p.yaw = yawOf(best.x - p.x, best.z - p.z);
     this.pocket(p, loot, best);
     this.world.guise.strip(p, best, !best.mind?.lot);
@@ -1051,7 +1067,7 @@ export class Fight {
       const i = (w.map.gates ?? []).findIndex((g) => (!fight || g.climb) && w.climbs.stands(g) && Math.hypot(g.x - p.x, g.z - p.z) < g.r && Math.abs(w.floor(g.x, g.z) - p.y) < 1.2);
       if (i >= 0) {
         const g = w.map.gates![i];
-        return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label, ...(g.climb ? { climb: true as const } : {}) };
+        return { ...at("gate", { id: -1 - i, x: g.x, y: w.floor(g.x, g.z), z: g.z }), label: g.label, ...(g.climb ? { climb: true as const } : g.ask ? {} : { walk: true as const }) };
       }
     }
     const cart = grabs ? null : w.works.mine.cart(p);
@@ -1143,7 +1159,7 @@ export class Fight {
     p.yaw = yawOf(t.x - p.x, t.z - p.z);
     // 일행은 버티지 않는다. 남은 붙잡는 순간 알아챈다
     const strange = !!t.npc;
-    if (t.hp > 0 && (t.mind || strange)) {
+    if (t.hp > 0 && (t.mind || strange) && !w.mercy.helpless(t)) {
       if (p.bonus > 0) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "wait" });
       p.bonus = ROUND_TICKS;
       if (strange && w.manners.nudge(t, p, "lift")) return;
@@ -1172,7 +1188,7 @@ export class Fight {
       this.harm(by, hit, this.dice.roll(...(kg > 150 ? HOIST.huge : kg > 70 ? HOIST.heavy : HOIST.dice)) + str, "물리", { ...o, push: Math.max(0.3, Math.min(1.6, (0.8 * kg) / this.weigh(hit))) });
       if (hit.hp > 0 && !isBig(hit.kind)) this.cast.topple(hit);
     }
-    if (t.hp <= 0) return;
+    if (t.hp <= 0) return void (drop >= FALL_UNIT * 1.5 && this.world.mercy.helpless(t) && this.slay(t, by));
     if (!this.spared(by, t)) this.harm(by, t, this.dice.roll(1 + Math.max(0, Math.floor(drop / FALL_UNIT)), 6) + str, "물리", { ...o, push: 0 });
     if (t.hp > 0) this.cast.topple(t);
     if (t.mind) t.hurt = Math.max(t.hurt, HOIST.daze);
@@ -1390,9 +1406,9 @@ export class Fight {
     this.finish(g, true);
   }
   /** 무릎 꿇은 자를 벤다. */
-  slay(e: Ent, by: Ent): void {
+  slay(e: Ent, by: Ent | null): void {
     e.hp = 0;
-    this.world.events.push({ kind: "harm", tick: this.world.tick, by: by.id, to: e.id, dmg: 1, type: "물리", die: 0, bonus: 0, dc: 0, saved: false, kill: true, dx: 0, dz: 0, x: e.x, y: e.y + 0.55, z: e.z });
+    this.world.events.push({ kind: "harm", tick: this.world.tick, by: by?.id ?? 0, to: e.id, dmg: 1, type: "물리", die: 0, bonus: 0, dc: 0, saved: false, kill: true, dx: 0, dz: 0, x: e.x, y: e.y + 0.55, z: e.z });
     this.fell(e, by);
   }
 
@@ -1660,10 +1676,12 @@ export class Fight {
   sweep(e: Ent, dx: number, dz: number, o: { arc: number; all: boolean; extra?: [number, number]; push?: number; blow: number; topple?: boolean; buff?: [BuffId, number] }): void {
     const s = e.sheet, reach = (s.shot ? 1.3 : s.reach) + 0.15, list: [Ent, number][] = [];
     for (const t of this.world.ents.values()) {
-      if (t.hp <= 0 || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      const low = this.world.mercy.helpless(t);
+      if ((t.hp <= 0 && !(low && this.meant(e, t))) || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      if (low && o.all && !this.world.party.friendly) continue;
       const d = gap(e, t), c = d > 0.05 ? ((t.x - e.x) * dx + (t.z - e.z) * dz) / d : 1;
       if (d > reach || (c < Math.cos(o.arc) && d > 0.45)) continue;
-      list.push([t, d + (1 - c)]);
+      list.push([t, d + (1 - c) + (low ? 10 : 0)]);
     }
     list.sort((a, b) => a[1] - b[1]);
     const hit: Hit = { blow: o.blow, arrow: false, hit: s.hit, dice: s.dice, mod: s.mod, type: s.type, push: o.push ?? 0.35, melee: true, weapon: true, extra: o.extra, topple: o.topple, buff: o.buff };
@@ -1679,10 +1697,12 @@ export class Fight {
     const b = STATS[e.kind].blows[s.n], arc = b.arc ?? STATS[e.kind].arc, reach = b.reach ?? e.sheet.reach;
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (t.hp <= 0 || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
+      // 쓰러진 몸은 커서로 짚었을 때만, 저항하지 못하는 적은 달리 칠 적이 없을 때만
+      const low = this.world.mercy.helpless(t);
+      if ((t.hp <= 0 && !(low && this.meant(e, t))) || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz), a = Math.acos(Math.max(-1, Math.min(1, (dx * s.dx + dz * s.dz) / (d || 1))));
       if (d > reach || (a > arc && d > 0.45)) continue;
-      const v = d + a * 0.7;
+      const v = d + a * 0.7 + (low ? 10 : 0) + (t.hp <= 0 ? 10 : 0);
       if (v < score) (score = v), (best = t);
     }
     return best;
@@ -1714,7 +1734,8 @@ export class Fight {
       if (!this.hostile(a, t)) return;
       this.provoke(t, a);
     }
-    if (t.mind?.group.held && !this.hostile(a, t)) return;
+    if (w.mercy.helpless(t) && !this.hostile(a, t)) return;
+    if (t.hp <= 0) return this.snuff(a, t, dx, dz, h);
     if (t.safe) return void w.events.push({ kind: "dodge", tick: w.tick, by: t.id, dmg: 0, ...at });
     if (t.mercy > 0) return;
     // 받아치기: 막아 내고, 때린 적은 휘청인다. 온 둘레를 내려찍는 공격은 절반만 막는다.
@@ -1761,7 +1782,7 @@ export class Fight {
     a.buffs.delete("sneak");
     a.buffs.delete("taunt");
     const die = this.d20(a, adv ? 1 : bad && !good ? -1 : 0), sing = this.world.ents.get(a.buffs.get("inspire")?.by ?? 0)?.sheet.perks.anthem, bonus = h.hit + this.cast.aid(a) + (h.weapon && a.buffs.has("weapon") ? Math.max(1, s.mods.cha) : 0);
-    const quality = k0.ambush && unaware && h.weapon ? "crit" : qualityOf(die, bonus, ac, s.crit), n = quality === "crit" ? 2 : 1;
+    const quality = (k0.ambush && unaware && h.weapon) || (h.melee && t.mind?.bound) ? "crit" : qualityOf(die, bonus, ac, s.crit), n = quality === "crit" ? 2 : 1;
     const roll = (d: [number, number]) => this.dice.roll(d[0] * n, d[1]);
     let full = roll(h.dice) + h.mod;
     if (h.extra) full += roll(h.extra);
@@ -1820,10 +1841,21 @@ export class Fight {
     // 녹벌레는 살이 아니라 쇠를 문다. 맨손과 천옷은 그냥 아프기만 하다
     if (!kill && a.kind === "rust" && quality !== "graze" && !braced && t.hero && t.gear && wearsIron(t.gear)) this.cast.put(a, t, "rust", RUST);
     if (kill) this.fell(t, a, h.melee && w.mercy.spares(a, t));
+    else if (g?.held) w.mercy.struck(t, a);
     else if (h.venom && quality !== "graze" && !braced) {
       const s = this.cast.save(t, "con", h.venom.dc), full = this.dice.roll(...h.venom.dice);
       this.harm(a, t, s.ok ? Math.floor(full / 2) : full, "독", { ...s, dc: h.venom.dc, dx: 0, dz: 0, push: 0, soft: true });
     } else if (h.trip && quality !== "graze" && !braced && !t.mind) this.trip(t);
+  }
+
+  /** 기절한 몸을 내리친다. 살려 두기를 켠 손은 멈춘다. */
+  private snuff(a: Ent, t: Ent, dx: number, dz: number, h: Hit): void {
+    const w = this.world;
+    if (h.melee && w.mercy.soft(a)) return void (!h.echo && w.events.push({ kind: "refuse", tick: w.tick, by: a.id, why: "soft" }));
+    if (!h.arrow) a.stop = 3;
+    (t.kx += dx * 0.05), (t.kz += dz * 0.05);
+    w.events.push({ kind: "hit", tick: w.tick, by: a.id, to: t.id, blow: h.blow, arrow: h.arrow, adv: true, dx, dz, die: 20, bonus: 0, ac: 0, quality: "crit", dmg: this.dice.roll(h.dice[0] * 2, h.dice[1]) + Math.max(0, h.mod), type: h.type, kill: true, x: t.x, y: t.y + 0.25, z: t.z });
+    this.fell(t, a);
   }
 
   /** 체력을 깎는다. 저항과 버티기를 셈하고, 실제로 준 피해를 돌려준다. */
@@ -1869,19 +1901,25 @@ export class Fight {
 
   /** 아군 오폭을 껐으면 일행의 광역 피해는 다른 일행을 비켜 간다. */
   private spared(by: Ent | null, t: Ent): boolean {
+    if (by && by !== t && !this.world.party.friendly && this.world.mercy.helpless(t)) return true;
     if (!by || by === t || this.hostile(by, t)) return false;
     return !!by.mind || !!t.mind || !this.world.party.friendly;
   }
 
   /** 명중 굴림 없이 주는 피해: 주문, 폭발, 바닥 효과, 던진 물건. by가 null이면 임자가 없다. */
   harm(by: Ent | null, t: Ent, dmg: number, type: DmgType, o: Harm): void {
-    const w = this.world;
-    if (t.hp <= 0) return;
+    const w = this.world, low = w.mercy.helpless(t);
+    if (low && by && !this.hostile(by, t)) return;
+    if (t.hp <= 0) {
+      // 기절한 몸은 조금만 더 다쳐도 숨이 끊어진다
+      if (!low || dmg <= 0) return;
+      w.events.push({ kind: "harm", tick: w.tick, by: by?.id ?? 0, to: t.id, dmg, type, die: o.die, bonus: o.bonus, dc: o.dc, saved: o.ok, kill: true, dx: o.dx, dz: o.dz, x: t.x, y: t.y + 0.25, z: t.z });
+      return this.fell(t, by);
+    }
     if (t.npc) {
       if (!this.hostile(by, t)) return;
       this.provoke(t, by!);
     }
-    if (t.mind?.group.held && !this.hostile(by, t)) return;
     const g = t.mind?.group;
     if (t.mind?.hidden) this.reveal(t, by?.mind ? null : by);
     if (g) this.drawIn(g, by);
@@ -1895,10 +1933,11 @@ export class Fight {
     if (kill && t.grounded) (t.vy = 3), (t.grounded = false), (t.peak = t.y), (t.kx += o.dx * 0.2), (t.kz += o.dz * 0.2);
     w.events.push({ kind: "harm", tick: w.tick, by: by?.id ?? 0, to: t.id, dmg, type, die: o.die, bonus: o.bonus, dc: o.dc, saved: o.ok, kill, dx: o.dx, dz: o.dz, x: t.x, y: t.y + 0.55, z: t.z });
     if (kill) this.fell(t, by);
+    else if (low && by && dmg > 0) w.mercy.struck(t, by);
   }
 
   /** (x, z) 둘레를 휩쓴다. 내성에 성공하면 절반. 편을 가리지 않는다. 맞은 상대와 내성의 성공 여부를 돌려준다. */
-  blast(id: number, x: number, z: number, r: number, dice: [number, number] | null, type: DmgType, o: { save: Abil; dc: number; plus?: number; push?: number; spare?: number; /** 제 편은 비켜 간다. */ sculpt?: boolean; cone?: { dx: number; dz: number; arc: number }; line?: { dx: number; dz: number; w: number } }): [Ent, boolean][] {
+  blast(id: number, x: number, z: number, r: number, dice: [number, number] | null, type: DmgType, o: { save: Abil; dc: number; plus?: number; push?: number; spare?: number; /** 제 편은 비켜 간다. */ sculpt?: boolean; /** 무기를 뽑지 않았어도 남이 그냥 넘기지 않는다. 이 거리 안이면 노린 것으로 친다. */ rude?: number; cone?: { dx: number; dz: number; arc: number }; line?: { dx: number; dz: number; w: number } }): [Ent, boolean][] {
     const w = this.world, by = w.ents.get(id) ?? null, y = w.floor(x, z), out: [Ent, boolean][] = [], full = dice ? this.dice.roll(dice[0] + (this.world.works.mine.starry({ x, z }) ? 2 : 0), dice[1]) + (o.plus ?? 0) : 0;
     const inside = (q: { x: number; y: number; z: number }, pad: number) => {
       const d = gap(q, { x, z });
@@ -1907,7 +1946,9 @@ export class Fight {
       return !o.cone || d < 0.4 || Math.acos(Math.max(-1, Math.min(1, ((q.x - x) * o.cone.dx + (q.z - z) * o.cone.dz) / d))) < o.cone.arc;
     };
     for (const t of [...w.ents.values()]) {
-      if (t.hp <= 0 || (t.npc && !this.hostile(by, t)) || t.id === o.spare || (o.sculpt && by && !this.hostile(by, t)) || this.spared(by, t) || !inside(t, 0.15)) continue;
+      // 발치에 터뜨린 불은 장난이 아니다. 곁을 그슬린 것은 한 번은 참는다
+      if (o.rude !== undefined && t.npc && by && !by.mind && !by.bot && !this.hostile(by, t) && inside(t, 0.15)) w.manners.nudge(t, by, gap(t, { x, z }) < o.rude ? "throw" : "hit");
+      if ((t.hp <= 0 && !w.mercy.helpless(t)) || (t.npc && !this.hostile(by, t)) || t.id === o.spare || (o.sculpt && by && !this.hostile(by, t)) || this.spared(by, t) || !inside(t, 0.15)) continue;
       if (t.safe) {
         w.events.push({ kind: "dodge", tick: w.tick, by: t.id, dmg: 0, x: t.x, y: t.y + 0.55, z: t.z });
         continue;
@@ -1917,6 +1958,11 @@ export class Fight {
       const dodge = o.save === "dex" && t.sheet.perks.evade > 0;
       if (dice || o.push) this.harm(by, t, s.ok ? (dodge ? 0 : Math.floor(full / 2)) : dodge ? Math.floor(full / 2) : full, type, { ...s, dc: o.dc, dx, dz, push: s.ok ? 0 : (o.push ?? 0) });
       out.push([t, s.ok]);
+    }
+    // 쓰러져 있던 몸도 터지는 힘에 날아간다
+    if (o.push) for (const t of w.ents.values()) {
+      const d = gap(t, { x, z });
+      if (t.hp <= 0 && (t.mind || t.npc) && !t.lifted && inside(t, 0.15)) this.cast.send(t, d > 0.05 ? (t.x - x) / d : 0, d > 0.05 ? (t.z - z) / d : 1, o.push * (1 - (0.5 * d) / r), true, id);
     }
     for (const t of [...w.things.all.values()]) {
       if (t.state !== "rest" || !inside(t, 0.3)) continue;
@@ -1938,10 +1984,10 @@ export class Fight {
   /** 던진 통이나 상자에 맞았다. 바로 맞은 상대는 온전히, 부서졌으면(burst) 둘레도 절반을 받는다. */
   crash(id: number, hit: Ent | null, x: number, z: number, y: number, vx: number, vz: number, dice = THROW.dice, burst = true): void {
     const by = this.world.ents.get(id) ?? null;
-    if (hit?.npc && by && !this.hostile(by, hit)) this.world.manners.nudge(hit, by, "hit");
-    const l = Math.hypot(vx, vz) || 1, full = this.dice.roll(...dice) + Math.max(0, by?.sheet.mods.str ?? 0);
+    if (hit?.npc && by && !this.hostile(by, hit)) this.world.manners.nudge(hit, by, dice[0] * dice[1] >= 12 ? "throw" : "hit");
+    const l = Math.hypot(vx, vz) || 1, full = this.dice.roll(...dice) + (dice[1] > 1 ? Math.max(0, by?.sheet.mods.str ?? 0) : 0);
     for (const t of [...this.world.ents.values()]) {
-      if ((!burst && t !== hit) || t.hp <= 0 || t.safe || t === by || (t.npc && !this.hostile(by, t)) || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2))) continue;
+      if ((!burst && t !== hit) || (t.hp <= 0 && !this.world.mercy.helpless(t)) || t.safe || t === by || (t.npc && !this.hostile(by, t)) || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2))) continue;
       this.harm(by, t, t === hit ? full : Math.max(1, Math.floor(full / 2)), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: vx / l, dz: vz / l, push: t === hit ? 0.6 : 0.3 });
     }
   }
@@ -1986,7 +2032,7 @@ export class Fight {
   /** 화염병이 깨졌다. */
   flame(x: number, z: number, r: number, id: number): void {
     this.world.ground.add("fire", x, z, r, SURFACE.burn, id);
-    this.blast(id, x, z, r, [1, 6], "불", { save: "dex", dc: 11 });
+    this.blast(id, x, z, r, [1, 6], "불", { save: "dex", dc: 11, rude: 0.9 });
   }
 
   /** 바닥의 것이 확 타올랐다. */
@@ -1998,7 +2044,7 @@ export class Fight {
   explode(x: number, z: number, id: number): void {
     const w = this.world;
     w.events.push({ kind: "explode", tick: w.tick, by: id, x, y: w.floor(x, z), z, r: 2.4 });
-    this.blast(id, x, z, 2.4, [3, 6], "불", { save: "dex", dc: 12, push: 1.7 });
+    this.blast(id, x, z, 2.4, [3, 6], "불", { save: "dex", dc: 12, push: 1.7, rude: 0 });
     w.ground.add("fire", x, z, 1.7, SURFACE.burn, id);
   }
 
@@ -2029,17 +2075,19 @@ export class Fight {
   }
 
   private fell(t: Ent, by: Ent | null = null, out = false): void {
+    // 기절해 누워 있던 몸이면 지닌 것도 자세도 그대로다
+    const lay = t.mind?.lot === "out";
     // 어둠의 축복: 쓰러뜨린 힘이 보호막이 된다
     if (by && by !== t && by.hp > 0 && by.sheet.perks.reap) this.cast.shell(by, by, by.level + Math.max(1, by.sheet.mods.cha));
-    if (t.kind === "boss" || t.kind === "king") {
+    if (!lay && (t.kind === "boss" || t.kind === "king")) {
       // 우두머리를 잃은 졸개들은 잠시 얼어붙는다
       const rest = t.mind!.group.foes.filter((q) => q !== t && q.hp > 0);
       for (const q of rest) (q.swing = null), (q.aim = null), (q.fly = 0), (q.rushing = 0), (q.stunned = true), (q.mind!.delay = ROUT_TICKS + this.dice.d(20));
       if (rest.length) for (const id of t.mind!.group.with) this.world.events.push({ kind: "rout", tick: this.world.tick, by: id });
     }
     if (t.bot || this.players().some((q) => q.bot && q.hp > 0 && !t.mind)) this.world.party.bark("down", true);
-    // 무릎 꿇은 자를 베었다
-    if (t.mind?.lot === "yield" && by && !by.mind) this.world.bonds.captive("reap", by);
+    // 무릎 꿇은 자를 베었거나, 기절한 자의 숨을 끊었다
+    if (!out && t.mind && (t.mind.lot || t.mind.betrayed) && by && !by.mind) this.world.bonds.captive("reap", by);
     if (t.mind && !out) {
       t.mind.lot = "";
       if (t.who) this.world.party.flags.delete(`${t.who}_spared`);
@@ -2049,7 +2097,7 @@ export class Fight {
       this.world.party.flags.add(`${t.who}_dead`);
       if (by) this.world.bonds.deal("slay", t, by);
     }
-    if (t.mind) t.spoils = t.hero ? { gold: 8 + this.dice.d(12), potions: Math.min(2, t.potions), flasks: 0, items: [t.gear?.weapon, t.gear?.armor, t.gear?.charm].filter((i): i is ItemId => !!i && t.level > 0) } : rollLoot(t.kind, t.carry, this.dice);
+    if (t.mind && !lay) t.spoils = t.mind.picked ? null : t.hero ? { gold: 8 + this.dice.d(12), potions: Math.min(2, t.potions), flasks: 0, items: [t.gear?.weapon, t.gear?.armor, t.gear?.charm].filter((i): i is ItemId => !!i && t.level > 0) } : rollLoot(t.kind, t.carry, this.dice);
     this.rouse(t);
     this.cast.drop(t);
     t.buffs.clear();
@@ -2060,7 +2108,7 @@ export class Fight {
     t.swing = null;
     t.hurt = 0;
     t.roll = 0;
-    t.downFor = 0;
+    if (!lay) t.downFor = 0;
     t.stunned = false;
     t.wary = 0;
     t.saves = [0, 0];
@@ -2072,7 +2120,8 @@ export class Fight {
   landed(e: Ent, drop: number): void {
     // 물이 깊을수록 떨어지는 힘을 받아 준다
     drop -= Math.max(0, this.world.wet(e)) * 3;
-    const n = Math.floor(drop / FALL_UNIT);
+    const n = Math.floor(drop / FALL_UNIT), sent = this.world.ents.get(e.tossed) ?? null;
+    if (n >= 1 && e.hp <= 0 && this.world.mercy.helpless(e)) return this.slay(e, sent);
     if (n < 1 || e.hp <= 0 || (e.buffs.has("stride") && !e.tossed)) return;
     // 밀려 떨어진 사람은 민 사람을 용서하지 않는다
     const by = e.npc && this.world.tick - e.soreAt < 90 ? this.world.ents.get(e.soreBy) : null;
@@ -2080,7 +2129,8 @@ export class Fight {
     const dmg = this.wound(e, this.dice.roll(n, 6), "물리");
     this.world.events.push({ kind: "fallDamage", tick: this.world.tick, by: e.id, dmg, x: e.x, y: e.y + 0.55, z: e.z });
     if (e.npc) e.hp = Math.max(1, e.hp);
-    if (e.hp <= 0) this.fell(e);
+    if (e.hp <= 0) this.fell(e, sent);
+    else if (sent && this.world.mercy.helpless(e)) this.world.mercy.struck(e, sent);
   }
 
   // ---- 화살
@@ -2099,7 +2149,8 @@ export class Fight {
   private ahead(e: Ent, dx: number, dz: number, half: number): Ent | null {
     let best: Ent | null = null, score = 1e9;
     for (const t of this.world.ents.values()) {
-      if (!this.hostile(e, t) || t.hp <= 0 || (t.mind && !e.mind && !t.seenBy.includes(e.id))) continue;
+      const low = this.world.mercy.helpless(t);
+      if (!this.hostile(e, t) || (t.hp <= 0 && !low) || (low && !this.meant(e, t)) || (t.mind && !e.mind && !t.seenBy.includes(e.id))) continue;
       const d = gap(e, t), a = d > 0.05 ? Math.acos(Math.max(-1, Math.min(1, ((t.x - e.x) * dx + (t.z - e.z) * dz) / d))) : 0;
       if (d > 11 || a > half || d + a * 8 > score) continue;
       (score = d + a * 8), (best = t);
@@ -2113,7 +2164,7 @@ export class Fight {
     // 터지는 주문은 상대가 없으면 가리킨 바닥에 꽂힌다
     const rise = !t && bolt?.burst ? ((this.world.floor(e.x + dx * far, e.z + dz * far) - 0.05 - y) / Math.max(0.6, far - 0.4)) * v : t ? ((t.y + 0.5 - y) / Math.max(1, gap(e, t))) * v : e.mind ? 0 : (Math.max(-0.25, Math.min(0.25, (this.world.floor(e.x + dx * far, e.z + dz * far) + 0.4 - y) / far))) * v;
     this.world.events.push({ kind: "loose", tick: this.world.tick, by: e.id, x: e.x, y, z: e.z });
-    this.shots.push({ id: this.nextShot++, by: e.id, x: e.x + dx * 0.4, y, z: e.z + dz * 0.4, dx: dx * v, dy: rise, dz: dz * v, blow, stuck: false, left: Math.round(660 / speed), foe: !!e.mind, bolt, to: bolt?.sure && t ? t.id : 0, look, echo });
+    this.shots.push({ id: this.nextShot++, by: e.id, x: e.x + dx * 0.4, y, z: e.z + dz * 0.4, dx: dx * v, dy: rise, dz: dz * v, blow, stuck: false, left: Math.round(660 / speed), foe: !!e.mind, bolt, to: bolt?.sure && t ? t.id : 0, mark: t && this.world.mercy.helpless(t) ? t.id : 0, look, echo });
   }
 
   private flyShots(): void {
@@ -2122,7 +2173,7 @@ export class Fight {
       s.left--;
       if (s.stuck) continue;
       const chase = s.to ? w.ents.get(s.to) : null;
-      if (chase && chase.hp > 0) {
+      if (chase && (chase.hp > 0 || s.mark === chase.id)) {
         const d = Math.hypot(chase.x - s.x, chase.y + 0.5 - s.y, chase.z - s.z) || 1, v = Math.hypot(s.dx, s.dy, s.dz), k = 0.25;
         s.dx += (((chase.x - s.x) / d) * v - s.dx) * k;
         s.dy += (((chase.y + 0.5 - s.y) / d) * v - s.dy) * k;
@@ -2135,7 +2186,7 @@ export class Fight {
         s.z += s.dz / 2;
         for (const t of w.ents.values()) {
           // 한 대상을 노리는 것은 제 편을 지나친다
-          if ((by || t.npc ? !this.hostile(by ?? null, t) : !t.mind === !s.foe) || t.hp <= 0 || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
+          if ((by || t.npc ? !this.hostile(by ?? null, t) : !t.mind === !s.foe) || (t.hp <= 0 || w.mercy.helpless(t) ? t.id !== s.mark || t.lifted : false) || Math.hypot(t.x - s.x, t.z - s.z) > 0.32 || s.y < t.y - 0.1 || s.y > t.y + 1.05) continue;
           // 구르는 사람은 빗나가고 화살은 계속 날아간다
           if (t.safe) continue;
           s.left = 0;

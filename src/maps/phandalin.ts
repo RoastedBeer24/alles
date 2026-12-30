@@ -110,7 +110,7 @@ export function createPhandalin(): GameMap {
   const map: GameMap = {
     id: "phandalin", name: "판달린", mark: "phandalin_in", w: W, h: H, base, cliffs, bounds, waterLevel: WATER, sky: "late",
     props: [], spawn: { x: 9, z: 116 }, ambient: [], lamps: [], houses: HOUSES.map((h) => ({ name: h.name, dim: DIM(h.id), ...h.box, own: OWNERS[h.id], part: ROOMS[h.id]?.map(([x, z, r, own]) => ({ ...within(h.id, x, z), r, own })) })),
-    paint: { path, road: Field.constant(W, H, 9), forest, rock, flow: { along: F((x, z) => nearest(STREAM, x, z, near).along), across: F((x, z) => ((n) => n.d * n.side)(nearest(STREAM, x, z, near))) }, scorch: [], floors: [] },
+    currents: [{ from: [118, 34], to: [126, 135], pace: 1.3 }], paint: { path, road: Field.constant(W, H, 9), forest, rock, scorch: [], floors: [] },
     view: { x0: 13, x1: W - 11.6, z0: 12, z1: H - 9 },
   };
   const plant = new Planter(map, (x, z) => Math.min(road.at(x, z) - 0.8, -path.at(x, z) - 0.3, Math.min(...HOUSES.map((h) => Math.min(gap(h.box, x, z) - 1.2, x > h.box.x0 - 1 && x < h.box.x1 + 1 && z > h.box.z1 ? z - h.box.z1 - 5 : 9))), gap(MANOR, x, z) - 0.5, z > 86 && z < 94.5 && x > 58 && x < 108 ? -1 : 9, ...FIELDS.map((f) => gap(f, x, z) - 1), creek.at(x, z) - 4.6 * smooth(99, 92, z)));

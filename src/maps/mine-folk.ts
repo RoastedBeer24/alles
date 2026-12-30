@@ -79,10 +79,10 @@ export function crew(map: GameMap, rails: Record<string, [number, number][]>): v
 
   map.exit = { x: 90, z: 126 };
   map.gates = [
-    { x: 90, z: 128.2, r: 2.4, to: "phandalin", at: { x: 171.6, z: 123.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "광산 옛길로 나가기 (판달린의 동쪽 산길)" },
-    { x: 2.6, z: 69.8, r: 2, to: "manor", at: { x: 63, z: 67.6, yaw: Math.PI }, not: "door_buried", way: true, label: "옛 문으로 나가기 (저택 지하)" },
-    { x: 174.4, z: 2.6, r: 2.4, to: "tor", at: { x: 33.6, z: 165.6, yaw: Math.PI }, way: true, label: "뿌리를 타고 늪으로 오르기 (와이번 토르 황야)" },
-    { x: 4.8, z: 2.8, r: 2.2, to: "forest", at: { x: 10.4, z: 18, yaw: -Math.PI / 2 }, if: "wood_path", way: true, label: "뿌리 밑의 굴로 나가기 (네버윈터 숲)" },
+    { x: 90, z: 128.2, r: 2.4, dir: [0, 1], to: "phandalin", at: { x: 171.6, z: 123.2, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "광산 옛길로 나가기 (판달린의 동쪽 산길)" },
+    { x: 2.6, z: 69.8, r: 2, dir: [-1, 0], to: "manor", at: { x: 63, z: 67.6, yaw: Math.PI }, not: "door_buried", way: true, label: "옛 문으로 나가기 (저택 지하)" },
+    { x: 174.4, z: 2.6, r: 2.4, dir: [0.75, -0.66], to: "tor", at: { x: 33.6, z: 165.6, yaw: Math.PI }, way: true, label: "뿌리를 타고 늪으로 오르기 (와이번 토르 황야)" },
+    { x: 4.8, z: 2.8, r: 2.2, dir: [0, -1], to: "forest", at: { x: 10.4, z: 18, yaw: -Math.PI / 2 }, if: "wood_path", way: true, label: "뿌리 밑의 굴로 나가기 (네버윈터 숲)" },
   ];
   map.works = {
     mine: {

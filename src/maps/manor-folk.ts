@@ -92,10 +92,10 @@ export function cellar(map: GameMap): void {
   map.exit = { x: 62.5, z: 4 };
   // 번호는 바꾸지 않는다. 새 길은 뒤에 붙인다
   map.gates = [
-    { x: 62.5, z: 3.6, r: 1.7, to: "phandalin", at: { x: 96, z: 13, yaw: Math.PI }, if: "hatch_open", way: true, label: "뚜껑문으로 올라가기" },
-    { x: 126.6, z: 47, r: 1.5, to: "phandalin", at: { x: 119.4, z: 39, yaw: Math.PI }, label: "물길을 따라 개울로 나가기" },
-    { x: 126.6, z: 73.2, r: 1.8, to: "phandalin", at: { x: 169.4, z: 118.6, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "마차굴로 나가기" },
-    { x: 63, z: 65.4, r: 1.7, to: "mine", at: { x: 6, z: 69.6, yaw: -Math.PI / 2 }, if: "olddoor_open", not: "door_buried", way: true, label: "옛 문 너머로 들어가기 (파도 메아리 동굴)" },
+    { x: 62.5, z: 3.6, r: 1.7, dir: [0, -1], to: "phandalin", at: { x: 96, z: 13, yaw: Math.PI }, if: "hatch_open", way: true, label: "뚜껑문으로 올라가기" },
+    { x: 126.6, z: 47, r: 1.5, dir: [1, 0], to: "phandalin", at: { x: 119.4, z: 39, yaw: Math.PI }, label: "물길을 따라 개울로 나가기" },
+    { x: 126.6, z: 73.2, r: 1.8, dir: [1, 0], to: "phandalin", at: { x: 169.4, z: 118.6, yaw: Math.PI / 2 }, if: "logs_open", way: true, label: "마차굴로 나가기" },
+    { x: 63, z: 65.4, r: 1.7, dir: [0, -1], to: "mine", at: { x: 6, z: 69.6, yaw: -Math.PI / 2 }, if: "olddoor_open", not: "door_buried", way: true, label: "옛 문 너머로 들어가기 (파도 메아리 동굴)" },
   ];
   const DEEP: [number, number] = [101.2, 71];
   map.works = {

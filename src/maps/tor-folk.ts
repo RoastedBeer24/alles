@@ -85,9 +85,9 @@ export function settle(map: GameMap, burnt: boolean): void {
   map.tells.push({ id: "ridgerope", x: top.x, z: top.z, r: 2.2 });
   map.gates = [
     ...ways,
-    { x: 123.6, z: 200, r: 2.6, to: "wilds", at: { x: 299.4, z: 209, yaw: 0 }, label: "몰이꾼의 길로 떠나기 (트라이보어 길, 하루 반)" },
-    { x: 5.4, z: 142.6, r: 2.4, to: "phandalin", at: { x: 169.4, z: 128, yaw: Math.PI / 2 }, label: "판달린으로 떠나기 (하룻길)" },
-    { x: 294.6, z: 105.6, r: 2.4, to: "castle", at: { x: 10.6, z: 64, yaw: -Math.PI / 2 }, label: "전쟁길을 따라 떠나기 (크래그모 성, 이틀)" },
+    { x: 123.6, z: 200, r: 2.6, dir: [0, 1], to: "wilds", at: { x: 299.4, z: 209, yaw: 0 }, label: "몰이꾼의 길로 떠나기 (트라이보어 길, 하루 반)" },
+    { x: 5.4, z: 142.6, r: 2.4, dir: [-1, 0], to: "phandalin", at: { x: 169.4, z: 128, yaw: Math.PI / 2 }, label: "판달린으로 떠나기 (하룻길)" },
+    { x: 294.6, z: 105.6, r: 2.4, dir: [1, 0], to: "castle", at: { x: 10.6, z: 64, yaw: -Math.PI / 2 }, label: "전쟁길을 따라 떠나기 (크래그모 성, 이틀)" },
     { x: 33.6, z: 162.6, r: 1.9, to: "mine", at: { x: 170.6, z: 6, yaw: Math.PI / 4 }, if: "boghole", way: true, label: "늪의 물구멍으로 내려가기 (파도 메아리 동굴)" },
   ];
   map.works = {

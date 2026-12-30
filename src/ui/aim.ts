@@ -86,7 +86,7 @@ export class Aim {
     if ((!id && !hand) || me.hp <= 0 || me.talk || (me.hold && !hand) || me.lifted) return this.cancel();
     if (!at || performance.now() - since < HOLD) return;
     if (act === "leap") return this.paint(...this.leaping(me, planLeap(me, at.x, at.z, map)), mouse);
-    if (hand) return this.paint(...(act === "shove" ? this.shoving(me, planShove(me, at.x, at.z, all, things, map), all, things) : me.hold ? this.tossing(me, planToss(me, at.x, at.z, all, settings.opt.friendly), things) : this.grabbing(me, planGrab(me, at.x, at.z, all, things), all, things)), mouse);
+    if (hand) return this.paint(...(act === "shove" ? this.shoving(me, planShove(me, at.x, at.z, all, things, map), all, things) : me.hold ? this.tossing(me, planToss(me, at.x, at.z, all, settings.opt.friendly), things, all) : this.grabbing(me, planGrab(me, at.x, at.z, all, things), all, things)), mouse);
     const d = SKILLS[id!], art = me.arts.find((a) => a.id === id)!, plan = planAim(me, id!, at.x, at.z, { x: move.mx, z: move.mz }, all, settings.opt.friendly);
     const pals = plan.on.filter((q) => q.friend && !q.good).length;
     const bad = art.wait > 0.05 ? `${art.wait.toFixed(1)}초 뒤` : art.left === 0 ? "더는 쓸 수 없다" : d.cost === "slot" && me.slots[0] < costOf(art.id) ? "주문 슬롯이 모자라다" : d.cost === "ki" && me.ki[0] < costOf(art.id) ? "기가 모자라다" : plan.lost ? "겨눈 상대가 없다" : pals ? "아군이 범위 안에 있다" : "";
@@ -96,7 +96,7 @@ export class Aim {
   private shoving(me: EntityState, p: HandPlan, all: EntityState[], things: ThingState[]): [HandPlan, string, string, string, string] {
     const t = all.find((e) => e.id === p.body), k = things.find((q) => q.id === p.thing), who = t ? nameOf(t) : k ? thingName(k) : "";
     const far = p.end && (t ?? k) ? Math.hypot(p.end.x - (t ?? k)!.x, p.end.z - (t ?? k)!.z) : 0;
-    const note = !who || p.need ? "" : [t && (p.odds < 1 || t.npc) && `성공 ${Math.round(p.odds * 100)}%`, p.end && p.end.drop >= FALL_UNIT ? `아래로 떨어진다 (${Math.floor(p.end.drop / FALL_UNIT)}d6)` : far < 0.5 ? "바로 막힌다" : `${far.toFixed(1)}칸 밀린다`, t?.npc && "싫어할 것이다"].filter(Boolean).join(" · ");
+    const note = !who || p.need ? "" : [t && (p.odds < 1 || t.npc) && `성공 ${Math.round(p.odds * 100)}%`, p.end && p.end.drop >= FALL_UNIT ? `아래로 떨어진다 (${Math.floor(p.end.drop / FALL_UNIT)}d6)` : p.end && far < 0.2 ? "바로 막힌다" : `${far.toFixed(1)}칸 밀린다`, t?.npc && "싫어할 것이다"].filter(Boolean).join(" · ");
     const bad = p.need ? `너무 무겁다 (근력 ${p.need} 필요)` : me.hold ? "손에 든 것이 있다" : me.bonusWait > 0.05 ? `${me.bonusWait.toFixed(1)}초 뒤` : p.lost ? "밀 것이 없다" : t?.who && PEOPLE[t.who].stuck ? "묶여 있어 밀리지 않는다" : "";
     return [p, who ? `밀기: ${who}` : "밀기", note, bad, "#ffd9a0"];
   }
@@ -115,9 +115,9 @@ export class Aim {
     return [p, who ? `들기: ${who}` : "들기", note, bad, "#ffd9a0"];
   }
 
-  private tossing(me: EntityState, p: HandPlan, things: ThingState[]): [HandPlan, string, string, string, string] {
-    const k = things.find((t) => t.by === me.id);
-    const str = me.hero ? Math.max(0, Math.floor((me.hero.abil.str - 10) / 2)) : 0, dice = me.hold === "flask" ? "1d6 불" : me.hold === "pebble" ? "소리로 주의를 끈다" : me.hold === "vial" ? "모두 2d4+2 회복" : `${(k ? tossDice(k) : HOIST.dice).join("d")}${str ? `+${str}` : ""} 물리`;
+  private tossing(me: EntityState, p: HandPlan, things: ThingState[], all: EntityState[]): [HandPlan, string, string, string, string] {
+    const k = things.find((t) => t.by === me.id), body = me.hold === "body" ? all.find((e) => e.lifted && Math.hypot(e.x - me.x, e.z - me.z) < 0.3) : undefined, kg = body ? weighOf(body) : 0;
+    const str = me.hero ? Math.max(0, Math.floor((me.hero.abil.str - 10) / 2)) : 0, dice = me.hold === "flask" ? "1d6 불" : me.hold === "pebble" ? "소리로 주의를 끈다" : me.hold === "vial" ? "모두 2d4+2 회복" : `${(k ? tossDice(k) : kg > 150 ? HOIST.huge : kg > 70 ? HOIST.heavy : HOIST.dice).join("d")}${str ? `+${str}` : ""} 물리`;
     return [p, `던지기: ${k ? thingName(k) : THING[me.hold!]}`, `${Math.hypot(p.end!.x - me.x, p.end!.z - me.z).toFixed(1)} / ${me.toss.toFixed(1)}칸 · ${dice}`, p.on.some((q) => q.friend) ? "아군이 범위 안에 있다" : "", "#ffd9a0"];
   }
 

@@ -5,6 +5,7 @@
 //  - 턱: 걸어서는 MAX_STEP까지만 오르고 DROP_MAX까지만 내려선다. 그보다 높으면 뛰어야 한다.
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
+import { currentAt } from "./flow";
 import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type Solid } from "./map";
 import { BULK, ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
@@ -22,6 +23,7 @@ import type { Npc } from "../story/types";
 import { Chart } from "./chart";
 import { Chats } from "./chat";
 import { Trail } from "./trail";
+import { Sills } from "./sill";
 import { Manners } from "./manners";
 import { Party } from "./party";
 import { Tale } from "./tale";
@@ -63,8 +65,9 @@ export const ROLL_DIST = 2.6;
 const ROLL_SAFE_TICKS = 8;
 export const ROLL_COOLDOWN_TICKS = 30;
 /** 물이 이보다 깊으면 걸음이 느려진다. */
-const WADE_DEPTH = 0.12;
-const WADE_SLOW = 0.75;
+const WADE_DEPTH = 0.08;
+/** 물이 이보다 깊으면 물살에 떠밀린다. 선 사람은 버티며 조금씩, 쓰러진 몸은 물살을 따라 떠내려간다. */
+const SWEEP_DEPTH = 0.3;
 /** 덤불을 헤치고 갈 때의 빠르기. */
 export const BUSH_SLOW = 0.45;
 /** 이보다 높은 데서 떨어지면 세게 착지한 것으로 알린다. */
@@ -152,6 +155,7 @@ export class World {
   readonly tale: Tale;
   readonly chart: Chart;
   readonly trail: Trail;
+  readonly sills: Sills;
   readonly chat: Chats;
   readonly bonds: Bonds;
   readonly things: Things;
@@ -200,6 +204,7 @@ export class World {
     this.tale = new Tale(this);
     this.chart = new Chart(this);
     this.trail = new Trail(this);
+    this.sills = new Sills(this);
     this.chat = new Chats(this);
     this.bonds = new Bonds(this);
     this.fight = new Fight(this, seed);
@@ -376,6 +381,7 @@ export class World {
     if (a.kind === "pry") return this.theft.pry(e);
     if (a.kind === "pocket") return this.theft.pocket(e);
     if (a.kind === "mercy") return this.mercy.toggle(e);
+    if (a.kind === "finish") return this.mercy.finish(e);
     if (a.kind === "knack") return this.knack.use(e);
     if (a.kind === "vial") return this.fight.vial(e);
     if (a.kind === "hurl") return this.fight.hurl(e);
@@ -400,7 +406,8 @@ export class World {
       e.swing = e.task = null;
       this.fight.rouse(e);
       e.stop = 0;
-      e.vy = JUMP_SPEED;
+      // 무거운 것을 들었으면 그만큼 덜 뜬다
+      e.vy = JUMP_SPEED * Math.sqrt(1 - 0.75 * this.things.strain(e));
       e.grounded = false;
       e.peak = e.y;
       e.airRun = e.input.run;
@@ -470,10 +477,10 @@ export class World {
   }
 
   /** 일행이 함께 다른 맵으로 떠난다. 사람이 조종하는 캐릭터는 모두 가까이 와 있어야 한다. */
-  depart(p: Ent, gate: number): void {
+  depart(p: Ent, gate: number, hush = false): void {
     const g = this.map.gates?.[gate];
     if (g?.climb) return void (this.climbs.start(p, gate) || this.climbs.free(p, gate) || this.events.push({ kind: "refuse", tick: this.tick, by: p.id, why: "rope" }));
-    if (g) this.leave(p, gate, g, g.r + 6);
+    if (g) this.leave(p, gate, g, g.r + 6, hush);
   }
 
   /** 이야기에서 땅의 모습이 바뀌었으면, 숨을 돌린 순간에 바뀐 맵으로 옮긴다. */
@@ -528,9 +535,10 @@ export class World {
     return !this.fight.calm() || all.some((e) => e.mode === "combat") ? "fight" : all.some((e) => e.hp <= 0) ? "down" : all.some((e) => e.talk) ? "talk" : all.some((e) => !e.bot && Math.hypot(e.x - g.x, e.z - g.z) > reach) ? "far" : null;
   }
 
-  private leave(p: Ent, gate: number, g: { x: number; z: number }, reach: number): void {
+  private leave(p: Ent, gate: number, g: { x: number; z: number }, reach: number, hush = false): void {
     const all = this.party.all(), why = this.held(g, reach);
     this.trail.mark(p);
+    if (why && hush) return;
     if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
     for (const e of all) if (e.hold) this.things.putDown(e, true);
     this.knack.wake();
@@ -780,7 +788,7 @@ export class World {
           sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * (e.buffs.has("stride") ? 1.12 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
           if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
-          if (e.grounded && this.wet(e) > WADE_DEPTH) sp *= WADE_SLOW;
+          if (e.grounded) sp *= 1 - Math.min(0.5, Math.max(0, this.wet(e) - WADE_DEPTH) * 0.9);
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
           dx = mx * sp * DT;
           dz = mz * sp * DT;
@@ -813,6 +821,14 @@ export class World {
         e.kx *= 0.7;
         e.kz *= 0.7;
         if (Math.hypot(e.kx, e.kz) < 0.004) e.kx = e.kz = 0;
+      }
+
+      // 물살에 떠밀린다. 서 있는 주민은 제자리를 지킨다
+      const deep = e.grounded && (!e.npc || e.hp <= 0) && this.map.currents ? this.wet(e) : 0;
+      if (deep > SWEEP_DEPTH) {
+        const [cu, cv] = currentAt(this.map, e.x, e.z), give = e.hp > 0 ? Math.min(0.5, (deep - SWEEP_DEPTH) * 1.4) * Math.min(1.3, Math.sqrt(160 / this.fight.weigh(e))) : 0.6;
+        dx += cu * give * DT;
+        dz += cv * give * DT;
       }
 
       // ---- 옆으로
@@ -880,6 +896,7 @@ export class World {
     this.tale.step();
     this.chart.step();
     this.trail.step();
+    this.sills.step();
     this.chat.step();
     share(this);
     this.bonds.step();

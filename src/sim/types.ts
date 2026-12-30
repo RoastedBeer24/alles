@@ -78,6 +78,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "pocket" }
   /** 살려 두기를 켜고 끈다. 싸우다 무기를 내리고 말을 건다. */
   | { kind: "mercy" }
+  /** 저항하지 못하는 적의 숨을 끊는다. */
+  | { kind: "finish" }
   | { kind: "parley" }
   /** 남의 옷을 걸치거나(suit) 벗는다(null). who는 옷을 갈아입을 사람. */
   | { kind: "guise"; suit: Suit | null; who?: number }
@@ -243,6 +245,8 @@ export interface Prompt {
   label?: string;
   /** 제 손발로 오르내리는 길이다. */
   climb?: true;
+  /** 키를 누르지 않고 걸어 들어가는 곳이다. */
+  walk?: true;
 }
 /** 화면에 보내는 대화. */
 export interface TalkState {
@@ -465,7 +469,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" | "jammed" | "eyes" | "empty" | "hot" | "deaf" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" | "jammed" | "eyes" | "empty" | "hot" | "deaf" | "soft" }
   /** 폐광의 파도: 물이 빠지고, 두 번 울리고, 쓸려 나간다. near면 못가에 있다. */
   | { kind: "tide"; tick: number; by: number; phase: "draw" | "boom" | "ebb"; near: boolean; x: number; y: number; z: number }
   /** 광차가 구른다. */
