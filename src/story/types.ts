@@ -58,9 +58,15 @@ export interface Cond {
   tame?: boolean;
   /** 우리에 관한 말이 도는가, 나쁜 말이 도는가. */
   buzz?: "any" | "bad";
+  /** 지금 이야기하는 소문을 직접 본 동료가 곁에 있다. */
+  seen?: true;
+  /** 지금 이야기하는 소문은 누구 짓인지 아직 모른다. */
+  veiled?: true;
   /** 이 레벨에 아직 못 미친다. 앞이 버겁다는 것을 미리 알릴 때 쓴다. */
   under?: number;
 }
+/** 소문을 꺼낸 사람에게 한 대답의 결과: 풀림, 바로잡힘, 겁먹고 다묾, 대들음, 거짓말이 들킴, 털어놓음, 말실수. */
+export type Answer = "sorry" | "clear" | "hushed" | "defied" | "caught" | "confess" | "slip";
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
 export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";
 export interface Line {
@@ -122,6 +128,8 @@ export type Effect =
   | { love: Pal; step: number; /** 다른 사람과의 마음은 접는다. */ only?: true }
   /** 소문을 다룬다: 무엇이 도는지 듣거나, 나쁜 말을 눅이거나, 노래로 부른다. */
   | { rumor: "listen" | "hush" | "sing" }
+  /** 소문을 꺼낸 상대에게 한 대답의 결과. */
+  | { word: Answer }
   /** 말하던 동료가 일행을 아주 떠나 제 갈 곳에 머문다. */
   | { quit: true }
   /** 숨어 있는 적의 자리를 알게 된다. */

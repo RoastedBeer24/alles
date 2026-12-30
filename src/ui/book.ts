@@ -424,7 +424,7 @@ export class Book {
     page.append(el("h4", "", "마음에 둔 일"));
     for (const t of told.reverse()) {
       const li = el("li", t.n < 0 ? "bad" : "", `${t.text}.`);
-      if (t.sorry) li.append(el("small", "", "사과를 받아들였다"));
+      if (t.sorry) li.append(el("small", "", isPal(who) ? "사과를 받아들였다" : "이야기하고 풀었다"));
       why.append(li);
     }
     if (!told.length) why.append(el("li", "none", "아직 이렇다 할 일이 없다."));
@@ -438,11 +438,11 @@ export class Book {
     const top = el("div", "top"), ul = el("ul", "why");
     top.append(el("h3", "", "떠도는 말"));
     page.append(top, el("p", "", b.talk.length ? "우리 귀에까지 돌아온 우리의 이야기다. 소문은 사람이 드나드는 길을 따라 하룻밤에 한 고장씩 간다." : "우리 이야기가 어떻게 도는지 아직 들은 것이 없다. 판달린 광장의 난 할멈이라면 알 것이다."));
-    for (const [id, big, lands] of [...b.talk].reverse()) {
+    for (const [id, big, lands, how] of [...b.talk].reverse()) {
       const d = deedOf(id);
       if (!d?.told) continue;
-      const li = el("li", d.word === -1 ? "bad" : "", hearsay("nan", id, big ? 3 : 1)!.text);
-      li.append(el("small", "", lands.map((l) => REGIONS.find((r) => r.id === l)?.name ?? "").filter(Boolean).join(", ")));
+      const li = el("li", d.word === -1 ? "bad" : "", hearsay("nan", id, big ? 3 : 1, false, how === 2)!.text);
+      li.append(el("small", "", lands.map((l) => REGIONS.find((r) => r.id === l)?.name ?? "").filter(Boolean).join(", ") + ["", " · 말이 순해졌다", " · 누구 짓인지는 모른다"][how]));
       ul.append(li);
     }
     page.append(ul);

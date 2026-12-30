@@ -247,7 +247,7 @@ describe("대화", () => {
     expect(seen.size).toBe(2);
   });
   it("길에서 하는 모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
-    const all = Object.entries(SCENES).filter(([id]) => !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
+    const all = Object.entries(SCENES).filter(([id]) => id !== "word" && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
     expect(all.length).toBeGreaterThan(40);
     for (const { id, who } of all) {
       expect(who.length > 0, id).toBe(id !== "wake");

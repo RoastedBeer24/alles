@@ -5,6 +5,8 @@
 // 규칙은 AI가 있는지 모른다. 제때 오지 않으면 적힌 말이 나올 뿐이다.
 
 import { type Aside, ASIDES, type Chat, CHATS } from "../story/chatter";
+import { deedOf, VALUES, weigh } from "../story/deeds";
+import { REMARKS } from "../story/quips";
 import type { Pal } from "../story/types";
 import { CHAT } from "./rules";
 import type { Ent, World } from "./world";
@@ -64,6 +66,29 @@ export class Chats {
     this.queue = [{ by: e.id, text, at: w.tick + CHAT.wait, cue: { no: ++this.no, who, why, text, band: band.filter((q) => q !== e).map((q) => q.who as Pal) } }];
   }
 
+  /** 우리가 한 일을 본 동료가, 이야기가 끝나고 조금 걸은 뒤에 한마디 한다. 한 번 한 말은 다시 하지 않는다. */
+  remark(p: Ent, who: Pal, id: string): void {
+    const done = this.world.party.done, v = VALUES[who], good = weigh(who, id) > 0;
+    // 그 일의 까닭 가운데 이 사람이 마음에 두는 것
+    const t = (deedOf(id)?.traits ?? []).find((q) => (good ? v.likes : v.hates).includes(q)), k = (REMARKS[who][t!] ?? []).findIndex((_, i) => !done.has(`rmk:${who}.${t}.${i}`));
+    if (t && k >= 0 && !this.after.some((q) => q.who === who || q.id === id)) this.after.push({ p: p.id, who, id, text: REMARKS[who][t]![k], key: `rmk:${who}.${t}.${k}`, from: this.world.tick });
+  }
+  private after: { p: number; who: Pal; id: string; text: string; key: string; from: number }[] = [];
+  /** 미뤄 둔 한마디를 할 때가 되었는가. */
+  private recall(): boolean {
+    const w = this.world, q = this.after[0], p = q && w.ents.get(q.p), e = p && this.band(p).find((b) => b.who === q.who);
+    if (!q) return false;
+    // 너무 지난 일은 새삼 꺼내지 않는다
+    if (!p || w.tick - q.from > CHAT.stale) return this.after.shift(), false;
+    if (!e || w.tick - q.from < CHAT.wait || !this.easy(p)) return false;
+    this.after.shift();
+    w.party.done.add(q.key);
+    this.lead = p.id;
+    this.walked.set(p.id, 0);
+    this.queue = [{ by: e.id, text: q.text, at: w.tick }];
+    return true;
+  }
+
   /** 지금 나눌 수 있는, 아직 하지 않은 잡담. 이 땅의 이야기가 먼저다. */
   private pick(p: Ent, band: Ent[]): Chat | null {
     const w = this.world, here = w.map.site ?? w.map.id;
@@ -95,7 +120,7 @@ export class Chats {
       w.events.push({ kind: "bark", tick: w.tick, by: e.id, text: q.text });
       return;
     }
-    if (w.tick % CHAT.every || w.map.camp) return;
+    if (w.tick % CHAT.every || w.map.camp || w.tick < this.busy || this.recall()) return;
     for (const p of w.party.all()) {
       if (p.bot || p.speed < 0.8) continue;
       const n = (this.walked.get(p.id) ?? 0) + CHAT.every;

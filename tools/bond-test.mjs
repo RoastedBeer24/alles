@@ -58,6 +58,36 @@ try {
   await shot("rumor");
   await press("Escape");
 
+  console.log("소문 앞에서");
+  const town = (fn) => p.evaluate(async (fn) => {
+    const g = window.__game;
+    g.play();
+    g.world.party.flags.add("vistra_met"), g.world.party.flags.add("vistra_in");
+    g.go("phandalin", 30, 40);
+    await g.whole();
+    g.step(12);
+    const w = g.world, me = w.party.all().find((e) => !e.bot), at = [...w.ents.values()].find((e) => e.who === "barsen");
+    if (fn === "bad") w.party.flags.add("mill_robbed"), w.bonds.hand("mill_robbed", me), g.step(12);
+    else w.bonds.happen("slay:mila", "", false, "phandalin", true);
+    w.party.nights++, w.bonds.dawn();
+    (me.x = at.x + 0.8), (me.z = at.z + 0.9);
+    w.talks.open(me, "barsen", at);
+    g.step(3);
+    for (let i = 0; i < 6 && !w.talks.state(me).opts.length; i++) w.talks.say(me, -1), g.step(2);
+    return [me.talk.scene, me.talk.beat, w.talks.state(me).opts.length];
+  }, fn);
+  const settle = async () => { await p.waitForTimeout(1500); await step(20); await p.waitForTimeout(700); await step(4); await p.waitForTimeout(2500); };
+  const first = String(await town("bad"));
+  ok("나쁜 말을 들은 사람은 그 이야기부터 한다", first.startsWith("word,said"));
+  await settle();
+  await shot("gossip");
+  ok("고를 말이 보인다", /변명은 안 할게요/.test(await p.textContent(".talk")));
+  ok("대답을 하고 나면 하려던 이야기로 이어진다", await p.evaluate(() => { const g = window.__game, w = g.world, me = w.party.all().find((e) => !e.bot); w.talks.say(me, 0); for (let i = 0; i < 6 && me.talk?.scene === "word"; i++) w.talks.say(me, -1), g.step(1); const s = me.talk?.scene; w.talks.close(me); g.step(2); return s === "barsen"; }));
+  ok("누구 짓인지 모르는 일은 달리 묻는다", String(await town("hid")).startsWith("word,someone"));
+  await settle();
+  await shot("someone");
+  await p.evaluate(() => { const g = window.__game, me = g.world.party.all().find((e) => !e.bot); g.world.talks.close(me); g.step(2); });
+
   console.log("둘만의 밤");
   const evening = (tame) => p.evaluate(async (tame) => {
     const g = window.__game;

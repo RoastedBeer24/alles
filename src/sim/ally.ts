@@ -1,6 +1,7 @@
 // 조종하지 않는 동료의 머리. 사람처럼 조작(input)과 행동을 넣을 뿐, 규칙은 조종하는 캐릭터와 똑같다.
 // 어느 클래스든 맡을 수 있게, 기술은 이름이 아니라 모양(form)을 보고 고른다.
 
+import { isPal } from "../story/deeds";
 import { costOf, formOf, SKILLS, type SkillId } from "./classes";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
@@ -118,9 +119,15 @@ export class Allies {
 
   // ---- 쓰러진 일행
 
+  /** 여럿이 쓰러졌을 때 누구에게 먼저 가는가. 작을수록 먼저다: 가까운 사람, 숨이 넘어가는 사람, 그리고 아끼는 사람. */
+  private dear(e: Ent, q: Ent): number {
+    const b = this.world.bonds, bond = isPal(e.who) ? (isPal(q.who) ? b.between(e.who, q.who) * 2 : q.who ? 0 : b.stage(e.who, b.seatOf(q)) - 2 + (b.heart(e.who, b.seatOf(q)) >= 2 ? 2 : 0)) : 0;
+    return gap(e, q) - bond * ALLY.dear - (q.saves[1] >= 2 ? ALLY.dying : 0);
+  }
+
   /** 일으키러 간다. 할 일이 있었으면 true. */
   private rescue(e: Ent, b: Bot, safe: number): boolean {
-    const w = this.world, down = w.party.all().filter((q) => q.hp <= 0 && q.saves[1] < 3 && !q.lifted).sort((p, q) => gap(e, p) - gap(e, q))[0];
+    const w = this.world, down = w.party.all().filter((q) => q.hp <= 0 && q.saves[1] < 3 && !q.lifted).sort((p, q) => this.dear(e, p) - this.dear(e, q))[0];
     if (!down || (safe < 99 && gap(e, down) > 9)) return false;
     // 이미 누가 돕고 있다
     if (w.party.all().some((q) => q !== e && q.task?.kind === "aid" && q.task.to === down.id)) return false;

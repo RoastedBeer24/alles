@@ -24,9 +24,23 @@ type Goal = Spot & { id: number; live: boolean };
 export class Brutes {
   constructor(private world: World, private fight: Fight, private legs: Legs) {}
 
+  /** 우리를 이미 알아본 무리. */
+  private known = new WeakSet<Group>();
+
   private shout(e: Ent, why: keyof typeof SHOUTS): void {
     const lines = SHOUTS[why];
     if (!isMute(e.kind) && !e.hero) this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
+  }
+
+  /** 우리를 소문으로 아는 무리가 맞닥뜨렸다. 고블린은 쉽게 달아나고, 다른 패들은 고함부터 지른다. 한 무리에 한 번만 알아본다. */
+  know(g: Group): void {
+    if (this.known.has(g)) return;
+    this.known.add(g);
+    const n = this.world.bonds.dread(), e = g.foes.find((q) => q.hp > 0 && !isMute(q.kind) && !q.mind!.doze && !q.who);
+    if (!n || !e) return;
+    const small = e.kind === "goblin" || e.kind === "archer", lines = SHOUTS[small ? "know" : "wary"];
+    if (!small && g.call > 0) g.call = this.world.tick + Math.round(CALL.after * 0.5);
+    this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text: lines[(this.world.tick + e.id) % lines.length] });
   }
 
   /** 고함을 질러 가까운 다른 무리를 부른다. */
@@ -142,7 +156,7 @@ export class Brutes {
     if (m.feared || (e.kind !== "goblin" && e.kind !== "archer") || alive.some((q) => isBig(q.kind))) return false;
     if (e.hp > e.maxHp * FEAR.hp && !(alive.length === 1 && g.foes.length >= 3)) return false;
     m.feared = true;
-    if (this.fight.dice.d(20) > FEAR.dc) return false;
+    if (this.fight.dice.d(20) > FEAR.dc + FEAR.name * this.world.bonds.dread()) return false;
     m.fear = FEAR.ticks + this.fight.dice.d(40);
     m.spot = this.refuge(g, e);
     this.shout(e, "flee");

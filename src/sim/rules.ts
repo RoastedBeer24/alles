@@ -410,8 +410,8 @@ export const HEAR = { walk: 1.7, run: 4.5, fight: 6 };
 export const KEEN = 24;
 /** 인물이 다가온 사람을 돌아보는 거리와, 눈에서 놓친 뒤 제 볼일로 돌아가는 틱. */
 export const HEED = { range: 4.2, ticks: 75 };
-/** 겁: 체력이 이보다 적으면 d20을 굴려 dc 이하면 ticks 동안 달아난다. help 안에 다른 무리가 있으면 그리로 간다. */
-export const FEAR = { hp: 0.4, dc: 8, ticks: 90, help: 15 };
+/** 겁: 체력이 이보다 적으면 d20을 굴려 dc 이하면 ticks 동안 달아난다. help 안에 다른 무리가 있으면 그리로 간다. 우리의 이름 하나를 들을 때마다 name만큼 더 겁먹는다. */
+export const FEAR = { hp: 0.4, dc: 8, name: 2, ticks: 90, help: 15 };
 /** 고함: 싸움이 시작되고 이만큼 지나면 고블린이 이 거리 안의 다른 무리를 부른다. */
 export const CALL = { after: 80, range: 14, look: 420 };
 /** 숨어 있는 적을 찾는다. 이 거리 안을 보고 있으면 한 라운드에 한 번 d20 + bonus를 굴리고, close 안이면 굴리지 않아도 보인다. */
@@ -428,7 +428,7 @@ export const CHART = { far: 19, dim: 10, cell: 4, fine: 2, skin: 1.6, every: 10 
 /** 지나온 길(trail.ts): 적는 간격(틱), 점 사이의 거리, 이만큼 가까우면 같은 점, 이보다 크게 옮겼으면 이어 걸은 것이 아니다, 되오를 수 없는 높이, 적이 이만큼 가까우면 그 앞에서 멈춘다. */
 export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5, spot: 9, here: 10, foe: 13, most: 2400 };
 /** 길에서의 말(chat.ts): 살피는 간격, 이 땅에 들어서서 첫말까지 걷는 틱, 잡담 사이에 걷는 틱, 한마디를 정하고 말하기까지, 주고받는 틈, 글자마다의 틱, 곁의 거리, 적이 이만큼 가까우면 입을 다문다, 한마디의 길이. */
-export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70 };
+export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70, stale: 30 * 150 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
 /** 셋 이상이 저마다 조종하면 적이 더 버틴다. 둘을 넘는 한 사람마다 체력이 이만큼 는다. near 안에 있는 사람만 센다. */
@@ -448,11 +448,11 @@ export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1,
 export const SURFACE = { every: 30, fire: [1, 4] as [number, number], poison: [1, 4] as [number, number], shock: [1, 6] as [number, number], oilSlow: 0.6, iceSlow: 0.8, burn: 8 * 30, ice: 14 * 30, shocked: 4 * 30, slip: 11 };
 export const FLASKS = 1;
 /** 대화: 말을 걸 수 있는 거리, 곁의 일행이 끼어드는 거리, 주사위가 구르는 틱. */
-/** 관계와 소문: 살피는 간격(틱), 곁에서 보는 거리, 단계의 문턱, 말이 돌기 시작할 때까지의 틱, 낡아서 더 전해지지 않는 날수, 단계마다의 물건값. */
-export const BOND = { every: 10, sight: 13, hate: -4, cold: -2, warm: 3, dear: 7, first: 30 * 180, stale: 8, price: [1.2, 1.1, 1, 0.9, 0.9] };
+/** 관계와 소문: 살피는 간격(틱), 곁에서 보는 거리(dim은 어두운 굴속), 적이 듣고 겁먹는 이름의 수, 단계의 문턱, 말이 돌기 시작할 때까지의 틱, 낡아서 더 전해지지 않는 날수, 단계마다의 물건값. */
+export const BOND = { every: 10, sight: 13, dim: 6, dread: 3, hate: -4, cold: -2, warm: 3, dear: 7, first: 30 * 180, stale: 8, price: [1.2, 1.1, 1, 0.9, 0.9] };
 export const TALK = { reach: 1.8, near: 9, roll: 42, sense: 2, log: 300 };
-/** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 곁을 지키면서도 쏘는 적을 잡으러 가는 거리, 뒤로 도는 데 쓰는 틱, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률. */
-export const ALLY = { near: 1.6, lost: 14, guard: 5, shield: 10, loop: 40, aid: 1.3, aidTicks: 60, rest: 10, parry: 0.3 };
+/** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 곁을 지키면서도 쏘는 적을 잡으러 가는 거리, 뒤로 도는 데 쓰는 틱, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률, 일으키러 갈 때 사이 한 단계와 넘어가는 숨이 앞당기는 거리. */
+export const ALLY = { near: 1.6, lost: 14, guard: 5, shield: 10, loop: 40, aid: 1.3, aidTicks: 60, rest: 10, parry: 0.3, dear: 2, dying: 7 };
 /**
  * 몸 들기. 무게는 파운드고, 근력으로 들 수 있는 무게는 근력 × 근력 × power다 (근력 8이면 57, 12면 129, 16이면 230).
  * 산 상대는 밀기와 같은 판정으로 붙잡고, 들린 채 every틱마다 버둥거려 빠져나오려 한다.

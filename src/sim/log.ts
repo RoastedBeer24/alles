@@ -1,12 +1,13 @@
 // 지난 대화. 글 대신 대본의 자리만 적으므로 저장이 가볍고, 대본의 글을 고치면 지난 대화도 함께 바뀐다.
 //
-// 한 줄은 "장면/마디"에 표를 붙인 것이다: ".2" 세 번째 줄, ">1" 고른 것, "=1+17" 판정의 합과 성패, "!1-vistra" 지켜본 동료의 말.
+// 한 줄은 "장면/마디"에 표를 붙인 것이다: ".2" 세 번째 줄, ">1" 고른 것, "=1+17" 판정의 합과 성패, "!1-vistra" 지켜본 동료의 말 ("!1-vistra.0"은 어디서나 하는 말의 첫째, ".x"는 스물이나 하나가 나왔을 때).
 // 걸어 다니다 들은 내레이션은 "~자리.0", 조용히 알아챈 것은 "~자리+0"이다 (src/story/tells.ts).
 
 import { SCENES, type SceneId } from "../story";
 import { TELLS } from "../story/tells";
 import { PEOPLE } from "../story/cast";
-import { bearing, hearsay } from "../story/deeds";
+import { bearing, deedOf, hearsay, isPal, vouch } from "../story/deeds";
+import { quipOf } from "../story/quips";
 import type { Beat, Mood, Npc, Scene } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";
@@ -14,8 +15,8 @@ import type { LogRow } from "./types";
 /** 손님의 열쇠처럼 생겼는가 (save.ts의 isKey와 같다. 서로 부르지 않게 여기에 둔다). */
 export const isKey = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{4,20}$/.test(v);
 
-const FORM = /^([a-z][a-z0-9]{0,23})\/([A-Za-z][A-Za-z0-9]{0,23})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
-/** 소문이나 기색으로 꺼낸 첫마디: ^사람/일/부풀었는가·처음인가, 일이 없으면 ^사람//단계. */
+const FORM = /^([a-z][a-z0-9]{0,23})\/([A-Za-z][A-Za-z0-9]{0,23})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}(?:\.[01x])?))?$/;
+/** 소문이나 기색으로 꺼낸 첫마디: ^사람/일/꼴·처음인가 (꼴: 0 그대로, 1 부풀었다, 2 믿지 않고 편들었다, 3 누구 짓인지 모른다), 일이 없으면 ^사람//단계. */
 const HAIL = /^\^([a-z]{2,20})\/([\w.:]{0,50})\/(\d{1,2})$/;
 const HEARD = /^~([a-zA-Z][a-zA-Z0-9]{0,23})([.+])(\d{1,2})$/;
 export const stamp = (scene: SceneId, beat: string, mark: string): string => `${scene}/${beat}${mark}`;
@@ -41,7 +42,7 @@ function read(say: string): (Said & { scene: SceneId | null }) | null {
   const g = HAIL.exec(say);
   if (g) {
     if (!Object.hasOwn(PEOPLE, g[1]) || !Object.hasOwn(SCENES, g[1])) return null;
-    const who = g[1] as Npc, l = g[2] ? hearsay(who, g[2], g[3][0] === "1" ? 3 : 1, g[3][1] === "1") : { by: "n" as const, text: bearing(who, Number(g[3])) };
+    const who = g[1] as Npc, l = g[2] ? (g[3][0] === "2" ? deedOf(g[2]) && vouch(who, g[2]) : hearsay(who, g[2], g[3][0] === "1" ? 3 : 1, g[3][1] === "1", g[3][0] === "3")) : { by: "n" as const, text: bearing(who, Number(g[3])) };
     return l?.text ? { scene: g[1] as SceneId, kind: "line", by: l.by, text: l.text, mood: "calm" } : null;
   }
   const m = FORM.exec(say);
@@ -54,8 +55,8 @@ function read(say: string): (Said & { scene: SceneId | null }) | null {
   if (!o.check || !m[5]) return null;
   const ok = m[5] === "+";
   if (m[3] === "=") return /^\d+$/.test(m[6]) ? { scene, kind: "roll", skill: o.check.skill, sum: Number(m[6]), ok } : null;
-  const all = o.check.react ?? {}, quip = Object.hasOwn(all, m[6]) ? all[m[6] as Npc]![ok ? 0 : 1] : null;
-  return quip && { scene, kind: "line", by: m[6] as Npc, text: quip[0], mood: quip[1] };
+  const all = o.check.react ?? {}, [who, k] = m[6].split("."), quip = k ? (isPal(who) ? quipOf(who, o.check.skill, ok, k) : null) : Object.hasOwn(all, who) ? all[who as Npc]![ok ? 0 : 1] : null;
+  return quip && { scene, kind: "line", by: who as Npc, text: quip[0], mood: quip[1] };
 }
 
 /** 저장하는 꼴: 이야기한 사람의 이름들과, "이름의 번호 자리"들. */

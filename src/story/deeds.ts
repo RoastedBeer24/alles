@@ -192,11 +192,14 @@ export const DEEDS: Record<string, Deed> = { ...SHARED };
 for (const who of PALS)
   for (const [flag, n, text] of OWN[who]) DEEDS[`${who}.${flag}`] = { if: [flag], at: "wilds", size: Math.abs(n) >= 3 ? 2 : 1, text, to: { [who]: n } };
 
-/** 표시가 아니라 손으로 저지른 일: "이름:사람". 싸우지 않는 사람을 죽이거나, 까닭 없이 치거나, 던졌다. */
-const HANDS = {
-  slay: { size: 4, traits: ["slay", "bully"] as Trait[], n: -6, end: ["을", "를", " 죽였다"], word: -1 as const },
-  strike: { size: 2, traits: ["bully"] as Trait[], n: -4, end: ["을", "를", " 까닭 없이 쳤다"], word: -1 as const },
-  shove: { size: 1, traits: ["bully"] as Trait[], n: -2, end: ["을", "를", " 밀치고 들어 옮겼다"], word: undefined },
+/** 표시가 아니라 손과 말로 저지른 일: "이름:사람". 싸우지 않는 사람을 죽이거나, 까닭 없이 치거나, 던졌거나, 겁을 주어 입을 막았거나, 거짓말을 하다 들켰다. */
+interface HandDeed { size: Deed["size"]; traits: Trait[]; n: number; end: [string, string, string]; word?: -1; told?: (name: string) => [string, string]; /** 누구 짓인지 모를 때 도는 말. */ veil?: (name: string) => string }
+const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie", HandDeed> = {
+  slay: { size: 4, traits: ["slay", "bully"], n: -6, end: ["을", "를", " 죽였다"], word: -1, told: (q) => [`${josa(q, "을", "를")} 죽인 게 자네들이라며. 칼도 안 든 사람을.`, "길에서 만나는 사람마다 벤다던데. 눈을 마주치지 말라더라."], veil: (q) => `${josa(q, "이", "가")} 죽은 채로 발견됐대. 누구 짓인지 본 사람이 없어. 자네들도 밤길 조심해.` },
+  strike: { size: 2, traits: ["bully"], n: -4, end: ["을", "를", " 까닭 없이 쳤다"], word: -1, told: (q) => [`${josa(q, "을", "를")} 때렸다며. 뭘 잘못했다고.`, "인사 대신 주먹을 내민다던데."] },
+  shove: { size: 1, traits: ["bully"], n: -2, end: ["을", "를", " 밀치고 들어 옮겼다"] },
+  gag: { size: 2, traits: ["bully"], n: -3, end: ["을", "를", " 겁주어 입을 막으려 했다"], word: -1, told: (q) => [`${q}한테 입 다물라고 을렀다며. 그러면 더 떠들고 싶어지는 게 사람인데.`, "소문내는 사람 혀를 모으러 다닌다던데. …난 아무 말도 안 했어."] },
+  lie: { size: 1, traits: ["lie"], n: -2, end: ["에게", "에게", " 거짓말을 하다 들켰다"] },
 };
 export type Hand = keyof typeof HANDS;
 /** 이 이름의 일. 없으면 null. */
@@ -205,10 +208,7 @@ export function deedOf(id: string): Deed | null {
   const [how, who] = id.split(":");
   if (!who || !Object.hasOwn(HANDS, how) || !Object.hasOwn(PEOPLE, who)) return null;
   const h = HANDS[how as Hand], name = PEOPLE[who as Npc].name, [a, b, c] = h.end;
-  return {
-    at: "wilds", size: h.size as Deed["size"], traits: h.traits, text: `${josa(name, a, b)}${c}`, to: { [who]: h.n }, word: h.word,
-    told: how === "slay" ? [`${josa(name, "을", "를")} 죽인 게 자네들이라며. 칼도 안 든 사람을.`, "길에서 만나는 사람마다 벤다던데. 눈을 마주치지 말라더라."] : [`${josa(name, "을", "를")} 때렸다며. 뭘 잘못했다고.`, "인사 대신 주먹을 내민다던데."],
-  };
+  return { at: "wilds", size: h.size, traits: h.traits, text: `${josa(name, a, b)}${c}`, to: { [who]: h.n }, word: h.word, told: h.told?.(name) };
 }
 /** 싸우지 않는 사람. 이들을 해치면 누구나 나쁘게 여긴다. */
 export const harmless = (who: Npc): boolean => PLAIN.includes(PEOPLE[who].side ?? "") && !["digger", "hired", "adan"].includes(PEOPLE[who].side!);
@@ -249,15 +249,25 @@ export const BLUNT: Npc[] = ["nan", "brum", "dagna", "hilde", "edran", "petra", 
 
 const cap = (text: string) => text.replace(/다$/, "다는");
 /** who가 우리를 보고 꺼내는 첫마디. hop은 몇 사람을 건너온 말인가, first면 처음 보는 사이다. */
-export function hearsay(who: Npc, id: string, hop: number, first = false): { by: Npc | "n"; text: string } | null {
-  const d = deedOf(id);
+export function hearsay(who: Npc, id: string, hop: number, first = false, hid = false): { by: Npc | "n"; text: string } | null {
+  const d = deedOf(id), [hand, whom] = id.split(":"), veil = hid && whom && HANDS[hand as Hand]?.veil;
   if (!d?.told) return null;
+  if (veil) {
+    const name = PEOPLE[whom as Npc].name;
+    return BLUNT.includes(who) ? { by: who, text: veil(name) } : { by: "n", text: `${josa(PEOPLE[who].name, "이", "가")} 목소리를 낮춘다. ${josa(name, "이", "가")} 죽은 채로 발견되었는데, 누구 짓인지 본 사람이 없다고 한다. 말하는 내내 문 쪽을 살핀다.` };
+  }
   const told = d.told[hop >= 3 ? 1 : 0];
   if (first) return { by: "n", text: `처음 보는 얼굴인데, 눈길이 당신에게 조금 오래 머문다. 소문이 먼저 와 있던 모양이다. ${cap(d.text)} 이야기${hop >= 3 ? "가, 꽤 부풀어서" : ""}.` };
   if (BLUNT.includes(who)) return { by: who, text: told };
   const name = PEOPLE[who].name, n = weigh(who, id), far = hop >= 3 ? " 말이 여기까지 오는 동안 꽤 부푼 모양이다." : "";
   const how = n > 0 ? "눈이 조금 커지고, 어깨가 풀린다." : n < 0 ? "손이 멎고, 눈이 당신의 무기에서 떨어지지 않는다." : "당신을 처음부터 다시 훑어본다.";
   return { by: "n", text: `${josa(name, "은", "는")} 당신을 알아본다. ${cap(d.text)} 이야기를 들은 것이다. ${how}${far}` };
+}
+/** 나쁜 말을 듣고도 who가 우리 편을 들었다. */
+export function vouch(who: Npc, id: string): { by: Npc | "n"; text: string } {
+  const text = deedOf(id)!.text;
+  if (BLUNT.includes(who)) return { by: who, text: "자네들 얘기 하는 놈이 있길래 내가 그 자리에서 잘라 버렸어. 내가 아는 사람들은 그럴 사람들이 아니라고. …아니지?" };
+  return { by: "n", text: `${cap(text)} 이야기가 ${PEOPLE[who].name}의 귀에도 들어온 모양이다. 믿지 않는다고 한다. 그런 말을 옮기지 말라고, 이미 사람들에게 일러두었다고도 한다.` };
 }
 /** 떠난 동료가 머무는 곳. 맵의 `_left` 자리와 맞춘다. */
 export const REFUGE: Record<Pal, string> = {

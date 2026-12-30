@@ -225,6 +225,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   w.spawnFolk();
   w.tale.load(s.party.tale);
   w.bonds.load(s.party.bonds);
+  if (w.map.camp) w.camp.resit();
   w.chart.load(here?.chart, !!here);
   w.trail.load(here?.trail);
   w.works.heath.load(here?.heath);

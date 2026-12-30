@@ -4,7 +4,8 @@
 import { autoMeal, countOf, fillOf, type FoodId, FOODS, mix, type Pantry, within } from "./food";
 import { NIGHTS, QUIET } from "../story/camp";
 import { BARKS, PEOPLE } from "../story/cast";
-import type { Npc } from "../story/types";
+import { isPal, PALS } from "../story/deeds";
+import type { Npc, Pal } from "../story/types";
 import { houseAt } from "./map";
 import { CAMP, REST } from "./rules";
 import type { NightState } from "./types";
@@ -55,12 +56,36 @@ export class Camp {
     if (this.phase === "eve") this.set = auto ? autoMeal(this.world.party.purse.food, this.table) : {};
   }
 
-  /** 불가의 제 자리. */
+  /** 불가의 제 자리. 우리를 좋게 보는 사람은 불에 가까이, 꺼리는 사람은 뒤로 물러앉는다. 친한 둘은 나란히, 껄끄러운 둘은 떨어져 앉는다. */
   seat(who: Npc | null): { x: number; z: number; yaw: number } | null {
-    const c = this.world.map.camp, i = who ? SEATED.indexOf(who) : -1;
-    if (!c || i < 0) return null;
-    const s = c.seats[i % c.seats.length];
+    const c = this.world.map.camp;
+    if (!c || !isPal(who) || !SEATED.includes(who)) return null;
+    if (!this.places.size) this.arrange();
+    if (!this.places.has(who)) this.place(who);
+    const s = c.seats[this.places.get(who)!];
     return { ...s, yaw: yawOf(c.fire.x - s.x, c.fire.z - s.z) };
+  }
+  /** 앉은 자리의 번호. 한 번 앉으면 야영지를 떠날 때까지 옮기지 않는다. */
+  private places = new Map<Pal, number>();
+  private arrange(): void {
+    const b = this.world.bonds, has = (f: string) => this.world.party.flags.has(f);
+    const all = PALS.filter((q) => has(`${q}_in`) || has(`${q}_camp`)).map((q) => [q, b.best(q)] as const);
+    // 사이가 뚜렷한 사람부터 자리를 고른다
+    for (const [q] of all.sort((p, q) => Math.abs(q[1] - 2) - Math.abs(p[1] - 2))) this.place(q);
+  }
+  private place(who: Pal): void {
+    const c = this.world.map.camp!, b = this.world.bonds, taken = [...this.places], free = c.seats.map((_, i) => i).filter((i) => taken.every(([, k]) => k !== i)), warm = b.best(who) - 2;
+    const far = (i: number, k: number) => Math.hypot(c.seats[i].x - c.seats[k].x, c.seats[i].z - c.seats[k].z);
+    const cost = (i: number) => Math.hypot(c.seats[i].x - c.fire.x, c.seats[i].z - c.fire.z) * warm + taken.reduce((n, [q, k]) => n + b.between(who, q) * far(i, k) * 1.2, 0) + i * 0.01;
+    this.places.set(who, (free.length ? free : [c.seats.length - 1]).sort((i, k) => cost(i) - cost(k))[0]);
+  }
+  /** 이어하기를 읽고 나서, 이제 알게 된 사이대로 다시 앉힌다. */
+  resit(): void {
+    this.places.clear();
+    for (const e of this.world.ents.values()) {
+      const s = e.npc && this.seat(e.npc);
+      if (s) (e.x = s.x), (e.z = s.z), (e.yaw = s.yaw), (e.y = this.world.floor(s.x, s.z)), e.heed && (e.heed.yaw = s.yaw);
+    }
   }
 
   /** p의 곁에 있는 잠자리. */

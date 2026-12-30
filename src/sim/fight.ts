@@ -2109,6 +2109,7 @@ export class Fight {
     this.world.works.heath.muster(g, p, HEAR.fight * 1.5);
     if (g.call >= 0) g.call = this.world.tick + CALL.after * (surprise ? 2 : 1);
     g.with.add(p.id);
+    if (!surprise && !p.mind) this.brutes.know(g);
     this.rouse(p);
     const lead = this.world.party.lead(p);
     if (this.players().some((q) => q.bot)) this.world.party.bark(g.foes.some((e) => isBig(e.kind) && e.hp > 0) ? "boss" : "fight", true);
