@@ -15,6 +15,8 @@ import type { Mood } from "../story/types";
 import type { Cloud, Live } from "../cloud/cloud";
 import { btn, el, josa, signed } from "./dom";
 import { MOST, Roster, type Slot } from "./roster";
+import { TOUCH } from "./settings";
+import { install, installable, onShield, wide } from "./shield";
 import { dropSave, readSave, readSpare, swapSpare } from "./saves";
 import { tidyCode } from "../net/wire";
 
@@ -103,6 +105,7 @@ export class Title {
 
   constructor() {
     this.root.addEventListener("contextmenu", (e) => e.preventDefault());
+    onShield(() => this.open && this.page === "menu" && this.draw());
     this.roster.onChange = () => this.open && this.page !== "make" && document.activeElement?.tagName !== "INPUT" && this.go(this.page);
     // 빈 곳을 끌면 캐릭터가 돈다
     let x = 0, on = false;
@@ -306,6 +309,8 @@ export class Title {
       if (last) nav.append(btn("", "캐릭터 고르기", () => this.go("pick")));
       else nav.append(btn("", "준비된 캐릭터로 바로 시작", () => this.start(this.roster.add(DEFAULT_HERO))));
       nav.append(btn("", "친구의 판에 들어가기", () => (last || this.roster.add(DEFAULT_HERO), this.go("join"))), btn("", "설정", () => this.onOptions()));
+      if (!TOUCH && document.fullscreenEnabled && !document.fullscreenElement) nav.append(btn("", "전체 화면으로", () => wide(true)));
+      if (installable()) nav.append(btn("", "앱으로 설치", install));
       if (this.cloud) nav.append(this.account());
     } else if (this.page === "club") this.club(nav);
     else if (this.page === "join") this.door(nav);
@@ -410,7 +415,7 @@ export class Title {
   /** 친구 초대: 여기 적힌 메일로 로그인한 사람만 들어올 수 있다. */
   private club(nav: HTMLElement): void {
     const c = this.cloud!, form = el("form", "door"), box = el("label", ""), mail = el("input", "mail"), add = el("button", "main", "초대하기"), who = el("div", "bring");
-    Object.assign(mail, { type: "email", value: this.mail, autocomplete: "off", placeholder: "friend@gmail.com" });
+    Object.assign(mail, { type: "email", value: this.mail, autocomplete: "off", spellcheck: false, placeholder: "friend@gmail.com" });
     mail.dataset.f = "mail";
     mail.addEventListener("input", () => (this.mail = mail.value));
     box.append(el("span", "", "친구의 구글 메일"), mail);
@@ -514,7 +519,7 @@ export class Title {
 
     const right = el("section", "card-panel right"), h = this.made(), c = CLASSES[d.cls], gear = gearFor(h), s = sheetOf("player", 1, gear, h);
     const name = el("input", "name");
-    Object.assign(name, { value: d.name, maxLength: 12, placeholder: "이름을 적는다", type: "text" });
+    Object.assign(name, { autocomplete: "off", spellcheck: false, value: d.name, maxLength: 12, placeholder: "이름을 적는다", type: "text" });
     name.dataset.f = "name";
     name.setAttribute("aria-label", "이름");
     name.addEventListener("input", () => (d.name = name.value));

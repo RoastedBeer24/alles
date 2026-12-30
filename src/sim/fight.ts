@@ -40,6 +40,8 @@ const APART = 0.5;
 /** 싸움에 휘말리는 거리와, 놓쳤다고 보는 거리. */
 const JOIN = 9, LOSE = 15;
 const LOSE_TICKS = 150;
+/** 싸움도 없이 뽑은 무기를 이만큼 쓰지 않으면 넣는다. */
+const SLACK_TICKS = 45;
 /** 이만큼 가까이에서 본 사람은 편을 정한다. */
 const WITNESS = 14;
 /** 제자리에서 이보다 멀리는 쫓지 않는다. */
@@ -226,6 +228,8 @@ export interface Body {
   drawn: boolean;
   /** 싸움이 끝나고 무기를 넣기까지 남은 틱. */
   sheathe: number;
+  /** 싸움도 없이 뽑아 든 무기를 쓰지 않은 틱. */
+  slack: number;
   sneak: boolean;
   /** 숨은 끊지 않고 때려눕힌다. */
   soft: boolean;
@@ -318,7 +322,7 @@ export function freshBody(kind: Kind, h: Hero | null = null): Body {
     hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, slumber: 0, nod: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
-    bare: false, drawn: false, sheathe: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
+    bare: false, drawn: false, sheathe: 0, slack: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
     guise: null, mask: 0, knackAt: 0, charm: null, sneak: false, soft: false, parry: 0, parried: 0, react: 0, resting: 0, rests: s.foe ? 0 : restsOf(hero), sightK: 1,
   };
 }
@@ -2086,6 +2090,8 @@ export class Fight {
       if (rest.length) for (const id of t.mind!.group.with) this.world.events.push({ kind: "rout", tick: this.world.tick, by: id });
     }
     if (t.bot || this.players().some((q) => q.bot && q.hp > 0 && !t.mind)) this.world.party.bark("down", true);
+    // 저항하지 못하는 자를 끝냈으면, 일부러 뽑아 든 무기도 더 칠 데가 없는 한 넣는다
+    if (!out && t.mind?.lot && by && !by.mind && !this.inFight(by)) by.bare = false;
     // 무릎 꿇은 자를 베었거나, 기절한 자의 숨을 끊었다
     if (!out && t.mind && (t.mind.lot || t.mind.betrayed) && by && !by.mind) this.world.bonds.captive("reap", by);
     if (t.mind && !out) {
@@ -2458,6 +2464,9 @@ export class Fight {
       this.breathe(p);
       this.doze(p);
       if (p.sheathe > 0) p.sheathe--;
+      // 싸움이 벌어지지 않았으면 "싸움 끝"도 오지 않는다. 클릭으로 뽑은 무기는 손을 멈추면 넣는다. 일부러 뽑아 든 것은 다시 누를 때까지 들고 있다
+      p.slack = p.drawn && !p.bare && !this.inFight(p) && !p.swing && !p.task && !p.input.attack ? p.slack + 1 : 0;
+      if (p.slack > SLACK_TICKS) p.drawn = false;
       p.mode = p.hp > 0 && (this.inFight(p) || p.drawn || p.sheathe > 0) ? "combat" : "adventure";
     }
     // 싸움이 끝났는데 누가 서 있으면, 쓰러졌던 일행도 숨을 돌린다

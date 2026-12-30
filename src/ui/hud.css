@@ -19,6 +19,9 @@ body {
   overflow: hidden;
   background: #0a0810;
   color: var(--text);
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
   font: 13px/1.5 "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -1811,4 +1814,12 @@ kbd {
 }
 .bag .suit small.red {
   color: #ff9a8a;
+}
+input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* 비밀번호 칸으로 두면 브라우저가 저장하겠느냐고 묻는다. 글자만 가린다 */
+.menu input.key {
+  -webkit-text-security: disc;
 }

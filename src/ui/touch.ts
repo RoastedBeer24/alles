@@ -10,6 +10,7 @@ import { TALK } from "../sim/rules";
 import type { EntityState, InputCmd } from "../sim/types";
 import { btn, el } from "./dom";
 import type { Act } from "./settings";
+import { fullscreen } from "./shield";
 
 
 /** 스틱의 반지름, 움직이기 시작하는 거리, 달리기 시작하는 거리 (CSS 픽셀). */
@@ -269,15 +270,6 @@ export class Touch {
     const held = new Set([...this.fingers.values()].flatMap((q) => (q.act && !q.up ? [q.act] : [])));
     for (const b of this.root.querySelectorAll<HTMLElement>("[data-tap]")) b.classList.toggle("held", held.has(b.dataset.tap as Act));
   }
-}
-
-/** 주소창과 위쪽 띠를 걷어 낸다. 단추를 누른 그 순간에만 부를 수 있고, 막힌 곳에서는 조용히 넘어간다. */
-export function fullscreen(): void {
-  if (!document.fullscreenEnabled || document.fullscreenElement) return;
-  document.documentElement
-    .requestFullscreen({ navigationUI: "hide" })
-    .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.("landscape"))
-    .catch(() => {});
 }
 
 /** 설정 창의 "조작" 자리에 넣는 안내. */

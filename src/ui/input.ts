@@ -24,7 +24,8 @@ export class Keys {
 
   constructor(canvas: HTMLElement) {
     window.addEventListener("keydown", (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || !this.enabled) return;
+      // Ctrl이나 Alt가 함께 눌렸어도 브라우저의 단축키로 남겨 둔 것(shield.ts)이 아니면 조작으로 받는다
+      if (((e.ctrlKey || e.metaKey || e.altKey) && !e.defaultPrevented) || !this.enabled) return;
       const code = codeOf(e.code);
       if (!e.repeat) this.press(code);
       if (code.startsWith("Arrow") || code === "Space" || code === "Tab") e.preventDefault();

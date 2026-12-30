@@ -31,7 +31,8 @@ import { settings, TOUCH } from "./ui/settings";
 import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
-import { fullscreen, Touch } from "./ui/touch";
+import { fullscreen, guard } from "./ui/shield";
+import { Touch } from "./ui/touch";
 import { Guide } from "./ui/guide";
 import { Muse } from "./ui/muse";
 import { TellBox } from "./ui/tell";
@@ -344,7 +345,7 @@ function start(): void {
 
   /** 메인 화면을 걷고 놀기 시작한다. */
   const begin = () => {
-    if (touch) fullscreen();
+    if (touch || settings.opt.full) fullscreen();
     title.hide();
     mini.forget();
     book.forget();
@@ -395,6 +396,7 @@ function start(): void {
     else if (code === b.attack) talk.next();
     return true;
   };
+  guard(() => !title.open);
   keys.onLost = () => (aim.cancel(), wheel.close(), command.close());
   keys.onUp = (act) => {
     if (act === "interact") wheel.release();

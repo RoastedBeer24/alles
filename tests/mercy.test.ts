@@ -293,6 +293,36 @@ describe("저항하지 못하는 적에게 손대기", () => {
     g.hold({});
   };
 
+  it.each(["out", "yield", "tied"] as const)("싸움이 끝난 뒤 저항하지 못하는 적(%s)을 죽이면 전투 상태가 남지 않는다", (lot) => {
+    const g = play(3), { es: [e] } = g.foes([["goblin", 0.9, 0]]);
+    if (lot === "out") (g.me.soft = true), (e.hp = 1), (e.mind!.begged = true), swing(g, e), (g.me.soft = false);
+    else g.w.mercy.yield(e), (e.mind!.bound = lot === "tied");
+    g.run(120);
+    expect(g.me.mode).toBe("adventure");
+    g.me.x = e.x - 0.9, g.me.z = e.z;
+    hit(g, e, () => e.hp <= 0 && !g.w.mercy.lot(e));
+    expect(g.w.mercy.lot(e)).toBe("");
+    expect(g.me.mode).toBe("combat");
+    g.run(90);
+    expect(g.me).toMatchObject({ mode: "adventure", drawn: false, bare: false });
+    expect(g.w.fight.calm()).toBe(true);
+  });
+
+  it("한 대 맞고도 산 묶인 적 앞에서도 손을 멈추면 무기를 넣고, 일부러 뽑아 든 무기는 들고 있는다", () => {
+    const g = play(3), { es: [e] } = g.foes([["goblin", 0.9, 0]]);
+    g.w.mercy.yield(e), (e.mind!.bound = true), (e.hp = e.maxHp = 99);
+    g.run(120);
+    // 클릭으로 덤빈다
+    g.run(200, () => { g.hold({ ax: e.x, az: e.z, attack: g.w.tick % 14 < 5 }); return e.hp < 99; });
+    g.hold({});
+    expect(e.hp).toBeLessThan(99);
+    g.run(90);
+    expect(g.me.mode).toBe("adventure");
+    g.w.act(g.id, { kind: "draw" });
+    g.run(200);
+    expect(g.me).toMatchObject({ mode: "combat", drawn: true, bare: true });
+  });
+
   it("살려 두기를 켠 손은 기절한 몸을 치지 못하고, 끄면 숨을 끊는다", () => {
     const { g, e } = lying(), xp = g.me.xp;
     hit(g, e, () => g.log.some((q) => q.kind === "refuse" && q.why === "soft"));
