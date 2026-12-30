@@ -61,6 +61,7 @@ export function tidyAction(v: unknown): Action | null {
   }
   if (a.kind === "command" && ORDERS.includes(a.order as string)) return { kind: "command", order: a.order } as Action;
   if (a.kind === "thrift") return { kind: "thrift", on: !!a.on };
+  if (a.kind === "tame") return { kind: "tame", on: a.on === true };
   if (a.kind === "control") return int(a.to) ? { kind: "control", to: a.to as number } : { kind: "control", back: a.back === true };
   return null;
 }

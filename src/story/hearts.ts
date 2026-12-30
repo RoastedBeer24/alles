@@ -1,16 +1,20 @@
-// 마음의 밤. 처음에는 네 사람: 수리나, 칼리스타, 웨스트라, 레샤나. 사람마다 밤이 셋이다 (눈치챔, 마음을 말함, 함께).
+// 마음의 밤. 사람마다 밤이 셋이다 (눈치챔, 마음을 말함, 함께). 글은 네 사람(수리나, 칼리스타, 웨스트라, 레샤나)이 여기, 나머지 여덟이 hearts-late.ts에 있다.
 //
-// 수위 (docs/relations.md 6장): 끌림과 욕망을 숨기지 않고 함께 밤을 보낸 것도 분명히 하되, 노골적인 묘사의 앞에서 불이 꺼진다.
+// 수위 (docs/relations.md 7장): 끌림과 욕망을 숨기지 않고 함께 밤을 보낸 것도 분명히 하되, 노골적인 묘사의 앞에서 불이 꺼진다.
 // 그림과 모델로는 아무것도 연출하지 않는다. 상대는 모두 다 자란 어른이다. 이 밤들은 당사자의 화면에만 나오고(own), 설정에서 넘길 수 있다(tame).
 
+import { LATE } from "./hearts-late";
 import { n, voice } from "./say";
-import type { Beat, Line, Opt, Pal, Scene } from "./types";
+import type { Beat, Cond, Line, Opt, Pal, Scene } from "./types";
 
-export const LOVES = ["surina", "callista", "westra", "reshana"] as const satisfies Pal[];
+export const LOVES = ["surina", "callista", "westra", "reshana", "vistra", "cora", "naivara", "rowan", "gureum", "roywyn", "tallis", "vola"] as const satisfies Pal[];
 export type Love = (typeof LOVES)[number];
 const s = voice("surina"), k = voice("callista"), w = voice("westra"), r = voice("reshana");
 
-interface Heart {
+/** 첫째 밤이 오기 전에 있어야 하는 일. 웨스트라는 맹세를, 로완은 불을, 구름은 스승의 찻자리를 먼저 지난다. 로완은 문에 떠민 사람에게 마음을 열지 않는다. */
+export const READY: Partial<Record<Love, Pick<Cond, "flag" | "not">>> = { westra: { flag: "westra_swear" }, rowan: { flag: "rowan_night", not: "rowan_pushed" }, gureum: { flag: "gureum_night" } };
+
+export interface Heart {
   /** 첫째 밤의 이름과 말. */
   title: [string, string, string];
   glance: Line[];
@@ -43,6 +47,7 @@ interface Heart {
 }
 
 const HEARTS: Record<Love, Heart> = {
+  ...LATE,
   surina: {
     title: ["식은 비늘", "보고 드릴 것", "투구를 벗고"],
     glance: [

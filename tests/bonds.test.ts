@@ -259,7 +259,7 @@ describe("동료끼리", () => {
 
 describe("로맨스", () => {
   const ready = (who: (typeof LOVES)[number]) => {
-    const g = camp([who], ["westra_swear", ...NIGHTS.filter((q) => !q.again && !/^(heart|vow|night)/.test(q.scene)).map((q) => `night_${q.scene}`)]);
+    const g = camp([who], ["westra_swear", "rowan_night", "gureum_night", ...NIGHTS.filter((q) => !q.again && !/^(heart|vow|night)/.test(q.scene)).map((q) => `night_${q.scene}`)]);
     lived(g, who, (n) => n > 0);
     expect(g.b.stage(who, "")).toBe(4);
     return g;
@@ -299,6 +299,18 @@ describe("로맨스", () => {
     expect(night(g)).toBe("vowsurina");
     expect(g.b.heart("surina", "")).toBe(2);
     expect(g.b.heart("callista", "")).toBe(-1);
+  });
+  it("마음을 나누는 사람이 있으면 다른 사람이 먼저 다가오지 않고, 헤어지면 다시 온다", () => {
+    const g = ready("cora");
+    g.b.love("vola", g.me(), 2);
+    expect(night(g)).toBeNull();
+    g.b.love("vola", g.me(), -1);
+    expect(night(g)).toBe("heartcora");
+  });
+  it("로완은 문에 떠민 사람에게 마음을 열지 않는다", () => {
+    const g = ready("rowan");
+    g.w.party.flags.add("rowan_pushed");
+    expect(night(g)).toBeNull();
   });
   it("장면은 당사자의 것이고, 상대는 어른인 동료다", () => {
     for (const who of LOVES) for (const k of ["heart", "vow", "night"]) expect((SCENES[`${k}${who}` as keyof typeof SCENES] as Scene).own).toBe(true);

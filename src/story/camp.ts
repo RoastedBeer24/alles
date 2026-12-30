@@ -1,7 +1,7 @@
 // 야영지의 밤 (docs/design.md 6장). 밤마다 조건이 맞는 첫 일이 하나씩 벌어진다.
 
 import { PALS } from "./deeds";
-import { LOVES } from "./hearts";
+import { LOVES, READY } from "./hearts";
 import type { SceneId } from "./index";
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
@@ -399,12 +399,11 @@ export const NIGHTS: { scene: SceneId; who?: Npc; dark?: boolean; if?: Cond; /**
   { scene: "tieknee", who: "westra", if: { here: "rowan", flag: "westra_rowan" } },
   { scene: "tiebranch", who: "roywyn", if: { here: "reshana" } },
   { scene: "tiedoor", who: "gureum", if: { here: "rowan", flag: "gureum_secret", not: ["emil_truth", "two_children"] } },
-  // 마음의 밤은 그 사람에게만 온다
-  ...LOVES.flatMap((who) => [
-    { scene: `heart${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 0, 0], single: who, ...(who === "westra" ? { flag: "westra_swear" } : {}) } as Cond },
-    { scene: `vow${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 1, 1] } as Cond },
-    { scene: `night${who}` as SceneId, who, if: { bond: [who, 4], love: [who, 2, 2] } as Cond },
-  ]),
+  // 마음의 밤은 그 사람에게만 온다. 이미 다른 사람과 마음을 나누었으면 저쪽에서 먼저 다가오지 않는다.
+  // 뒤에서부터 고르는 밤에도 하던 이야기가 먼저 이어지도록, 첫째 밤들을 앞에 둔다
+  ...LOVES.map((who) => ({ scene: `heart${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 0, 0], single: who, free: who, ...READY[who] } as Cond })),
+  ...LOVES.map((who) => ({ scene: `vow${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 1, 1] } as Cond })),
+  ...LOVES.map((who) => ({ scene: `night${who}` as SceneId, who, if: { bond: [who, 4], love: [who, 2, 2] } as Cond })),
 ];
 
 /** 아무 일도 없는 밤. */

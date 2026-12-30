@@ -215,6 +215,9 @@ describe("둘이서", () => {
   it("손님은 현장을 되돌리거나 규칙을 바꾸지 못한다", () => {
     for (const a of [{ kind: "reset" }, { kind: "friendly", on: false }, { kind: "cast", fx: "x", x: 1, z: 1 }, { kind: "wake" }, { kind: "equip", item: "없는것" }, { kind: "skill", n: 0.5 }, null, 3]) expect(tidyAction(a)).toBeNull();
     expect(tidyAction({ kind: "skill", n: 2, more: 1 })).toEqual({ kind: "skill", n: 2 });
+    // 손님도 밤 장면을 넘길 수 있다
+    expect(tidyAction({ kind: "tame", on: true, more: 1 })).toEqual({ kind: "tame", on: true });
+    expect(tidyAction({ kind: "tame", on: "x" })).toEqual({ kind: "tame", on: false });
   });
 
   it("싸우기 전으로 돌아가면 손님도 함께 돌아가고, 화면을 새로 시작한다", async () => {

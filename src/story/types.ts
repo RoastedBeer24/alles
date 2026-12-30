@@ -50,6 +50,8 @@ export interface Cond {
   single?: Pal;
   /** 이 동료 말고도 마음을 나누는 사람이 있다. */
   torn?: Pal;
+  /** 이 동료 말고는 마음을 나누는 사람이 없다. */
+  free?: Pal;
   /** 이 동료에게 뉘우칠 일이 남아 있다. */
   owes?: Pal;
   /** 밤 장면을 넘기기로 했는가. */

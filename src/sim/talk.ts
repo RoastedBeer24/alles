@@ -65,7 +65,7 @@ export class Talks {
     if (c.bond && (b.stage(c.bond[0], seat) < c.bond[1] || b.stage(c.bond[0], seat) > (c.bond[2] ?? 4))) return false;
     if (c.love && (b.heart(c.love[0], seat) < c.love[1] || b.heart(c.love[0], seat) > (c.love[2] ?? 3))) return false;
     if (c.single && b.hearts.has(c.single) && b.hearts.get(c.single)!.step > 0 && b.hearts.get(c.single)!.seat !== seat) return false;
-    if ((c.torn && !b.torn(c.torn, seat)) || (c.owes && !b.owes(c.owes)) || (c.tame !== undefined && b.tame.has(seat) !== c.tame)) return false;
+    if ((c.torn && !b.torn(c.torn, seat)) || (c.free && b.torn(c.free, seat)) || (c.owes && !b.owes(c.owes)) || (c.tame !== undefined && b.tame.has(seat) !== c.tame)) return false;
     if (c.buzz && !(c.buzz === "bad" ? b.smeared : b.abuzz)) return false;
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
       && (!c.at || c.at === this.world.map.id) && (!c.under || p.level < c.under) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
