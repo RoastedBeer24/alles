@@ -340,7 +340,7 @@ export function tidySave(v: unknown): Save | null {
   }
   // 손님은 못 읽으면 그 사람만 버린다
   const away: NonNullable<Save["away"]> = [];
-  for (const c of list(o.away, 8)) {
+  for (const c of list(o.away, 24)) {
     const h = tidySaved(c), key = obj(c).key;
     if (h && !h.who && isKey(key) && !away.some((q) => q.key === key)) away.push({ key, ...h });
   }

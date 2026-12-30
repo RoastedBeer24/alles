@@ -98,6 +98,8 @@ function start(): void {
   let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [], realm: [], trek: [] }, chart = "", bonds: Snapshot["bonds"] = { seats: [], people: [], talk: [], ties: [] };
   /** 밤 장면을 넘길지는 새 판마다 다시 알린다. */
   let hushed: unknown[] = [];
+  /** 손님으로 들어와 있을 때, 나 말고 함께하는 사람들의 이름. */
+  let mates: string[] | null = null;
   let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], gale: 0, tide: 0 };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
@@ -119,6 +121,14 @@ function start(): void {
     tale = s.book;
     bonds = s.bonds;
     if (me && (hushed[0] !== session || hushed[1] !== session.map || hushed[2] !== settings.opt.tame)) (hushed = [session, session.map, settings.opt.tame]), session.sendAction({ kind: "tame", on: settings.opt.tame });
+    // 셋 이상이 함께하면, 방을 연 사람이 아닌 이도 누가 들고 났는지 안다
+    if (session === home) mates = null;
+    else {
+      const now = s.entities.filter((e) => !e.foe && !e.npc && !e.who && e.id !== session.playerId).map((e) => e.hero!.name), come = mates && now.find((n) => !mates!.includes(n)), gone = mates?.find((n) => !now.includes(n));
+      if (come) hud.tell(`${come} 합류`, "함께하는 사람이 들어왔다");
+      else if (gone) hud.tell(`${gone} 떠남`, "다시 들어오면 이어서 한다");
+      mates = now;
+    }
     chart = s.chart;
     view.sky = s.party.night?.dawn ? "dawn" : (session.map.sky ?? "dusk");
     veil.night(s.party.night);

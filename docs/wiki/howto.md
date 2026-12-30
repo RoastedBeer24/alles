@@ -123,6 +123,7 @@ wait
 
 ## 함께하기 시험
 
+- 셋 이상이 함께하는 것을 고치면 `npx vite build` 뒤에 `node tools/crew.mjs`를 돌린다 (창 넷, 1분쯤). 그림은 `records/crew/`에 남는다.
 - `npx vite build` 뒤에 `node tools/duo.mjs`와 `node tools/duo.mjs --room`을 돌린다 (30~50초). 그림은 `records/duo/`에 남는다.
 - 손으로는 창 둘을 나란히 띄우고 Esc → 함께 → 방 열기, 다른 창에서 "친구의 판에 들어가기".
 - 로그인과 서버까지: `npx vite build --mode emu` 뒤에 `tools/emu.sh node tools/cloud-test.mjs` (WebRTC가 막힌 곳은 `--relay`). 규칙만은 `tools/emu.sh node tools/rules-test.mjs`. 한 번에 하나씩 돌린다. 그림은 `records/cloud/`에 남는다.

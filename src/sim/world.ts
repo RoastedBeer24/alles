@@ -12,6 +12,7 @@ import { Bonds } from "./bonds";
 import { Camp } from "./camp";
 import { Climbs } from "./climb";
 import { Trade } from "./trade";
+import { share } from "./guests";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
 import { rollCost } from "./items";
@@ -244,16 +245,31 @@ export class World {
       if ([...this.ents.values()].some((e) => e.who === f.who) || has(`${f.who}_in`) || has(`${f.who}_dead`)) continue;
       // 야영지로 오라고 한 사람은 앞서 어디로 사라진 적이 있어도 와 있다
       if (!has(`${f.who}_camp`) && ("back" in f && f.back ? has(`${f.who}_away`) : has(`${f.who}_gone`) || has(`${f.who}_free`))) continue;
-      const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[f.who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
-      e.who = f.who;
-      e.npc = f.who;
-      if (PEOPLE[f.who].hp) e.hp = e.maxHp = PEOPLE[f.who].hp!;
-      this.fight?.grade(e, GRADE[f.who]);
-      if (hero && e.gear) (e.gear = this.party.worn(f.who, e.gear)), this.fight?.dress(e);
+      const e = this.raise(f.who, f), hero = e.hero;
       if (f.sits) e.resting = 1;
       if (f.hurt) hero ? (e.hp = Math.ceil(e.maxHp / 2)) : ((e.hp = 3), (e.stunned = true), (e.pace = 0.6));
-      this.ents.set(e.id, e);
     }
+  }
+
+  /** 이야기의 인물 하나를 세운다. */
+  private raise(who: Npc, f: { x: number; z: number; yaw: number }): Ent {
+    const hero = PEOPLE[who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
+    e.who = e.npc = who;
+    if (PEOPLE[who].hp) e.hp = e.maxHp = PEOPLE[who].hp!;
+    this.fight?.grade(e, GRADE[who]);
+    if (hero && e.gear) (e.gear = this.party.worn(who, e.gear)), this.fight?.dress(e);
+    this.ents.set(e.id, e);
+    return e;
+  }
+
+  /** 야영지에서 기다리던 동료를 L의 곁으로 부른다. 이미 여기에 있으면 그 사람이다. */
+  summon(who: Npc, L: Ent): Ent | null {
+    const e = [...this.ents.values()].find((q) => q.who === who) ?? this.raise(who, L);
+    if (!e.npc) return null;
+    e.away = 0;
+    if (!this.map.camp && !this.standBy(e, L)) this.settleAt(e, L.x, L.z);
+    e.yaw = L.yaw;
+    return e;
   }
 
   clearFolk(): void {
@@ -815,6 +831,7 @@ export class World {
     this.chart.step();
     this.trail.step();
     this.chat.step();
+    share(this);
     this.bonds.step();
     this.fight.settle();
   }

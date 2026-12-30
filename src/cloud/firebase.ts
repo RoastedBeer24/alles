@@ -24,6 +24,7 @@ export interface Home {
   onHero(f: (id: string, raw: string) => void): void;
   save(id: string): string | null;
   putSave(id: string, raw: string): void;
+  dropSave(id: string): void;
   /** 진행한 시간. 어긋났을 때 더 멀리 간 쪽을 고른다. */
   far(raw: string): number;
   /** 버려지는 쪽을 따로 남겨 둔다. */
@@ -325,6 +326,28 @@ class Sky implements Cloud {
     const h = this.held;
     if (!h || !uid || uid === this.uid || this.where !== "in" || !/^[A-Za-z0-9]{1,128}$/.test(uid)) return;
     void this.line.then(() => update(ref(this.db), { [`games/${h.id}/who/${uid}`]: key, [`shelf/${uid}/${h.id}`]: key })).catch(() => {});
+  }
+
+  async leave(id: string): Promise<string> {
+    if (!this.shared.some((g) => g.id === id) || this.held?.id === id) return "";
+    try {
+      await soon(this.quit(id));
+      await soon(remove(this.at(`shelf/${this.uid}/${id}`)));
+    } catch {
+      return "빠지지 못했다. 인터넷이 이어졌는지 보고 다시 해 본다.";
+    }
+    this.offs.get(id)?.();
+    this.offs.delete(id);
+    this.busy.delete(id);
+    this.shared = this.shared.filter((g) => g.id !== id);
+    delete this.marks[id];
+    remember(`alles.marks.${this.uid}`, JSON.stringify(this.marks));
+    this.home.dropSave(id);
+    this.onChange();
+    return "";
+  }
+  changed(id: string): void {
+    this.mark(id, { rev: this.marks[id]?.rev ?? 0, dirty: true });
   }
 
   /** 지운 캐릭터의 판에서 빠진다. 함께하던 사람이 없으면 진행도 지운다. */

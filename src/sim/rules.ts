@@ -431,6 +431,8 @@ export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5
 export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
+/** 셋 이상이 저마다 조종하면 적이 더 버틴다. 둘을 넘는 한 사람마다 체력이 이만큼 는다. near 안에 있는 사람만 센다. */
+export const HOST = { more: 0.25, near: 30 };
 /** 야영지: 하룻밤을 푹 쉬려면 채워야 하는 배(food.ts의 fill), 적이 이만큼 가까우면 떠나지 못한다. 뒤는 밤이 지나가는 틱. */
 export const CAMP = { need: 8, pot: 1.9, near: 14, crew: 4, fall: 45, quiet: 75, dawn: 60 };
 /** 이만큼(10피트) 떨어질 때마다 1d6. */

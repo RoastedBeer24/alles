@@ -447,6 +447,8 @@ export type SimEvent =
   | { kind: "check"; tick: number; by: number; die: number; ok: boolean }
   /** 동료가 일행이 되었다. */
   | { kind: "join"; tick: number; by: number; to: number }
+  /** 동료가 손님에게 자리를 내주고 야영지로 갔다. back이면 돌아왔다. */
+  | { kind: "aside"; tick: number; by: number; who: Npc; back: boolean }
   /** 조종하는 캐릭터가 by에서 to로 바뀌었다. */
   | { kind: "control"; tick: number; by: number; to: number }
   | { kind: "bark"; tick: number; by: number; text: string }

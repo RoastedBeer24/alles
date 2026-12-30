@@ -47,6 +47,10 @@ export interface Cloud {
   opened(code: string): void;
   /** 함께한 사람도 이 판을 열 수 있게 한다. */
   share(uid: string, key: string): void;
+  /** 함께하던 남의 판에서 빠진다. 그 판과 거기 남은 내 캐릭터는 그대로다. 못 하면 까닭을 돌려준다. */
+  leave(id: string): Promise<string>;
+  /** 이 기기에서 진행을 바꿔 놓았다. 다음에 열 때 서버에 올린다. */
+  changed(id: string): void;
   members(): Promise<string[]>;
   invite(mail: string): Promise<string>;
   expel(mail: string): Promise<void>;

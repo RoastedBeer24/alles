@@ -107,8 +107,8 @@ export class Menu {
       return b;
     };
     if (s.role === "solo")
-      return void body.append(el("p", "say", "방을 열면 한 사람이 자기 캐릭터를 데리고 이 판에 들어올 수 있다. 짐과 동료, 이야기는 함께 쓰고, 경험치는 똑같이 받는다."), act("방 열기", () => this.room.open()));
-    if (s.role === "guest") return void body.append(el("p", "say", `${s.names[0] ?? "다른 사람"}의 판에 함께하고 있다. 진행은 판을 연 사람에게 저장되고, 같은 캐릭터로 다시 들어오면 이어진다.`));
+      return void body.append(el("p", "say", "방을 열면 친구 셋까지 자기 캐릭터를 데리고 이 판에 들어올 수 있다. 짐과 동료, 이야기는 함께 쓰고, 경험치는 똑같이 받는다. 일행은 넷까지라, 자리가 모자라면 동료가 야영지에서 기다렸다가 빈자리가 나면 돌아온다."), act("방 열기", () => this.room.open()));
+    if (s.role === "guest") return void body.append(el("p", "say", `${s.names[0] ?? "다른 사람"}의 판에 함께하고 있다. ${s.names.length > 1 ? `${s.names.slice(1).join(", ")}도 함께다. ` : ""}진행은 판을 연 사람에게 저장되고, 같은 캐릭터로 다시 들어오면 이어진다.`));
     const code = el("div", "code"), num = el("output", "", `${s.code.slice(0, 3)} ${s.code.slice(3)}`), copy = el("button", "", "복사");
     num.setAttribute("aria-label", `방 번호 ${s.code}`);
     copy.addEventListener("click", () => void navigator.clipboard?.writeText(s.code).then(() => (copy.textContent = "복사했다"), () => (copy.textContent = "복사할 수 없다")));

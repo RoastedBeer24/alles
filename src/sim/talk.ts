@@ -338,7 +338,7 @@ export class Talks {
   }
 
   /** 일행에서 빠져 야영지에 머문다. 길에서 헤어지면 걸어서 떠난다. */
-  private part(e: Ent): void {
+  part(e: Ent): void {
     const party = this.world.party;
     if (!e.bot || !e.who) return;
     this.world.fight.undress(e);
@@ -364,6 +364,7 @@ export class Talks {
     const w = this.world, lead = w.party.lead(p);
     if (!e.npc || !e.hero) return;
     w.party.flags.delete(`${e.npc}_camp`);
+    w.party.flags.delete(`aside_${e.npc}`);
     if (w.party.all().length >= CAMP.crew) {
       // 자리가 없으면 야영지에서 기다린다
       w.party.flags.delete(`${e.npc}_in`);

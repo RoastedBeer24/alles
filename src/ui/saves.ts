@@ -46,13 +46,38 @@ export function putRaw(id: string, raw: string): void {
     spare.set(id, raw);
   }
 }
+const ASIDE = "alles.spare.1.";
 /** 다른 기기의 진행에 밀린 것을 하나 남겨 둔다. */
 export function keepSpare(id: string, raw: string): void {
   try {
-    localStorage.setItem(`alles.spare.1.${id}`, raw);
+    localStorage.setItem(ASIDE + id, raw);
   } catch {
     // 남길 곳이 없다
   }
+}
+/** 밀려나 남아 있는 진행. */
+export function readSpare(id: string): Save | null {
+  try {
+    const raw = localStorage.getItem(ASIDE + id);
+    return raw ? tidySave(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+export function dropSpare(id: string): void {
+  try {
+    localStorage.removeItem(ASIDE + id);
+  } catch {
+    // 막힌 곳에는 지울 것도 없다
+  }
+}
+/** 밀려난 진행을 되살린다. 지금의 진행이 대신 그 자리에 남으므로, 마음이 바뀌면 도로 바꿀 수 있다. */
+export function swapSpare(id: string): boolean {
+  if (!readSpare(id)) return false;
+  const now = rawSave(id), was = localStorage.getItem(ASIDE + id)!;
+  putRaw(id, was);
+  now ? keepSpare(id, now) : dropSpare(id);
+  return true;
 }
 
 /** 브라우저에 담았으면 true. */

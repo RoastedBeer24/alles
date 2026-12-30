@@ -70,6 +70,8 @@ export class Party {
   /** 광역 주문과 폭발이 일행도 다치게 한다. */
   friendly = true;
   private quiet = 0;
+  /** 자리를 내준 동료가 있는데 빈자리가 난 채로 흐른 틱 (guests.ts). */
+  vacant = 0;
 
   constructor(private world: World) {}
 

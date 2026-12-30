@@ -5,7 +5,8 @@ import { glyph, icon, type IconName } from "../art/icons";
 import { BUFFS, costOf, SKILLS } from "../sim/classes";
 import { ITEMS, LEVEL_XP, maxHpOf, rollCost, sheetOf } from "../sim/items";
 import { SAVE_ROLL_TICKS, STAMINA } from "../sim/rules";
-import { el } from "./dom";
+import { PEOPLE } from "../story/cast";
+import { el, josa } from "./dom";
 import { news, pending } from "./grow";
 import { type Act, settings, TOUCH } from "./settings";
 import { DT, type EntityState, type SimEvent } from "../sim/types";
@@ -344,6 +345,7 @@ export class Hud {
       return;
     }
     if (ev.kind === "cutoff" && ev.by === me) return this.say("대화가 끊겼다", "싸움이 벌어졌다", "bad", 1.8);
+    if (ev.kind === "aside") return this.say(ev.back ? `${PEOPLE[ev.who].name} 돌아옴` : `${josa(PEOPLE[ev.who].name, "이", "가")} 자리를 내줬다`, ev.back ? "빈자리로 돌아왔다" : "일행은 넷까지다 · 야영지에서 기다린다", "", 2.6);
     if (ev.kind === "join") return this.say(`${this.nameOf(ev.to)} 합류`, TOUCH ? "초상화를 누르면 그 동료를 조종한다" : `${settings.key("order")} 지시 · ${settings.key("swap")} 조종 바꾸기`, "good", 3.6);
     if (ev.kind === "control" && ev.to === me) return this.say(this.nameOf(me), "", "small", 0.9);
     if (ev.kind === "raised" && ev.to === me) return this.say("다시 일어섰다", ev.by ? `${this.nameOf(ev.by)}의 손을 잡았다` : "싸움이 끝났다", "good", 2);

@@ -5,7 +5,7 @@ import type { Hero } from "../sim/hero";
 import { tidyHero } from "../sim/save";
 import type { Home } from "../cloud/firebase";
 import { DT } from "../sim/types";
-import { dropSave, keepSpare, putRaw, rawSave } from "./saves";
+import { dropSave, dropSpare, keepSpare, putRaw, rawSave } from "./saves";
 
 const STORE = "alles.heroes.1";
 export const MOST = 8;
@@ -100,6 +100,7 @@ export class Roster {
   drop(s: Slot): void {
     this.list = this.list.filter((q) => q !== s);
     dropSave(s.id);
+    dropSpare(s.id);
     this.save();
     this.told(s.id, JSON.stringify({ gone: true, at: Date.now() }));
   }
@@ -148,6 +149,7 @@ export class Roster {
         return 0;
       }
     },
+    dropSave,
     spare: keepSpare,
   };
 }

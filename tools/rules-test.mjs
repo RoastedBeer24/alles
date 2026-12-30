@@ -59,6 +59,10 @@ await can("방 번호 적기", () => b.put("games/aren1/busy", { uid: b.uid, nam
 await can("표시 지우기", () => b.del("games/aren1/busy"));
 await cannot("판에 엉뚱한 것", () => a.put("games/aren1/etc", 1));
 
+await can("친구가 스스로 빠지기", () => b.del(`games/aren1/who/${b.uid}`));
+await can("제 선반에서 지우기", () => b.del(`shelf/${b.uid}/aren1`));
+await cannot("빠진 사람이 판 보기", () => b.get("games/aren1/save"));
+
 await can("방 열기", () => a.put("rooms/123456", { host: a.uid, at: serverTimestamp() }));
 await cannot("남의 방 뺏기", () => b.put("rooms/123456", { host: b.uid, at: serverTimestamp() }));
 await cannot("남의 방 닫기", () => b.del("rooms/123456"));

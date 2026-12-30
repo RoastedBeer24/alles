@@ -44,8 +44,11 @@ export const peerWire = (db: Database, uid: () => string): Opener => async (code
   }
 };
 
+/** 글을 보낸 사람 (guest.ts가 붙이는 이름). */
+const by = (text: string): string => /"from":"([^"]{1,40})"/.exec(text)?.[1] ?? "";
+
 async function receive(db: Database, code: string, me: string, hear: (t: string) => void): Promise<Wire> {
-  const room = `rooms/${code}`, peers = new Map<string, { pc: RTCPeerConnection | null; ch: RTCDataChannel | null; heard: number; down: (t: string) => void; off: () => void }>();
+  const room = `rooms/${code}`, peers = new Map<string, { pc: RTCPeerConnection | null; ch: RTCDataChannel | null; heard: number; who: string; down: (t: string) => void; off: () => void }>();
   const stand = async () => {
     await onDisconnect(ref(db, room)).remove();
     await set(ref(db, room), { host: me, at: serverTimestamp() });
@@ -59,11 +62,12 @@ async function receive(db: Database, code: string, me: string, hear: (t: string)
       if (s.val()) first = false;
     }),
     onChildAdded(ref(db, `${room}/calls`), (s) => {
-      const id = s.key!, path = `${room}/calls/${id}`, p = { pc: null as RTCPeerConnection | null, ch: null as RTCDataChannel | null, heard: -1e9, down: relay(db, `${path}/down`), off: () => {} };
+      const id = s.key!, path = `${room}/calls/${id}`, p = { pc: null as RTCPeerConnection | null, ch: null as RTCDataChannel | null, heard: -1e9, who: "", down: relay(db, `${path}/down`), off: () => {} };
       peers.set(id, p);
       p.off = onValue(ref(db, `${path}/up`), (u) => {
         if (typeof u.val() !== "string") return;
         p.heard = performance.now();
+        p.who = by(u.val() as string) || p.who;
         hear(u.val() as string);
       });
       const offer = s.child("offer").val() as string | null;
@@ -71,7 +75,11 @@ async function receive(db: Database, code: string, me: string, hear: (t: string)
         const pc = (p.pc = new RTCPeerConnection(ICE));
         pc.ondatachannel = (e) => {
           p.ch = e.channel;
-          p.ch.onmessage = (m) => typeof m.data === "string" && hear(m.data);
+          p.ch.onmessage = (m) => {
+            if (typeof m.data !== "string") return;
+            p.who = by(m.data) || p.who;
+            hear(m.data);
+          };
         };
         await pc.setRemoteDescription(JSON.parse(offer) as RTCSessionDescriptionInit);
         await pc.setLocalDescription(await pc.createAnswer());
@@ -87,8 +95,10 @@ async function receive(db: Database, code: string, me: string, hear: (t: string)
   ];
   return {
     name: "인터넷", rate: DIRECT,
-    send: (text) => {
+    send: (text, to) => {
       for (const p of peers.values()) {
+        // 셋이 들어와 있으면 남의 글까지 세 곱절로 나간다. 누구인지 아는 사람에게는 제 것만 보낸다
+        if (to && p.who && p.who !== to) continue;
         if (p.ch?.readyState === "open") p.ch.bufferedAmount < 262144 && p.ch.send(text);
         else if (performance.now() - p.heard < 5000) p.down(text);
       }

@@ -200,12 +200,14 @@ describe("둘이서", () => {
   it("방이 차거나, 방이 없으면 까닭을 알린다", async () => {
     const t = await setup();
     t.run(10);
-    const c = new GuestSession(map, "other", { ...MIRA, name: "셋째" }, "123456", [t.air.open]), why: string[] = [];
-    c.onState = (_, w) => why.push(w);
+    const more = ["other", "third", "fourth"].map((k) => new GuestSession(map, k, { ...MIRA, name: k }, "123456", [t.air.open])), why: string[] = [];
+    for (const c of more) c.onState = (a, w) => why.push(a === "on" ? a : w);
     await Promise.resolve();
     await Promise.resolve();
-    t.run(10, () => c.advance(DT));
-    expect(why).toEqual(["full"]);
+    t.run(10, () => more.forEach((c) => c.advance(DT)));
+    expect([...why].sort()).toEqual(["full", "on", "on"]);
+    why.length = 0;
+    why.push("full");
     const d = new GuestSession(map, "alone", MIRA, "999999", [new Air().open]);
     d.onState = (_, w) => why.push(w);
     for (let i = 0; i < 600; i++) d.advance(DT);
@@ -420,5 +422,115 @@ describe("둘이서", () => {
     const all = t.air.bytes, mean = all.reduce((a, b) => a + b, 0) / all.length;
     console.log(`글 하나 평균 ${Math.round(mean)}자, 가장 큰 것 ${Math.max(...all)}자`);
     expect(mean).toBeLessThan(3000);
+  });
+});
+
+describe("셋, 넷이서", () => {
+  const many = async (n: number) => {
+    const t = await setup(), more = Array.from({ length: n - 2 }, (_, i) => new GuestSession(map, `more${i}`, { ...MIRA, name: `벗${i}` }, "123456", [t.air.open])), heard = more.map(() => [] as Snapshot[]);
+    more.forEach((g, i) => (g.onSnapshot = (q) => heard[i].push(q)));
+    await Promise.resolve();
+    await Promise.resolve();
+    return { ...t, more, heard, go: (n: number) => t.run(n, () => more.forEach((g) => g.advance(DT + 1e-9))) };
+  };
+  const pal = (t: { w: HostSession["world"] }, n: string) => [...t.w.ents.values()].find((e) => e.who === n);
+
+  it("넷이 저마다 제 캐릭터로 걷고, 모두가 같은 장면을 본다", async () => {
+    const t = await many(4);
+    t.go(30);
+    const crew = t.w.party.all();
+    expect(crew.length).toBe(4);
+    expect(new Set([t.s.playerId, t.guest.playerId, ...t.more.map((g) => g.playerId)]).size).toBe(4);
+    const from = t.more.map((g) => t.w.ents.get(g.playerId)!).map((e) => ({ x: e.x, z: e.z }));
+    t.more[0].sendInput({ mx: 1, mz: 0, run: false });
+    t.go(20);
+    const to = t.more.map((g) => t.w.ents.get(g.playerId)!);
+    expect(to[0].x - from[0].x).toBeGreaterThan(0.6);
+    expect(Math.abs(to[1].x - from[1].x)).toBeLessThan(0.2);
+    for (const l of [t.seen, ...t.heard]) expect(l.at(-1)!.entities.map((e) => e.id)).toEqual(t.sent.at(-1)!.entities.map((e) => e.id));
+  });
+
+  it("자리가 넘치면 늦게 온 동료가 야영지로 비키고, 자리가 나면 돌아온다", async () => {
+    const t = await setup(), me = t.w.ents.get(t.s.playerId)!;
+    t.guest.leave();
+    t.run(20);
+    for (const n of ["surina", "vistra"]) t.w.talks.join(me, pal(t, n)!);
+    const gear = JSON.stringify(pal(t, "vistra")!.gear);
+    const [b, c] = ["벗1", "벗2"].map((n, i) => new GuestSession(map, `pal${i}`, { ...MIRA, name: n }, "123456", [t.air.open]));
+    await Promise.resolve();
+    await Promise.resolve();
+    const go = (n: number) => t.run(n, () => (b.advance(DT + 1e-9), c.advance(DT + 1e-9)));
+    go(60);
+    const flags = t.w.party.flags;
+    expect(t.w.party.all().length).toBe(4);
+    expect(flags.has("vistra_camp") && flags.has("aside_vistra")).toBe(true);
+    expect(flags.has("surina_camp")).toBe(false);
+    expect(events(t.sent).some((e) => e.kind === "aside" && !e.back && e.who === "vistra")).toBe(true);
+    // 잠깐 끊긴 것으로는 돌아오지 않는다
+    c.leave();
+    t.run(120, () => b.advance(DT + 1e-9));
+    expect(t.w.party.all().length).toBe(3);
+    t.run(600, () => b.advance(DT + 1e-9));
+    expect(t.w.party.all().map((e) => e.who ?? e.hero!.name).sort()).toEqual([me.hero!.name, "벗1", "surina", "vistra"].sort());
+    expect(flags.has("vistra_camp") || flags.has("aside_vistra")).toBe(false);
+    expect(JSON.stringify(pal(t, "vistra")!.gear)).toBe(gear);
+  });
+
+  it("넷이 모이면 조종하던 동료도 비키고, 본 캐릭터로 돌아온다", async () => {
+    const t = await setup(), me = t.w.ents.get(t.s.playerId)!, vi = pal(t, "vistra")!;
+    t.run(10);
+    t.w.talks.join(me, vi);
+    t.w.act(me.id, { kind: "control", to: vi.id });
+    const more = ["m1", "m2"].map((k) => new GuestSession(map, `${k}key`, { ...MIRA, name: k }, "123456", [t.air.open]));
+    await Promise.resolve();
+    await Promise.resolve();
+    t.run(60, () => more.forEach((g) => g.advance(DT + 1e-9)));
+    expect(t.w.party.all().map((e) => [e.who, !!e.bot])).toEqual([[null, false], [null, false], [null, false], [null, false]]);
+    expect(t.s.playerId).toBe(me.id);
+  });
+
+  it("싸우는 동안에는 비키지 않고, 끝난 뒤에 조종하지 않는 동료부터 비킨다", async () => {
+    const t = await setup(), me = t.w.ents.get(t.s.playerId)!;
+    t.run(10);
+    for (const n of ["surina", "vistra"]) t.w.talks.join(me, pal(t, n)!);
+    t.w.act(me.id, { kind: "control", to: pal(t, "vistra")!.id });
+    const g = [...t.w.ents.values()].find((e) => e.mind)!.mind!.group, c = new GuestSession(map, "late1", { ...MIRA, name: "늦깎이" }, "123456", [t.air.open]);
+    t.w.fight.engage(g, pal(t, "vistra")!, false);
+    for (const e of g.foes) e.mind!.delay = 1e6;
+    await Promise.resolve();
+    await Promise.resolve();
+    const go = (n: number) => t.run(n, () => c.advance(DT + 1e-9));
+    go(45);
+    expect(t.w.party.all().length).toBe(5);
+    for (const e of g.foes) (e.hp = 0), (t.w.fight as unknown as { fell(e: unknown): void }).fell(e);
+    go(400);
+    expect(t.w.party.all().length).toBe(4);
+    expect(t.w.party.all().filter((e) => e.who).map((e) => [e.who, !!e.bot])).toEqual([["vistra", false]]);
+  });
+
+  it("셋째 사람부터 적이 더 버티고, 레벨과 경험치는 그대로다", async () => {
+    const base = async (n: number) => {
+      const t = await many(n);
+      t.go(20);
+      const g = [...t.w.ents.values()].find((e) => e.mind)!.mind!.group, was = g.foes.map((e) => [e.maxHp, e.level]);
+      t.w.fight.engage(g, t.w.ents.get(t.s.playerId)!, false);
+      return g.foes.map((e, i) => [e.maxHp / was[i][0], e.level - was[i][1]]);
+    };
+    for (const [k, lv] of await base(2)) expect([k, lv]).toEqual([1, 0]);
+    for (const [k, lv] of await base(4)) expect(k).toBeGreaterThan(1.35), expect(lv).toBe(0);
+  });
+
+  it("다시 이어도 비킨 동료를 기억한다", async () => {
+    const t = await setup(), me = t.w.ents.get(t.s.playerId)!;
+    t.run(10);
+    for (const n of ["surina", "vistra"]) t.w.talks.join(me, pal(t, n)!);
+    const c = new GuestSession(map, "late1", { ...MIRA, name: "늦깎이" }, "123456", [t.air.open]);
+    await Promise.resolve();
+    await Promise.resolve();
+    t.run(60, () => c.advance(DT + 1e-9));
+    const save = tidySave(JSON.parse(JSON.stringify(t.s.save()!)))!, next = new HostSession(map, undefined, save);
+    expect(next.world.party.all().length).toBe(2);
+    for (let i = 0; i < 700; i++) next.advance(DT + 1e-9);
+    expect(next.world.party.all().map((e) => e.who).filter(Boolean).sort()).toEqual(["surina", "vistra"]);
   });
 });

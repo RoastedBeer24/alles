@@ -120,6 +120,10 @@
   text-align: center;
   color: var(--dim);
 }
+/* 되살릴 진행은 어디까지 간 것인지 읽고 누르게, 칸을 넓혀 두 줄로 적는다 */
+.front .saved .row:has([data-f^="back-"].sure) {
+  width: 176px;
+}
 .front .saved .drop.sure {
   color: #ffb8a4;
   border-color: #c8503c;

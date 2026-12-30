@@ -152,6 +152,24 @@ await run(4, a2);
 check("친구가 한 데까지 이어진다", (await crew(a2)) === "아렌*2", await crew(a2));
 await a2.evaluate(() => window.__game.front());
 await a2.waitForTimeout(500);
+
+// 밀려난 진행을 되살리고, 함께하던 판에서 스스로 빠진다
+await b.evaluate(() => { window.__game.title.back(); return window.__game.title.cloud.sync(); });
+await b.evaluate(() => { const id = window.__game.title.cloud.shared[0].id, raw = JSON.parse(localStorage.getItem("alles.save.1." + id)); raw.tick += 30 * 60 * 25; localStorage.setItem("alles.spare.1." + id, JSON.stringify(raw)); });
+await tap(b, "캐릭터 고르기");
+check("밀려난 진행이 보인다", await see(b, "밀려난 진행"));
+await shot(b, "10-spare");
+await tap(b, "밀려난 진행");
+await shot(b, "11-spare-sure");
+await tap(b, "되살리기");
+check("되살리면 그 진행이 되고, 앞의 것이 그 자리에 남는다", await b.evaluate(() => { const id = window.__game.title.cloud.shared[0].id, t = (k) => JSON.parse(localStorage.getItem(k + id)).tick; return t("alles.save.1.") - t("alles.spare.1.") === 45000; }));
+await tap(b, "이 판에서 빠지기");
+await shot(b, "12-leave");
+await tap(b, "정말 빠진다");
+await b.waitForFunction(() => !window.__game.title.cloud.shared.length, null, { timeout: 9000 }).catch(() => {});
+check("빠지면 그 판이 목록에서 사라진다", !(await text(b)).includes("함께하던 판"), await b.evaluate(() => window.__game.title.news));
+await b.evaluate(() => window.__game.title.cloud.sync());
+check("다시 맞춰도 돌아오지 않는다", await b.evaluate(() => !window.__game.title.cloud.shared.length && !Object.keys(localStorage).some((k) => k.startsWith("alles.save.1.") && k.length > 13 && !window.__game.title.roster.list.some((s) => k.endsWith(s.id)))));
 await a2.evaluate(() => { const r = window.__game.title.roster; r.drop(r.list[0]); });
 await a2.waitForTimeout(500);
 await a.evaluate(() => window.__game.title.cloud.sync());

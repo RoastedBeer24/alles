@@ -8,7 +8,8 @@ export interface Wire {
   name: string;
   /** 1초에 보내도 되는 횟수. */
   rate: number;
-  send(text: string): void;
+  /** to가 있으면 그 사람(보낸 글의 from)에게만 가면 된다. 가려 보낼 수 없는 통로는 모두에게 보낸다. 받는 쪽이 제 것만 읽는다. */
+  send(text: string, to?: string): void;
   close(): void;
 }
 export type Side = "host" | "guest";

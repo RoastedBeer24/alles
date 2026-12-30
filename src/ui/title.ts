@@ -15,7 +15,7 @@ import type { Mood } from "../story/types";
 import type { Cloud, Live } from "../cloud/cloud";
 import { btn, el, josa, signed } from "./dom";
 import { MOST, Roster, type Slot } from "./roster";
-import { dropSave, readSave } from "./saves";
+import { dropSave, readSave, readSpare, swapSpare } from "./saves";
 import { tidyCode } from "../net/wire";
 
 const STEPS = ["종족", "클래스", "배경", "능력치", "외형"] as const;
@@ -91,7 +91,7 @@ export class Title {
   private editing: Slot | null = null;
   private swap: Abil | null = null;
   /** 한 번 더 누르면 하는 일. */
-  private asked: { slot: Slot; what: "drop" | "anew" } | null = null;
+  private asked: { id: string; what: "drop" | "anew" | "back" } | null = null;
   /** save가 있으면 거기서 잇는다. game은 진행을 담을 이름이다. 남의 판을 이어받으면 캐릭터의 id와 다르다. */
   onStart: (s: Slot, game: string, save: Save | null) => void = () => {};
   /** 보여 줄 캐릭터가 바뀌었다. */
@@ -311,24 +311,26 @@ export class Title {
     else if (this.page === "join") this.door(nav);
     else {
       for (const s of list) {
-        const r = el("div", "saved"), go = btn("", "", () => this.start(s)), save = this.saved(s);
-        const sure = (what: "drop" | "anew", name: string, ask: string, act: () => void) => {
-          const on = this.asked?.slot === s && this.asked.what === what, b = btn(`drop${on ? " sure" : ""}`, on ? ask : name, () => (on ? act() : ((this.asked = { slot: s, what }), this.draw())));
-          b.dataset.f = `${what}-${s.id}`;
-          return b;
-        };
+        const r = el("div", "saved"), go = btn("", "", () => this.start(s)), save = this.saved(s), sure = this.sure(s.id);
         go.append(el("b", "", s.hero.name), el("small", "", this.who(s.hero)), el("small", "", save ? this.far(save) : "아직 떠나지 않았다"));
         const row = el("div", "row");
-        row.append(btn("drop", "외형", () => this.edit(s)), ...(save ? [sure("anew", "처음부터", "정말 처음부터", () => this.start(s, true))] : []), sure("drop", "지우기", "정말 지운다", () => (this.roster.drop(s), this.go(this.roster.list.length ? "pick" : "menu"))));
+        row.append(...this.pushed(s.id, sure), btn("drop", "외형", () => this.edit(s)), ...(save ? [sure("anew", "처음부터", "정말 처음부터", () => this.start(s, true))] : []), sure("drop", "지우기", "정말 지운다", () => (this.roster.drop(s), this.go(this.roster.list.length ? "pick" : "menu"))));
         r.append(go, row);
         nav.append(r);
       }
       for (const g of this.cloud?.shared ?? []) {
         const s = list.find((q) => q.id === g.key), save = s && this.saved(s, g.id);
         if (!s || !save) continue;
-        const pals = (save.away ?? []).map((a) => a.hero!.name), l = this.cloud!.live(g.id), b = btn("", "", () => this.start(s, false, g.id));
+        const pals = (save.away ?? []).map((a) => a.hero!.name), l = this.cloud!.live(g.id), r = el("div", "saved"), row = el("div", "row"), b = btn("", "", () => this.start(s, false, g.id)), sure = this.sure(g.id);
         b.append(el("b", "", `${josa(pals.join(", "), "과", "와")} 함께하던 판`), el("small", "", `${s.hero.name} · ${this.who(s.hero)}`), el("small", "", this.far(save)), ...(l ? [el("small", "", `지금 ${l.name}의 차례로 하고 있다`)] : []));
-        nav.append(b);
+        row.append(...this.pushed(g.id, sure), sure("drop", "이 판에서 빠지기", "정말 빠진다", () => void this.cloud!.leave(g.id).then((why) => ((this.news = why), (this.asked = null), this.draw()))));
+        r.append(b, row);
+        nav.append(r);
+      }
+      if (this.news) {
+        const p = el("p", "news bad", this.news);
+        p.setAttribute("role", "status");
+        nav.append(p);
       }
       nav.append(btn("", "돌아가기", () => this.go("menu")));
     }
@@ -336,6 +338,28 @@ export class Title {
     if (nav.children.length < 7) box.append(nav, el("p", "fine", this.cloud ? "캐릭터와 진행은 구글 계정에 저절로 저장된다. 다른 PC에서도 이어진다." : this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
     else box.append(nav);
     return box;
+  }
+
+  /** 두 번 눌러야 하는 단추. */
+  private sure(id: string) {
+    return (what: "drop" | "anew" | "back", name: string, ask: string, act: () => void): HTMLButtonElement => {
+      const on = this.asked?.id === id && this.asked.what === what, b = btn(`drop${on ? " sure" : ""}`, on ? ask : name, () => (on ? act() : ((this.asked = { id, what }), this.draw())));
+      b.dataset.f = `${what}-${id}`;
+      return b;
+    };
+  }
+  /** 다른 기기의 진행에 밀려난 것이 이 기기에 남아 있으면 되살릴 수 있다. */
+  private pushed(id: string, sure: ReturnType<Title["sure"]>): HTMLElement[] {
+    const s = readSpare(id);
+    if (!s) return [];
+    const b = sure("back", "밀려난 진행", `되살리기: ${this.far(s)}`, () => {
+      if (swapSpare(id)) this.cloud?.changed(id);
+      this.asked = null;
+      this.tell();
+      this.draw();
+    });
+    b.title = `두 기기의 진행이 어긋났을 때 덜 나아간 쪽이다. ${this.far(s)}. 되살리면 지금의 진행이 이 자리에 남는다.`;
+    return [b];
   }
 
   /** 데려갈 캐릭터. */

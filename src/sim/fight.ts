@@ -23,7 +23,7 @@ import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
 import { GALE } from "./ashes";
-import { ALLY, BASE_LEVEL, BREATH, foeHp, foeXp, heroXp, poiseOf, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, isWinged, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, BASE_LEVEL, BREATH, foeHp, foeXp, heroXp, poiseOf, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, HOST, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, isWinged, TRIP, TURN, WITS, FLASKS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -146,6 +146,8 @@ export interface Group {
 export interface Body {
   hp: number;
   maxHp: number;
+  /** 맞선 사람 수에 따라 늘어난 체력의 배율. */
+  stout: number;
   pace: number;
   swing: Swing | null;
   blow: number;
@@ -274,7 +276,7 @@ export function freshBody(kind: Kind, h: Hero | null = null): Body {
   return {
     hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
-    hp, maxHp: hp, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
+    hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
     sneak: false, parry: 0, parried: 0, react: 0, resting: 0, rests: s.foe ? 0 : restsOf(hero), sightK: 1,
   };
@@ -2103,6 +2105,7 @@ export class Fight {
     const you = this.d20(p) + p.sheet.mods.dex + p.sheet.perks.init, foe = this.dice.d(20) + (g.foes[0].hero ? g.foes[0].sheet.mods.dex : STATS[g.foes[0].kind].dex), ambush = !surprise && g.foes.some((e) => e.hp > 0 && e.mind!.hidden > 0), first = surprise || (!ambush && you >= foe);
     g.state = "fight";
     g.lost = 0;
+    this.brace(g, p);
     this.world.works.heath.muster(g, p, HEAR.fight * 1.5);
     if (g.call >= 0) g.call = this.world.tick + CALL.after * (surprise ? 2 : 1);
     g.with.add(p.id);
@@ -2120,6 +2123,18 @@ export class Fight {
     const wolf = surprise ? undefined : g.foes.find((e) => STATS[e.kind].blows.some((b) => b.cry === "howl") && e.hp > 0 && !e.swing);
     if (wolf) this.strikeAt(wolf, p.x - wolf.x, p.z - wolf.z, STATS[wolf.kind].blows.findIndex((b) => b.cry === "howl"));
     this.world.events.push({ kind: "initiative", tick: this.world.tick, by: lead.id, you, foe, surprise, first, ambush });
+  }
+
+  /** 저마다 조종하는 사람이 셋을 넘으면 그만큼 버틴다. 동료는 세지 않는다. 레벨과 때리는 힘은 그대로다. */
+  private brace(g: Group, p: Ent): void {
+    const heads = this.world.party.all().filter((q) => !q.who && q.hp > 0 && gap(q, p) < HOST.near).length, k = 1 + HOST.more * Math.max(0, heads - 2);
+    for (const e of g.foes) {
+      if (e.hp <= 0 || e.stout === k) continue;
+      const most = Math.round((e.maxHp * k) / e.stout);
+      e.hp = Math.min(most, Math.max(1, Math.round((e.hp * k) / e.stout)));
+      e.maxHp = most;
+      e.stout = k;
+    }
   }
 
   private finish(g: Group, won: boolean): void {
