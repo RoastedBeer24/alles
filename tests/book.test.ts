@@ -42,7 +42,7 @@ describe("임무 기록의 글", () => {
         continue;
       }
       // 사람의 죽음과 떠남은 규칙이 이름을 붙여 세운다
-      if (/_(dead|gone)$/.test(n) || src.includes(`"${n}"`) || (n.startsWith("beat_") && src.includes(`band: "${n.slice(5)}"`))) continue;
+      if (/_(dead|gone|spared)$/.test(n) || src.includes(`"${n}"`) || (n.startsWith("beat_") && src.includes(`band: "${n.slice(5)}"`))) continue;
       bad.push(n);
     }
     expect(bad).toEqual([]);

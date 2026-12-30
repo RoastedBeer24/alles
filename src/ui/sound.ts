@@ -395,6 +395,7 @@ export class Sound {
       case "hinge": return this.at("hinge", ev, ear), true;
       case "key": return ev.by === me && this.at("key", null, ear), true;
       case "filch": return ev.how === "caught" ? (this.at("refuse", ev, ear), true) : (this.at(ev.how === "pick" ? (ev.ok ? "key" : "knock") : ev.how === "pry" ? (ev.ok ? "shatter" : "thunk") : "putDown", ev, ear), true);
+      case "yield": return this.at("drop", ev, ear), true;
       case "slip": return this.at("drop", ev, ear), true;
       case "refuse": return ev.by === me && this.at("refuse", null, ear), true;
       case "broke": return ev.by === me && this.at("save-bad", null, ear), true;

@@ -100,7 +100,7 @@ function start(): void {
   let hushed: unknown[] = [];
   /** 손님으로 들어와 있을 때, 나 말고 함께하는 사람들의 이름. */
   let mates: string[] | null = null;
-  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], out: [], gale: 0, tide: 0 };
+  let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], out: [], told: [], gale: 0, tide: 0 };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
   let forced: InputCmd | null = null;
@@ -416,7 +416,7 @@ function start(): void {
     else if (act === "order") foes.some((e) => e.bot) && command.press(mouse.x, mouse.y);
     else if (act === "swap" || act === "swapBack") session.sendAction({ kind: "control", back: act === "swapBack" });
     else if (act.startsWith("skill") || act === "bonus" || act === "shove" || act === "grab") aim.press(act);
-    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "flask" || act === "pebble" || act === "potion" || act === "draw" || act === "rest" || act === "camp") session.sendAction({ kind: act });
+    else if (act === "roll" || act === "jump" || act === "sneak" || act === "parry" || act === "flask" || act === "pebble" || act === "potion" || act === "draw" || act === "rest" || act === "camp" || act === "mercy") session.sendAction({ kind: act });
   };
   keys.onOther = (code) => {
     sound.wake();
@@ -461,7 +461,7 @@ function start(): void {
     if (title.open) return;
     overlay.update(dt, session.playerId);
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
-    if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, bonds, me, view.shown());
+    if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), squad.told, !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, bonds, me, view.shown(), squad.told);
     if (me) guide.update(dt, { me, all: foes, squad, trek: tale.trek.length, bag: bag.open, book: book.open, camp: !!session.map.camp }, !!me.talk || veil.down || !!squad.night?.dark || bag.open || book.open || supper.open || shop.open || menu.open);
     if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, session instanceof GuestSession ? session.key : "", foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };

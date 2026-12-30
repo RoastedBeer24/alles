@@ -584,7 +584,7 @@ export const mirna: Scene = {
         { text: "광산 거래소라면 옛 광산의 지도도 있겠네요.", once: true, to: "mine" },
         { text: "크래그모 성이 어디 있죠?", if: SEEK, to: "castle" },
         { text: "붉은 망토와는 무슨 사이예요?", if: { not: "town_free" }, once: true, to: "cloaks" },
-        { text: "라스크는 죽었어요.", if: { flag: "rask_dead" }, once: true, to: "rask" },
+        { text: "라스크는 이제 검문소에 없어요.", if: { flag: "rask_dead" }, once: true, to: "rask" },
         { text: "둘러보기만 할게요." },
       ],
     },

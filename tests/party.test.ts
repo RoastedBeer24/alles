@@ -111,7 +111,7 @@ describe("대본", () => {
     for (const id of MAP_IDS) if (mapOf(id).works?.rout) made.add(mapOf(id).works!.rout!.flag);
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.sag?.flag, mapOf(id).works?.stampede?.flag, mapOf(id).works?.flood?.wet, ...(mapOf(id).works?.rout?.also ?? [])]) if (q) made.add(q);
     for (const p of Object.values(PEOPLE)) if (p.band) made.add(`beat_${p.band}`);
-    for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe", "left"]) made.add(`${who}_${k}`);
+    for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe", "left", "spared"]) made.add(`${who}_${k}`);
     // 주머니에서 빼낸 열쇠 (theft.ts)
     for (const who of Object.keys(PEOPLE)) made.add(`key_${who}`);
     for (const q of NIGHTS) made.add(`night_${q.scene}`);
@@ -249,7 +249,7 @@ describe("대화", () => {
     expect(seen.size).toBe(2);
   });
   it("길에서 하는 모든 판정에 그 자리에 있을 수 있는 동료의 반응이 있다", () => {
-    const all = Object.entries(SCENES).filter(([id]) => id !== "word" && id !== "caught" && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
+    const all = Object.entries(SCENES).filter(([id]) => !["word", "caught", "captive", "parley"].includes(id) && !NIGHTS.some((n) => n.scene === id)).flatMap(([id, s]) => Object.values(s.beats as Record<string, Beat>).flatMap((b) => (b.opts ?? []).filter((o) => o.check).map((o) => ({ id, who: Object.keys(o.check!.react ?? {}) }))));
     expect(all.length).toBeGreaterThan(40);
     for (const { id, who } of all) {
       expect(who.length > 0, id).toBe(id !== "wake");
@@ -321,8 +321,8 @@ describe("동료", () => {
     let won = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const g = play(site([foe(17, 13, "goblin"), foe(17.5, 11, "goblin")]), undefined, seed), s = g.recruit("surina"), v = g.recruit("vistra");
-      g.run(1800, () => g.foes().every((e) => e.hp <= 0) && g.me().mode === "adventure");
-      if (g.foes().some((e) => e.hp > 0)) continue;
+      g.run(1800, () => g.foes().every((e) => e.hp <= 0 || g.w.mercy.captive(e)) && g.me().mode === "adventure");
+      if (g.foes().some((e) => e.hp > 0 && !g.w.mercy.captive(e))) continue;
       won++;
       // 동료는 제 레벨(2)로 들어와, 플레이어가 따라올 때까지 기다린다
       expect(g.me().xp).toBe(100);

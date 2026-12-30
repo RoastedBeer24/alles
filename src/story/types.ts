@@ -65,6 +65,14 @@ export interface Cond {
   /** 들킨 자리에서: 따지는 사람이 주인이다. 값을 치를 만한 금화가 있다. */
   theirs?: true;
   fee?: true;
+  /** 붙잡은 적: 묶여 있는가, 고블린이나 오크인가, 이미 물어보았는가, 무엇을 아는가 (src/sim/mercy.ts). */
+  bound?: boolean;
+  brute?: boolean;
+  quizzed?: boolean;
+  news?: "foe" | "stash" | "none" | "some";
+  /** 싸우다 말고: 저쪽이 절반도 남지 않았는가, 값을 치를 금화가 있는가. */
+  losing?: boolean;
+  toll?: true;
   /** 이 레벨에 아직 못 미친다. 앞이 버겁다는 것을 미리 알릴 때 쓴다. */
   under?: number;
 }
@@ -72,6 +80,9 @@ export interface Cond {
 export type Answer = "sorry" | "clear" | "hushed" | "defied" | "caught" | "confess" | "slip";
 /** 훔치다 들킨 자리의 결말: 돌려놓음, 값을 치름, 없던 일이 됨, 을러서 가져감, 고함, 달아남, 싸움. */
 export type Caught = "back" | "pay" | "clean" | "cow" | "row" | "run" | "fight";
+/** 붙잡은 적의 뒷일과, 싸우다 말고 한 이야기의 결말: 비켜 주기, 값을 받고 비켜 주기, 물러나기, 항복한 척, 도로 싸움. */
+export type Captive = "free" | "tie" | "slay" | "tell" | "lie";
+export type Parley = "pass" | "pay" | "rout" | "feign" | "fight";
 /** 말할 때의 표정. 얼굴 그림(src/art/model/faces.ts)의 이름과 같다. */
 export type Mood = "calm" | "blink" | "smile" | "laugh" | "wink" | "shy" | "fight" | "shout" | "hurt" | "surprise" | "sad";
 export interface Line {
@@ -137,6 +148,9 @@ export type Effect =
   | { word: Answer }
   /** 훔치다 들킨 자리를 맺는다 (src/sim/theft.ts). */
   | { theft: Caught }
+  /** 붙잡은 적의 뒷일을 정하거나, 멈춰 둔 싸움을 맺는다 (src/sim/mercy.ts). */
+  | { mercy: Captive }
+  | { parley: Parley }
   /** 말하던 동료가 일행을 아주 떠나 제 갈 곳에 머문다. */
   | { quit: true }
   /** 숨어 있는 적의 자리를 알게 된다. */

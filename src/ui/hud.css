@@ -1121,6 +1121,21 @@ kbd {
 .eye.hot i {
   background: #f0503c;
 }
+/* 살려 두기: 켜 두면 체력 위에 작게 알린다 */
+.soft {
+  display: none;
+  color: #f0dca0;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+.soft b {
+  padding: 0 7px;
+  background: rgba(20, 16, 28, 0.72);
+  box-shadow: 0 0 0 1px #7a6640;
+}
+.softly .soft {
+  display: block;
+}
 /* 설정 */
 .gear {
   margin-top: 6px;

@@ -324,3 +324,6 @@ export function heroMoves(): AnimDef[] {
   const carry = poses("carry", 1, "loop", [[0, { armR: UP.armR, armL: UP.armL }], [0.5, { armR: [168, 0, -6], armL: [168, 0, 6] }], [1, { armR: UP.armR, armL: UP.armL }]]);
   return [bow, bolt, cast, shove, toss, carry];
 }
+
+/** 무릎을 꿇고 두 손을 귀 옆까지 든다. hip은 골반에서 무릎까지의 길이다. */
+export const kneel = (drop: number, blade = "blade"): AnimDef => poses("kneel", 2.6, "loop", [0, 1.3, 2.6].map((t, i) => [t, { legR: [8, 0, 5], legL: [8, 0, -5], shinR: [-96, 0, 0], shinL: [-96, 0, 0], body: [-8 - (i % 2) * 3, 0, 0], head: [-16 - (i % 2) * 4, 0, 0], armR: [22, 0, 142], armL: [22, 0, -142], foreR: [0, 0, 0], foreL: [0, 0, 0], [blade]: [0, 0, 0] }] as Pose), { tumble: [[0, 0, -drop, 0], [2.6, 0, -drop, 0]] });

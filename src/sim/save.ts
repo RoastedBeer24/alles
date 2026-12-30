@@ -69,6 +69,11 @@ export interface SavedFoe {
   spoils: Loot | null;
   band?: string;
   tame?: true;
+  /** 죽지 않고 진 처지 (mercy.ts). */
+  lot?: "out" | "yield";
+  bound?: true;
+  told?: true;
+  night?: number;
 }
 /** 물건: [맵에 적힌 순서, x, z, 각도, 남은 체력]. 없는 것은 부서졌다. */
 export type SavedThing = [number, number, number, number, number];
@@ -98,6 +103,8 @@ export interface SavedSite {
   /** 손댄 살림 (theft.ts)과 닫아 둔 문. */
   nooks?: number[][];
   doors?: number[];
+  /** 들어서 지도에 적은 자리 (mercy.ts). */
+  told?: number[][];
 }
 export interface Save {
   v: 2;
@@ -146,6 +153,7 @@ const siteOf = (w: World): SavedSite => ({
   ...(w.works.heath.text ? { heath: w.works.heath.text } : {}),
   ...(w.traces.text.length ? { out: w.traces.text } : {}),
   ...(w.theft.pack().length ? { nooks: w.theft.pack() } : {}),
+  ...(w.mercy.pack().length ? { told: w.mercy.pack() } : {}),
   ...(w.things.shutDoors().length ? { doors: w.things.shutDoors() } : {}),
 });
 
@@ -240,6 +248,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   w.works.heath.load(here?.heath);
   w.traces.load(here?.out);
   w.theft.unpack(here?.nooks);
+  w.mercy.load(here?.told);
   w.theft.load(s.party.theft);
   w.things.shutAll(here?.doors);
   for (const e of w.ents.values()) if (e.npc && here?.folk[e.npc]) e.hp = Math.min(e.maxHp, here.folk[e.npc]!);
@@ -324,7 +333,7 @@ function tidySite(v: unknown, at?: MapId): SavedSite {
     const who = typeof f.who === "string" && Object.hasOwn(PEOPLE, f.who) ? (f.who as Npc) : null;
     // 사람은 누구인지 알아야 다시 세울 수 있다
     if (!STATS[kind].foe && !(who && PEOPLE[who].hero)) continue;
-    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), ...(f.lv === undefined ? {} : { lv: whole(f.lv, 1, 20) }), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : foeHp(kind, whole(f.lv, 1, 20))), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils), ...(typeof f.band === "string" && /^[a-z]{1,12}$/.test(f.band) ? { band: (at && RENAMED[at]?.[f.band]) ?? f.band } : {}), ...(f.tame === true ? { tame: true as const } : {}) });
+    foes.push({ kind, ...(who ? { who, xp: whole(f.xp, 0, 1e6) } : {}), ...(f.lv === undefined ? {} : { lv: whole(f.lv, 1, 20) }), group: whole(f.group, 0, 99), x: real(f.x, -1), z: real(f.z, -1), yaw: real(f.yaw), hp: whole(f.hp, 0, who ? 999 : foeHp(kind, whole(f.lv, 1, 20))), pace: Math.max(0.2, Math.min(2, real(f.pace, STATS[kind].pace))), hidden: whole(f.hidden, 0, 30), carry: items(f.carry), spoils: loot(f.spoils), ...(typeof f.band === "string" && /^[a-z]{1,12}$/.test(f.band) ? { band: (at && RENAMED[at]?.[f.band]) ?? f.band } : {}), ...(f.tame === true ? { tame: true as const } : {}), ...(f.lot === "out" || f.lot === "yield" ? { lot: f.lot, night: whole(f.night, 0, 9999), ...(f.bound === true ? { bound: true as const } : {}), ...(f.told === true ? { told: true as const } : {}) } : {}) });
   }
   const heads: SavedSite["folk"] = {};
   for (const [k, hp] of Object.entries(folk)) if (Object.hasOwn(PEOPLE, k)) heads[k as Npc] = whole(hp, 1, 999);
@@ -337,6 +346,7 @@ function tidySite(v: unknown, at?: MapId): SavedSite {
     ...(isBurn(o.heath) ? { heath: o.heath } : {}),
     ...(list(o.out).length ? { out: list(o.out, 200).map((n) => whole(n, 0, 999)) } : {}),
     ...(list(o.nooks).length ? { nooks: list(o.nooks, 400).map((r) => list(r, 5)).filter((r) => r.length === 5).map((r) => [whole(r[0], 0, 9999), whole(r[1], 0, 9999), whole(r[2], 0, 2), whole(r[3], 0, 9), whole(r[4], 0, 9999)]) } : {}),
+    ...(list(o.told).length ? { told: list(o.told, 13).map((r) => list(r, 3)).filter((r) => r.length === 3).map((r) => [whole(r[0], 0, 9999), whole(r[1], 0, 9999), whole(r[2], 0, 2)]) } : {}),
     ...(list(o.doors).length ? { doors: list(o.doors, 100).map((n) => whole(n, 0, 9999)) } : {}),
     drops: list(o.drops).map(obj).flatMap((d) => { const l = loot(d.loot); return l ? [{ x: real(d.x, -1), z: real(d.z, -1), loot: l }] : []; }),
   };

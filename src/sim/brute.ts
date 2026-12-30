@@ -215,6 +215,7 @@ export class Brutes {
     if (m.wait > 0) m.wait--;
     if (m.hop > 0) m.hop--;
     if (e.swing || e.hurt > 0 || e.stop > 0 || !e.grounded || e.prone > 0) return;
+    if (w.mercy.begs(g, e, alive.filter((q) => q.mind!.group === g))) return;
     if (w.works.duty(g, e)) return;
     // 불길 속이면 우선 빠져나온다
     const out = w.ground.flee(e);

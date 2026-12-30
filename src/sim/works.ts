@@ -258,6 +258,8 @@ export class Works {
     for (const g of w.fight.groups.filter((q) => bands.includes(q.band!))) for (const e of [...g.foes]) {
       if (e.hp > 0 || !e.who || e.lifted || w.fight.d20(e) < HEARTEN) continue;
       w.party.flags.delete(`${e.who}_dead`);
+      w.party.flags.delete(`${e.who}_spared`);
+      e.mind!.lot = "";
       const { homeX: x, homeZ: z, homeYaw: yaw } = e.mind!;
       e.hp = Math.ceil(e.maxHp / 4);
       w.fight.pacify(e);

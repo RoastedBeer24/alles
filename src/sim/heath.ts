@@ -450,7 +450,7 @@ export class Heath {
 
   private trek(): void {
     const w = this.world, d = this.data!, flags = w.party.flags;
-    if (ELDERS.some((f) => flags.has(f))) flags.add("elders_dead");
+    if (ELDERS.some((f) => flags.has(f) && !flags.has(f.replace("_dead", "_spared")))) flags.add("elders_dead");
     for (const [flag, calls] of Object.entries(d.beacon)) {
       if (!flags.has(flag) || flags.has(`${flag}_out`)) continue;
       flags.add(`${flag}_out`);

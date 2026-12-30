@@ -121,12 +121,12 @@ function sink(mat: THREE.Material, show: { value: number }, water: { value: numb
   };
 }
 
-type Clip = "soar" | "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "carry";
+type Clip = "soar" | "kneel" | "idle" | "walk" | "run" | "jump" | "fall" | "roll" | "guard" | "draw" | "hurt" | "down" | "attack1" | "attack2" | "attack3" | "attack4" | "attack5" | "stalk" | "cower" | "sneak" | "crouch" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "carry";
 /** 시뮬레이션의 진행(actT)에 맞춰 트는 동작. 그림과 판정이 어긋나지 않는다. */
 const DRIVEN = new Set<Clip>(["attack1", "attack2", "attack3", "attack4", "attack5", "hurt", "down", "parry", "cast", "shove", "throw"]);
 const ONCE = new Set<Clip>(["jump", "fall", "roll", "draw", ...DRIVEN]);
 /** 발로 땅을 딛고 있지 않은 동작. */
-const AFLOAT = new Set<Clip>(["soar", "jump", "fall", "roll", "down", "rest", "sleep"]);
+const AFLOAT = new Set<Clip>(["soar", "kneel", "jump", "fall", "roll", "down", "rest", "sleep"]);
 /** 무기를 뽑거나 넣는 데 걸리는 시간. 그 절반에서 칼이 등과 손을 오간다. */
 const DRAW_TIME = 0.4;
 /** 모델의 골반 높이와 몸을 굴리는 축의 높이 (src/art/model/hero.ts). */
@@ -376,18 +376,19 @@ export class ActorModel {
     const held = this.drawing > DRAW_TIME / 2 ? !armed : armed;
     if (this.look) {
       // 두 손이 비어야 할 때(들기, 밀기, 시전)는 무기를 메어 둔다. 지팡이와 막대는 시전에 쓴다.
-      const free = e.hold !== null || e.act === "shove" || e.act === "throw" || e.act === "climb", hand = (held || e.act === "down") && !free;
+      const free = e.hold !== null || e.act === "shove" || e.act === "throw" || e.act === "climb", hand = (held || (e.act === "down" && e.lot !== "tied")) && !free && e.act !== "kneel";
       for (const o of this.inHand) o.visible = hand;
-      for (const o of this.onBack) o.visible = !hand && e.act !== "sleep";
+      for (const o of this.onBack) o.visible = !hand && e.act !== "sleep" && !e.lot;
     }
 
-    const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : e.stunned && this.actions.has("cower") ? "cower" : armed && this.actions.has("guard") ? "guard" : "idle";
+    const still: Clip = this.drawing > 0 && this.actions.has("draw") ? "draw" : (e.stunned || e.act === "kneel") && this.actions.has("cower") ? "cower" : armed && this.actions.has("guard") ? "guard" : "idle";
     const wish: Clip =
       e.act === "attack" ? (`attack${e.blow + 1}` as Clip)
       : e.act === "prone" ? "down"
       : e.act === "aid" || e.act === "work" ? "rest"
       : e.act === "sleep" ? (this.actions.has("sleep") ? "sleep" : "down")
       : e.act === "hurt" || e.act === "down" || e.act === "roll" || e.act === "rest" || e.act === "parry" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? e.act
+      : e.act === "kneel" ? (this.actions.has("kneel") ? "kneel" : this.actions.has("cower") ? "cower" : "rest")
       : e.act === "soar" ? (this.actions.has("soar") ? "soar" : "jump")
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")

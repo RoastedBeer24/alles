@@ -504,6 +504,11 @@ export class Things {
     }
   }
 
+  /** 땅에 놓인 꾸러미 하나를 둔다. */
+  lay(x: number, z: number, loot: Loot): void {
+    this.drops.push({ id: this.nextId++, x, y: this.world.floor(x, z), z, loot });
+  }
+
   step(): void {
     const w = this.world;
     if (w.tick % 3 === 0) this.knob();

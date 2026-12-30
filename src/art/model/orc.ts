@@ -5,7 +5,7 @@
 import { STATS } from "../../sim/rules";
 import { TICK_HZ } from "../../sim/types";
 import { cloth, flesh, flex, grow, hash, hex, horn, leather, on, pick, R, ramp, sculpt, setDensity, silk, steel, type Paint, visage } from "./kit";
-import { fightMoves, merged, type Pose, poses } from "./moves";
+import { fightMoves, kneel, merged, type Pose, poses } from "./moves";
 import { baseMoves } from "./strides";
 import { scowls } from "./scowl";
 import type { AnimDef, BoneDef, ModelDef, V3 } from "./types";
@@ -123,7 +123,7 @@ function make(name: Kind): ModelDef {
     { name: "legR", parent: "tumble", pivot: [2.5, HIP, 0] }, { name: "legL", parent: "tumble", pivot: [-2.5, HIP, 0] }, { name: "shinR", parent: "legR", pivot: [2.5, HIP - 5.8, 0] }, { name: "shinL", parent: "legL", pivot: [-2.5, HIP - 5.8, 0] },
     { name: "blade", parent: "foreR", pivot: [X, G, 0] }, ...(vet || thrower ? [] : [{ name: "cape", parent: "head", pivot: [0, N + 12, 6.2] as V3 }]), ...(chief ? [{ name: "mantleA", parent: "body", pivot: [0, N, 5] as V3 }, { name: "mantleB", parent: "mantleA", pivot: [0, HIP + 0.2, 6] as V3 }] : []), ...moods,
   ];
-  const moves = merged(baseMoves, fightMoves({ weapon: "cleaver", by: chief ? "chief" : "orc", lie: 11.4 }));
+  const moves = merged(baseMoves, [...fightMoves({ weapon: "cleaver", by: chief ? "chief" : "orc", lie: 11.4 }), kneel(6.2)]);
   return grow({ name, bones, boxes, anims: (thrower ? merged(moves.filter((a) => a.name !== "attack3" && a.name !== "attack4"), hurls()) : moves).map(flex(bones)), density: 3 }, chief ? 1.14 : vet ? 1.05 : 1);
 }
 /** 창을 어깨 뒤로 당겼다가 던지는 동작과, 발로 걷어차고 물러나는 동작. */

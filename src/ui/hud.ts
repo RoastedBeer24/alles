@@ -76,6 +76,7 @@ export class Hud {
   /** 숨어 있는 동안의 화면 가장자리와, 들킬 때까지의 눈금. */
   private veil = el("div", "veil");
   private eye = el("div", "eye");
+  private soft = el("div", "soft");
   private eyeText = el("b", "", "은신 중");
   private eyeFill = el("i", "");
   /** 쉬는 동안 어두워지는 화면. */
@@ -125,7 +126,8 @@ export class Hud {
     this.owed.type = "button";
     this.owed.style.display = "none";
     this.owed.addEventListener("click", () => (this.owed.blur(), this.onGrow()));
-    dock.append(this.eye, this.owed, this.buffs, this.life, this.pool, this.bar);
+    this.soft.append(el("b", "", "살려 두기"));
+    dock.append(this.eye, this.soft, this.owed, this.buffs, this.life, this.pool, this.bar);
     root.append(this.veil, this.night, this.ouch, title, this.stats, this.help, this.link, dock, this.finds, this.toast, this.fallen);
   }
 
@@ -251,6 +253,7 @@ export class Hud {
       this.slots.attack.root.querySelector(".icon")!.replaceWith(icon(this.held ?? "fists", 2));
     }
     this.root.classList.toggle("sneaking", me.sneak);
+    this.root.classList.toggle("softly", me.soft);
     if (me.sneak) {
       let wary = 0;
       for (const e of foes) if ((e.foe || e.npc) && e.hp > 0 && e.mode !== "combat") wary = Math.max(wary, e.wary);
@@ -344,7 +347,7 @@ export class Hud {
     if (ev.kind === "refuse" && ev.by === me) {
       const s = ev.why === "flask" ? this.slots.flask : [...this.artSlots, ...Object.values(this.slots)].find((q) => q.act === this.tried);
       this.shake(s);
-      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", busy: "다른 사람과 이야기하는 중이다", gold: "금화가 모자란다", gone: "거래할 수 없다", jammed: "자물쇠가 뭉개졌다", eyes: "이쪽을 보고 있다", empty: "손댈 것이 없다", hot: "받지 않는다", apart: "아직 쉴 수 없다", stuck: "움직이지 않는다", rope: "누가 매달려 있다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", busy: "잠시 뒤에 말을 건다", gold: "장비를 팔아 마련할 수도 있다", gone: "물건이 없거나 주인과 떨어졌다", jammed: "하룻밤 쉬고 새 고리로 해 보거나, 힘으로 부순다", eyes: "등 뒤로 돌아가야 한다", empty: "잠긴 것이나 주머니가 가까이에 없다", hot: "이 근처에서 없어진 물건이다. 묻지 않는 데서 팔아야 한다", stuck: "레일의 끝이다. 반대쪽에서 민다", rope: "비킬 때까지 조금 기다린다", apart: "일행이 모두 안에 들어와 있어야 한다", wait: "" }[ev.why], "small", 1.2);
+      if (ev.why !== "wait") this.say({ slot: "주문 슬롯이 없다", ki: "기가 없다", uses: "더는 쓸 수 없다", target: "겨눈 상대가 없다", flask: "화염병이 없다", class: "다룰 줄 모른다", heavy: "너무 무겁다", busy: "다른 사람과 이야기하는 중이다", gold: "금화가 모자란다", gone: "거래할 수 없다", jammed: "자물쇠가 뭉개졌다", eyes: "이쪽을 보고 있다", empty: "손댈 것이 없다", hot: "받지 않는다", apart: "아직 쉴 수 없다", stuck: "움직이지 않는다", rope: "누가 매달려 있다", deaf: "들어 줄 상대가 없다", wait: "" }[ev.why], { slot: "휴식하면 돌아온다", ki: "휴식하면 돌아온다", uses: "휴식하면 다시 쓸 수 있다", target: TOUCH ? "단추를 끌어 상대를 겨눈다" : "상대를 커서로 가리킨다", flask: "상자를 부수면 가끔 나온다", class: "이 클래스는 익히지 않은 장비다", heavy: "근력이 더 있어야 든다", busy: "잠시 뒤에 말을 건다", gold: "장비를 팔아 마련할 수도 있다", gone: "물건이 없거나 주인과 떨어졌다", jammed: "하룻밤 쉬고 새 고리로 해 보거나, 힘으로 부순다", eyes: "등 뒤로 돌아가야 한다", empty: "잠긴 것이나 주머니가 가까이에 없다", hot: "이 근처에서 없어진 물건이다. 묻지 않는 데서 팔아야 한다", stuck: "레일의 끝이다. 반대쪽에서 민다", rope: "비킬 때까지 조금 기다린다", apart: "일행이 모두 안에 들어와 있어야 한다", deaf: "말이 통하는 이가 가까이 있고, 아직 말을 걸어 보지 않은 싸움이어야 한다", wait: "" }[ev.why], "small", 1.2);
       return;
     }
     if (ev.kind === "cutoff" && ev.by === me) return this.say("대화가 끊겼다", "싸움이 벌어졌다", "bad", 1.8);

@@ -128,6 +128,7 @@ export class Overlay {
     if (ev.kind === "hit") {
       const mine = ev.to === me;
       if (!mine && ![...this.view.shown()].some((q) => q.e.id === ev.to && q.seen)) return;
+      if (ev.soft) this.pop("sneak", "기절", "", ev.x, ev.y + 1.1, ev.z);
       this.pop(`${ev.quality} ${mine ? "mine" : ""}`, WORD[ev.quality] + ev.dmg, !this.dice ? "" : ev.quality === "crit" ? "d20 20" : `d20 ${ev.die}+${ev.bonus} / ${ev.ac}${ev.adv ? " 유리함" : ""}`, ev.x, ev.y + 0.5, ev.z);
     } else if (ev.kind === "dodge") this.pop("dodge", "피함", "", ev.x, ev.y + 0.5, ev.z);
     else if (ev.kind === "trip") this.pop("mine", "넘어짐", `근력 내성 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 1, ev.z);
@@ -136,7 +137,8 @@ export class Overlay {
     else if (ev.kind === "filch" && ev.how === "caught") this.pop("mine", "들켰다!", "", ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "filch" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", ev.how === "pick" ? (ev.ok ? "열렸다" : "고리가 휘었다") : ev.how === "pry" ? (ev.ok ? "부서졌다" : "꿈쩍하지 않는다") : ev.ok ? "빼냈다" : "손이 걸렸다", `d20 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "key" && ev.by === me) this.pop("sneak", "열쇠를 빼냈다", "", ev.x, ev.y + 1.5, ev.z);
-    else if (ev.kind === "found") this.pop("mine", "들켰다!", "시신을 보았다", ev.x, ev.y + 1.1, ev.z);
+    else if (ev.kind === "found") this.pop("mine", "들켰다!", ev.live ? "제 편을 찾았다" : "시신을 보았다", ev.x, ev.y + 1.1, ev.z);
+    else if (ev.kind === "yield") this.pop("sneak", "항복", "", ev.x, ev.y + 1.3, ev.z);
     else if (ev.kind === "spot" && ev.by === me) this.pop("sneak", ev.die ? "찾아냈다!" : "매복!", ev.die ? `지각 ${ev.die}+${ev.bonus} / ${ev.dc}` : "", ev.x, ev.y + 1.2, ev.z);
     else if (ev.kind === "rested") this.pop("heal", `+${ev.dmg}`, `히트 다이스 ${ev.dice.map((d) => `${d}+${ev.mod}`).join(", ")}`, ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "order") this.pop("shield", "돌격!", "", ev.x, ev.y + 1.3, ev.z);
@@ -213,7 +215,7 @@ export class Overlay {
       this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : hold.e.hold === "pebble" ? "버리기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
-      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : self!.e.act === "work" ? "손을 놀리는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${this.nameOf(can.to, all)}에게 말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, fire: `${k} ${can.label}`, door: `${k} ${can.label}`, search: `${k} ${can.label}${can.own === 2 ? " · 보는 눈이 있다" : ""}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
+      const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : self!.e.act === "work" ? "손을 놀리는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${((q) => (q ? `${q}에게 ` : ""))(this.nameOf(can.to, all))}말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, fire: `${k} ${can.label}`, door: `${k} ${can.label}`, bind: `${k} ${can.label} · ${settings.key("grab")} 들기`, search: `${k} ${can.label}${can.own === 2 ? " · 보는 눈이 있다" : ""}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
       this.hint.textContent = act.trim() + (over?.e.id === can.to && can.does === "talk" ? `\n${hands}` : "");
       put(this.hint, can.x, can.y + (can.does === "talk" ? this.view.crown(can.to) + 0.36 : 0.75), can.z, 0, over?.e.id === can.to ? -20 : 0);
     } else if (over) {
@@ -278,7 +280,7 @@ export class Overlay {
         put(p.name, x, y + top, z, 0, fighting ? -15 : -4);
       } else p.name.style.display = "none";
       // 낌새를 챈 적은 보이지 않아도 물음표가 뜬다. 어디선가 이쪽을 보고 있다는 경고다.
-      const sign = e.hp <= 0 || (fighting && !visible) ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
+      const sign = e.hp <= 0 || (fighting && !visible) || e.lot ? "" : e.stunned ? "…" : fighting ? (left > 0 ? "!" : "") : e.wary > 0.12 ? "?" : "";
       p.sign.textContent = sign;
       p.sign.classList.toggle("found", sign === "!");
       if (sign) {

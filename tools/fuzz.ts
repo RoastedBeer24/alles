@@ -48,7 +48,7 @@ export function play(id: MapId, seed: number, ticks: number): { found: string[];
   const spots = (): Spot[] => [...[...w.ents.values()].filter((e) => e.id !== me), ...(w.map.tells ?? []), ...(w.map.gates ?? []), ...Array.from({ length: 8 }, () => pick(w.map.props)).filter((p) => p?.solid)];
   const deeds = (): Action =>
     pick([
-      ...["jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "interact", "interact", "interact", "shove", "grab", "grab", "flask", "pebble", "pry", "pocket", "pocket", "bonus", "lie", "wake"].map((kind) => ({ kind })),
+      ...["jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "interact", "interact", "interact", "shove", "grab", "grab", "flask", "pebble", "pry", "pocket", "mercy", "parley", "pocket", "bonus", "lie", "wake"].map((kind) => ({ kind })),
       { kind: "skill", n: Math.floor(rnd() * 6) }, { kind: "skill", n: Math.floor(rnd() * 11) }, { kind: "skill", n: Math.floor(rnd() * 11) },
       { kind: "grow", path: pick(Object.keys(PATHS)), boons: [pick(Object.keys(FEATS)), "con+con", pick(Object.keys(FEATS))] }, { kind: "equip", item: pick(Object.keys(ITEMS)) },
       { kind: "buy", shop: pick(Object.keys(SHOPS)), item: pick([...Object.keys(ITEMS), ...FOOD_IDS, "potion", "flask"]) }, { kind: "sell", shop: pick(Object.keys(SHOPS)), item: pick(Object.keys(ITEMS)) },

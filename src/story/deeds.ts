@@ -10,7 +10,9 @@ export type Trait =
   | "guard" | "mercy" | "share" | "truth" | "secret" | "wit" | "ask" | "beast" | "land" | "rest" | "lore" | "home" | "wonder" | "dim"
   | "lie" | "sell" | "slay" | "bully" | "burn" | "hunt" | "rob" | "wreck" | "break" | "leave" | "crown" | "cage" | "sneak" | "pity"
   /** 여느 사람의 것을 훔친다, 나쁜 자들의 것을 훔친다. */
-  | "filch" | "fleece";
+  | "filch" | "fleece"
+  /** 무릎 꿇은 적을 살려 보낸다, 벤다. */
+  | "spare" | "reap";
 /** 소문이 도는 곳. src/maps/realm.ts의 이름과 같다. */
 export type Land = "wilds" | "lair" | "phandalin" | "manor" | "forest" | "castle" | "tor" | "mine";
 
@@ -40,18 +42,18 @@ export interface Deed {
 
 /** 저마다 귀히 여기는 것과 참지 못하는 것 (docs/relations.md). */
 export const VALUES: Record<Pal, { likes: Trait[]; hates: Trait[]; love: string; hate: string }> = {
-  surina: { likes: ["guard", "truth"], hates: ["lie", "sell", "filch", "fleece"], love: "약속을 지키는 것, 약한 사람 앞에 서는 것", hate: "거짓 보고, 사람을 값으로 치르는 것, 누구의 것이든 훔치는 것" },
-  vistra: { likes: ["share", "mercy", "guard"], hates: ["slay", "lie", "filch"], love: "가진 것을 나누는 것, 겁내면서도 나서는 것", hate: "항복한 사람을 베는 것, 속임수, 없는 사람의 것을 훔치는 것" },
-  cora: { likes: ["share", "secret", "filch", "fleece"], hates: ["sell", "pity"], love: "캐묻지 않는 것, 먹을 것, 빠른 손", hate: "팔아넘기는 것, 불쌍하다는 눈" },
-  naivara: { likes: ["beast", "secret", "truth"], hates: ["burn", "hunt"], love: "침묵을 지켜 주는 것, 짐승을 살려 두는 것", hate: "숲을 태우는 것, 떠벌리는 것" },
-  callista: { likes: ["wit", "secret", "fleece"], hates: ["sell", "bully"], love: "재치, 비밀을 지키는 것, 욕심쟁이가 털리는 것", hate: "남의 비밀을 파는 것, 힘없는 사람을 괴롭히는 것" },
-  rowan: { likes: ["ask", "home", "fleece"], hates: ["sell", "crown", "cage", "filch"], love: "물어보고 정하는 것, 이름으로 부르는 것", hate: "넘기거나 옮기는 것, 왕으로 떠받드는 것" },
-  gureum: { likes: ["mercy", "ask", "rest"], hates: ["slay", "break", "filch"], love: "참는 것, 로완을 사람으로 대하는 것", hate: "까닭 없는 죽임, 약속을 어기는 것, 남의 것에 손대는 것" },
-  roywyn: { likes: ["lore", "wonder"], hates: ["wreck", "lie"], love: "궁금해하는 것, 기록을 지키는 것", hate: "책과 유적을 부수는 것, 말을 자르는 것" },
-  westra: { likes: ["truth", "rest"], hates: ["rob", "break", "filch", "fleece"], love: "솔직한 것, 죽은 이를 예우하는 것", hate: "무덤이든 집이든 뒤지는 것, 맹세를 비웃는 것" },
-  tallis: { likes: ["wonder", "dim"], hates: ["cage", "sell"], love: "처음 보는 것을 함께 보는 것, 불빛을 낮추는 것", hate: "가두는 것, 약점으로 흥정하는 것" },
-  reshana: { likes: ["beast", "land"], hates: ["burn", "hunt"], love: "산 것을 돌보는 것, 땅을 되돌리는 것", hate: "불, 재미로 하는 사냥" },
-  vola: { likes: ["home", "guard", "fleece"], hates: ["leave", "sneak", "filch"], love: "모두 데리고 돌아오는 것, 짧은 말", hate: "다친 사람을 두고 가는 것, 뒤에서 치는 것" },
+  surina: { likes: ["guard", "truth", "spare"], hates: ["lie", "sell", "filch", "fleece", "reap"], love: "약속을 지키는 것, 약한 사람 앞에 서는 것, 항복을 받아 주는 것", hate: "거짓 보고, 사람을 값으로 치르는 것, 누구의 것이든 훔치는 것, 무기를 버린 자를 베는 것" },
+  vistra: { likes: ["share", "mercy", "guard", "spare"], hates: ["slay", "lie", "filch", "reap"], love: "가진 것을 나누는 것, 겁내면서도 나서는 것", hate: "항복한 사람을 베는 것, 속임수, 없는 사람의 것을 훔치는 것" },
+  cora: { likes: ["share", "secret", "filch", "fleece"], hates: ["sell", "pity", "reap"], love: "캐묻지 않는 것, 먹을 것, 빠른 손", hate: "팔아넘기는 것, 불쌍하다는 눈, 빈손인 사람을 찌르는 것" },
+  naivara: { likes: ["beast", "secret", "truth"], hates: ["burn", "hunt", "spare"], love: "침묵을 지켜 주는 것, 짐승을 살려 두는 것", hate: "숲을 태우는 것, 떠벌리는 것, 우리를 본 자를 놓아주는 것" },
+  callista: { likes: ["wit", "secret", "fleece", "spare"], hates: ["sell", "bully", "reap"], love: "재치, 비밀을 지키는 것, 욕심쟁이가 털리는 것, 멋있게 보내 주는 것", hate: "남의 비밀을 파는 것, 힘없는 사람을 괴롭히는 것, 끝난 싸움에 피를 보태는 것" },
+  rowan: { likes: ["ask", "home", "fleece", "spare"], hates: ["sell", "crown", "cage", "filch", "reap"], love: "물어보고 정하는 것, 이름으로 부르는 것, 잡은 사람을 풀어 주는 것", hate: "넘기거나 옮기는 것, 왕으로 떠받드는 것, 붙잡힌 사람을 죽이는 것" },
+  gureum: { likes: ["mercy", "ask", "rest", "spare"], hates: ["slay", "break", "filch", "reap"], love: "참는 것, 로완을 사람으로 대하는 것", hate: "까닭 없는 죽임, 약속을 어기는 것, 남의 것에 손대는 것" },
+  roywyn: { likes: ["lore", "wonder"], hates: ["wreck", "lie", "reap"], love: "궁금해하는 것, 기록을 지키는 것", hate: "책과 유적을 부수는 것, 말을 자르는 것, 물어볼 수 있는 사람을 죽이는 것" },
+  westra: { likes: ["truth", "rest"], hates: ["rob", "break", "filch", "fleece", "reap"], love: "솔직한 것, 죽은 이를 예우하는 것", hate: "무덤이든 집이든 뒤지는 것, 맹세를 비웃는 것, 항복한 자를 베는 것" },
+  tallis: { likes: ["wonder", "dim", "spare"], hates: ["cage", "sell"], love: "처음 보는 것을 함께 보는 것, 불빛을 낮추는 것, 나가는 길을 내주는 것", hate: "가두는 것, 약점으로 흥정하는 것" },
+  reshana: { likes: ["beast", "land"], hates: ["burn", "hunt", "reap"], love: "산 것을 돌보는 것, 땅을 되돌리는 것", hate: "불, 재미로 하는 사냥, 싸움이 끝난 뒤의 죽임" },
+  vola: { likes: ["home", "guard", "fleece"], hates: ["leave", "sneak", "filch", "spare"], love: "모두 데리고 돌아오는 것, 짧은 말", hate: "다친 사람을 두고 가는 것, 뒤에서 치는 것, 우리 길을 아는 적을 돌려보내는 것" },
 };
 export const PALS = Object.keys(VALUES) as Pal[];
 export const isPal = (who: string | null): who is Pal => !!who && Object.hasOwn(VALUES, who);
@@ -68,7 +70,8 @@ const SHARED: Record<string, Deed> = {
   mill_ally: { at: "wilds", size: 1, traits: ["guard"], text: "톰벤의 방앗간을 돕기로 했다", to: { tomben: 1, eilda: 1 } },
   mill_robbed: { at: "wilds", size: 2, traits: ["bully", "sell"], text: "톰벤에게서 겨울 날 돈을 뜯어냈다", to: { tomben: -4, eilda: -4, doran: -2 }, word: -1, by: ["tomben", "eilda"], told: ["톰벤네 겨울 돈을 가져간 게 자네들이라며. 고블린이나 다를 게 뭔가.", "방앗간을 통째로 털었다던데. 맷돌까지 뜯어 갔다고."] },
   greyjaw_free: { at: "wilds", size: 1, traits: ["beast"], text: "덫에 걸린 늑대를 풀어 주었다", to: { reshana: 2, naivara: 2 } },
-  greyjaw_dead: { at: "wilds", size: 1, traits: ["hunt"], text: "덫에 걸린 늑대 우두머리를 죽였다" },
+  greyjaw_spared: { at: "wilds", size: 1, traits: ["beast"], text: "늑대 우두머리를 죽이지 않고 때려눕혔다", to: { reshana: 1, naivara: 1 } },
+  greyjaw_dead: { not: ["greyjaw_spared"], at: "wilds", size: 1, traits: ["hunt"], text: "덫에 걸린 늑대 우두머리를 죽였다" },
   offering_fair: { if: ["offering"], at: "wilds", size: 1, traits: ["share"], text: "티모라의 접시에 금화를 올렸다" },
   stole_offering: { at: "wilds", size: 1, traits: ["rob", "lie"], text: "제단의 헌금을 훔쳤다", to: { yeva: -2, vistra: -2 } },
   morgan_friend: { at: "wilds", size: 1, traits: ["share", "mercy"], text: "굶는 산적들과 먹을 것을 나누었다", to: { morgan: 2, pike: 2, wren: 2 }, word: 1, by: ["morgan", "pike", "wren"], told: ["파수탑의 산적들한테 밥을 먹였다며. 그 뒤로 길에서 털린 사람이 없어.", "산적 두목이 자네들 앞에서 울었다던데. 고기 한 점에."] },
@@ -90,7 +93,8 @@ const SHARED: Record<string, Deed> = {
   roywyn_paid: { at: "phandalin", size: 1, traits: ["share"], text: "로이윈의 밀린 방값을 해결해 주었다", to: { roywyn: 2, hilde: 1 } },
   rowan_sold_town: { at: "phandalin", size: 4, traits: ["sell", "break"], text: "로완을 조사관에게 넘기고 금화를 받았다", to: { rowan: -8, gureum: -8 }, word: -1, by: ["cedric", "harlan", "hilde"], told: ["그 잿빛 머리 아가씨를 관리한테 넘겼다며. 손목이 묶여서 가더래.", "친구를 팔고 받은 금화가 수레로 하나라던데. 그 돈으로 사과 사지 마."] },
   cedric_quit: { at: "phandalin", size: 1, traits: ["truth", "mercy"], text: "조사관 세드릭을 빈 보고서와 함께 돌려보냈다", to: { rowan: 2, cedric: 2 } },
-  cedric_dead: { at: "phandalin", size: 1, text: "네버윈터의 조사관이 판달린에서 죽었다", word: -1, told: ["관리가 죽었다며. 더 높은 사람이 올 텐데, 어쩌나.", "그 관리 때문에 네버윈터에서 군대가 온다던데?"] },
+  cedric_spared: { at: "phandalin", size: 1, text: "네버윈터의 조사관을 때려눕혔다", word: -1, told: ["관리가 길바닥에서 자고 있더라며. 술 냄새는 안 났다던데.", "그 관리, 이가 다 빠져서 네버윈터로 돌아갔다던데?"] },
+  cedric_dead: { not: ["cedric_spared"], at: "phandalin", size: 1, text: "네버윈터의 조사관이 판달린에서 죽었다", word: -1, told: ["관리가 죽었다며. 더 높은 사람이 올 텐데, 어쩌나.", "그 관리 때문에 네버윈터에서 군대가 온다던데?"] },
   // ---- 저택 지하
   miners_home: { if: ["jory_free", "petra_free", "obb_free"], at: "manor", size: 2, traits: ["home", "guard"], text: "끌려간 광부 셋을 모두 데리고 올라왔다", to: { jory: 4, petra: 4, obb: 4, grun: 4, asha: 2 }, word: 1, told: ["저택 밑에 끌려간 광부들을 다 데려왔다며! 그룬이 셋을 세고 울었대.", "땅속에서 광부 쉰을 파냈다던데. 감자 캐듯이."] },
   hester_turned: { at: "manor", size: 1, traits: ["truth", "wit"], text: "측량사 헤스터에게 고용주의 속셈을 알려 주었다", to: { hester: 3 } },
@@ -158,7 +162,8 @@ const SHARED: Record<string, Deed> = {
   mercs_gone: { at: "mine", size: 2, traits: ["mercy", "truth"], text: "용병들을 피 흘리지 않고 산에서 내려보냈다", to: { gaspa: 3 }, word: 1, told: ["용병들이 제 발로 내려왔다며. 술집마다 자네들한테 한 잔 산다던데.", "용병 삼백이 자네들 이름만 듣고 도망쳤다던데?"] },
   dead_rest: { at: "mine", size: 2, traits: ["rest"], text: "교대의 종을 울려 죽은 광부들을 쉬게 했다", to: { westra: 3, brina: 2, grun: 2 } },
   brina_sky: { at: "mine", size: 2, traits: ["wonder", "ask"], text: "브리나에게 이백 년 만의 하늘을 보여 주었다", to: { brina: 4, tallis: 3 } },
-  brina_dead: { at: "mine", size: 2, traits: ["slay"], text: "문을 지키던 브리나가 죽었다", to: { roywyn: -3 } },
+  brina_spared: { at: "mine", size: 1, text: "문을 지키던 브리나를 때려눕혔다", to: { roywyn: -1 } },
+  brina_dead: { not: ["brina_spared"], at: "mine", size: 2, traits: ["slay"], text: "문을 지키던 브리나가 죽었다", to: { roywyn: -3 } },
   star_slept: { at: "mine", size: 2, traits: ["land", "rest"], text: "별의 불을 재웠다", to: { roywyn: -1, reshana: 3 } },
   star_scholar: { at: "mine", size: 2, traits: ["lore"], text: "대장간의 불을 로이윈에게 맡겼다", to: { roywyn: 4 } },
   star_town: { at: "mine", size: 2, traits: ["share"], text: "대장간의 불을 판달린의 광부들에게 맡겼다", to: { grun: 3, harlan: 2, barsen: 2 }, word: 1, told: ["산의 불을 우리한테 줬다며? 우리한테! 곡괭이가 모자라.", "이제 온 마을이 마법 검을 하나씩 갖는다던데. 난 삽이면 돼."] },
@@ -209,10 +214,17 @@ const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie" | "steal" | "paw
   fleece: { size: 1, traits: ["fleece"], n: 0, end: ["의", "의", " 것을 슬쩍했다"] },
 };
 export type Hand = keyof typeof HANDS;
+/** 붙잡은 적을 어떻게 했는가: "spare:지역", "reap:지역". 지역마다 한 번 적힌다. */
+const PLACES: Record<Land, string> = { wilds: "트라이보어 길가", lair: "크래그모 소굴", phandalin: "판달린", manor: "저택 지하", forest: "네버윈터 숲", castle: "크래그모 성", tor: "와이번 토르", mine: "메아리 동굴" };
+const CAUGHT: Record<"spare" | "reap", Omit<Deed, "at" | "text"> & { text: (place: string) => string }> = {
+  spare: { size: 1, traits: ["spare"], text: (q) => `${q}에서 무릎 꿇은 적을 놓아주었다`, word: 1, side: { goblin: 1, zhent: 1, bandit: 1 }, told: ["졌다고 하면 보내 준다며? 요즘 그런 사람들이 다 있네.", "잡은 놈한테 여비까지 쥐여서 보냈다던데. 그건 좀 과하지 않나."] },
+  reap: { size: 2, traits: ["reap"], text: (q) => `${q}에서 무릎 꿇은 적을 베었다`, word: -1, side: { goblin: -2, zhent: -1, bandit: -1 }, fierce: true, told: ["손 들고 나온 놈을 그냥 베었다며. 나쁜 놈이긴 했겠지. 그래도.", "저 사람들한테는 항복이 안 통한다던데. 줄 세워 놓고 하나씩 벴다고."] },
+};
 /** 이 이름의 일. 없으면 null. */
 export function deedOf(id: string): Deed | null {
   if (Object.hasOwn(DEEDS, id)) return DEEDS[id];
   const [how, who] = id.split(":");
+  if (who && Object.hasOwn(CAUGHT, how) && Object.hasOwn(PLACES, who)) return { ...CAUGHT[how as "spare" | "reap"], at: who as Land, text: CAUGHT[how as "spare" | "reap"].text(PLACES[who as Land]) };
   if (!who || !Object.hasOwn(HANDS, how) || !Object.hasOwn(PEOPLE, who)) return null;
   const h = HANDS[how as Hand], name = PEOPLE[who as Npc].name, [a, b, c] = h.end;
   // 나쁜 자들이 도둑맞은 일은 마을의 흠이 아니다. 저희끼리만 기억한다

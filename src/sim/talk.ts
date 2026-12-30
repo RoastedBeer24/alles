@@ -42,7 +42,7 @@ export interface Talk {
 const AFAR = ["phandalin_in", "castle_in", "forest_in", "manor_in", "tor_in", "mine_in"];
 
 const beatOf = (scene: SceneId, id: string): Beat => (SCENES[scene].beats as Record<string, Beat>)[id];
-const turns = (list?: Effect[]): boolean => !!list?.some((e) => "turn" in e || ("theft" in e && (e.theft === "fight" || e.theft === "row")));
+const turns = (list?: Effect[]): boolean => !!list?.some((e) => "turn" in e || ("theft" in e && (e.theft === "fight" || e.theft === "row")) || ("parley" in e && e.parley === "fight"));
 /** 이 마디로 들어서면 끝내 어떻게 되는가: 싸움이 나거나, 고를 것 없이 끝나거나, 이어진다. */
 function fate(scene: SceneId, to?: string): "fight" | "end" | "on" {
   for (let i = 0; to && i < 20; i++) {
@@ -54,7 +54,7 @@ function fate(scene: SceneId, to?: string): "fight" | "end" | "on" {
   return to ? "on" : "end";
 }
 /** 거듭 벌어지는 장면. 무엇을 골랐는지 기억하지 않는다. */
-const PASSING = new Set<SceneId>(["word", "caught"]);
+const PASSING = new Set<SceneId>(["word", "caught", "captive", "parley"]);
 /** 고르면 벌어질 일. */
 export function outcome(scene: SceneId, o: Opt): Pick<TalkOpt, "ends" | "fight"> {
   if (turns(o.do)) return { ends: true, fight: "sure" };
@@ -79,6 +79,7 @@ export class Talks {
     if (c.single && b.hearts.has(c.single) && b.hearts.get(c.single)!.step > 0 && b.hearts.get(c.single)!.seat !== seat) return false;
     if ((c.torn && !b.torn(c.torn, seat)) || (c.free && b.torn(c.free, seat)) || (c.owes && !b.owes(c.owes, seat)) || (c.tame !== undefined && b.tame.has(seat) !== c.tame)) return false;
     if ((c.theirs && !this.world.theft.theirs(p)) || (c.fee && !(this.world.theft.fee(p) > 0 && p.gold >= this.world.theft.fee(p)))) return false;
+    if ((c.bound ?? c.brute ?? c.quizzed ?? c.news ?? c.losing ?? c.toll) !== undefined && !this.world.mercy.meets(p, c)) return false;
     if (c.veiled && !b.veiled(p.talk?.matter ?? "")) return false;
     if (c.seen && !party.all().some((e) => e.who && e !== p && b.backs(e.who, p.talk?.matter ?? "", seat) && !!this.beside(p, e.who))) return false;
     if (c.buzz && !(c.buzz === "bad" ? b.smeared : b.abuzz)) return false;
@@ -320,6 +321,16 @@ export class Talks {
         w.theft.settle(p, e.theft);
         if (rough) return p;
       }
+      else if ("mercy" in e) {
+        const at = p.talk?.to ?? 0;
+        if (e.mercy === "slay") this.cut(p);
+        w.mercy.settle(p, at, e.mercy);
+        if (e.mercy === "slay") return p;
+      } else if ("parley" in e) {
+        if (e.parley === "fight") this.cut(p);
+        w.mercy.agree(p, e.parley);
+        if (e.parley === "fight") return p;
+      }
       else if ("clear" in e) party.flags.delete(e.clear);
       else if ("xp" in e) w.fight.award(e.xp);
       else if ("wear" in e) { for (const q of party.all()) if (q.hp > 0) q.hp = Math.max(1, q.hp - Math.round(q.maxHp * e.wear)); }
@@ -507,7 +518,7 @@ export class Talks {
       line: t.lines[t.at] ? { by: t.lines[t.at].by, name: t.lines[t.at].by === "n" ? "" : PEOPLE[t.lines[t.at].by as Npc].name, text: t.lines[t.at].text, mood: t.lines[t.at].mood ?? "calm" } : null,
       opts: last && !r ? t.opts.map(([i, o]) => {
         const c = o.check, f = outcome(t.scene, o);
-        return { text: o.text, tag: o.if?.fee ? `${this.world.theft.fee(p)}닢` : (o.tag ?? ""), skill: c?.skill ?? null, dc: c ? seen(c.skill, c.dc + this.sway(p, c.skill)) : 0, sway: c && seen(c.skill, 1) ? this.sway(p, c.skill) : 0, bonus: c ? bonus(c.skill) : 0, adv: !!c?.adv && this.meets(p, c.adv), old: !!o.once && this.asked(t, i), ends: f.ends, fight: wary ? f.fight : "" };
+        return { text: o.text, tag: o.if?.fee ? `${this.world.theft.fee(p)}닢` : o.if?.toll ? `${this.world.mercy.fee(p)}닢` : (o.tag ?? ""), skill: c?.skill ?? null, dc: c ? seen(c.skill, c.dc + this.sway(p, c.skill)) : 0, sway: c && seen(c.skill, 1) ? this.sway(p, c.skill) : 0, bonus: c ? bonus(c.skill) : 0, adv: !!c?.adv && this.meets(p, c.adv), old: !!o.once && this.asked(t, i), ends: f.ends, fight: wary ? f.fight : "" };
       }) : [],
       roll: r && { skill: r.skill, dice: r.dice, die: r.die, bonus: r.bonus, dc: seen(r.skill, r.dc), ok: r.ok, since: r.tick, luck: this.lucky(p), react: r.react && { by: r.react.by, text: r.react.quip[0], mood: r.react.quip[1] } },
     };

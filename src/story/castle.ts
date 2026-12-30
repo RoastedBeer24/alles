@@ -231,8 +231,8 @@ export const urg: Scene = {
         { text: "값을 깎아 보자. 심부름꾼은 사흘째 한 닢도 더 내지 않았다.", if: { not: ["rowan_saved", "rowan_given", "rowan_dead"] }, check: { skill: "설득", dc: 13, adv: { flag: "urg_pleased" }, ok: "cheap", no: "insult", react: { cora: [["왕이랑 흥정해서 깎았어. 이건 어디 가서 말해도 안 믿을걸.", "laugh"], ["너무 깎았나 봐. 귀가 뒤로 갔어.", "surprise"]], callista: [["저 어깨 봐. 팔고 싶어서 안달이야.", "smile"], ["왕의 자존심은 정가야, 자기.", "blink"]] } } },
         { text: "전하의 관이 참으로 바르게 놓였습니다.", if: { not: "urg_pleased" }, check: { skill: "설득", dc: 11, adv: { back: ["noble"] }, ok: "pleased", no: "mock", react: { callista: [["대사 좋고, 허리 각도 좋고.", "smile"], ["비웃은 거 티 났어.", "blink"]], vistra: [["나 지금 진지한 얼굴이야? 진지한 얼굴 맞지?", "shy"], ["웃음이 나와 버렸어. 미안!", "surprise"]] } } },
         { text: "심부름꾼은 오늘 밤 로완을 데리고 뒤로 빠져나갈 셈입니다.", if: { here: "valen", not: "feud" }, check: { skill: "기만", dc: 14, adv: { flag: "saw_orders" }, ok: "feud", no: "doubt", react: { surina: [["서로 베게 두는 것도 전술입니다. 마음에 들지는 않습니다.", "calm"], ["들켰습니다. 물러설 곳부터 보십시오.", "fight"]], cora: [["방금 전쟁 하나 시작했지, 우리?", "surprise"], ["그 얼굴로는 물도 못 팔아.", "blink"]] } } },
-        { text: "구르즈는 죽었습니다. 모크가 새 두목이고, 이제 셈이 맞습니다.", if: { flag: ["gurz_dead", "mok_paid"] }, once: true, to: "mok" },
-        { text: "구르즈는 죽었다. 우리가 그랬다.", if: { flag: "gurz_dead", not: "mok_paid" }, once: true, check: { skill: "위협", dc: 15, ok: "weigh", no: "laugh", react: { surina: [["왕이 의자를 고쳐 앉았습니다. 통했습니다.", "calm"], ["저자는 겁먹지 않습니다.", "fight"]], naivara: [["땀 냄새가 바뀌었다.", "calm"], ["…맹수는 소문을 무서워하지 않는다.", "calm"]] } } },
+        { text: "구르즈는 이제 두목이 아닙니다. 모크가 새 두목이고, 이제 셈이 맞습니다.", if: { flag: ["gurz_dead", "mok_paid"] }, once: true, to: "mok" },
+        { text: "구르즈는 끝났다. 우리가 그랬다.", if: { flag: "gurz_dead", not: "mok_paid" }, once: true, check: { skill: "위협", dc: 15, ok: "weigh", no: "laugh", react: { surina: [["왕이 의자를 고쳐 앉았습니다. 통했습니다.", "calm"], ["저자는 겁먹지 않습니다.", "fight"]], naivara: [["땀 냄새가 바뀌었다.", "calm"], ["…맹수는 소문을 무서워하지 않는다.", "calm"]] } } },
         { text: "왕이라면 직접 겨뤄 보시지. 일대일로.", to: "duel" },
         { text: "물러가겠습니다." },
       ],
@@ -248,7 +248,7 @@ export const urg: Scene = {
     dealt: { lines: [ur("다리는 내려가 있다. 짐은 기다리는 것을 싫어하지만, 잘한다.")] },
     mok: { lines: [ur("모크. 셈하는 그 녀석."), n("왕은 오래 생각한다. 손가락 네 개를 접었다가 하나를 도로 편다."), ur("구르즈는 짐에게 보낸 몫에서 늘 이빨 자국이 났다. 모크는 물지 않는다. 좋은 소식이다. 좋은 소식에는 값을 친다.", "smile")], do: [{ flag: "urg_pleased" }, { flag: "urg_cheap" }, { xp: 75 }], to: "cheap" },
     weigh: { lines: [n("왕이 처음으로 당신의 무기를 본다. 그다음 문을, 그다음 호위의 수를."), ur("구르즈는 멍청했지만 튼튼했다. …그 여자는 짐에게 밥만 축낸다. 가져가라. 짐은 사흘째 지겨웠다."), ur("대신 이 성에서 있었던 일은, 왕이 너그러웠던 것으로 한다.", "fight")], do: [{ flag: "urg_deal" }, { flag: "bridge_down" }, { xp: 150 }] },
-    laugh: { lines: [ur("구르즈를 죽였다고? 짐도 두 번 죽일 뻔했다. 자랑은 줄을 서서 해라.", "laugh")], to: "ask" },
+    laugh: { lines: [ur("구르즈를 눕혔다고? 짐도 두 번 눕힐 뻔했다. 자랑은 줄을 서서 해라.", "laugh")], to: "ask" },
     doubt: { lines: [ur("그자가? 신발에 진흙 묻는 것도 싫어하는 자가? 짐은 왕이지 바보가 아니다.", "blink")], to: "ask" },
     feud: { lines: [n("왕의 귀가 천천히 눕는다."), ur("뒤로. 짐의 성에서. 짐의 뒤로."), ur("다리를 내려라! 막사를 깨워라! 짐이 친히 건너가겠다!", "shout"), n("홀이 비는 데는 숨 몇 번이면 충분했다.")], do: FEUD },
     duel: {
@@ -607,7 +607,7 @@ export const valen: Scene = {
     },
     surrender: { lines: [n("반지가 잘 빠지지 않는다. 그가 비누를 찾는 동안 아무도 웃지 않는다."), ...ORDERS, va("그분은 실패한 사람을 다시 부르지 않으시오. 그러니 이것이 마지막으로 뵙는 거겠지, 누구에게든.", "sad")], do: [...ORDERED, { flag: "valen_walk" }, { flag: "envoy_chest" }, { off: "valen" }, { leave: true }, { gold: 40 }, { xp: 200 }] },
     after: {
-      lines: [n("그의 소매가 붉다. 안경 한쪽에 금이 갔다. 향냄새는 피 냄새를 이기지 못한다."), va("왕은 죽었소. 이긴 쪽이 이렇게 볼품없을 줄은 몰랐군.", "hurt"), va("물건을 가지고 떠나겠소. 비켜 주겠소? 부탁이오. 오늘은 부탁까지 하는군.")],
+      lines: [n("그의 소매가 붉다. 안경 한쪽에 금이 갔다. 향냄새는 피 냄새를 이기지 못한다."), va("왕은 쓰러졌소. 이긴 쪽이 이렇게 볼품없을 줄은 몰랐군.", "hurt"), va("물건을 가지고 떠나겠소. 비켜 주겠소? 부탁이오. 오늘은 부탁까지 하는군.")],
       do: [{ flag: "valen_after" }],
       opts: [
         { text: "그냥 가시오. 빈손으로.", check: { skill: "위협", dc: 11, ok: "surrender", no: "block", react: { surina: [["세어 보니 저쪽이 더 다쳤습니다. 저쪽도 셌고요.", "calm"], ["끝까지 하겠다는군요.", "fight"]], cora: [["이긴 다음에 지다니. 운도 없지.", "smile"], ["아직 석궁 있어, 조심!", "shout"]] } } },

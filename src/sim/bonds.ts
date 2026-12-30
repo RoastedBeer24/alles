@@ -174,6 +174,16 @@ export class Bonds {
     const id = `${harmless(own) || isPal(own) ? "filch" : "fleece"}:${own}`;
     if (!this.deeds.has(id)) this.happen(id, this.seatOf(by), false, null);
   }
+  /** 무릎 꿇은 자를 살려 보냈거나(spare) 베었다(reap). 지역마다 한 번 적힌다. */
+  captive(how: "spare" | "reap", by: Ent): void {
+    const at = landOf(this.world.map), id = `${how}:${at}`;
+    if (at && !this.deeds.has(id)) this.happen(id, this.seatOf(by), false, at);
+  }
+  /** 살려 보낸 이야기가 도는 만큼 순순히 항복한다. 벤 이야기가 돌면 그만큼 버틴다. */
+  lenient(): number {
+    const at = landOf(this.world.map), told = (how: string) => [...this.deeds].filter(([id, ev]) => id.startsWith(how) && !!at && ev.lands.has(at)).length;
+    return Math.max(-3, Math.min(3, told("spare:") - 2 * told("reap:")));
+  }
   /** 도둑맞은 것을 알았다. hid면 누구 짓인지 모르고, 그날 드나든 사람(sus)을 의심한다. */
   stolen(own: Npc, seat: Seat, land: Land | null, hid: boolean, sus: Seat[] = []): void {
     const id = `steal:${own}`, was = this.deeds.get(id);
@@ -443,7 +453,7 @@ export class Bonds {
 
   private tell(pals: Pal[], id: string): void {
     // 자잘한 도둑질에는 아무렇지 않게 여기는 동료도 한마디 한다
-    const w = this.world, petty = /^(filch|fleece):/.test(id);
+    const w = this.world, petty = /^(filch|fleece|spare|reap):/.test(id);
     for (const p of this.people()) {
       const share = this.share(id, this.seatOf(p));
       if (share) for (const who of pals) if (this.has(`${who}_in`) && weigh(who, id)) w.events.push({ kind: "mind", tick: w.tick, by: p.id, who, good: weigh(who, id) > 0, stage: -1 });

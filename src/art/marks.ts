@@ -3,7 +3,7 @@
 import type { SpotIcon } from "../sim/map";
 
 const INK: Record<string, string> = { w: "#efe6c4", g: "#f0b424", G: "#ffe08a", b: "#8d623c", B: "#be905a", r: "#d85a48", R: "#ff9a7c", s: "#8a878b", S: "#c9c4bc", c: "#56a2b4", C: "#a9dcdc", k: "#1a1220", o: "#96593a" };
-const ART: Record<SpotIcon | "goal" | "gate", string[]> = {
+const ART: Record<SpotIcon | "goal" | "gate" | "told" | "rumor", string[]> = {
   house: ["....r....", "...rRr...", "..rRrRr..", ".rRrRrRr.", "rRrRrRrRr", ".wwwwwww.", ".wwkkwgw.", ".wwkkwww.", ".wwkkwww."],
   tent: ["....w....", "....w....", "...wBw...", "...wBw...", "..wBkBw..", "..wBkBw..", ".wBkkkBw.", ".wBkkkBw.", "wBBkkkBBw"],
   cave: [".........", "...sss...", "..sSSSs..", ".sSkkkSs.", ".SkkkkkS.", "sSkkkkkSs", "sSkkkkkSs", "sSkkkkkSs", "ssssssss."],
@@ -20,6 +20,8 @@ const ART: Record<SpotIcon | "goal" | "gate", string[]> = {
   cell: ["sssssssss", "s.s.s.s.s", "s.s.s.s.s", "s.s.s.s.s", "sssssssss", "s.s.sgs.s", "s.s.s.s.s", "s.s.s.s.s", "sssssssss"],
   gold: [".........", "...ggg...", "..gGGGg..", "..gGgGg..", ".ggGGGgg.", "gGggggGGg", "gGGgGGGgg", "gGGgGGGGg", ".ggg.ggg."],
   goal: ["....g....", "...gGg...", "..gGGGg..", ".gGGkGGg.", "gGGGkGGGg", ".gGGGGGg.", "..gGkGg..", "...gGg...", "....g...."],
+  told: ["..r...r..", ".rRr.rRr.", "..rRrRr..", "...rRr...", "..rRrRr..", ".rRr.rRr.", "..r...r..", ".........", "........."],
+  rumor: ["..ggggg..", ".gGgggGg.", ".gg...gg.", "......gg.", "....ggg..", "....gg...", ".........", "....gg...", "....gg..."],
   gate: ["....C....", "...CCC...", "..CCCCC..", ".CC.C.CC.", "....C....", "....C....", "....C....", "....C....", "........."],
 };
 export type MarkName = keyof typeof ART;

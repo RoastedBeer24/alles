@@ -150,7 +150,9 @@ export class Book {
     return this.map && sheetFor(this.map);
   }
 
-  update(map: GameMap, book: BookState, bonds: BondState, me: EntityState, all: Iterable<Seen>): void {
+  private told: number[][] = [];
+  update(map: GameMap, book: BookState, bonds: BondState, me: EntityState, all: Iterable<Seen>, told: number[][] = []): void {
+    this.told = told;
     if (this.map !== map) (this.map = map), (this.look.zoom = 0);
     if (this.fresh && book.tale.length) {
       this.fresh = false;
@@ -345,6 +347,7 @@ export class Book {
     const k = l.zoom >= 3 ? 2 : l.zoom >= 1.6 ? 1.5 : 1, id = track.now(book.goals), taken: [number, number, number, number][] = [];
     const spots = (map.places ?? []).filter((p) => s.been(p.x, p.z));
     for (const p of spots) stampMark(g, p.icon, ...this.toView(p.x, p.z), k);
+    for (const [x, z, kind] of this.told) stampMark(g, kind ? "rumor" : "told", ...this.toView(x / 10, z / 10), k);
     for (const { e, x, z } of inSight(list, me)) dot(g, e, ...this.toView(x, z), false, 1);
     for (const q of [...this.marks].sort((a, b) => Number(a.quest === id) - Number(b.quest === id))) {
       const [x, y] = this.toView(q.x, q.z);

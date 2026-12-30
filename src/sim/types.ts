@@ -73,6 +73,9 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** 잠긴 것을 힘으로 부순다, 주머니를 턴다. */
   | { kind: "pry" }
   | { kind: "pocket" }
+  /** 살려 두기를 켜고 끈다. 싸우다 무기를 내리고 말을 건다. */
+  | { kind: "mercy" }
+  | { kind: "parley" }
   /** 화염병을 꺼내 든다. 이미 들고 있으면 넣는다. */
   | { kind: "flask" }
   /** 기술 칸 (0부터)과 보조 기술. */
@@ -117,7 +120,7 @@ export interface EntityState {
   speed: number;
   mode: Mode;
   /** 지금 하고 있는 동작. jump는 발이 땅에서 떨어져 있는 동안(뛰었든 떨어지든)이다. */
-  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "cast" | "shove" | "throw" | "aid" | "work" | "soar" | "climb";
+  act: "none" | "jump" | "roll" | "attack" | "hurt" | "down" | "prone" | "parry" | "rest" | "sleep" | "kneel" | "cast" | "shove" | "throw" | "aid" | "work" | "soar" | "climb";
   /** 동작의 진행 0..1. jump는 오르는 중 0, 내려오는 중 1. */
   actT: number;
   /** 몇 번째 연속 공격인가. */
@@ -154,6 +157,10 @@ export interface EntityState {
   surgeReady: boolean;
   /** 몸을 낮추고 숨어 다닌다. */
   sneak: boolean;
+  /** 근접 공격으로 죽이지 않고 때려눕힌다 (일행만). */
+  soft: boolean;
+  /** 죽지 않은 적의 처지: 기절, 무릎 꿇음, 묶임. */
+  lot: "" | "out" | "yield" | "tied";
   /** 어두운 데에 있다 (일행만). */
   dim: boolean;
   /** 반응을 다시 쓸 수 있을 때까지 남은 시간 (초). */
@@ -206,7 +213,7 @@ export interface EntityState {
 
 /** 상호작용 키로 할 수 있는 일과 그 자리. */
 export interface Prompt {
-  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride" | "fire" | "search" | "door";
+  does: "talk" | "aid" | "loot" | "pick" | "grab" | "hoist" | "gate" | "bed" | "look" | "meal" | "ride" | "fire" | "search" | "door" | "bind";
   /** 상대의 id. 물건이면 물건의 id. */
   to: number;
   x: number;
@@ -272,6 +279,8 @@ export interface PartyState {
   set: string[];
   /** 꺼 놓은 불의 번호 (traces.ts). */
   out: number[];
+  /** 붙잡은 적에게 들어 지도에 적어 둔 자리 (mercy.ts): [x×10, z×10, 0 적 | 1 숨긴 것]. */
+  told: number[][];
   /** 재바람의 세기 (0..1). 스물로 나눈 단계로 보낸다. */
   gale: number;
   /** 파도가 치는 곳에서 지금의 수면이 평소보다 높은 만큼. */
@@ -354,7 +363,7 @@ export type SimEvent =
   /** 무기가 지나가는 순간. */
   | { kind: "swing"; tick: number; by: number; blow: number; x: number; y: number; z: number; yaw: number }
   /** die는 d20의 눈. x, y, z는 맞은 자리, dx, dz는 맞은 방향. adv면 두 번 굴려 높은 눈을 썼다. */
-  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; adv: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; type: DmgType; kill: boolean; x: number; y: number; z: number }
+  | { kind: "hit"; tick: number; by: number; to: number; blow: number; arrow: boolean; adv: boolean; dx: number; dz: number; die: number; bonus: number; ac: number; quality: Quality; dmg: number; type: DmgType; kill: boolean; /** 죽이지 않고 때려눕혔다. */ soft?: true; x: number; y: number; z: number }
   | { kind: "dodge" | "fallDamage" | "heal"; tick: number; by: number; dmg: number; x: number; y: number; z: number }
   /** 전투가 시작됐다. surprise면 이쪽이 먼저 덮쳤다. */
   | { kind: "initiative"; tick: number; by: number; you: number; foe: number; surprise: boolean; first: boolean; ambush: boolean }
@@ -382,7 +391,9 @@ export type SimEvent =
   | { kind: "key"; tick: number; by: number; who: Npc; x: number; y: number; z: number }
   | { kind: "stealth"; tick: number; by: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
   /** 적이 쓰러진 제 편을 보았다. */
-  | { kind: "found"; tick: number; by: number; x: number; y: number; z: number }
+  | { kind: "found"; tick: number; by: number; live?: true; x: number; y: number; z: number }
+  /** 적이 무기를 버리고 무릎을 꿇었다. */
+  | { kind: "yield"; tick: number; by: number; x: number; y: number; z: number }
   /** 숨어 있던 적이 드러났다. die가 0이면 굴리지 않고 드러났다. */
   | { kind: "spot"; tick: number; by: number; die: number; bonus: number; dc: number; x: number; y: number; z: number }
   /** 받아쳤다. to는 때린 적. heavy면 다 막지 못하고 절반만 받았다. */
@@ -424,7 +435,7 @@ export type SimEvent =
   /** 기술을 쓸 수 없다. */
   /** 주문이 맞은 자리에서 둘레로 터졌다. */
   | { kind: "burst"; tick: number; by: number; look: ShotLook; r: number; x: number; y: number; z: number }
-  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" | "jammed" | "eyes" | "empty" | "hot" }
+  | { kind: "refuse"; tick: number; by: number; why: "slot" | "ki" | "uses" | "wait" | "target" | "flask" | "class" | "heavy" | "busy" | "gold" | "gone" | "apart" | "stuck" | "rope" | "jammed" | "eyes" | "empty" | "hot" | "deaf" }
   /** 폐광의 파도: 물이 빠지고, 두 번 울리고, 쓸려 나간다. near면 못가에 있다. */
   | { kind: "tide"; tick: number; by: number; phase: "draw" | "boom" | "ebb"; near: boolean; x: number; y: number; z: number }
   /** 광차가 구른다. */

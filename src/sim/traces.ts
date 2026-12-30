@@ -221,7 +221,7 @@ export class Traces {
 
   /** 눈에 띄지 않게 치운 몸인가. 덤불과 물속과 물건 뒤는 보는 이의 눈(sense.ts)이 가려낸다. */
   private corpses(): void {
-    const w = this.world, f = w.fight, dead = [...w.ents.values()].filter((e) => e.mind && e.hp <= 0 && !e.lifted && !ALOOF.has(e.kind));
+    const w = this.world, f = w.fight, dead = [...w.ents.values()].filter((e) => e.mind && (e.hp <= 0 || w.mercy.captive(e)) && !e.lifted && !ALOOF.has(e.kind));
     if (!dead.length) return void (this.begun = true);
     for (const g of f.groups) {
       const known = this.know(g);
@@ -248,8 +248,9 @@ export class Traces {
   /** 시신을 찾았다: 소리쳐 알리고, 무리가 흩어져 둘레를 뒤진다. */
   private find(g: Group, e: Ent, d: Ent): void {
     const w = this.world, f = w.fight, at = { x: d.x, y: d.y, z: d.z };
-    this.say(e, "corpse");
-    w.events.push({ kind: "found", tick: w.tick, by: e.id, x: d.x, y: d.y, z: d.z });
+    const live = w.mercy.sights(e, d);
+    if (!live) this.say(e, "corpse");
+    w.events.push({ kind: "found", tick: w.tick, by: e.id, ...(live ? { live: true as const } : {}), x: d.x, y: d.y, z: d.z });
     g.edge = w.tick + TRACE.edge;
     let n = 0;
     for (const q of g.foes) {

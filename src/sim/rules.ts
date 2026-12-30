@@ -443,6 +443,13 @@ export const TRAIL = { every: 6, look: 45, gap: 5, join: 2.2, leap: 4, drop: 1.5
 export const CHAT = { every: 15, first: 30 * 9, pause: 30 * 80, wait: 120, gap: 48, letter: 2.7, near: 9, foe: 20, long: 70, stale: 30 * 150 };
 /** 훔치기: 살림과 사람에게 손이 닿는 거리, 대본이 맡은 물건과의 거리, 걸리는 틱, 자물쇠가 뭉개지는 횟수, 헛돌린 소리와 부수는 소리가 닿는 거리, 가장 적은 값, 장물을 받는 값. */
 export const THEFT = { reach: 1.05, arm: 1.35, script: 1.7, search: 34, pick: 54, pry: 30, pocket: 20, bent: 3, click: 4, crash: 12, fee: 4, fence: 0.6 };
+/**
+ * 죽이지 않고 이기기. out: 기절해 있는 틱 (거기에 more까지 더), wakes: 깨어났을 때의 체력. mates: 깨어나 찾아갈 제 편의 거리.
+ * hurt: 이보다 다치면 항복을 생각한다. near: 우리가 이만큼 가까워야 항복한다. help: 이 안에 도울 무리가 있으면 버틴다.
+ * goblin, folk, orc: 항복할 확률, name: 우리의 이름 하나마다 더해진다. wait: 묶지 않고 두면 달아나는 틱, gone: 놓아준 뒤 사라지는 틱.
+ * call: 말이 닿는 거리, grace: 비켜 주기로 한 동안, feign: 항복한 척이 통하는 동안.
+ */
+export const MERCY = { out: 30 * 150, more: 30 * 60, wakes: 0.3, mates: 26, hurt: 0.3, near: 9, help: 13, goblin: 0.5, folk: 0.45, orc: 0.2, name: 0.08, wait: 30 * 40, gone: 30 * 14, call: 10, grace: 30 * 45, feign: 30 * 6 };
 /** 내레이션: 함께 듣는 거리와, 대신 알아채 주는 동료의 거리. */
 export const TELL = { hear: 14, band: 8, hail: 12 };
 /** 셋 이상이 저마다 조종하면 적이 더 버틴다. 둘을 넘는 한 사람마다 체력이 이만큼 는다. near 안에 있는 사람만 센다. */

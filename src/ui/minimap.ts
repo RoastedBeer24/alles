@@ -65,12 +65,12 @@ export class Minimap {
   }
 
   /** busy면 알림을 미룬다 (대화 중이거나 화면이 가려져 있을 때). */
-  update(dt: number, map: GameMap, chart: string, book: BookState, me: EntityState, all: Iterable<Seen>, busy: boolean, fast: boolean): void {
+  update(dt: number, map: GameMap, chart: string, book: BookState, me: EntityState, all: Iterable<Seen>, told: number[][], busy: boolean, fast: boolean): void {
     const on = settings.opt.minimap, sheet = sheetFor(map);
     this.root.classList.toggle("off", !on);
     sheet.update(chart, fast ? 20 : 3);
     this.goals(book, me.mode === "combat");
-    if (on) this.draw(map, book, me, all);
+    if (on) this.draw(map, book, me, all, told);
     for (const c of this.cards) (c.left -= dt), c.root.classList.toggle("gone", c.left < 0.4);
     this.cards = this.cards.filter((c) => c.left > 0 || (c.root.remove(), false));
     if (busy || this.cards.length >= MOST || !this.queue.length || this.cards.some((c) => c.left > STAY - 0.5)) return;
@@ -90,7 +90,7 @@ export class Minimap {
     this.todo.replaceChildren(el("b", "", QUESTS[id]?.title ?? ""), ...lines.slice(0, 2).map((t) => el("span", "", t)), ...(lines.length > 2 ? [el("small", "", `그 밖에 ${lines.length - 2}가지`)] : []));
   }
 
-  private draw(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>): void {
+  private draw(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>, told: number[][]): void {
     const dpr = Math.min(2, (window.devicePixelRatio || 1) * ui.k), n = Math.round(SIZE * dpr), sheet = sheetFor(map);
     if (this.canvas.width !== n) (this.canvas.width = this.canvas.height = n), (this.canvas.style.width = this.canvas.style.height = `${SIZE}px`);
     const g = this.canvas.getContext("2d")!, k = 2 * dpr, list = [...all], self = list.find((a) => a.e.id === me.id), cx = self?.x ?? me.x, cz = self?.z ?? me.z;
@@ -102,6 +102,7 @@ export class Minimap {
     if (sheet.ready) g.drawImage(sheet.canvas, ox, oy, sheet.canvas.width * k, sheet.canvas.height * k);
     const u = TOUCH ? dpr * 0.8 : dpr, id = track.now(book.goals);
     for (const p of map.places ?? []) if (sheet.been(p.x, p.z)) stampMark(g, p.icon, ...(at(p.x, p.z) as [number, number]), u);
+    for (const [x, z, kind] of told) stampMark(g, kind ? "rumor" : "told", ...(at(x / 10, z / 10) as [number, number]), u);
     for (const { e, x, z } of inSight(list, me)) dot(g, e, ...(at(x, z) as [number, number]), false, u);
     // 따라가는 임무의 할 일은 가장자리에 붙여서라도 보인다
     const rim = 10 * dpr;

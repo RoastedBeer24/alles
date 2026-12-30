@@ -113,7 +113,7 @@ export function run(seed: number, tell = false): Run {
       const stops = [
         ...(w.map.tells ?? []).map((s, i) => ({ x: s.x, z: s.z, tell: i, who: null as string | null, band: null as string | null })),
         ...[...w.ents.values()].filter((e) => e.npc).map((e) => ({ x: e.x, z: e.z, tell: -1, who: e.npc as string, band: null })),
-        ...(style === "말" ? [] : w.fight.groups.filter((g) => g.foes.some((f) => f.hp > 0) && (style !== "섞어" || rnd() < 0.6)).map((g) => ({ x: g.foes[0].x, z: g.foes[0].z, tell: -1, who: null, band: g.band ?? "?" }))),
+        ...(style === "말" ? [] : w.fight.groups.filter((g) => !g.held && g.foes.some((f) => f.hp > 0) && (style !== "섞어" || rnd() < 0.6)).map((g) => ({ x: g.foes[0].x, z: g.foes[0].z, tell: -1, who: null, band: g.band ?? "?" }))),
       ];
       while (stops.length) {
         const q = p();
@@ -150,7 +150,7 @@ export function run(seed: number, tell = false): Run {
           }
           if (w.party.flags.size > before) did++;
         } else {
-          const g = w.fight.groups.find((h) => (h.band ?? "?") === s.band && h.foes.some((f) => f.hp > 0));
+          const g = w.fight.groups.find((h) => !h.held && (h.band ?? "?") === s.band && h.foes.some((f) => f.hp > 0));
           if (!g || w.fight.truce(g)) continue;
           const f = g.foes.find((h) => h.hp > 0)!;
           goTo(f.x, f.z, 2.5);
