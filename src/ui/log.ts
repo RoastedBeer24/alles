@@ -47,7 +47,7 @@ export class LogPanel {
     let with_ = "";
     for (const r of log) {
       const s = recall(r.say);
-      if (!s || (s.kind === "line" && s.own && friends.includes(r.by))) continue;
+      if (!s || (s.own && friends.includes(r.by))) continue;
       const block = s.scene ? `${s.scene}|${r.by}` : "~";
       if (block !== with_) {
         with_ = block;

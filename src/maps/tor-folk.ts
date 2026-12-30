@@ -45,6 +45,7 @@ export function settle(map: GameMap, burnt: boolean): void {
       at("talon", NEST.x, NEST.z + 1.6, NEST.x, NEST.z + 8),
     ]),
     at("vola", LEDGE.x, LEDGE.z, LEDGE.x + 3, LEDGE.z + 6, { not: "vola_leads" }),
+    at("vola", LEDGE.x, LEDGE.z, LEDGE.x + 3, LEDGE.z + 6, { if: "vola_left", back: true }),
     ...(burnt ? [] : [at("vola", 156.6, 79.4, FIRE.x, FIRE.z, { if: "vola_leads", back: true })]),
     at("heda", 166.4, 178.4, 160, 184, { not: "hunters_gone" }),
     at("rolf", 162.6, 182.4, 165, 180, { sits: true, not: "hunters_gone" }),

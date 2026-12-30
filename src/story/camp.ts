@@ -1,5 +1,8 @@
 // 야영지의 밤 (docs/design.md 6장). 밤마다 조건이 맞는 첫 일이 하나씩 벌어진다.
 
+import { PALS } from "./deeds";
+import { LOVES } from "./hearts";
+import type { SceneId } from "./index";
 import { n, voice } from "./say";
 import type { Cond, Npc, Scene } from "./types";
 
@@ -373,7 +376,9 @@ export const bigtent: Scene = {
  * who는 말을 거는 사람 (야영지에 있어야 한다). dark면 화면이 어두운 채로 흐른다.
  * 앞에서부터 고르되, 첫 지역을 떠난 뒤로는 하루 걸러 뒤에서부터 고른다 (sim/camp.ts). 늦게 만난 사람의 밤이 끝내 오지 않는 일이 없다.
  */
-export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pockets" | "whistle" | "verse" | "candle" | "tea" | "tapping" | "vigil" | "skylight" | "seedling" | "bigtent"; who?: Npc; dark?: boolean; if?: Cond }[] = [
+export const NIGHTS: { scene: SceneId; who?: Npc; dark?: boolean; if?: Cond; /** 조건이 맞는 밤마다 다시 온다. */ again?: true }[] = [
+  // 떠나겠다는 말은 무엇보다 먼저다
+  ...PALS.map((who) => ({ scene: `rift${who}` as SceneId, who, if: { bond: [who, 0, 1] } as Cond, again: true as const })),
   { scene: "dream", dark: true },
   { scene: "tally", who: "surina" },
   { scene: "stakes", who: "vistra" },
@@ -388,6 +393,18 @@ export const NIGHTS: { scene: "dream" | "tally" | "stakes" | "firewatch" | "pock
   { scene: "skylight", who: "tallis" },
   { scene: "seedling", who: "reshana" },
   { scene: "bigtent", who: "vola" },
+  { scene: "tiewater", who: "surina", if: { here: "naivara", flag: "naivara_truth" } },
+  { scene: "tiebuckle", who: "cora", if: { here: "surina" } },
+  { scene: "tiecards", who: "callista", if: { here: "cora", flag: ["callista_harper", "cora_debt"] } },
+  { scene: "tieknee", who: "westra", if: { here: "rowan", flag: "westra_rowan" } },
+  { scene: "tiebranch", who: "roywyn", if: { here: "reshana" } },
+  { scene: "tiedoor", who: "gureum", if: { here: "rowan", flag: "gureum_secret", not: ["emil_truth", "two_children"] } },
+  // 마음의 밤은 그 사람에게만 온다
+  ...LOVES.flatMap((who) => [
+    { scene: `heart${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 0, 0], single: who, ...(who === "westra" ? { flag: "westra_swear" } : {}) } as Cond },
+    { scene: `vow${who}` as SceneId, who, if: { bond: [who, 3], love: [who, 1, 1] } as Cond },
+    { scene: `night${who}` as SceneId, who, if: { bond: [who, 4], love: [who, 2, 2] } as Cond },
+  ]),
 ];
 
 /** 아무 일도 없는 밤. */

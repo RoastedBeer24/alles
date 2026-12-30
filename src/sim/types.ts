@@ -8,6 +8,7 @@ import type { Gear, ItemId } from "./items";
 import type { Good, ShopId } from "./trade";
 import type { Order } from "./party";
 import type { BookState } from "./tale";
+import type { BondState } from "./bonds";
 import type { Quality } from "./rules";
 import type { SkillName } from "./hero";
 import type { Mood, Npc } from "../story/types";
@@ -90,6 +91,8 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   | { kind: "thrift"; on: boolean }
   /** 아군 오폭을 켜고 끈다. */
   | { kind: "friendly"; on: boolean }
+  /** 로맨스의 밤 장면을 넘긴다. */
+  | { kind: "tame"; on: boolean }
   /** 조종하는 캐릭터를 동료 to로 바꾼다. 없으면 다음 사람. */
   | { kind: "control"; to?: number; back?: boolean }
   /** 습격 현장을 처음으로 되돌린다. 싸우는 중에는 쓰러졌을 때만 된다. */
@@ -227,6 +230,8 @@ export interface TalkOpt {
   skill: SkillName | null;
   /** 0이면 말하는 사람이 난이도를 가늠하지 못한다. */
   dc: number;
+  /** 상대와의 사이가 난이도에 보탠 만큼 (dc에 이미 들어 있다). 가늠하지 못하면 0. */
+  sway: number;
   bonus: number;
   adv: boolean;
   /** 이미 물어본 것. */
@@ -370,6 +375,8 @@ export type SimEvent =
   | { kind: "trek"; tick: number; by: number; name: string; cut: boolean }
   /** 해설자의 한 줄. by에게만 보인다. tag는 나만의 앎이나 판정의 이름이고, found면 조용한 판정에 성공한 것이다. */
   | { kind: "tell"; tick: number; by: number; text: string; tag: string; found: boolean }
+  /** 동료가 by의 일을 어떻게 여기는가. stage가 0 이상이면 사이의 단계가 그리로 바뀌었다. */
+  | { kind: "mind"; tick: number; by: number; who: Npc; good: boolean; stage: number }
   /** 임무 기록에 새 줄이 적혔다. 모두에게 알린다. */
   | { kind: "quest"; tick: number; quest: string; state: "new" | "add" | "done" | "fail" }
   /** 긴 휴식을 마쳤다. 보급품이 모자랐으면 full이 false다. */
@@ -453,6 +460,8 @@ export interface Snapshot {
   party: PartyState;
   /** 임무 기록. */
   book: BookState;
+  /** 사람들과의 사이와 소문 (bonds.ts). */
+  bonds: BondState;
   /** 이 맵에서 가 본 곳 (chart.ts). */
   chart: string;
   /** 풀이 타는 자리와 탄 자리 (heath.ts). 황야가 아니면 빈 글. */

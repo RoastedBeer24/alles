@@ -102,8 +102,12 @@ export const nan: Scene = {
         { text: "산에서 이상한 소리가 난다면서요.", if: { flag: "mine_in" }, once: true, to: "hill" },
         { text: "물길에서 이런 걸 주웠어요. (신발을 놓는다)", if: { flag: "shoe_found", not: ["nan_shoe", "shoes_paired"] }, to: "shoe" }, { text: "니아라는 아이의 신발을 유모에게 돌려줬어요.", if: { flag: "shoes_paired", not: "nan_shoe" }, to: "paired" },
         { text: "다음에 살게요." },
+        { text: "우리 얘기는 뭐라고들 해요?", if: { buzz: "any" }, to: "ofus" },
+        { text: "그 얘기, 좀 순하게 돌려 줄 수 있어요? (금화 15닢)", if: { buzz: "bad", gold: 15, not: "nan_spun" }, to: "spin" },
       ],
     },
+    ofus: { lines: [na("자네들? 앉아 봐. 하나씩 해 줄게."), n("노파는 사과를 닦으며 이 사람 저 사람의 목소리를 흉내 낸다. 반은 맞고, 반은 사과만 하다."), na("소문은 말이야, 발이 달려서 하룻밤에 고개 하나를 넘어. 넘을 때마다 살이 찌고.", "wink")], do: [{ rumor: "listen" }], to: "ask" },
+    spin: { lines: [n("노파가 동전을 앞치마에 넣고, 사과 하나를 깎기 시작한다."), na("없던 일로는 못 해. 있던 일을 우습게는 할 수 있지. 우스운 사람은 무섭지가 않거든.", "smile")], do: [{ gold: -15 }, { rumor: "hush" }, { flag: "nan_spun" }], to: "ask" },
     cloaks: { lines: [na("작년엔 술값 떼먹던 놈들. 올해는 술집 주인. 언덕 위 저택에도 몇이 있는데, 거긴 뭘 지키는지 저희도 모르는 눈치야."), na("돈은 많은데 돈 쓸 줄은 몰라. 남이 준 돈이란 소리지.", "blink")], do: [{ flag: "idris_hint" }], to: "ask" },
     moor: {
       lines: [

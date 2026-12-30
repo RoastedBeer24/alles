@@ -633,6 +633,7 @@ export class Fight {
 
   /** 가만히 있던 사람을 쳤다. 곧바로 적이 되고, 본 사람들은 저마다 편을 정한다. */
   provoke(e: Ent, p: Ent): void {
+    this.world.bonds.deal("strike", e, p);
     this.against(e, this.gang(e));
     this.rally(e, p);
     this.engage(e.mind!.group, p, true);
@@ -877,6 +878,7 @@ export class Fight {
     this.world.party.luck = true;
     for (const f of [...this.world.party.flags]) if (f === "won_boss" || (f.endsWith("_foe") && whos.has(f.slice(0, -4) as Npc))) this.world.party.flags.delete(f);
     this.world.tale.reset();
+    this.world.bonds.reset();
     this.world.party.give("free", 0);
     this.world.events.push({ kind: "reset", tick: this.world.tick, by: p.id });
   }
@@ -1824,7 +1826,10 @@ export class Fight {
       if (rest.length) for (const id of t.mind!.group.with) this.world.events.push({ kind: "rout", tick: this.world.tick, by: id });
     }
     if (t.bot || this.players().some((q) => q.bot && q.hp > 0 && !t.mind)) this.world.party.bark("down", true);
-    if (t.who && t.mind) this.world.party.flags.add(`${t.who}_dead`);
+    if (t.who && t.mind) {
+      this.world.party.flags.add(`${t.who}_dead`);
+      if (by) this.world.bonds.deal("slay", t, by);
+    }
     if (t.mind) t.spoils = t.hero ? { gold: 8 + this.dice.d(12), potions: Math.min(2, t.potions), flasks: 0, items: [t.gear?.weapon, t.gear?.armor, t.gear?.charm].filter((i): i is ItemId => !!i && t.level > 0) } : rollLoot(t.kind, t.carry, this.dice);
     this.rouse(t);
     this.cast.drop(t);

@@ -42,6 +42,20 @@ export interface Cond {
   room?: boolean;
   /** 지금 있는 맵. */
   at?: MapId;
+  /** 이 사람이 나를 어떻게 여기는가: 단계가 lo 이상 hi 이하 (0 등 돌림 ~ 4 각별). */
+  bond?: [who: Npc, lo: number, hi?: number];
+  /** 이 동료와 나의 마음이 lo 이상 hi 이하 (0 없음, 1 눈치챔, 2 마음을 말함, 3 함께, -1 거절). */
+  love?: [who: Pal, lo: number, hi?: number];
+  /** 이 동료에게 다른 사람이 없다. */
+  single?: Pal;
+  /** 이 동료 말고도 마음을 나누는 사람이 있다. */
+  torn?: Pal;
+  /** 이 동료에게 뉘우칠 일이 남아 있다. */
+  owes?: Pal;
+  /** 밤 장면을 넘기기로 했는가. */
+  tame?: boolean;
+  /** 우리에 관한 말이 도는가, 나쁜 말이 도는가. */
+  buzz?: "any" | "bad";
   /** 이 레벨에 아직 못 미친다. 앞이 버겁다는 것을 미리 알릴 때 쓴다. */
   under?: number;
 }
@@ -100,6 +114,14 @@ export type Effect =
   | { leave: true }
   /** 말하던 동료가 일행에서 빠져 야영지에 머문다. */
   | { part: true }
+  /** 이 사람이 사과를 받아들인다. */
+  | { atone: Npc }
+  /** 이 동료와의 마음이 여기까지 왔다 (-1이면 접었다). */
+  | { love: Pal; step: number; /** 다른 사람과의 마음은 접는다. */ only?: true }
+  /** 소문을 다룬다: 무엇이 도는지 듣거나, 나쁜 말을 눅이거나, 노래로 부른다. */
+  | { rumor: "listen" | "hush" | "sing" }
+  /** 말하던 동료가 일행을 아주 떠나 제 갈 곳에 머문다. */
+  | { quit: true }
   /** 숨어 있는 적의 자리를 알게 된다. */
   | { unveil: true };
 /** 판정을 지켜본 동료의 한마디와 표정. */
@@ -116,6 +138,8 @@ export interface Opt {
   do?: Effect[];
   /** 다음 마디. 없으면 대화가 끝난다. */
   to?: string;
+  /** 적힌 차례와 달리, 헤어지고 나서는 선택지보다 앞에 보인다. 이미 저장된 번호를 바꾸지 않고 끼워 넣을 때 쓴다. */
+  up?: true;
 }
 export interface Beat {
   lines: Line[];
@@ -128,6 +152,8 @@ export interface Beat {
 export interface Scene {
   /** 지난 대화에 적는 제목. 없으면 상대의 이름이다. */
   title?: string;
+  /** 겪은 사람의 지난 대화에만 보인다. */
+  own?: true;
   /** 위에서부터 조건이 맞는 첫 마디로 들어간다. */
   start: { if?: Cond; to: string }[];
   beats: Record<string, Beat>;

@@ -4,13 +4,18 @@
 import type { GameMap } from "../sim/map";
 import type { BookState } from "../sim/tale";
 import type { EntityState, SimEvent } from "../sim/types";
+import { PEOPLE } from "../story/cast";
+import { STAGES } from "../story/deeds";
+import type { Npc } from "../story/types";
 import { goalOf, QUESTS } from "../story/quests";
 import { btn, el } from "./dom";
 import { ui } from "./scale";
 import { settings, TOUCH } from "./settings";
 import { dot, goalMarks, inSight, type Seen, sheetFor, stampMark, track } from "./sheet";
 
-type News = SimEvent & { kind: "quest" };
+/** 동료들이 방금 일을 어떻게 여겼는가. stage가 0보다 작으면 사이의 이름은 그대로다. */
+interface Mind { kind: "mind"; who: Npc[]; good: boolean; stage: number }
+type News = (SimEvent & { kind: "quest" }) | Mind;
 const HEAD = { new: "새 임무", add: "임무 기록이 늘었다", done: "임무를 마쳤다", fail: "임무가 끝났다" };
 const SIZE = TOUCH ? 96 : 176;
 /** 알림 하나가 떠 있는 시간과, 한꺼번에 떠 있는 수. */
@@ -26,18 +31,26 @@ export class Minimap {
   private cards: { root: HTMLElement; left: number }[] = [];
   private key = "";
 
-  constructor(private onOpen: (tab: "지도" | "임무", quest?: string) => void, private ring: () => void) {
+  constructor(private onOpen: (tab: "지도" | "임무" | "사람들", quest?: string) => void, private ring: () => void) {
     this.box.setAttribute("aria-label", "지도 열기");
     this.box.append(this.canvas, el("i", "north", "북"));
     this.root.append(this.box, this.todo, this.news);
   }
 
-  event(ev: SimEvent): void {
+  event(ev: SimEvent, me = 0): void {
+    if (ev.kind === "mind") return void (ev.by === me && this.mind(ev.who, ev.good, ev.stage));
     if (ev.kind !== "quest") return;
     // 같은 임무의 소식이 밀려 있으면 하나로 합친다
-    const was = this.queue.find((q) => q.quest === ev.quest);
+    const was = this.queue.find((q) => q.kind === "quest" && q.quest === ev.quest) as (News & { kind: "quest" }) | undefined;
     if (was) was.state = was.state === "new" && ev.state === "add" ? "new" : ev.state;
     else this.queue.push({ ...ev });
+  }
+
+  /** 같은 일을 같은 쪽으로 여긴 사람은 한 장에 모은다. */
+  private mind(who: Npc, good: boolean, stage: number): void {
+    const was = stage < 0 && this.queue.find((q): q is Mind => q.kind === "mind" && q.stage < 0 && q.good === good);
+    if (was) was.who.includes(who) || was.who.push(who);
+    else this.queue.push({ kind: "mind", who: [who], good, stage });
   }
 
   clear(): void {
@@ -61,8 +74,9 @@ export class Minimap {
     for (const c of this.cards) (c.left -= dt), c.root.classList.toggle("gone", c.left < 0.4);
     this.cards = this.cards.filter((c) => c.left > 0 || (c.root.remove(), false));
     if (busy || this.cards.length >= MOST || !this.queue.length || this.cards.some((c) => c.left > STAY - 0.5)) return;
-    const ev = this.queue.shift()!, b = btn(`card ${ev.state}`, "", () => this.onOpen("임무", ev.quest));
-    b.append(el("small", "", HEAD[ev.state]), el("b", "", QUESTS[ev.quest]?.title ?? ""), ...(TOUCH ? [] : [el("kbd", "", settings.key("quests"))]));
+    const ev = this.queue.shift()!, mind = ev.kind === "mind", b = btn(`card ${mind ? `mind ${ev.good ? "good" : "bad"}` : ev.state}`, "", () => (mind ? this.onOpen("사람들", ev.who[0]) : this.onOpen("임무", ev.quest)));
+    if (mind) b.append(el("small", "", ev.stage >= 0 ? "사이가 달라졌다" : ev.good ? "좋게 여긴다" : "못마땅해한다"), el("b", "", ev.stage >= 0 ? `${PEOPLE[ev.who[0]].name} · ${STAGES[ev.stage]}` : ev.who.map((q) => PEOPLE[q].name).join(", ")));
+    else b.append(el("small", "", HEAD[ev.state]), el("b", "", QUESTS[ev.quest]?.title ?? ""), ...(TOUCH ? [] : [el("kbd", "", settings.key("quests"))]));
     this.news.append(b);
     this.cards.push({ root: b, left: STAY });
     this.ring();

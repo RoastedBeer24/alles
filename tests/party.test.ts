@@ -111,7 +111,8 @@ describe("대본", () => {
     for (const id of MAP_IDS) if (mapOf(id).works?.rout) made.add(mapOf(id).works!.rout!.flag);
     for (const id of MAP_IDS) for (const q of [mapOf(id).works?.sag?.flag, mapOf(id).works?.stampede?.flag, mapOf(id).works?.flood?.wet, ...(mapOf(id).works?.rout?.also ?? [])]) if (q) made.add(q);
     for (const p of Object.values(PEOPLE)) if (p.band) made.add(`beat_${p.band}`);
-    for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe"]) made.add(`${who}_${k}`);
+    for (const who of Object.keys(PEOPLE)) for (const k of ["camp", "gone", "dead", "foe", "left"]) made.add(`${who}_${k}`);
+    for (const q of NIGHTS) made.add(`night_${q.scene}`);
     const used = [...(text + JSON.stringify(TELLS)).matchAll(/"if":(\{.*?\})/g)].flatMap((m) => [...m[1].matchAll(/"(?:flag|not)":(\[.*?\]|"\w+")/g)].flatMap((q) => [JSON.parse(q[1])].flat() as string[]));
     expect(used.length).toBeGreaterThan(100);
     expect(used.filter((f) => !made.has(f))).toEqual([]);

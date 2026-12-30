@@ -76,11 +76,13 @@ export interface Options {
   tapRoll: boolean;
   /** 광역 주문과 폭발이 일행도 다치게 한다. */
   friendly: boolean;
+  /** 둘만의 밤 장면을 짧은 말로 넘긴다. */
+  tame: boolean;
 }
 /** 손가락으로 하는 기기인가. 시험용 터치 조작(touch.ts)을 켤지 정한다. PC에서도 주소에 ?touch를 붙이면 켜진다. */
 export const TOUCH = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || new URLSearchParams(location.search).has("touch"));
 /** 폰은 그래픽이 약하므로 가볍게 시작한다. 설정에서 올릴 수 있다. */
-const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, size: 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: false, help: true, guide: true, minimap: true, tapRoll: true, friendly: true };
+const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, scale: TOUCH ? 0.75 : 1, size: 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: false, help: true, guide: true, minimap: true, tapRoll: true, friendly: true, tame: false };
 /** 터치에서 키 대신 부르는 단추의 이름. */
 const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", grab: "행동", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", swapBack: "초상화", bag: "가방", restart: "아래", log: "지난 대화" };
 const STORE = "alles.settings.1";

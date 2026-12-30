@@ -6,8 +6,12 @@ import { bend, paintRealm } from "../art/realm";
 import { mapName } from "../maps";
 import { PARCH, type Region, REGIONS, ROADS } from "../maps/realm";
 import type { GameMap } from "../sim/map";
+import type { BondState } from "../sim/bonds";
 import type { BookState } from "../sim/tale";
 import type { EntityState } from "../sim/types";
+import { PEOPLE } from "../story/cast";
+import { bearing, deedOf, hearsay, isPal, REFUGE, STAGES, TIES, VALUES, weigh } from "../story/deeds";
+import type { Npc } from "../story/types";
 import { goalOf, lineOf, QUESTS, stateOf } from "../story/quests";
 import { btn, el } from "./dom";
 import { ui } from "./scale";
@@ -16,7 +20,7 @@ import { dot, type GoalMark, goalMarks, type Sheet, sheetFor, inSight, stampMark
 import { Frame } from "./window";
 import "./book.css";
 
-export type BookTab = "지도" | "임무";
+export type BookTab = "지도" | "임무" | "사람들";
 const MOST = 8;
 const END = { done: "마쳤다", fail: "끝났다" };
 
@@ -32,6 +36,8 @@ export class Book {
   tab: BookTab = "지도";
   private key = "";
   private pick = "";
+  /** 사람들 쪽에서 고른 사람. "*"는 떠도는 말. */
+  private soul = "";
   /** 지난번에 읽은 줄의 수. 늘어난 임무에는 점을 찍는다. */
   private read = new Map<string, number>();
   /** 지도에서 보는 자리(맵 좌표)와, 그림 한 픽셀의 크기(CSS 픽셀). 0이면 아직 정하지 않았다. */
@@ -130,7 +136,7 @@ export class Book {
   }
   show(tab: BookTab, quest = ""): void {
     this.toggle(tab, true);
-    if (quest) this.pick = quest;
+    if (quest) tab === "사람들" ? (this.soul = quest) : (this.pick = quest);
   }
   /** 새 판을 열었다. 이미 적힌 것은 읽은 것으로 친다. */
   forget(): void {
@@ -144,26 +150,26 @@ export class Book {
     return this.map && sheetFor(this.map);
   }
 
-  update(map: GameMap, book: BookState, me: EntityState, all: Iterable<Seen>): void {
+  update(map: GameMap, book: BookState, bonds: BondState, me: EntityState, all: Iterable<Seen>): void {
     if (this.map !== map) (this.map = map), (this.look.zoom = 0);
     if (this.fresh && book.tale.length) {
       this.fresh = false;
       for (const id of Object.keys(QUESTS)) this.read.set(id, this.linesOf(id, book).length);
     }
     if (!this.open) return;
-    const key = JSON.stringify([this.tab, this.wide, this.pick, track.id, map.id, this.tab === "임무" && [book.tale, book.goals]]);
+    const key = JSON.stringify([this.tab, this.wide, this.pick, track.id, map.id, this.tab === "임무" && [book.tale, book.goals], this.tab === "사람들" && [this.soul, me.id, bonds]]);
     if (key !== this.key) {
       const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
       this.key = key;
       const tabs = el("div", "tabs");
-      for (const [t, act] of [["지도", "map"], ["임무", "quests"]] as const) {
-        const b = btn(t === this.tab ? "on" : "", TOUCH ? t : `${t} ${settings.key(act)}`, () => this.show(t));
+      for (const [t, act] of [["지도", "map"], ["임무", "quests"], ["사람들", null]] as const) {
+        const b = btn(t === this.tab ? "on" : "", TOUCH || !act ? t : `${t} ${settings.key(act)}`, () => this.show(t));
         b.dataset.f = `tab-${t}`;
         tabs.append(b);
       }
       this.head.replaceChildren(tabs, el("b", "where", this.tab !== "지도" ? "" : this.wide ? "세계 지도" : map.name), btn("close", TOUCH ? "닫기" : "닫기 Esc", () => this.close()));
       if (this.tab === "지도") this.body.replaceChildren(this.chart);
-      else this.write(book), this.body.replaceChildren(this.quests);
+      else this.tab === "사람들" ? this.souls(bonds, me) : this.write(book), this.body.replaceChildren(this.quests);
       if (at) this.root.querySelector<HTMLElement>(`[data-f="${at}"]`)?.focus({ preventScroll: true });
     }
     if (this.tab !== "지도") return;
@@ -376,6 +382,70 @@ export class Book {
 
   private linesOf(quest: string, book: BookState) {
     return book.tale.flatMap((k) => { const l = lineOf(k); return l?.quest === quest ? [l] : []; });
+  }
+
+  /** 만난 사람들: 나를 어떻게 여기는지, 그렇게 여기는 까닭, 떠도는 말. 숫자는 없다. */
+  private souls(b: BondState, me: EntityState): void {
+    const list = el("nav", "names"), page = el("section", "page"), seat = Math.max(0, b.seats.indexOf(me.id)), was = this.quests.querySelector<HTMLElement>(".names")?.scrollTop ?? 0;
+    const at = (q: BondState["people"][number]) => q.stage[seat] ?? 2, word = (q: BondState["people"][number]) => ((q.heart[seat] ?? 0) >= 2 ? "연인" : STAGES[at(q)]), pals = b.people.filter((q) => isPal(q.who)), folk = b.people.filter((q) => !isPal(q.who) && (at(q) !== 2 || q.why.length)).sort((p, q) => Math.abs(at(q) - 2) - Math.abs(at(p) - 2));
+    if (this.soul !== "*" && !b.people.some((q) => q.who === this.soul)) this.soul = pals[0]?.who ?? folk[0]?.who ?? "*";
+    const tag = (text: string, s: number) => { const e = el("em", "", text); e.dataset.s = String(s); return e; };
+    for (const [title, qs] of [["동료", pals], ["만난 사람들", folk]] as const) {
+      if (!qs.length) continue;
+      list.append(el("h4", "", title));
+      for (const q of qs) {
+        const o = btn(q.who === this.soul ? "on" : "", "", () => (this.soul = q.who));
+        o.dataset.f = `soul-${q.who}`;
+        o.append(el("span", "", PEOPLE[q.who].name), tag(word(q), (q.heart[seat] ?? 0) >= 2 ? 4 : at(q)));
+        list.append(o);
+      }
+    }
+    const rest = b.people.length - pals.length - folk.length;
+    if (rest) list.append(el("small", "rest", folk.length ? `그 밖의 ${rest}명과는 보통이다` : `만난 ${rest}명과는 아직 보통이다`));
+    list.append(el("h4", "", "소문"));
+    const o = btn(this.soul === "*" ? "on" : "", "", () => (this.soul = "*"));
+    o.dataset.f = "soul-*";
+    o.append(el("span", "", "떠도는 말"), el("em", "", b.talk.length ? String(b.talk.length) : ""));
+    list.append(o);
+    this.soul === "*" ? this.rumors(b, page) : this.portrait(b, b.people.find((q) => q.who === this.soul)!, seat, word, page);
+    this.quests.replaceChildren(list, page);
+    list.scrollTop = was;
+  }
+  private portrait(b: BondState, q: BondState["people"][number], seat: number, word: (q: BondState["people"][number]) => string, page: HTMLElement): void {
+    const who: Npc = q.who, s = q.stage[seat] ?? 2, top = el("div", "top"), end = el("span", "end", word(q));
+    end.dataset.s = String((q.heart[seat] ?? 0) >= 2 ? 4 : s);
+    top.append(el("h3", "", PEOPLE[who].name), end);
+    page.append(top, el("p", "role", PEOPLE[who].title), el("p", "", bearing(who, s) ?? "아직은 서로를 지켜보는 사이다."));
+    if (q.left && isPal(who)) page.append(el("p", "bad", `우리에게 등을 돌리고 떠났다. ${REFUGE[who]}에 있다고 한다.`));
+    const why = el("ul", "why"), told = q.why.flatMap((raw) => {
+      const sorry = raw[0] === "~", id = sorry ? raw.slice(1) : raw, d = deedOf(id), n = weigh(who, id);
+      return d && n ? [{ text: d.text, n, sorry }] : [];
+    });
+    page.append(el("h4", "", "마음에 둔 일"));
+    for (const t of told.reverse()) {
+      const li = el("li", t.n < 0 ? "bad" : "", `${t.text}.`);
+      if (t.sorry) li.append(el("small", "", "사과를 받아들였다"));
+      why.append(li);
+    }
+    if (!told.length) why.append(el("li", "none", "아직 이렇다 할 일이 없다."));
+    page.append(why);
+    if (!isPal(who)) return;
+    page.append(el("h4", "", "귀히 여기는 것"), el("p", "", `${VALUES[who].love}.`), el("h4", "", "참지 못하는 것"), el("p", "", `${VALUES[who].hate}.`));
+    const ties = b.ties.filter(([id]) => TIES[id]?.two.includes(who));
+    if (ties.length) page.append(el("h4", "", "동료와의 사이"), ...ties.map(([id, n]) => el("p", "", TIES[id].text[n + 1])));
+  }
+  private rumors(b: BondState, page: HTMLElement): void {
+    const top = el("div", "top"), ul = el("ul", "why");
+    top.append(el("h3", "", "떠도는 말"));
+    page.append(top, el("p", "", b.talk.length ? "우리 귀에까지 돌아온 우리의 이야기다. 소문은 사람이 드나드는 길을 따라 하룻밤에 한 고장씩 간다." : "우리 이야기가 어떻게 도는지 아직 들은 것이 없다. 판달린 광장의 난 할멈이라면 알 것이다."));
+    for (const [id, big, lands] of [...b.talk].reverse()) {
+      const d = deedOf(id);
+      if (!d?.told) continue;
+      const li = el("li", d.word === -1 ? "bad" : "", hearsay("nan", id, big ? 3 : 1)!.text);
+      li.append(el("small", "", lands.map((l) => REGIONS.find((r) => r.id === l)?.name ?? "").filter(Boolean).join(", ")));
+      ul.append(li);
+    }
+    page.append(ul);
   }
 
   private write(book: BookState): void {

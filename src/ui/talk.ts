@@ -226,6 +226,7 @@ export class TalkBox {
       b.append(el("em", "skill", `${o.skill} ${signed(o.bonus)}`));
       if (o.adv) marks.append(el("span", "adv", "유리함"));
       marks.append(el("span", "", o.dc ? `난이도 ${o.dc}` : "난이도 ?"), ...(o.dc ? [el("span", "", `${Math.round(chance * 100)}%`)] : []));
+      if (o.sway) marks.append(el("span", o.sway < 0 ? "adv" : "fight", o.sway < 0 ? "우리를 좋게 본다" : "우리를 꺼린다"));
     } else if (o.tag) b.append(el("em", "tag", o.tag));
     if (o.fight) marks.append(el("span", "fight", o.fight === "sure" ? "싸움이 난다" : "실패하면 싸움"));
     else if (o.ends && !only) marks.append(el("span", "ends", "대화 끝"));

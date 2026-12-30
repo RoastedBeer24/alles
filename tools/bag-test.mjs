@@ -127,7 +127,11 @@ try {
   await Promise.all([desk(), phone(["phone", 390, 780]), phone(["phone-wide", 780, 360])]);
   await b.close();
 } finally {
-  process.kill(-srv.pid);
+  try {
+    process.kill(-srv.pid);
+  } catch {
+    // 이미 끝났다
+  }
 }
 console.log(bad.length ? `실패 ${bad.length}` : "모두 통과");
 process.exit(bad.length ? 1 : 0);

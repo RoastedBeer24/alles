@@ -5,11 +5,15 @@
 
 import { SCENES, type SceneId } from "../story";
 import { TELLS } from "../story/tells";
-import type { Beat, Mood, Npc } from "../story/types";
+import { PEOPLE } from "../story/cast";
+import { bearing, hearsay } from "../story/deeds";
+import type { Beat, Mood, Npc, Scene } from "../story/types";
 import type { SkillName } from "./hero";
 import type { LogRow } from "./types";
 
 const FORM = /^([a-z][a-z0-9]{0,23})\/([A-Za-z][A-Za-z0-9]{0,23})([.>=!])(\d{1,2})(?:([+-])(\d{1,2}|[a-z]{1,20}))?$/;
+/** 소문이나 기색으로 꺼낸 첫마디: ^사람/일/부풀었는가·처음인가, 일이 없으면 ^사람//단계. */
+const HAIL = /^\^([a-z]{2,20})\/([\w.:]{0,50})\/(\d{1,2})$/;
 const HEARD = /^~([a-zA-Z][a-zA-Z0-9]{0,23})([.+])(\d{1,2})$/;
 export const stamp = (scene: SceneId, beat: string, mark: string): string => `${scene}/${beat}${mark}`;
 
@@ -17,15 +21,25 @@ export const stamp = (scene: SceneId, beat: string, mark: string): string => `${
 export type Said =
   /** own은 그 사람만 알아챈 것이다. 함께하는 친구의 지난 대화에는 보이지 않는다. */
   | { kind: "line"; by: Npc | "n"; text: string; mood: Mood; own?: true }
-  | { kind: "pick"; text: string }
-  | { kind: "roll"; skill: SkillName; sum: number; ok: boolean };
+  | { kind: "pick"; text: string; own?: true }
+  | { kind: "roll"; skill: SkillName; sum: number; ok: boolean; own?: true };
 
 /** 적어 둔 것을 대본에서 찾아 읽는다. 대본이 바뀌어 없어진 줄은 null. */
 export function recall(say: string): (Said & { scene: SceneId | null }) | null {
+  const r = read(say);
+  return r?.scene && (SCENES[r.scene] as Scene).own ? { ...r, own: true } : r;
+}
+function read(say: string): (Said & { scene: SceneId | null }) | null {
   const h = HEARD.exec(say);
   if (h) {
     const t = Object.hasOwn(TELLS, h[1]) ? TELLS[h[1]] : null, l = (h[2] === "+" ? t?.found : t?.lines)?.[Number(h[3])];
     return l ? { scene: null, kind: "line", by: "n", text: l.text, mood: "calm", ...(h[2] === "+" || l.if ? { own: true as const } : {}) } : null;
+  }
+  const g = HAIL.exec(say);
+  if (g) {
+    if (!Object.hasOwn(PEOPLE, g[1]) || !Object.hasOwn(SCENES, g[1])) return null;
+    const who = g[1] as Npc, l = g[2] ? hearsay(who, g[2], g[3][0] === "1" ? 3 : 1, g[3][1] === "1") : { by: "n" as const, text: bearing(who, Number(g[3])) };
+    return l?.text ? { scene: g[1] as SceneId, kind: "line", by: l.by, text: l.text, mood: "calm" } : null;
   }
   const m = FORM.exec(say);
   if (!m || !Object.hasOwn(SCENES, m[1])) return null;

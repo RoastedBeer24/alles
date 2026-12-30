@@ -12,6 +12,7 @@ import { usesOf } from "./cast";
 import { type Grow, growInto, perksOf, rawOf, readGrow } from "./growth";
 import { isChart } from "./chart";
 import { isTrail } from "./trail";
+import { reseat, tidyBonds } from "./bonds";
 import { isBurn } from "./heath";
 import { lineOf } from "../story/quests";
 import { CLASSES, type SkillId, SKILLS } from "./classes";
@@ -103,7 +104,7 @@ export interface Save {
   /** 조종하던 사람이 crew의 몇 번째인가. */
   lead: number;
   crew: SavedHero[];
-  party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; food: Pantry; nights: number; bag: ItemId[]; flags: string[]; done: string[]; tale?: string[] };
+  party: { order: Order; thrift: boolean; luck: boolean; gold: number; potions: number; flasks: number; food: Pantry; nights: number; bag: ItemId[]; flags: string[]; done: string[]; tale?: string[]; /** 관계와 소문 (bonds.ts). */ bonds?: string[] };
   /** 야영지에 있으면 돌아갈 자리. */
   back?: { at: MapId; x: number; z: number; yaw: number };
   /** 지난 대화. */
@@ -163,7 +164,7 @@ export function saveOf(w: World, id: number, own = ""): Save {
     v: 2, at: w.map.id as MapId, sites: { ...w.elsewhere, [w.map.site ?? w.map.id]: siteOf(w) }, tick: w.tick, dice: w.fight.dice.state, lead: Math.max(0, crew.findIndex((e) => e.id === id)),
     crew: crew.map(packHero),
     // 손에 든 화염병은 도로 넣은 것으로 친다
-    party: { order: p.order === "focus" ? "free" : p.order, thrift: p.thrift, luck: p.luck, gold, potions, food: p.purse.food, nights: p.nights, flasks: p.purse.flasks + all.filter((e) => w.things.held(e)?.kind === "flask").length, bag: [...bag], flags: [...p.flags], done: [...p.done], tale: [...w.tale.state.tale] },
+    party: { order: p.order === "focus" ? "free" : p.order, thrift: p.thrift, luck: p.luck, gold, potions, food: p.purse.food, nights: p.nights, flasks: p.purse.flasks + all.filter((e) => w.things.held(e)?.kind === "flask").length, bag: [...bag], flags: [...p.flags], done: [...p.done], tale: [...w.tale.state.tale], bonds: w.bonds.pack() },
     ...(p.log.length ? { log: packLog(p.log) } : {}),
     ...(away.length ? { away } : {}),
     ...(own ? { own } : {}),
@@ -220,6 +221,7 @@ export function restore(w: World, s: Save, look?: Pick<Hero, "name" | "looks">):
   // 일행이 된 사람은 서 있던 자리에서 빠진다
   w.spawnFolk();
   w.tale.load(s.party.tale);
+  w.bonds.load(s.party.bonds);
   w.chart.load(here?.chart, !!here);
   w.trail.load(here?.trail);
   w.works.heath.load(here?.heath);
@@ -342,7 +344,7 @@ export function tidySave(v: unknown): Save | null {
   const order = ORDERS.find((q) => q === party.order) ?? "free";
   return {
     v: 2, at, sites, tick: whole(o.tick, 0, 1e9), dice: real(o.dice) | 0, lead: whole(o.lead, 0, crew.length - 1), crew,
-    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: party.food === undefined ? START_FOOD : readFood(party.food), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: untangle(words(party.flags)), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}) },
+    party: { order, thrift: party.thrift !== false, luck: party.luck !== false, gold: whole(party.gold, 0, 1e6), potions: whole(party.potions, 0, 99), flasks: whole(party.flasks, 0, 99), food: party.food === undefined ? START_FOOD : readFood(party.food), nights: whole(party.nights, 0, 9999), bag: items(party.bag), flags: untangle(words(party.flags)), done: words(party.done), ...(Array.isArray(party.tale) ? { tale: words(party.tale).filter(lineOf) } : {}), ...(Array.isArray(party.bonds) ? { bonds: tidyBonds(party.bonds) } : {}) },
     ...(log.length ? { log: packLog(log.map(([say, by], id) => ({ id, say, by }))) } : {}),
     ...(away.length ? { away } : {}),
     ...(isKey(o.own) ? { own: o.own } : {}),
@@ -360,5 +362,5 @@ export function turnTo(s: Save, key: string, or: string): Save | null {
   const me = s.away?.find((a) => a.key === key), at = s.crew.findIndex((c) => !c.who), was = s.crew[at];
   if (!me || !was) return null;
   const { key: _, ...mine } = me, { x, z, yaw } = was;
-  return { ...s, own: key, lead: at, crew: s.crew.map((c, i) => (i === at ? { ...mine, x, z, yaw } : c)), away: [...s.away!.filter((a) => a !== me), { key: own, ...was }] };
+  return { ...s, own: key, lead: at, party: { ...s.party, ...(s.party.bonds ? { bonds: reseat(s.party.bonds, own, key) } : {}) }, crew: s.crew.map((c, i) => (i === at ? { ...mine, x, z, yaw } : c)), away: [...s.away!.filter((a) => a !== me), { key: own, ...was }] };
 }

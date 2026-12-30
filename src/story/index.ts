@@ -24,26 +24,36 @@ import type { Scene } from "./types";
 import { boat, callista, cora, naivara } from "./wilds-pals";
 import { brum, doran, dorrin, eilda, fibs, gort, greyjaw, grik, morgan, pike, rask, sela, tomben, wren } from "./wilds-road";
 import { barkmark, hollowlist, westroad, coffer, ledger, nest, offering, sluice, stake, stones, sunk, tomb } from "./wilds-things";
+import { daylight, nights } from "./hearts";
+import { mended, rift, sung } from "./rift";
+import { tiebranch, tiebuckle, tiecards, tiedoor, tieknee, tiewater } from "./ties";
+
+const su = nights("surina"), ca = nights("callista"), we = nights("westra"), re = nights("reshana"), song = daylight("callista");
 
 export const SCENES = {
-  wake, surina, vistra, nib, dream, tally, stakes, firewatch,
-  cora, naivara, callista, boat,
+  wake, surina: mended("surina", surina, daylight("surina")), vistra: mended("vistra", vistra), nib, dream, tally, stakes, firewatch,
+  cora: mended("cora", cora), naivara: mended("naivara", naivara), callista: mended("callista", callista, { ...song, opts: [...sung.opts, ...song.opts], beats: { ...sung.beats, ...song.beats } }), boat,
   grik, greyjaw, tomben, eilda, doran, brum, fibs, dorrin, rask, sela, gort, morgan, pike, wren,
   sluice, coffer, stones, tomb, offering, ledger, nest, sunk, stake, barkmark, hollowlist, westroad,
   pockets, whistle, verse,
   vog, rockrope, tik, barrackbar, winch, beastden, catapult, urg, kingcoffer, pella, otto, stewpot,
-  adan, valen, hanel, kol, isra, den, envoychest, zra, altar, towerdoor, towerwall, rowan, gureum,
+  adan, valen, hanel, kol, isra, den, envoychest, zra, altar, towerdoor, towerwall, rowan: mended("rowan", rowan), gureum: mended("gureum", gureum),
   candle, tea, tapping, vigil, skylight,
-  vola, iso, clover, cotton, pebble, button, mung, felik, talon, karga, nuga, tarsh, bo, heda, rolf, minka, jaro, ilse, bigtent,
+  vola: mended("vola", vola), iso, clover, cotton, pebble, button, mung, felik, talon, karga, nuga, tarsh, bo, heda, rolf, minka, jaro, ilse, bigtent,
   bonesign, beaconfire, leadchest, eggs, eggcamp, egghunt, coffin, sunken,
-  pol, gemma, nan, rik, dagna, barsen, harlan, cedric, hilde, yeva, mirna, bekk, edran, mila, grun, asha, idris, torv, nils, oda, sten, roywyn, westra,
+  pol, gemma, nan, rik, dagna, barsen, harlan, cedric, hilde, yeva, mirna, bekk, edran, mila, grun, asha, idris, torv, nils, oda, sten, roywyn: mended("roywyn", roywyn), westra: mended("westra", westra, daylight("westra")),
   bell, notice, coalbin, cedricbox, vault, payroll, hatch, guardgrave, gnomedesk,
   skab, mok, gurz, maren, tam, drum, wolfpen, cellmaren, celltam, emptycage, casks, dam, abacus, letter, coracrate, doranchest,
-  corin, benna, dunya, ulf, hester, gav, hodge, lisk, jory, petra, obb, osk, pepper, bramble, honey, counter, tallis,
-  reshana, mossy, limp, pirn, doret, hask, willa, juno, tolm, reeve, orsa, maud, brann, irsas,
+  corin, benna, dunya, ulf, hester, gav, hodge, lisk, jory, petra, obb, osk, pepper, bramble, honey, counter, tallis: mended("tallis", tallis),
+  reshana: mended("reshana", reshana, daylight("reshana")), mossy, limp, pirn, doret, hask, willa, juno, tolm, reeve, orsa, maud, brann, irsas,
   lastbell, midwifebox, burrowmap, cairn, vinegate, spireroot, voicejars, seedling,
   celljory, cellpetra, famplaque, fambook, tombrob, draftdesk, cloakpeg, spillway, littleshoe, olddoor, eastlogs,
   emil, ella, adela, ino, perr, gaspa, dill, odil, marcel, finch, ross, yuta, kamil, bruno, renka, bella, tod, brina,
   campswitch, forkswitch, noblewagon, ritemirror, sealfront, deadroster, deadbell, deadhelms, rustscrap, wheelgear, wizardlectern, windwest, drainbars, starpit, starfire,
+  tiewater, tiebuckle, tiecards, tiedoor, tieknee, tiebranch,
+  riftsurina: rift("surina"), riftvistra: rift("vistra"), riftcora: rift("cora"), riftnaivara: rift("naivara"), riftcallista: rift("callista"), riftrowan: rift("rowan"),
+  riftgureum: rift("gureum"), riftroywyn: rift("roywyn"), riftwestra: rift("westra"), rifttallis: rift("tallis"), riftreshana: rift("reshana"), riftvola: rift("vola"),
+  heartsurina: su[0], vowsurina: su[1], nightsurina: su[2], heartcallista: ca[0], vowcallista: ca[1], nightcallista: ca[2],
+  heartwestra: we[0], vowwestra: we[1], nightwestra: we[2], heartreshana: re[0], vowreshana: re[1], nightreshana: re[2],
 } as const satisfies Record<string, Scene>;
 export type SceneId = keyof typeof SCENES;

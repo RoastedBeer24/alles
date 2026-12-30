@@ -1,8 +1,10 @@
 // 일행 칸: 얼굴, 체력, 지금 하는 일. 누르면 그 사람으로 조종을 바꾼다. 혼자일 때는 보이지 않는다.
 
 import { paintFace } from "../render/portrait";
+import type { BondState } from "../sim/bonds";
 import type { Order } from "../sim/party";
 import type { Action, EntityState, PartyState } from "../sim/types";
+import { STAGES } from "../story/deeds";
 import { btn, el } from "./dom";
 import { settings } from "./settings";
 
@@ -18,6 +20,7 @@ interface Card {
   fill: HTMLElement;
   hp: HTMLElement;
   name: HTMLElement;
+  bond: HTMLElement;
   note: HTMLElement;
   key: string;
 }
@@ -36,7 +39,7 @@ export class PartyPanel {
     this.last = "";
   }
 
-  update(me: EntityState, all: EntityState[], party: PartyState): void {
+  update(me: EntityState, all: EntityState[], party: PartyState, bonds: BondState): void {
     const list = all.filter((e) => !e.foe && !e.npc).sort((a, b) => Number(!!a.who) - Number(!!b.who) || a.id - b.id);
     this.root.classList.toggle("on", list.length > 1);
     if (list.length < 2) return;
@@ -44,12 +47,12 @@ export class PartyPanel {
     for (const e of list) {
       let c = this.cards.get(e.id);
       if (!c) {
-        const root = btn("card", "", () => (root.blur(), this.act({ kind: "control", to: e.id }))), face = el("canvas"), t = el("div", "t"), bar = el("div", "hp"), fill = el("i"), hp = el("span"), name = el("b"), note = el("small");
+        const root = btn("card", "", () => (root.blur(), this.act({ kind: "control", to: e.id }))), face = el("canvas"), t = el("div", "t"), bar = el("div", "hp"), fill = el("i"), hp = el("span"), name = el("b"), bond = el("em"), note = el("small");
         bar.append(fill, hp);
-        t.append(name, bar, note);
+        t.append(name, bond, bar, note);
         root.append(face, t);
         this.root.insertBefore(root, this.foot);
-        this.cards.set(e.id, (c = { root, face, fill, hp, name, note, key: "" }));
+        this.cards.set(e.id, (c = { root, face, fill, hp, name, bond, note, key: "" }));
       }
       const look = JSON.stringify([e.gear, e.hero?.looks]);
       if (c.key !== look && paintFace(c.face, this.portrait(e))) c.key = look;
@@ -60,6 +63,8 @@ export class PartyPanel {
       const hp = `${e.hp} / ${e.maxHp}`, note = e.hp <= 0 ? (e.saves[1] >= 3 ? "숨이 멎었다" : `쓰러졌다 · 실패 ${e.saves[1]}`) : e.id === me.id ? "조종하는 중" : [e.slots[1] ? `슬롯 ${e.slots[0]}/${e.slots[1]}` : "", e.act === "aid" ? "일으키는 중" : e.mode === "combat" ? "싸우는 중" : ""].filter(Boolean).join(" · ") || (e.bot ? `레벨 ${e.level}` : "함께하는 사람");
       // 다른 판에서는 같은 번호가 다른 사람이다
       if (c.name.textContent !== (e.hero?.name ?? "")) c.name.textContent = e.hero?.name ?? "";
+      const soul = e.who && bonds.people.find((q) => q.who === e.who), seat = bonds.seats.indexOf(me.id), stage = soul && seat >= 0 ? soul.stage[seat] : -1, lover = !!soul && (soul.heart[seat] ?? 0) >= 2, word = stage < 0 ? "" : lover ? "연인" : STAGES[stage];
+      if (c.bond.textContent !== word) (c.bond.textContent = word), (c.bond.dataset.s = String(lover ? 4 : stage));
       if (c.hp.textContent !== hp) c.hp.textContent = hp;
       if (c.note.textContent !== note) c.note.textContent = note;
     }

@@ -8,6 +8,7 @@
 import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type Solid } from "./map";
 import { BULK, ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
+import { Bonds } from "./bonds";
 import { Camp } from "./camp";
 import { Climbs } from "./climb";
 import { Trade } from "./trade";
@@ -142,6 +143,7 @@ export class World {
   readonly chart: Chart;
   readonly trail: Trail;
   readonly chat: Chats;
+  readonly bonds: Bonds;
   readonly things: Things;
   readonly climbs: Climbs;
   readonly ground: Ground;
@@ -177,6 +179,7 @@ export class World {
     this.chart = new Chart(this);
     this.trail = new Trail(this);
     this.chat = new Chats(this);
+    this.bonds = new Bonds(this);
     this.fight = new Fight(this, seed);
     this.works.swap();
     this.spawnFolk();
@@ -234,6 +237,8 @@ export class World {
     // 일행 밖의 동료는 야영지의 제 자리에 앉아 있다
     const stay = this.map.camp ? (Object.keys(PEOPLE) as Npc[]).filter((who) => has(`${who}_camp`)).map((who) => ({ who, ...this.camp.seat(who)!, sits: true, hurt: false })) : [];
     for (const f of [...(this.map.folk ?? []), ...stay]) {
+      // 등을 돌리고 떠난 동료는 본래의 자리가 아니라 간 곳에 있다
+      if (has(`${f.who}_left`) !== ("if" in f && f.if === `${f.who}_left`)) continue;
       if ((!this.map.camp && has(`${f.who}_camp`)) || ("if" in f && f.if && !has(f.if)) || ("not" in f && f.not && has(f.not))) continue;
       if ([...this.ents.values()].some((e) => e.who === f.who) || has(`${f.who}_in`) || has(`${f.who}_dead`) || ("back" in f && f.back ? has(`${f.who}_away`) : has(`${f.who}_gone`) || has(`${f.who}_free`))) continue;
       const hero = PEOPLE[f.who].hero, e = this.newEnt(this.nextId++, hero ? "player" : (PEOPLE[f.who].kind ?? "goblin"), f.x, f.z, f.yaw, hero);
@@ -285,6 +290,7 @@ export class World {
     if (a.kind === "reset") return this.fight.reset(e);
     if (a.kind === "command") return this.party.give(a.order, a.order === "focus" ? (this.fight.pointed(e)?.id ?? 0) : 0);
     if (a.kind === "friendly") return void (this.party.friendly = a.on);
+    if (a.kind === "tame") return void (a.on ? this.bonds.tame.add(this.bonds.seatOf(e)) : this.bonds.tame.delete(this.bonds.seatOf(e)));
     if (a.kind === "control") {
       const list = this.party.linked(id).sort((p, q) => p - q), to = a.to ?? list[(list.indexOf(id) + (a.back ? list.length - 1 : 1)) % list.length];
       return void this.party.control(id, to);
@@ -805,6 +811,7 @@ export class World {
     this.chart.step();
     this.trail.step();
     this.chat.step();
+    this.bonds.step();
     this.fight.settle();
   }
 
@@ -889,6 +896,6 @@ export class World {
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, bonds: this.bonds.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
   }
 }

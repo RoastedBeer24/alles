@@ -95,7 +95,9 @@ function start(): void {
   // 폰은 손을 뗄 때에만 소리를 다시 켤 수 있다 (다른 앱에 다녀오면 멎는다)
   if (touch) (view.shadowSize = 1024), window.addEventListener("touchend", () => title.open || sound.wake());
   let ticks = 0, lying = 0;
-  let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [], realm: [], trek: [] }, chart = "";
+  let history: Snapshot["log"] = [], tale: Snapshot["book"] = { tale: [], goals: [], realm: [], trek: [] }, chart = "", bonds: Snapshot["bonds"] = { seats: [], people: [], talk: [], ties: [] };
+  /** 밤 장면을 넘길지는 새 판마다 다시 알린다. */
+  let hushed: unknown[] = [];
   let me: EntityState | null = null, foes: EntityState[] = [], squad: Snapshot["party"] = { order: "free", mark: 0, thrift: true, night: null, set: [], gale: 0, tide: 0 };
   hud.nameOf = (id) => foes.find((e) => e.id === id)?.hero?.name ?? "";
   /** 시험 도구가 키보드 대신 넣는 조작. */
@@ -115,6 +117,8 @@ function start(): void {
     hud.waits = squad.order === "hold" && s.entities.some((e) => e.bot);
     history = s.log;
     tale = s.book;
+    bonds = s.bonds;
+    if (me && (hushed[0] !== session || hushed[1] !== session.map || hushed[2] !== settings.opt.tame)) (hushed = [session, session.map, settings.opt.tame]), session.sendAction({ kind: "tame", on: settings.opt.tame });
     chart = s.chart;
     view.sky = s.party.night?.dawn ? "dawn" : (session.map.sky ?? "dusk");
     veil.night(s.party.night);
@@ -136,7 +140,7 @@ function start(): void {
       if (ev.kind === "supper" && ev.by === session.playerId) bag.toggle(false), book.close(), supper.toggle(true);
       if (ev.kind === "shop" && ev.by === session.playerId) bag.toggle(false), book.close(), shop.show(ev.shop, ev.wares);
       if (ev.kind === "tell" && ev.by === session.playerId) tells.push(ev);
-      mini.event(ev);
+      mini.event(ev, session.playerId);
       hud.event(ev, session.playerId);
       overlay.event(ev, session.playerId);
       if (me) sound.event(ev, session.playerId, me, (id) => kinds.get(id));
@@ -440,9 +444,9 @@ function start(): void {
     if (title.open) return;
     overlay.update(dt, session.playerId);
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
-    if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, me, view.shown());
+    if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, bonds, me, view.shown());
     if (me) guide.update(dt, { me, all: foes, squad, trek: tale.trek.length, bag: bag.open, book: book.open, camp: !!session.map.camp }, !!me.talk || veil.down || !!squad.night?.dark || bag.open || book.open || supper.open || shop.open || menu.open);
-    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
+    if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp)), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 
   // 속도 표시: 0.5초마다 평균을 낸다

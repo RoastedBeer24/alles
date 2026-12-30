@@ -113,8 +113,10 @@ export class Camp {
     if (this.phase === "eve") {
       for (const p of all) if (p.abed && (Math.hypot(p.input.mx, p.input.mz) > 0.1 || p.mode === "combat")) p.abed = false;
       if (!all.length || !all.every((p) => p.abed) || !w.fight.calm()) return;
-      const due = NIGHTS.filter((n) => !w.party.flags.has(`night_${n.scene}`) && w.talks.meets(all[0], n.if) && (!n.who || this.find(n.who)));
-      this.night = (due[0]?.who && w.party.nights % 2 && w.talks.meets(all[0], { flag: "late" }) ? due.at(-1) : due[0]) ?? null;
+      // 떠나겠다는 말은 모두에게서 마음이 멀어졌을 때만, 둘만의 밤은 그 사람에게만 온다
+      const fits = (n: (typeof NIGHTS)[number]) => (n.again ? all.every((p) => w.talks.meets(p, n.if)) : all.some((p) => w.talks.meets(p, n.if)));
+      const due = NIGHTS.filter((n) => (n.again || !w.party.flags.has(`night_${n.scene}`)) && (!n.who || this.find(n.who)) && fits(n));
+      this.night = (due[0]?.who && !due[0].again && w.party.nights % 2 && w.talks.meets(all[0], { flag: "late" }) ? due.at(-1) : due[0]) ?? null;
       this.text = this.night ? "밤이 깊어 간다" : QUIET[w.party.nights % QUIET.length];
       return this.go("fall");
     }
@@ -122,9 +124,10 @@ export class Camp {
       if (!this.night) return this.dawn();
       w.party.flags.add(`night_${this.night.scene}`);
       this.go("night");
-      all[0].abed = !this.night.who;
+      const p = all.find((q) => w.talks.meets(q, this.night!.if)) ?? all[0];
+      p.abed = !this.night.who;
       const to = this.night.who ? this.find(this.night.who) : null;
-      return w.talks.open(all[0], this.night.scene, to);
+      return w.talks.open(p, this.night.scene, to);
     }
     if (this.phase === "night" && !this.sleepers().some((p) => p.talk)) return this.dawn();
     if (this.phase === "dawn" && this.t >= CAMP.dawn && this.inn) {
@@ -164,6 +167,7 @@ export class Camp {
     party.luck = true;
     party.nights++;
     party.flags.add("slept");
+    w.bonds.dawn();
     const words = [heathDawn(party.flags), mineDawn(party.flags)], p0 = party.all().find((p) => !p.bot);
     if (p0) for (const word of words) if (word) w.events.push({ kind: "tell", tick: w.tick, by: p0.id, text: word, tag: "", found: false });
     this.text = full ? "아침이 밝았다" : part > 0 ? "조금 허기진 채 아침을 맞았다" : "배를 곯은 채 아침을 맞았다";

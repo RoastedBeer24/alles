@@ -143,7 +143,7 @@ describe("이어하기", () => {
     // 이어서 말하면 번호도 이어진다
     b.w.party.note("surina/ask.0", "다른이");
     expect(new Set(b.w.party.log.map((r) => r.id)).size).toBe(said.length + 1);
-    s.log!.rows.push("0 surina/gone.0", "7 surina/meet.0", "x", "0 constructor/meet.0", "0 nib/ask=0+x", "0 surina/meet=0+17");
+    s.log!.rows.push("0 surina/nowhere.0", "7 surina/meet.0", "x", "0 constructor/meet.0", "0 nib/ask=0+x", "0 surina/meet=0+17");
     expect(tidySave(JSON.parse(JSON.stringify(s)))!.log!.rows.length).toBe(said.length + 1);
     for (let i = 0; i < 500; i++) w.party.note("surina/meet=0+17", `이름${i % 4}`);
     expect(w.party.log.length).toBe(TALK.log);

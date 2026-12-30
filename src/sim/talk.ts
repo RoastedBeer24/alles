@@ -3,7 +3,7 @@
 import { countOf, FOODS, meatOf, mix, type Pantry, rollFood, take } from "./food";
 import { SCENES, type SceneId } from "../story";
 import { PEOPLE } from "../story/cast";
-import type { Beat, Cond, Effect, Npc, Opt, Quip } from "../story/types";
+import type { Beat, Cond, Effect, Line, Npc, Opt, Pal, Quip } from "../story/types";
 import type { SkillName } from "./hero";
 import { type ItemId, floorOf, skillBonus } from "./items";
 import { stamp } from "./log";
@@ -25,6 +25,8 @@ export interface Talk {
   due: boolean;
   /** 이번 대화에서 이미 적은 자리. 되돌아온 물음을 지난 대화에 거듭 적지 않는다. */
   told: Set<string>;
+  /** 상대가 먼저 꺼낸 소문이나 기색. 첫 마디의 앞에 붙는다. */
+  hail: { line: Line; mark: string } | null;
   roll: { no: number; opt: Opt; react: { by: Npc; quip: Quip } | null; skill: SkillName; dice: number[]; die: number; bonus: number; dc: number; ok: boolean; tick: number; again: boolean } | null;
 }
 
@@ -59,6 +61,12 @@ export class Talks {
     const h = p.hero!, party = this.world.party, f = new Set(party.flags);
     if (this.world.map.camp) f.add("camp");
     if (AFAR.some((q) => f.has(q))) f.add("late");
+    const b = this.world.bonds, seat = b.seatOf(p);
+    if (c.bond && (b.stage(c.bond[0], seat) < c.bond[1] || b.stage(c.bond[0], seat) > (c.bond[2] ?? 4))) return false;
+    if (c.love && (b.heart(c.love[0], seat) < c.love[1] || b.heart(c.love[0], seat) > (c.love[2] ?? 3))) return false;
+    if (c.single && b.hearts.has(c.single) && b.hearts.get(c.single)!.step > 0 && b.hearts.get(c.single)!.seat !== seat) return false;
+    if ((c.torn && !b.torn(c.torn, seat)) || (c.owes && !b.owes(c.owes)) || (c.tame !== undefined && b.tame.has(seat) !== c.tame)) return false;
+    if (c.buzz && !(c.buzz === "bad" ? b.smeared : b.abuzz)) return false;
     return [c.flag ?? []].flat().every((q) => f.has(q)) && ![c.not ?? []].flat().some((q) => f.has(q)) && (!c.cls || c.cls.includes(h.cls)) && (!c.race || c.race.includes(h.race)) && (!c.back || c.back.includes(h.back)) && (!c.role || c.role.includes(h.role))
       && (!c.at || c.at === this.world.map.id) && (!c.under || p.level < c.under) && (!c.with || !!this.beside(p, c.with)) && (!c.potion || p.potions > 0) && p.gold >= (c.gold ?? 0) && countOf(p.food) >= (c.food ?? 0) && meatOf(p.food) >= (c.meat ?? 0) && (!c.here || [...this.world.ents.values()].some((e) => e.who === c.here && e.hp > 0 && !e.mind)) && (!c.none || ![...this.world.ents.values()].some((e) => e.who === c.none && e.hp > 0)) && (c.room === undefined || c.room === party.all().length < CAMP.crew);
   }
@@ -91,14 +99,14 @@ export class Talks {
     p.swing = p.task = null;
     p.input = { mx: 0, mz: 0, run: false };
     if (to) p.yaw = yawOf(to.x - p.x, to.z - p.z);
-    p.talk = { to: to?.id ?? 0, scene, beat: "", lines: [], at: 0, opts: [], due: false, told: new Set(), roll: null };
+    p.talk = { to: to?.id ?? 0, scene, beat: "", lines: [], at: 0, opts: [], due: false, told: new Set(), hail: to && to.who === scene ? this.world.bonds.greet(p, to.who) : null, roll: null };
     this.world.events.push({ kind: "talk", tick: this.world.tick, by: p.id, on: true });
     this.enter(p, start.to);
   }
 
   /** 지난 대화에 적는다. */
   private note(p: Ent, mark: string): void {
-    const t = p.talk!, say = stamp(t.scene, t.beat, mark);
+    const t = p.talk!, say = mark[0] === "^" ? mark : stamp(t.scene, t.beat, mark);
     if (t.told.has(say)) return;
     t.told.add(say);
     this.world.party.note(say, p.hero!.name);
@@ -106,7 +114,8 @@ export class Talks {
   /** 지금 보이는 줄을 적는다. */
   private heard(p: Ent): void {
     const t = p.talk!, l = t.lines[t.at];
-    if (l) this.note(p, `.${beatOf(t.scene, t.beat).lines.indexOf(l)}`);
+    if (l && l === t.hail?.line) this.note(p, t.hail.mark);
+    else if (l) this.note(p, `.${beatOf(t.scene, t.beat).lines.indexOf(l)}`);
   }
 
   /** 자리를 뜬다. 이미 정해진 일은 없던 일이 되지 않는다: 굴린 판정의 결과와, 고를 것 없이 이어지는 뒷이야기를 마저 치른다. */
@@ -140,8 +149,11 @@ export class Talks {
     t.at = 0;
     t.roll = null;
     t.due = !!b.do && !again;
-    t.lines = b.lines.filter((l) => this.meets(p, l.if));
+    t.lines = [...(t.hail && !t.told.size ? [t.hail.line] : []), ...b.lines.filter((l) => this.meets(p, l.if))];
     t.opts = (b.opts ?? []).map((o, i): [number, Opt] => [i, o]).filter(([i, o]) => this.meets(p, o.if) && !(o.check && this.asked(t, i)));
+    // 끼워 넣은 것은 헤어지고 나서는 선택지의 앞에 보인다
+    const up = t.opts.filter(([, o]) => o.up);
+    if (up.length) (t.opts = t.opts.filter(([, o]) => !o.up)), t.opts.splice(Math.max(0, t.opts.findIndex(([, o]) => o.to === "dismiss")), 0, ...up);
     this.heard(p);
     this.shown(p);
   }
@@ -232,8 +244,14 @@ export class Talks {
     return { by, quip: all[by]![ok ? 0 : 1] };
   }
 
+  /** 상대가 나를 어떻게 여기는지가 난이도에 보태진다. */
+  private sway(p: Ent, skill: SkillName): number {
+    const who = this.world.ents.get(p.talk!.to)?.who ?? null;
+    return this.world.bonds.sway(p, who, skill);
+  }
+
   private toss(p: Ent, no: number, opt: Opt): void {
-    const c = opt.check!, f = this.world.fight, again = !!p.talk!.roll?.again;
+    const c = { ...opt.check!, dc: opt.check!.dc + this.sway(p, opt.check!.skill) }, f = this.world.fight, again = !!p.talk!.roll?.again;
     const dice = this.meets(p, c.adv) && c.adv ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = floorOf(p, c.skill, Math.max(...dice)), bonus = skillBonus(p.hero!, c.skill, p.level), ok = die === 20 || (die !== 1 && die + bonus >= c.dc);
     p.talk!.roll = { no, opt, react: this.react(p, opt, ok, die), skill: c.skill, dice, die, bonus, dc: c.dc, ok, tick: this.world.tick, again };
     this.world.events.push({ kind: "check", tick: this.world.tick, by: p.id, die, ok: p.talk!.roll.ok });
@@ -244,7 +262,10 @@ export class Talks {
     const w = this.world, party = w.party, to = w.ents.get(p.talk?.to ?? 0);
     const spoil = (o: { gold?: number; potions?: number; food?: Pantry; items?: ItemId[] }) => w.events.push({ kind: "loot", tick: w.tick, by: p.id, gold: o.gold ?? 0, potions: o.potions ?? 0, flasks: 0, food: o.food ?? {}, items: o.items ?? [], spare: [], x: p.x, y: p.y, z: p.z });
     for (const e of list) {
-      if ("flag" in e) party.flags.add(e.flag), w.works.cue(p.id);
+      if ("flag" in e) w.bonds.hand(e.flag, p), party.flags.add(e.flag), w.works.cue(p.id);
+      else if ("atone" in e) w.bonds.atone(e.atone);
+      else if ("love" in e) w.bonds.love(e.love, p, e.step, e.only);
+      else if ("rumor" in e) w.bonds[e.rumor]();
       else if ("clear" in e) party.flags.delete(e.clear);
       else if ("xp" in e) w.fight.award(e.xp);
       else if ("wear" in e) { for (const q of party.all()) if (q.hp > 0) q.hp = Math.max(1, q.hp - Math.round(q.maxHp * e.wear)); }
@@ -295,6 +316,7 @@ export class Talks {
       else if ("leave" in e) to.away = 1;
       else if ("walk" in e) (to.home = { x: e.walk[0], z: e.walk[1], yaw: Math.PI, sits: false }), (to.resting = 0), (to.soreAt = w.tick);
       else if ("part" in e) this.part(to);
+      else if ("quit" in e) this.quit(to);
       else if ("duel" in e) {
         this.cut(p);
         w.works.heath.challenge(to, p);
@@ -319,6 +341,17 @@ export class Talks {
     party.flags.add(`${e.who}_camp`);
     if (this.world.map.camp) e.resting = 1;
     else e.away = 1;
+  }
+
+  /** 등을 돌리고 떠난다. 짐은 두고 가고, 제 갈 곳에 머문다 (맵의 `_left` 자리). */
+  private quit(e: Ent): void {
+    const party = this.world.party, who = e.who as Pal;
+    if (e.bot) this.world.fight.undress(e), party.part(e);
+    for (const f of ["_in", "_camp"]) party.flags.delete(`${who}${f}`);
+    party.flags.add(`${who}_left`);
+    this.world.bonds.hearts.delete(who);
+    e.resting = 0;
+    e.away = 380;
   }
 
   /** 일행이 된다. 레벨은 이끄는 사람을 따라잡는다. */
@@ -413,7 +446,7 @@ export class Talks {
       line: t.lines[t.at] ? { by: t.lines[t.at].by, name: t.lines[t.at].by === "n" ? "" : PEOPLE[t.lines[t.at].by as Npc].name, text: t.lines[t.at].text, mood: t.lines[t.at].mood ?? "calm" } : null,
       opts: last && !r ? t.opts.map(([i, o]) => {
         const c = o.check, f = outcome(t.scene, o);
-        return { text: o.text, tag: o.tag ?? "", skill: c?.skill ?? null, dc: c ? seen(c.skill, c.dc) : 0, bonus: c ? bonus(c.skill) : 0, adv: !!c?.adv && this.meets(p, c.adv), old: !!o.once && this.asked(t, i), ends: f.ends, fight: wary ? f.fight : "" };
+        return { text: o.text, tag: o.tag ?? "", skill: c?.skill ?? null, dc: c ? seen(c.skill, c.dc + this.sway(p, c.skill)) : 0, sway: c && seen(c.skill, 1) ? this.sway(p, c.skill) : 0, bonus: c ? bonus(c.skill) : 0, adv: !!c?.adv && this.meets(p, c.adv), old: !!o.once && this.asked(t, i), ends: f.ends, fight: wary ? f.fight : "" };
       }) : [],
       roll: r && { skill: r.skill, dice: r.dice, die: r.die, bonus: r.bonus, dc: seen(r.skill, r.dc), ok: r.ok, since: r.tick, luck: this.lucky(p), react: r.react && { by: r.react.by, text: r.react.quip[0], mood: r.react.quip[1] } },
     };

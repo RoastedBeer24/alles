@@ -446,6 +446,8 @@ export const THROW = { reach: 1.3, far: 5.5, plus: 0.5, speed: 8.5, splash: 1.1,
 export const SURFACE = { every: 30, fire: [1, 4] as [number, number], poison: [1, 4] as [number, number], shock: [1, 6] as [number, number], oilSlow: 0.6, iceSlow: 0.8, burn: 8 * 30, ice: 14 * 30, shocked: 4 * 30, slip: 11 };
 export const FLASKS = 1;
 /** 대화: 말을 걸 수 있는 거리, 곁의 일행이 끼어드는 거리, 주사위가 구르는 틱. */
+/** 관계와 소문: 살피는 간격(틱), 곁에서 보는 거리, 단계의 문턱, 말이 돌기 시작할 때까지의 틱, 낡아서 더 전해지지 않는 날수, 단계마다의 물건값. */
+export const BOND = { every: 10, sight: 13, hate: -4, cold: -2, warm: 3, dear: 7, first: 30 * 180, stale: 8, price: [1.2, 1.1, 1, 0.9, 0.9] };
 export const TALK = { reach: 1.8, near: 9, roll: 42, sense: 2, log: 300 };
 /** 동료 AI: 따라 서는 거리, 곁으로 순간이동할 만큼 뒤처진 거리, 곁을 지킬 때 쫓는 거리, 곁을 지키면서도 쏘는 적을 잡으러 가는 거리, 뒤로 도는 데 쓰는 틱, 일으키는 거리와 틱, 공격 사이의 틱, 받아칠 확률. */
 export const ALLY = { near: 1.6, lost: 14, guard: 5, shield: 10, loop: 40, aid: 1.3, aidTicks: 60, rest: 10, parry: 0.3 };

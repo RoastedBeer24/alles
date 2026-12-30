@@ -35,6 +35,7 @@ export function settle(map: GameMap, mood: Mood): void {
   map.folk = [
     // ---- 숲지기의 것들
     at("reshana", THUNDER.x - 8.6, THUNDER.z + 5.4, 122, 101),
+    at("reshana", THUNDER.x - 8.6, THUNDER.z + 5.4, 122, 101, { if: "reshana_left", back: true }),
     at("mossy", THUNDER.x - 11.8, THUNDER.z + 6.4, 120, 101),
     at("limp", 54.4, 144.4, 50, 141, { hurt: true, not: "limp_free" }),
     at("limp", 47.2, 141.4, 47, 146, { if: "limp_free", sits: true }),

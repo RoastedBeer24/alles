@@ -49,6 +49,22 @@
 .party .t b {
   font-size: 13px;
 }
+.party .t em {
+  float: right;
+  color: #b5a99a;
+  font-style: normal;
+  font-size: 11px;
+}
+.party .t em[data-s="4"] {
+  color: #f0b0c0;
+}
+.party .t em[data-s="3"] {
+  color: #9ad06a;
+}
+.party .t em[data-s="1"],
+.party .t em[data-s="0"] {
+  color: #e39a86;
+}
 .party .t small,
 .party .order small {
   color: #b5a99a;

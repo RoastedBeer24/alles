@@ -145,7 +145,7 @@ export const offering: Scene = {
     open: {
       lines: [n("여신상의 손바닥에 접시가 놓여 있다. 은화와 구리 동전, 말린 꽃, 누군가의 젖니 하나."), n("여신은 웃고 있다. 조각가의 솜씨인지, 정말로 재미있는 일이 있는지 모르겠다.")],
       opts: [
-        { text: "금화 한 닢을 올린다.", if: { gold: 1 }, once: true, do: [{ gold: -1 }, { xp: 25 }, { flag: "vistra_faith" }], to: "give" },
+        { text: "금화 한 닢을 올린다.", if: { gold: 1 }, once: true, do: [{ gold: -1 }, { xp: 25 }, { flag: "vistra_faith" }, { flag: "offering" }], to: "give" },
         { text: "접시를 비운다.", check: { skill: "손재주", dc: 12, ok: "steal", no: "clatter", react: { vistra: [["…나 봤어. 여신님도 보셨고.", "sad"], ["앗, 놀랐잖아! 뭐 떨어뜨렸어?", "surprise"]], cora: [["신전 털이는 나도 안 하는데. 잘하네.", "blink"], ["은접시는 원래 미끄러워.", "wink"]], surina: [["돌려놓으십시오.", "fight"], ["…못 본 것으로 하지 않겠습니다.", "fight"]] } } },
         { text: "고개를 숙이고 물러난다." },
       ],

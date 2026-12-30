@@ -32,6 +32,7 @@ export class Manners {
     for (const q of w.party.all()) if (q.talk?.to === e.id) w.talks.cut(q);
     if (w.fight.hostile(by, e)) return this.snap(e, by);
     e.sore += how === "throw" ? MANNERS.last : how === "hit" ? 2 : 1;
+    if (e.sore >= 2) w.bonds.deal("shove", e, by);
     if (e.sore >= MANNERS.last) return this.snap(e, by);
     // 정신을 잃은 사람은 옮겨져도 모른다. 신음은 한다
     this.say(e, complaint(e.npc, e.sore - 1));

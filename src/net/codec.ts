@@ -2,6 +2,7 @@
 //
 // 한 줄은 [id, 칸 번호, 값, 칸 번호, 값, ...]이다. 소수는 화면에서 티가 나지 않을 만큼만 남긴다.
 
+import type { BondState } from "../sim/bonds";
 import type { BookState } from "../sim/tale";
 import type { DropState, EntityState, LogRow, PartyState, PatchState, ShotState, SimEvent, Snapshot, ThingState } from "../sim/types";
 
@@ -33,6 +34,7 @@ export interface Flat {
   rows: Map<number, string[]>[];
   party: string;
   book: string;
+  bonds: string;
   chart: string;
   heath: string;
   /** 동굴의 물 높이. 쉬지 않고 바뀌므로 일행의 정보에서 떼어 이것만 소수로 보낸다. */
@@ -49,6 +51,7 @@ export function flatten(s: Snapshot): Flat {
     party: lean({ ...s.party, tide: 0 }, 2),
     tide: lean(s.party.tide, 2),
     book: JSON.stringify(s.book),
+    bonds: JSON.stringify(s.bonds),
     chart: s.chart,
     heath: s.heath,
   };
@@ -67,7 +70,7 @@ export function diff(now: Flat, base: Flat | null): string {
     const gone = old ? [...old.keys()].filter((id) => !rows.has(id)) : [];
     return `[[${out}],[${gone}]]`;
   });
-  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.tide === now.tide ? "" : `,"w":${now.tide}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}${base?.heath === now.heath ? "" : `,"m":"${now.heath}"`}}`;
+  return `{"t":${now.tick},"l":[${lists}]${base?.party === now.party ? "" : `,"p":${now.party}`}${base?.tide === now.tide ? "" : `,"w":${now.tide}`}${base?.book === now.book ? "" : `,"q":${now.book}`}${base?.bonds === now.bonds ? "" : `,"b":${now.bonds}`}${base?.chart === now.chart ? "" : `,"c":"${now.chart}"`}${base?.heath === now.heath ? "" : `,"m":"${now.heath}"`}}`;
 }
 
 /** 받은 것을 되돌린 꼴. 바뀌지 않은 값은 앞의 것과 같은 객체다. */
@@ -76,6 +79,7 @@ export interface Rows {
   lists: Map<number, Record<string, unknown>>[];
   party: PartyState;
   book: BookState;
+  bonds: BondState;
   chart: string;
   heath: string;
 }
@@ -84,6 +88,7 @@ interface Told {
   l: [(unknown[])[], number[]][];
   p?: PartyState;
   q?: BookState;
+  b?: BondState;
   c?: string;
   m?: string;
   w?: number;
@@ -105,12 +110,13 @@ export function apply(told: Told, base: Rows | null): Rows {
     }),
     party: party.tide === tide ? party : { ...party, tide },
     book: told.q ?? base!.book,
+    bonds: told.b ?? base!.bonds,
     chart: told.c ?? base!.chart,
     heath: told.m ?? base!.heath,
   };
 }
 export function unflatten(r: Rows, events: SimEvent[]): Snapshot {
-  const out: Record<string, unknown> = { tick: r.tick, party: r.party, book: r.book, chart: r.chart, heath: r.heath, events };
+  const out: Record<string, unknown> = { tick: r.tick, party: r.party, book: r.book, bonds: r.bonds, chart: r.chart, heath: r.heath, events };
   LISTS.forEach(([name], i) => (out[name] = [...r.lists[i].values()]));
   return out as unknown as Snapshot;
 }

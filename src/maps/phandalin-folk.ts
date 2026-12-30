@@ -23,6 +23,9 @@ export function settle(map: GameMap): void {
     home("pella", "inn", -7.4, -2.9, -7.4, -4.5, { if: "pella_free", back: true }),
     home("otto", "inn", 0.4, 1.4, 2.7, -1, { if: "otto_free", back: true }),
     home("adan", "inn", -3.7, 3.4, 0, 5, { if: "adan_free", back: true }),
+    // 우리에게 등을 돌리고 떠난 동료들
+    home("surina", "inn", 6.6, -2.8, 0, 0, { if: "surina_left", back: true }), home("vistra", "inn", 2.9, 3.2, 2.7, -1, { if: "vistra_left", back: true }), home("cora", "inn", -6.6, 2.4, -5, 0, { if: "cora_left", back: true }), home("callista", "inn", 1.8, -0.9, 1, 2, { if: "callista_left", back: true }),
+    home("rowan", "inn", 7.2, 4.6, 3, 2, { if: "rowan_left", back: true }), home("gureum", "inn", -3.2, 0.6, -1, 1, { if: "gureum_left", back: true }), home("roywyn", "inn", 6.9, 2.3, 6, 4.5, { if: "roywyn_left", back: true }), home("tallis", "inn", -6.2, -1.2, -4, 1, { if: "tallis_left", back: true }),
     home("barsen", "shop", -0.6, -2.7, -0.6, 3),
     home("dagna", "smith", -0.6, 0.5, -0.6, 4),
     home("mirna", "exchange", -3.4, -1.7, -3.4, 3),
@@ -47,6 +50,7 @@ export function settle(map: GameMap): void {
     at("asha", 170.6, 106.8, 168, 109, { not: "ash_loosed" }),
     at("pirn", 171.8, 108.4, 168, 109, { if: "pirn_home", not: "ash_loosed", back: true }),
     at("westra", 137.8, 46.6, 137, 44),
+    at("westra", 137.8, 46.6, 137, 44, { if: "westra_left", back: true }),
     // ---- 붉은 망토
     at("pol", 36.8, 114.4, 30, 116, free),
     at("gemma", 36.6, 118, 30, 116, free),

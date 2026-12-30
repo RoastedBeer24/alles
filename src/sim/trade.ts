@@ -53,8 +53,8 @@ export class Trade {
   /** 지금 살 수 있는 것과 값. 장비는 하나씩뿐이라, 이미 가진 것은 빠진다. */
   wares(p: Ent, shop: ShopId): [Good, number][] {
     const w = this.world, owned = new Set<Good>([...w.party.purse.bag, ...w.party.all().flatMap((e) => Object.values(e.gear ?? {}).filter((g): g is ItemId => !!g))]);
-    const cut = shop !== "mirna" && w.party.flags.has("town_free") ? TRADE.thanks : 1;
-    return (SHOPS[shop].wares as readonly Ware[]).filter((q) => w.talks.meets(p, q.if) && !(isGear(q.id) && owned.has(q.id))).map((q) => [q.id, Math.max(1, Math.round(q.price * cut))]);
+    const cut = shop !== "mirna" && w.party.flags.has("town_free") ? TRADE.thanks : 1, kind = w.bonds.price(p, SHOPS[shop].who);
+    return (SHOPS[shop].wares as readonly Ware[]).filter((q) => w.talks.meets(p, q.if) && !(isGear(q.id) && owned.has(q.id))).map((q) => [q.id, Math.max(1, Math.round(q.price * cut * kind))]);
   }
 
   open(p: Ent, shop: ShopId): void {
