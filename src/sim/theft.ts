@@ -210,11 +210,34 @@ export class Theft {
       this.put(to, { bent: s.bent + 1 });
       w.traces.noise(at, THEFT.click, p.id);
     } else {
-      const ok = this.roll(p, "pry", n.lock + 1, n);
+      const ok = this.roll(p, "pry", n.lock + 1, n, p.buffs.has("might") ? 1 : 0);
       w.events.push({ kind: "knock", tick: w.tick, by: p.id, what: "crate", x: n.x, y: p.y + 0.3, z: n.z, dx: 0, dz: 0 });
       w.traces.noise(at, THEFT.crash, p.id);
       if (ok) this.put(to, { st: 1 });
     }
+  }
+
+  /** 잠기지 않아 멀리서도 열 수 있는 살림. */
+  loose(): [Nook, number][] {
+    return this.nooks.flatMap((n, i): [Nook, number][] => (this.at(i).st < 2 && !this.locked(i) ? [[n, i]] : []));
+  }
+  /** 보이지 않는 손으로 꺼낸다. 보고 있던 사람은 물건이 떠가는 것을 본다. */
+  lift(p: Ent, i: number): void {
+    const n = this.nooks[i], own = this.owner(n), q = own && this.watched(p, own);
+    if (own && q) return this.catch(p, q, { own, nook: i, purse: null, loot: this.stock(i) });
+    const loot = this.stock(i);
+    this.put(i, { st: 2 });
+    this.world.fight.pocket(p, loot, { x: n.x, y: p.y, z: n.z });
+    if (own) this.take(p, own, loot);
+  }
+  /** 둘레의 살림에서 읽어 낸 것. */
+  signs(p: Ent, r: number): { x: number; y: number; z: number; text: string; bad?: true }[] {
+    return this.nooks.flatMap((n, i) => {
+      if (gap(n, p) > r) return [];
+      const own = this.owner(n), st = this.at(i).st, y = this.world.floor(p.x, p.z) + 0.9;
+      const text = st === 2 ? "비었다" : [this.locked(i) ? `자물쇠 ${n.lock}` : "열려 있다", own ? `${PEOPLE[own].name}의 것` : "임자 없음", ...(n.hoard ? ["값진 것"] : [])].join(" · ");
+      return [{ x: n.x, y, z: n.z, text, ...(own && st < 2 ? { bad: true as const } : {}) }];
+    }).sort((a, b) => gap(a, p) - gap(b, p)).slice(0, 10);
   }
 
   private pinch(p: Ent, e: Ent | undefined): void {
@@ -250,7 +273,7 @@ export class Theft {
     const w = this.world, s = w.fight.senses;
     let best: Ent | null = null;
     for (const q of w.ents.values()) {
-      if (!q.npc || q.hp <= 0 || q.away || q.asleep || q.stunned || q.lifted || isMute(q.kind) || !this.cares(q.npc, own) || w.fight.inFight(q) || !s.sees(q, p, p.sneak ? SNEAK.sight : 1)) continue;
+      if (!q.npc || q.hp <= 0 || q.away || q.asleep || q.stunned || q.lifted || isMute(q.kind) || !this.cares(q.npc, own) || w.fight.inFight(q) || (q.npc !== own && w.guise.fools(q, p)) || (q.charm && q.charm.til > w.tick) || !s.sees(q, p, p.sneak ? SNEAK.sight : 1)) continue;
       if (!best || q.npc === own || (best.npc !== own && gap(q, p) < gap(best, p))) best = q;
     }
     return best;

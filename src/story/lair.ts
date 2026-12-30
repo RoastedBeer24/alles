@@ -465,6 +465,7 @@ export const gurz: Scene = {
         { text: "살아 있는 두 사람을 내놔. 그럼 넌 두목으로 남는다.", if: { not: ["maren_out", "tam_out"] }, check: { skill: "설득", dc: 14, adv: { flag: "beat_guard" }, ok: "terms", no: "laugh", react: { surina: [["그 둘이면 됩니다. 오늘은.", "calm"], ["말이 통할 상대가 아닙니다.", "fight"]], vistra: [["우와. 진짜 됐어.", "surprise"], ["웃는 거 봐. 기분 나빠!", "shout"]] } } },
         { text: "열한 명의 이름으로. (무기를 든다)", do: [{ turn: true }] },
         { text: "천천히 뒤로 물러난다." },
+        { text: "(의자에서 바퀴살 하나를 뜯어낸다) 흔들리는데.", tag: "바바리안", if: { cls: ["barbarian"] }, once: true, to: "spoke", up: true },
       ],
     },
     boast: { lines: [gu("보냈다! 왕께 보냈다. 크래그모 성에. 왕이 구르즈를 칭찬했다. 칼을 줬다. 이 칼이다!", "laugh"), gu("그 여자, 안 울었다. 이상하다. 구르즈를 보고 날짜를 물었다. 구르즈는 날짜를 모른다. 그래서 화났다.", "blink")], do: [{ flag: "castle_name" }, { flag: "moved_on" }, { xp: 50 }], to: "ask" },
@@ -506,6 +507,7 @@ export const gurz: Scene = {
       ],
       do: [{ flag: "cell_key" }, { flag: "pact_jail" }, { flag: "pact_throne" }, { flag: "pact_guard" }, { xp: 125 }],
     },
+    spoke: { lines: [gu("그, 그건 등받이다! 구르즈의 등받이!", "surprise"), n("커다란 것이 기울어진 의자와 당신의 손을 번갈아 본다. 셈을 하는 얼굴이다. 셈이 잘되는 얼굴은 아니다.")], do: [{ xp: 40 }], to: "ask" },
   },
 };
 

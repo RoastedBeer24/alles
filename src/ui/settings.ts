@@ -2,7 +2,7 @@
 
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
-  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8" | "skill9" | "skill10" | "bonus" | "shove" | "grab" | "flask" | "pebble" | "potion" | "draw" | "mercy"
+  | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8" | "skill9" | "skill10" | "bonus" | "shove" | "grab" | "flask" | "pebble" | "potion" | "vial" | "hurl" | "leap" | "knack" | "draw" | "mercy"
   | "order" | "swap" | "swapBack" | "interact" | "bag" | "map" | "quests" | "log" | "rest" | "camp" | "restart";
 
 /** 조작 목록: 이름, 처음 배정된 키, 설명. 키가 비어 있으면 배정하지 않은 것이다. */
@@ -33,6 +33,10 @@ export const ACTS: Record<Act, { name: string; key: string; group: "이동" | "�
   flask: { name: "화염병 꺼내기", key: "KeyH", group: "전투" },
   pebble: { name: "돌멩이 줍기", key: "KeyN", group: "모험" },
   potion: { name: "회복 물약", key: "KeyQ", group: "전투" },
+  leap: { name: "도약", key: "KeyY", group: "이동" },
+  knack: { name: "직업의 재주", key: "KeyU", group: "모험" },
+  vial: { name: "물약 던지기 (꺼내기)", key: "KeyI", group: "전투" },
+  hurl: { name: "무기 던지기 (고쳐 쥐기)", key: "KeyO", group: "전투" },
   draw: { name: "무기 뽑기 · 넣기", key: "KeyX", group: "전투" },
   mercy: { name: "살려 두기 (켜고 끄기)", key: "KeyK", group: "전투" },
   order: { name: "지시 (길게: 휠)", key: "KeyZ", group: "전투" },

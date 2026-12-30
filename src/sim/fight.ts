@@ -2,8 +2,10 @@
 // 몸을 옮기는 일은 world.ts가 한다. 여기서는 적의 조작을 대신 넣고, 맞은 결과를 계산한다.
 
 import { fillOf, mix, type Pantry, START_FOOD } from "./food";
-import { needFor, pickBody, pickHoist, pickThing, tossFar, tossOf, weighOf } from "./aim";
+import { leapFar, leapTo, needFor, pickBody, pickHoist, pickThing, tossFar, tossOf, weighOf } from "./aim";
 import type { Climb } from "./climb";
+import type { Suit } from "./guise";
+import { ARMS } from "./items";
 import { type Bolt, type Buff, Cast, type Focus, type Task } from "./cast";
 import type { BuffId, DmgType, ShotLook, SkillId } from "./classes";
 import { type Abil, DEFAULT_HERO, type Hero, ROLES } from "./hero";
@@ -23,7 +25,7 @@ import type { Talk } from "./talk";
 import type { Npc } from "../story/types";
 import { Dice } from "./rng";
 import { GALE } from "./ashes";
-import { ALLY, BASE_LEVEL, BREATH, foeHp, foeXp, heroXp, poiseOf, CALL, CAMP, HEAR, KEEN, FALL_UNIT, HOIST, HOP_CHANCE, HOST, TALK, lockOf, LOSE_TRACK_TICKS, ORDER_RUSH, PACK_RANGE, PARRY, POTIONS, qualityOf, STAMINA, REMEMBER_TICKS, ROUND_TICKS, ROUT_TICKS, REST, SAVE_ROLL_TICKS, massOf, RIVAL, SEARCH, SHOVE, SHIELD_RANGE, SLOW_START_TICKS, SNEAK, stillOf, STATS, SURFACE, SURPRISE_TICKS, THROW, fixed, isBeast, isMute, isBig, isWinged, TRACE, TRIP, TURN, WITS, FLASKS } from "./rules";
+import { ALLY, BASE_LEVEL, BREATH, CALL, CAMP, FALL_UNIT, fixed, FLASKS, foeHp, foeXp, HEAR, heroXp, HOIST, HOP_CHANCE, HOST, isBeast, isBig, isMute, isWinged, KEEN, LEAP, lockOf, LOSE_TRACK_TICKS, massOf, ORDER_RUSH, PACK_RANGE, PARRY, poiseOf, POTIONS, qualityOf, REMEMBER_TICKS, REST, RIVAL, ROUND_TICKS, ROUT_TICKS, SAVE_ROLL_TICKS, SEARCH, SHIELD_RANGE, SHOVE, SLOW_START_TICKS, small, SNEAK, SPLASH, STAMINA, STATS, stillOf, SURFACE, SURPRISE_TICKS, TALK, THROW, TRACE, TRIP, TURN, WITS } from "./rules";
 import { DT, type Prompt, type Kind, type ShotState, type SimEvent } from "./types";
 import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
@@ -288,7 +290,17 @@ export interface Body {
   climb: Climb | null;
   /** 어느 편도 아닌 인물이 둘레를 살피는 상태 (talk.ts). */
   heed: { yaw: number; until: number; at: { x: number; z: number } | null; veil: Veil } | null;
+  /** 걸친 남의 옷과, 주문으로 꾸민 것이면 풀리는 틱 (guise.ts). */
+  guise: Suit | null;
+  mask: number;
+  /** 싸움 밖의 재주를 다시 쓸 수 있는 틱 (knack.ts). */
+  knackAt: number;
+  /** 홀린 사람과 풀리는 틱. */
+  charm: { by: number; til: number } | null;
 }
+
+/** 힘이 갑절이 된 몸: 분노했거나, 괴력을 냈다. */
+export const mighty = (e: { buffs: Map<BuffId, unknown> }): boolean => e.buffs.has("rage") || e.buffs.has("might");
 
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, level = BASE_LEVEL[kind], sheet = sheetOf(kind, level, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
@@ -297,7 +309,7 @@ export function freshBody(kind: Kind, h: Hero | null = null): Body {
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
-    sneak: false, soft: false, parry: 0, parried: 0, react: 0, resting: 0, rests: s.foe ? 0 : restsOf(hero), sightK: 1,
+    guise: null, mask: 0, knackAt: 0, charm: null, sneak: false, soft: false, parry: 0, parried: 0, react: 0, resting: 0, rests: s.foe ? 0 : restsOf(hero), sightK: 1,
   };
 }
 
@@ -856,7 +868,7 @@ export class Fight {
     p.resting = 0;
     this.world.party.luck = true;
     for (const q of this.crew(p)) {
-      q.resting = 0;
+      q.resting = q.knackAt = 0;
       // 함께 쉰 사람은 저마다 한 번을 쓴다. 조종을 바꿔 가며 더 쉬지는 못한다
       if (q.rests <= 0) continue;
       q.rests--;
@@ -961,11 +973,12 @@ export class Fight {
     best.spoils = null;
     if (near > 0.05) p.yaw = yawOf(best.x - p.x, best.z - p.z);
     this.pocket(p, loot, best);
+    this.world.guise.strip(p, best, !best.mind?.lot);
     return true;
   }
 
   /** 주운 것을 챙긴다. */
-  pocket(p: Ent, { gold, potions, flasks, food = {}, items }: Loot, at: { x: number; y: number; z: number }): void {
+  pocket(p: Ent, { gold, potions, flasks, food = {}, items }: Loot, at: { x: number; y: number; z: number }, hush = false): void {
     const has = (i: ItemId) => p.bag.includes(i) || Object.values(p.gear!).includes(i);
     const fresh = items.filter((i) => !has(i)), spare = items.filter(has);
     p.gold += gold + spare.length * SPARE_GOLD;
@@ -974,6 +987,10 @@ export class Fight {
     p.food = mix(p.food, food);
     // 이미 보낸 스냅샷을 건드리지 않게 새로 만든다
     if (fresh.length) p.bag = [...p.bag, ...fresh];
+    // 빈손이면 주운 무기를 바로 쥔다
+    const arm = p.gear && !p.gear.weapon && p.hero && fresh.find((i) => ITEMS[i].slot === "weapon" && canUse(p.hero!, i));
+    if (arm) (p.gear = { ...p.gear!, weapon: arm }), (p.bag = p.bag.filter((i) => i !== arm)), this.dress(p);
+    if (hush) return;
     this.world.events.push({ kind: "loot", tick: this.world.tick, by: p.id, gold: gold + spare.length * SPARE_GOLD, potions, flasks, food, items: fresh, spare, x: at.x, y: at.y, z: at.z });
   }
 
@@ -1036,7 +1053,7 @@ export class Fight {
     const cart = grabs ? null : w.works.mine.cart(p);
     if (cart) return { ...at("ride", cart), label: "광차를 밀며 올라타기" };
     const need = (heavy: number) => {
-      const n = needFor(p.hero, p.buffs.has("rage"), heavy);
+      const n = needFor(p.hero, mighty(p), heavy);
       return n ? { need: n } : {};
     };
     // 물건과 몸 가운데 커서에 가까운 것을 든다. 산 상대는 싸울 때나 들려고 할 때만 짚는다
@@ -1063,7 +1080,7 @@ export class Fight {
     else if (q.does === "loot") this.loot(p, { x: q.x, z: q.z });
     else if (q.does === "pick") this.pick(p, this.world.things.drops.find((d) => d.id === q.to)!);
     else if (q.does === "talk") to!.mind ? this.world.mercy.talk(p, to!) : this.world.talks.greet(p, to!);
-    else if (q.does === "bind") this.world.mercy.bind(to!);
+    else if (q.does === "bind") this.world.mercy.bind(to!, p);
     else if (q.does === "look") this.world.tells.look(p);
     else if (q.does === "meal") this.world.camp.supper(p);
     else if (q.does === "bed") this.world.camp.lie(p);
@@ -1082,9 +1099,9 @@ export class Fight {
     this.cast.begin(p, "aid", to.x, to.z, ALLY.aidTicks, ALLY.aidTicks, null, to.id);
   }
 
-  raise(p: Ent | null, id: number): void {
+  raise(p: Ent | null, id: number, far = false): void {
     const t = this.world.ents.get(id);
-    if (!t || t.hp > 0 || (p && (t.saves[1] >= 3 || gap(p, t) > ALLY.aid + 0.4))) return;
+    if (!t || t.hp > 0 || (p && (t.saves[1] >= 3 || (!far && gap(p, t) > ALLY.aid + 0.4)))) return;
     t.hp = 1;
     t.saves = [0, 0];
     t.die = 0;
@@ -1107,7 +1124,7 @@ export class Fight {
   /** 지금 든 것을 던질 수 있는 거리. 몸은 무거울수록 가까이 떨어진다. */
   tossFar(e: Ent): number {
     const t = this.world.things.held(e);
-    return t ? tossOf(e, e.sheet.mods.str, e.buffs.has("rage"), t.kind, this.load(t)) : tossFar(e.sheet.mods.str, false);
+    return t ? tossOf(e, e.sheet.mods.str, mighty(e), t.kind, this.load(t)) : tossFar(e.sheet.mods.str, false);
   }
 
   /** 산 상대를 붙잡아 든다. 이기지 못하면 보조 행동만 쓴다. */
@@ -1187,6 +1204,61 @@ export class Fight {
     if (p.task || !p.grounded || p.roll > 0 || p.prone > 0) return;
     p.swing = null;
     th.take(p, th.add("pebble", 0, p.x, p.z, p.yaw, { boxes: [], reach: 0.1 }));
+  }
+
+  /** 물약을 꺼내 든다. 깨진 자리의 사람들이 함께 낫는다. */
+  vial(p: Ent): void {
+    const th = this.world.things, held = th.held(p);
+    if (held) return void (held.kind === "vial" && th.putDown(p));
+    if (p.task || !p.grounded || p.roll > 0 || p.prone > 0) return;
+    if (p.potions <= 0) return void this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why: "empty" });
+    if (p.bonus > 0) return void this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why: "wait" });
+    this.rouse(p);
+    p.swing = null;
+    p.potions--;
+    th.take(p, th.add("vial", 0, p.x, p.z, p.yaw, { boxes: [], reach: 0.1 }));
+  }
+  /** 물약이 깨졌다. 적도 아군도 가리지 않고, 쓰러진 일행은 일어난다. */
+  splash(x: number, z: number, y: number, by: number): void {
+    const w = this.world, p = w.ents.get(by);
+    if (p && !p.mind) p.bonus = Math.max(p.bonus, ROUND_TICKS);
+    for (const e of [...w.ents.values()]) {
+      if (gap(e, { x, z }) > SPLASH || Math.abs(e.y - y) > 1.4 || e.hp >= e.maxHp || (e.hp <= 0 && (!!e.mind || !!e.npc || e.saves[1] >= 3))) continue;
+      if (e.hp <= 0) this.raise(p ?? null, e.id, true);
+      const v = Math.min(e.maxHp - e.hp, this.dice.roll(2, 4) + 2);
+      e.hp += v;
+      w.events.push({ kind: "heal", tick: w.tick, by: e.id, dmg: v, x: e.x, y: e.y, z: e.z });
+    }
+  }
+  /** 손에 든 무기를 던지려고 고쳐 쥔다. */
+  hurl(p: Ent): void {
+    const th = this.world.things, held = th.held(p), item = p.gear?.weapon;
+    if (held) return void (held.kind === "arm" && th.putDown(p));
+    if (p.task || !p.grounded || p.roll > 0 || p.prone > 0) return;
+    const n = item ? ARMS.indexOf(ITEMS[item].weapon!.model) : -1;
+    if (!item || n < 0) return void this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why: "empty" });
+    this.rouse(p);
+    p.swing = null;
+    p.gear = { ...p.gear!, weapon: null };
+    this.dress(p);
+    const t = th.add("arm", n, p.x, p.z, p.yaw, { boxes: [], reach: 0.1 });
+    t.item = item;
+    th.take(p, t);
+  }
+  /** 가리킨 자리로 뛴다. 벼랑 사이도 건너지만, 닿는 자리는 뛰는 사람이 정한다. */
+  leap(p: Ent): void {
+    const w = this.world, hot = this.inFight(p);
+    if (p.hp <= 0 || p.task || !p.grounded || p.roll > 0 || p.prone > 0 || p.climb || p.buffs.has("held")) return;
+    if (p.hold && !small(w.things.held(p)?.kind)) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "busy" });
+    if (hot && (p.bonus > 0 || p.stamina < LEAP.cost)) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "wait" });
+    const at = leapTo(w.map, p, p.input.ax ?? p.x - Math.sin(p.yaw) * 9, p.input.az ?? p.z - Math.cos(p.yaw) * 9, leapFar(p.sheet.mods.str, (b) => p.buffs.has(b))), dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz);
+    if (far < LEAP.least) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "target" });
+    this.rouse(p);
+    p.swing = null;
+    p.yaw = yawOf(dx, dz);
+    if (hot) (p.bonus = LEAP.bonus), this.spend(p, LEAP.cost * p.sheet.ease);
+    w.fling(p, dx, dz, LEAP.ticks(far), true);
+    w.events.push({ kind: "jump", tick: w.tick, by: p.id, x: p.x, y: p.y, z: p.z });
   }
 
   /** 던질 수 있는 거리로 줄인 자리. */
@@ -1994,7 +2066,7 @@ export class Fight {
     // 물이 깊을수록 떨어지는 힘을 받아 준다
     drop -= Math.max(0, this.world.wet(e)) * 3;
     const n = Math.floor(drop / FALL_UNIT);
-    if (n < 1 || e.hp <= 0) return;
+    if (n < 1 || e.hp <= 0 || (e.buffs.has("stride") && !e.tossed)) return;
     // 밀려 떨어진 사람은 민 사람을 용서하지 않는다
     const by = e.npc && this.world.tick - e.soreAt < 90 ? this.world.ents.get(e.soreBy) : null;
     if (by) this.provoke(e, by);

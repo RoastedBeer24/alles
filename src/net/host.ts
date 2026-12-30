@@ -5,6 +5,7 @@
 
 import { rawOf, readGrow } from "../sim/growth";
 import { type FoodId, FOODS } from "../sim/food";
+import { isSuit } from "../sim/guise";
 import { seat, unseat } from "../sim/guests";
 import { ITEMS, type ItemId } from "../sim/items";
 import { isKey, tidyHero } from "../sim/save";
@@ -41,7 +42,7 @@ interface Guest {
 }
 
 const ORDERS = ["free", "focus", "guard", "hold"];
-const PLAIN = ["lie", "jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "camp", "interact", "shove", "grab", "flask", "pebble", "pry", "pocket", "mercy", "parley", "bonus", "leave"];
+const PLAIN = ["lie", "jump", "roll", "draw", "potion", "surge", "loot", "sneak", "parry", "rest", "camp", "interact", "shove", "grab", "flask", "pebble", "pry", "pocket", "mercy", "parley", "knack", "vial", "hurl", "leap", "bonus", "leave"];
 /** 손님이 보낸 행동. 현장을 되돌리거나 규칙을 바꾸는 것은 판을 연 사람만 한다. */
 export function tidyAction(v: unknown): Action | null {
   const a = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, int = (x: unknown) => typeof x === "number" && Number.isInteger(x);
@@ -56,6 +57,7 @@ export function tidyAction(v: unknown): Action | null {
   if (a.kind === "table") return { kind: "table", auto: a.auto === true };
   if (a.kind === "say" && int(a.n)) return { kind: "say", n: a.n as number, ...(typeof a.at === "string" && a.at.length < 100 ? { at: a.at } : {}) };
   if (a.kind === "equip" && typeof a.item === "string" && Object.hasOwn(ITEMS, a.item)) return { kind: "equip", item: a.item as ItemId, ...(int(a.who) ? { who: a.who as number } : {}) };
+  if (a.kind === "guise" && (a.suit === null || isSuit(a.suit))) return { kind: "guise", suit: a.suit, ...(int(a.who) ? { who: a.who as number } : {}) };
   if (a.kind === "grow") {
     const g = readGrow(a);
     return g && { kind: "grow", ...g, ...(int(a.who) ? { who: a.who as number } : {}) };

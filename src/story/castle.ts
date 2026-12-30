@@ -107,12 +107,14 @@ export const tik: Scene = {
         { text: "왕과 심부름꾼은 왜 싸우지?", once: true, to: "why" },
         { text: "성 안의 이야기를 들려줘.", if: { gold: 5 }, once: true, do: [{ gold: -5 }], to: "talk" },
         { text: "다음에." },
+        { text: "뼈 말고 숨을 걸지. 누가 오래 참나.", tag: "몽크", if: { cls: ["monk"], not: "tik_won" }, once: true, to: "breath", up: true },
       ],
     },
     win: { lines: [n("뼈 셋이 나란히 선다. 고블린들이 숨을 들이쉰다."), ti("서, 섰다! 뼈가 섰다!", "surprise"), ti("손님은 운이 있다. 운 있는 놈한테는 붙는 거다. 틱 할머니가 그랬다. 할머니는 못 붙어서 죽었다.", "smile")], do: [{ gold: 12 }, { flag: "tik_won" }, { xp: 50 }], to: "friend" },
     lose: { lines: [ti("틱이 이겼다! 신발값이다!", "laugh")], do: [{ gold: -5 }], to: "ask" },
     why: { lines: [ti("삼백 닢이다. 절반은 받았다. 절반은 심부름꾼이 들고 왔다. 그런데 왕이 삼백을 더 달라고 했다."), ti("심부름꾼은 다리 건너에 있다. 여자도 다리 건너에 있다. 다리는 왕한테 있다. 그래서 다들 서 있다. 사흘째다.", "blink")], do: [{ flag: "castle_deadlock" }, { xp: 25 }], to: "ask" },
     talk: { lines: [ti("서쪽 둥근 탑에는 못 간다. 부엉이 머리 달린 곰이 있다. 왕이 키우려다 셋이 먹혔다."), ti("막사 놈들은 교대만 기다린다. 문은 밖에서 걸린다. 틱이 한번 걸었다가 맞았다."), ti("밤에 여자가 자면 촛불이 켜진다. 아무도 안 켰는데. 그래서 즈라는 안 잔다.", "surprise")], do: [{ flag: "yard_hint" }, { flag: "rowan_fire" }, { xp: 25 }], to: "ask" },
+    breath: { lines: [ti("숨? 숨은 공짜다. 공짜를 걸면 틱은 손해가 없다!", "smile"), n("열을 세기 전에 고블린 셋의 얼굴이 차례로 부푼다. 당신은 백까지 세고 눈을 뜬다."), ti("손님은 물고기다! 할머니가 물고기한테는 붙으라고 했다!", "surprise")], do: [{ flag: "tik_won" }, { xp: 50 }], to: "friend" },
   },
 };
 
@@ -235,6 +237,7 @@ export const urg: Scene = {
         { text: "구르즈는 끝났다. 우리가 그랬다.", if: { flag: "gurz_dead", not: "mok_paid" }, once: true, check: { skill: "위협", dc: 15, ok: "weigh", no: "laugh", react: { surina: [["왕이 의자를 고쳐 앉았습니다. 통했습니다.", "calm"], ["저자는 겁먹지 않습니다.", "fight"]], naivara: [["땀 냄새가 바뀌었다.", "calm"], ["…맹수는 소문을 무서워하지 않는다.", "calm"]] } } },
         { text: "왕이라면 직접 겨뤄 보시지. 일대일로.", to: "duel" },
         { text: "물러가겠습니다." },
+        { text: "우리 고향의 왕은 맨 앞에서 뛰었는데.", tag: "바바리안", if: { cls: ["barbarian"], not: "urg_pleased" }, once: true, to: "front", up: true },
       ],
     },
     pleased: { lines: [n("왕의 손이 저도 모르게 관으로 올라간다."), ur("…보이나. 매일 아침 물통에 비춰 보고 쓴다. 아무도 말해 주지 않았다.", "shy"), ur("너는 눈이 있다. 눈 있는 자에게는 값을 다르게 부른다.", "smile")], do: [{ flag: "urg_pleased" }, { xp: 50 }], to: "ask" },
@@ -275,6 +278,7 @@ export const urg: Scene = {
     },
     crown: { lines: [n("왕이 관을 고쳐 쓴다. 한참을 그러고 있다."), ur("…고맙다. 가라. 짐이 그런 말을 했다고는 하지 마라.", "shy")], do: [{ gold: 30 }] },
     bye: { lines: [ur("성은 짐의 것이다. 조용한 성이다. 마침내.")] },
+    front: { lines: [n("호위들이 일제히 천장을 본다. 천장은 없다."), ur("…짐도 뛰었다. 젊을 때. 앞에서 뛰던 놈은 다 죽었고, 뒤에서 본 놈이 의자에 앉았다."), ur("마음에 안 드는 말이다. 하지만 짐에게 그런 말을 하는 놈도 오랜만이다.", "smile")], do: [{ flag: "urg_pleased" }, { xp: 50 }], to: "ask" },
   },
 };
 
@@ -650,6 +654,8 @@ export const hanel: Scene = {
         { text: "삯은 제대로 받았나?", check: { skill: "설득", dc: 14, adv: { flag: "hanel_hint" }, ok: "quit", no: "proud", react: { surina: [["지휘관끼리는 통하는 말이 있습니다.", "calm"], ["자존심을 건드렸습니다.", "blink"]], vistra: [["그 둘, 여관에서 치료받고 있으면 좋겠다. 진심이야.", "sad"], ["미안, 나쁜 뜻은 아니었을 거야!", "surprise"]], callista: [["정답은 늘 밀린 삯이지.", "wink"], ["너무 일찍 꺼냈어.", "blink"]] } } },
         { text: "육십 닢. 네 사람 몫이다. 오늘 떠나라.", if: { gold: 60 }, do: [{ gold: -60 }], to: "quit" },
         { text: "계속 가시오." },
+        { text: "둘째 조다. 우리도 삯을 못 받았다.", tag: "용병의 겉옷", if: { guise: "sellsword" }, once: true, to: "second", up: true },
+        { text: "칼은 첫날에 다 됐을 텐데.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "edge", up: true },
       ],
     },
     raid: { lines: [n("숫돌이 멈춘다."), ha("길만 막았어. 옆길을. 고블린이 그렇게까지 할 줄은…", "sad"), ha("아니, 알았지. 알았는데 물어보지 않았어. 그게 내 몫이야."), s("열하나입니다. 당신이 묻지 않은 수가.", "fight", { with: "surina" }), ha("…외워 둘게.", "sad", { with: "surina" })], do: [{ flag: "hanel_raid" }, { flag: "hired_blades" }], to: "ask" },
@@ -665,6 +671,8 @@ export const hanel: Scene = {
       ],
       do: [{ flag: "hanel_quit" }, { flag: "tower_key" }, { off: "kol" }, { off: "isra" }, { off: "den" }, { off: "hanel" }, { leave: true }, { xp: 250 }],
     },
+    second: { lines: [ha("둘째 조? 우린 조가 하나뿐인데."), n("숫돌 소리가 멎는다. 그녀가 당신의 기운 겉옷을 위아래로 본다."), ha("…또 샀구나. 우리 줄 돈도 없다면서, 사람을 또 샀어.", "fight")], do: [{ flag: "hanel_hint" }, { xp: 60 }], to: "ask" },
+    edge: { lines: [ha("…눈 좋네. 첫날 점심때 다 됐어."), ha("근데 손을 놀리고 있으면 애들이 와서 묻거든. 우리 언제 가냐고. 할 말이 없어서 칼을 갈아.", "sad")], do: [{ flag: "hanel_hint" }, { xp: 40 }], to: "ask" },
   },
 };
 

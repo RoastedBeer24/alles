@@ -127,7 +127,7 @@ export const cloakpeg: Scene = {
   start: [{ if: { not: ["cloak_worn", "manor_free"] }, to: "open" }],
   beats: {
     open: { lines: [n("붉은 망토가 여섯 벌 걸려 있다. 못은 아홉 개다. 망토마다 안쪽에 이름이 적혀 있는데, 둘은 줄을 그어 지웠다.")], opts: [{ text: "지워진 이름의 망토를 걸친다.", to: "wear" }, { text: "건드리지 않는다." }] },
-    wear: { lines: [n("남의 냄새가 난다. 연기와 술, 그리고 약간의 겁. 이 밑에서는 얼굴보다 망토를 먼저 본다. 뛰거나 무기를 들지만 않으면 될 것이다."), c("빨간색 안 어울린다, 너. 나는 어울리고.", "wink", { with: "cora" }), v("나는 반만 가려지는데. 아래쪽 반.", "laugh", { with: "vistra" })], do: [{ flag: "cloak_worn" }, { xp: 50 }] },
+    wear: { lines: [n("남의 냄새가 난다. 연기와 술, 그리고 약간의 겁. 이 밑에서는 얼굴보다 망토를 먼저 본다. 뛰거나 무기를 들지만 않으면 될 것이다."), c("빨간색 안 어울린다, 너. 나는 어울리고.", "wink", { with: "cora" }), v("나는 반만 가려지는데. 아래쪽 반.", "laugh", { with: "vistra" })], do: [{ garb: "cloak" }, { flag: "cloak_worn" }, { xp: 50 }] },
   },
 };
 

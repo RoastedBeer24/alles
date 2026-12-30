@@ -11,6 +11,8 @@ export type Trait =
   | "lie" | "sell" | "slay" | "bully" | "burn" | "hunt" | "rob" | "wreck" | "break" | "leave" | "crown" | "cage" | "sneak" | "pity"
   /** 여느 사람의 것을 훔친다, 나쁜 자들의 것을 훔친다. */
   | "filch" | "fleece"
+  /** 주문으로 마음을 홀린다. */
+  | "charm"
   /** 무릎 꿇은 적을 살려 보낸다, 벤다. */
   | "spare" | "reap";
 /** 소문이 도는 곳. src/maps/realm.ts의 이름과 같다. */
@@ -42,18 +44,18 @@ export interface Deed {
 
 /** 저마다 귀히 여기는 것과 참지 못하는 것 (docs/relations.md). */
 export const VALUES: Record<Pal, { likes: Trait[]; hates: Trait[]; love: string; hate: string }> = {
-  surina: { likes: ["guard", "truth", "spare"], hates: ["lie", "sell", "filch", "fleece", "reap"], love: "약속을 지키는 것, 약한 사람 앞에 서는 것, 항복을 받아 주는 것", hate: "거짓 보고, 사람을 값으로 치르는 것, 누구의 것이든 훔치는 것, 무기를 버린 자를 베는 것" },
+  surina: { likes: ["guard", "truth", "spare"], hates: ["lie", "sell", "filch", "fleece", "reap", "charm"], love: "약속을 지키는 것, 약한 사람 앞에 서는 것, 항복을 받아 주는 것", hate: "거짓 보고, 사람을 값으로 치르는 것, 누구의 것이든 훔치는 것, 무기를 버린 자를 베는 것" },
   vistra: { likes: ["share", "mercy", "guard", "spare"], hates: ["slay", "lie", "filch", "reap"], love: "가진 것을 나누는 것, 겁내면서도 나서는 것", hate: "항복한 사람을 베는 것, 속임수, 없는 사람의 것을 훔치는 것" },
-  cora: { likes: ["share", "secret", "filch", "fleece"], hates: ["sell", "pity", "reap"], love: "캐묻지 않는 것, 먹을 것, 빠른 손", hate: "팔아넘기는 것, 불쌍하다는 눈, 빈손인 사람을 찌르는 것" },
+  cora: { likes: ["share", "secret", "filch", "fleece", "charm"], hates: ["sell", "pity", "reap"], love: "캐묻지 않는 것, 먹을 것, 빠른 손", hate: "팔아넘기는 것, 불쌍하다는 눈, 빈손인 사람을 찌르는 것" },
   naivara: { likes: ["beast", "secret", "truth"], hates: ["burn", "hunt", "spare"], love: "침묵을 지켜 주는 것, 짐승을 살려 두는 것", hate: "숲을 태우는 것, 떠벌리는 것, 우리를 본 자를 놓아주는 것" },
-  callista: { likes: ["wit", "secret", "fleece", "spare"], hates: ["sell", "bully", "reap"], love: "재치, 비밀을 지키는 것, 욕심쟁이가 털리는 것, 멋있게 보내 주는 것", hate: "남의 비밀을 파는 것, 힘없는 사람을 괴롭히는 것, 끝난 싸움에 피를 보태는 것" },
-  rowan: { likes: ["ask", "home", "fleece", "spare"], hates: ["sell", "crown", "cage", "filch", "reap"], love: "물어보고 정하는 것, 이름으로 부르는 것, 잡은 사람을 풀어 주는 것", hate: "넘기거나 옮기는 것, 왕으로 떠받드는 것, 붙잡힌 사람을 죽이는 것" },
-  gureum: { likes: ["mercy", "ask", "rest", "spare"], hates: ["slay", "break", "filch", "reap"], love: "참는 것, 로완을 사람으로 대하는 것", hate: "까닭 없는 죽임, 약속을 어기는 것, 남의 것에 손대는 것" },
+  callista: { likes: ["wit", "secret", "fleece", "spare", "charm"], hates: ["sell", "bully", "reap"], love: "재치, 비밀을 지키는 것, 욕심쟁이가 털리는 것, 멋있게 보내 주는 것", hate: "남의 비밀을 파는 것, 힘없는 사람을 괴롭히는 것, 끝난 싸움에 피를 보태는 것" },
+  rowan: { likes: ["ask", "home", "fleece", "spare"], hates: ["sell", "crown", "cage", "filch", "reap", "charm"], love: "물어보고 정하는 것, 이름으로 부르는 것, 잡은 사람을 풀어 주는 것", hate: "넘기거나 옮기는 것, 왕으로 떠받드는 것, 붙잡힌 사람을 죽이는 것" },
+  gureum: { likes: ["mercy", "ask", "rest", "spare"], hates: ["slay", "break", "filch", "reap", "charm"], love: "참는 것, 로완을 사람으로 대하는 것", hate: "까닭 없는 죽임, 약속을 어기는 것, 남의 것에 손대는 것" },
   roywyn: { likes: ["lore", "wonder"], hates: ["wreck", "lie", "reap"], love: "궁금해하는 것, 기록을 지키는 것", hate: "책과 유적을 부수는 것, 말을 자르는 것, 물어볼 수 있는 사람을 죽이는 것" },
-  westra: { likes: ["truth", "rest"], hates: ["rob", "break", "filch", "fleece", "reap"], love: "솔직한 것, 죽은 이를 예우하는 것", hate: "무덤이든 집이든 뒤지는 것, 맹세를 비웃는 것, 항복한 자를 베는 것" },
-  tallis: { likes: ["wonder", "dim", "spare"], hates: ["cage", "sell"], love: "처음 보는 것을 함께 보는 것, 불빛을 낮추는 것, 나가는 길을 내주는 것", hate: "가두는 것, 약점으로 흥정하는 것" },
+  westra: { likes: ["truth", "rest"], hates: ["rob", "break", "filch", "fleece", "reap", "charm"], love: "솔직한 것, 죽은 이를 예우하는 것", hate: "무덤이든 집이든 뒤지는 것, 맹세를 비웃는 것, 항복한 자를 베는 것" },
+  tallis: { likes: ["wonder", "dim", "spare"], hates: ["cage", "sell", "charm"], love: "처음 보는 것을 함께 보는 것, 불빛을 낮추는 것, 나가는 길을 내주는 것", hate: "가두는 것, 약점으로 흥정하는 것" },
   reshana: { likes: ["beast", "land"], hates: ["burn", "hunt", "reap"], love: "산 것을 돌보는 것, 땅을 되돌리는 것", hate: "불, 재미로 하는 사냥, 싸움이 끝난 뒤의 죽임" },
-  vola: { likes: ["home", "guard", "fleece"], hates: ["leave", "sneak", "filch", "spare"], love: "모두 데리고 돌아오는 것, 짧은 말", hate: "다친 사람을 두고 가는 것, 뒤에서 치는 것, 우리 길을 아는 적을 돌려보내는 것" },
+  vola: { likes: ["home", "guard", "fleece"], hates: ["leave", "sneak", "filch", "spare", "charm"], love: "모두 데리고 돌아오는 것, 짧은 말", hate: "다친 사람을 두고 가는 것, 뒤에서 치는 것, 우리 길을 아는 적을 돌려보내는 것" },
 };
 export const PALS = Object.keys(VALUES) as Pal[];
 export const isPal = (who: string | null): who is Pal => !!who && Object.hasOwn(VALUES, who);
@@ -201,7 +203,7 @@ for (const who of PALS)
 
 /** 표시가 아니라 손과 말로 저지른 일: "이름:사람". 싸우지 않는 사람을 죽이거나, 까닭 없이 치거나, 던졌거나, 겁을 주어 입을 막았거나, 거짓말을 하다 들켰다. */
 interface HandDeed { size: Deed["size"]; traits: Trait[]; n: number; end: [string, string, string]; word?: -1; told?: (name: string) => [string, string]; /** 누구 짓인지 모를 때 도는 말. */ veil?: (name: string) => string }
-const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie" | "steal" | "paw" | "filch" | "fleece", HandDeed> = {
+const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie" | "steal" | "paw" | "filch" | "fleece" | "charm", HandDeed> = {
   slay: { size: 4, traits: ["slay", "bully"], n: -6, end: ["을", "를", " 죽였다"], word: -1, told: (q) => [`${josa(q, "을", "를")} 죽인 게 자네들이라며. 칼도 안 든 사람을.`, "길에서 만나는 사람마다 벤다던데. 눈을 마주치지 말라더라."], veil: (q) => `${josa(q, "이", "가")} 죽은 채로 발견됐대. 누구 짓인지 본 사람이 없어. 자네들도 밤길 조심해.` },
   strike: { size: 2, traits: ["bully"], n: -4, end: ["을", "를", " 까닭 없이 쳤다"], word: -1, told: (q) => [`${josa(q, "을", "를")} 때렸다며. 뭘 잘못했다고.`, "인사 대신 주먹을 내민다던데."] },
   shove: { size: 1, traits: ["bully"], n: -2, end: ["을", "를", " 밀치고 들어 옮겼다"] },
@@ -211,6 +213,7 @@ const HANDS: Record<"slay" | "strike" | "shove" | "gag" | "lie" | "steal" | "paw
   steal: { size: 2, traits: [], n: -4, end: ["의", "의", " 것을 훔쳤다"], word: -1, told: (q) => [`${q}네 물건에 손댔다며. 여긴 다들 문도 안 잠그고 살던 데야.`, "저 일행이 왔다 가면 숟가락 수가 안 맞는다던데. 주머니 단속 잘해."], veil: (q) => `${q}네가 털렸대. 누가 그랬는지 아무도 몰라. 우리 집도 어제 자물쇠 새로 달았어.` },
   paw: { size: 1, traits: [], n: -2, end: ["의", "의", " 것에 손을 대다 들켰다"] },
   filch: { size: 1, traits: ["filch"], n: 0, end: ["의", "의", " 것에 몰래 손을 댔다"] },
+  charm: { size: 2, traits: ["charm"], n: -3, end: ["을", "를", " 주문으로 홀렸다"], word: -1, told: (q) => [`${q}한테 주문을 걸었다며. 본인은 웃고 있었대. 그게 더 무섭더라.`, "눈 마주치고 노래하면 마음을 뺏긴다던데. 난 귀 막고 있을게."] },
   fleece: { size: 1, traits: ["fleece"], n: 0, end: ["의", "의", " 것을 슬쩍했다"] },
 };
 export type Hand = keyof typeof HANDS;

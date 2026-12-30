@@ -6,6 +6,8 @@ import { countOf } from "../sim/food";
 import type { Action, EntityState } from "../sim/types";
 import { el } from "./dom";
 import { ORDERS } from "./party";
+import { KNACKS } from "../sim/knack";
+import { small } from "../sim/rules";
 import type { Order } from "../sim/party";
 import type { PartyState } from "../sim/types";
 import { ui } from "./scale";
@@ -23,17 +25,23 @@ export interface Pie {
 }
 /** 이보다 길게 누르면 휠이 열린다 (밀리초). */
 const HOLD = 200;
-const INNER = 46, OUTER = 124, DEAD = 30, GAP = 0.022;
+const DEAD = 30, GAP = 0.022;
+/** 고를 것이 많으면 도넛이 커진다. 그림이 서로 겹치지 않는 크기로. */
+const sizeOf = (n: number): [number, number] => (n > 12 ? [72 + (n - 12) * 7, 146 + (n - 12) * 8] : [46, 124]);
 const NS = "http://www.w3.org/2000/svg";
 
 export function pies(me: EntityState, camp = false): Pie[] {
+  const own = me.hero && KNACKS[me.hero.cls], other = (k: string) => (me.hold && me.hold !== k ? "손에 든 것이 있다" : undefined);
   const fight = me.mode === "combat", cool = me.bonusWait > 0 ? `${me.bonusWait.toFixed(1)}초 뒤` : undefined;
   return [
     { name: "밀기", note: "가리킨 쪽의 사람이나 물건을 밀친다", icon: "shove", action: { kind: "shove" }, act: "shove", off: me.hold ? "손에 든 것이 있다" : cool },
-    me.hold && me.hold !== "flask" && me.hold !== "pebble" ? { name: "내려놓기", note: "발치에 내려놓는다. 던지려면 들기 · 던지기 키나 공격 단추를 누른다", icon: "crate", action: { kind: "interact" } } : { name: "들기", note: "통과 상자, 돌과 바위, 시신, 일행과 적까지. 무거울수록 근력이 있어야 한다", icon: "crate", action: { kind: "grab" }, act: "grab", off: me.hold ? "손에 든 것이 있다" : undefined },
+    me.hold && !small(me.hold) ? { name: "내려놓기", note: "발치에 내려놓는다. 던지려면 들기 · 던지기 키나 공격 단추를 누른다", icon: "crate", action: { kind: "interact" } } : { name: "들기", note: "통과 상자, 돌과 바위, 시신, 일행과 적까지. 무거울수록 근력이 있어야 한다", icon: "crate", action: { kind: "grab" }, act: "grab", off: me.hold ? "손에 든 것이 있다" : undefined },
     { name: me.hold === "flask" ? "화염병 넣기" : "화염병", note: "꺼내 들고 겨눈 다음 던진다", icon: "flask", action: { kind: "flask" }, act: "flask", count: me.flasks, off: me.hold === "flask" ? undefined : me.hold ? "손에 든 것이 있다" : me.flasks ? undefined : "남은 것이 없다" },
     { name: me.hold === "pebble" ? "돌멩이 버리기" : "돌멩이", note: "주워 들고 던진다. 떨어진 자리로 귀가 쏠린다. 거듭하면 속지 않는다", icon: "pebble", action: { kind: "pebble" }, act: "pebble", off: me.hold && me.hold !== "pebble" ? "손에 든 것이 있다" : undefined },
     { name: "회복 물약", note: "2d4+2만큼 회복한다", icon: "potion", action: { kind: "potion" }, act: "potion", count: me.potions, off: me.potions ? cool : "남은 것이 없다" },
+    { name: me.hold === "vial" ? "물약 넣기" : "물약 던지기", note: "꺼내 들고 겨눈 다음 던진다. 깨진 자리의 모두가 함께 낫는다", icon: "potion", action: { kind: "vial" }, act: "vial", count: me.potions, off: other("vial") ?? (me.hold === "vial" || me.potions ? (me.hold ? undefined : cool) : "남은 것이 없다") },
+    { name: me.hold === "arm" ? "무기 거두기" : "무기 던지기", note: "찬 무기를 고쳐 쥐고 던진다. 떨어진 자리를 밟고 지나가면 도로 집는다", icon: "shortsword", action: { kind: "hurl" }, act: "hurl", off: other("arm") ?? (me.hold === "arm" || (me.gear?.weapon && me.gear.weapon !== "fists") ? undefined : "던질 무기가 없다") },
+    ...(own ? [{ name: own.name, note: own.note, icon: "knack", action: { kind: "knack" }, act: "knack", off: fight ? "싸우는 중이다" : me.knack > 0 ? `${Math.ceil(me.knack)}초 뒤` : undefined } as Pie] : []),
     { name: me.sneak ? "일어서기" : "은신", note: "몸을 낮추고 숨어 다닌다", icon: "sneak", action: { kind: "sneak" }, act: "sneak", off: fight ? "싸우는 중이다" : undefined },
     { name: "짧은 휴식", note: "체력과 기술을 되찾는다", icon: "rest", action: { kind: "rest" }, act: "rest", count: me.rests, off: fight ? "싸우는 중이다" : me.rests ? undefined : "모두 썼다" },
     camp ? { name: "길로 돌아가기", note: "야영지를 떠나 왔던 자리로 간다", icon: "camp", action: { kind: "camp" }, act: "camp", off: fight ? "싸우는 중이다" : undefined }
@@ -105,7 +113,7 @@ export class Wheel {
       if (performance.now() - this.since < HOLD) return;
       this.open = true;
       // 화면 밖으로 나가지 않게 민다
-      const m = OUTER + 20;
+      const m = sizeOf(list().length)[1] + 20;
       this.at = { x: Math.max(m, Math.min(ui.w - m, this.from.x)), y: Math.max(m, Math.min(ui.h - m, this.from.y)) };
       this.root.style.left = `${this.at.x}px`;
       this.root.style.top = `${this.at.y}px`;
@@ -122,7 +130,7 @@ export class Wheel {
   }
 
   private draw(): void {
-    const n = this.list.length, svg = document.createElementNS(NS, "svg"), R = OUTER + 4;
+    const n = this.list.length, [INNER, OUTER] = sizeOf(n), svg = document.createElementNS(NS, "svg"), R = OUTER + 4;
     svg.setAttribute("viewBox", `${-R} ${-R} ${2 * R} ${2 * R}`);
     svg.setAttribute("width", String(2 * R));
     svg.setAttribute("height", String(2 * R));
@@ -146,6 +154,7 @@ export class Wheel {
     parts.push(this.label);
     const tip = el("div", "tip", p ? (p.off ?? p.note) : "끌어서 고르고, 떼면 실행한다");
     if (p?.off) tip.classList.add("off");
+    tip.style.top = `${OUTER + 12}px`;
     parts.push(tip);
     this.root.replaceChildren(...parts);
   }

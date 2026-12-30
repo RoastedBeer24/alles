@@ -167,6 +167,8 @@ export interface Sheet {
   /** 특성의 숫자 (growth.ts). */
   perks: Perks;
 }
+/** 던질 수 있는 무기의 꼴. 이 차례가 모델의 변형이다. */
+export const ARMS = ["sword", "axe", "mace", "staff", "bow", "wand"];
 const zero = (): Abils => Object.fromEntries(ABILS.map((a) => [a, 0])) as Abils;
 export function sheetOf(kind: Kind, level: number, gear: Gear | null, h: Hero | null = kind === "player" ? DEFAULT_HERO : null): Sheet {
   const s = STATS[kind], w = gear?.weapon ? ITEMS[gear.weapon].weapon! : null, armor = gear?.armor ? ITEMS[gear.armor] : null;
@@ -216,6 +218,11 @@ export interface Loot {
   /** 먹을 것. 긴 휴식에 쓴다. */
   food?: Pantry;
   items: ItemId[];
+}
+/** 무기 한 자루만 떨어져 있으면 그 모양 (ARMS의 차례 + 1). 아니면 0. */
+export function lone(l: Loot): number {
+  const w = l.items.length === 1 && !l.gold && !l.potions && !l.flasks && !l.food ? ITEMS[l.items[0]].weapon : undefined;
+  return w ? ARMS.indexOf(w.model) + 1 : 0;
 }
 /** 금화는 주사위로, 물약은 확률로 정한다. 장비는 맵에서 누가 지니는지 정해 둔다. */
 const PURSE: Record<Kind, { gold: [number, number] | null; potion: number; food: number }> = {

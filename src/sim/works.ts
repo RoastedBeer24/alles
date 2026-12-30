@@ -276,8 +276,9 @@ export class Works {
     const w = this.world, flags = w.party.flags;
     const heard = this.warned[i] ?? 0;
     if ((t.met && !flags.has(t.met)) || t.paid.some((f) => flags.has(f))) return void (this.warned[i] = 0);
-    const inside = w.fight.players().filter((p) => !p.bot && p.hp > 0 && !p.talk && p.x > t.box.x0 && p.x < t.box.x1 && p.z > t.box.z0 && p.z < t.box.z1);
-    const guards = [...w.ents.values()].filter((e) => e.npc && !e.away && PEOPLE[e.npc].band === t.band), sees = (e: Ent, p: Ent) => (heard ? gap(e, p) < 12 && w.fight.sees(e, p) : w.fight.senses.aware(e, p, p.sneak)), g = guards.find((e) => inside.some((p) => sees(e, p)));
+    const guards = [...w.ents.values()].filter((e) => e.npc && !e.away && PEOPLE[e.npc].band === t.band);
+    const inside = w.fight.players().filter((p) => !p.bot && p.hp > 0 && !p.talk && p.x > t.box.x0 && p.x < t.box.x1 && p.z > t.box.z0 && p.z < t.box.z1 && !guards.some((g) => w.guise.fools(g, p)));
+    const sees = (e: Ent, p: Ent) => (heard ? gap(e, p) < 12 && w.fight.sees(e, p) : w.fight.senses.aware(e, p, p.sneak)), g = guards.find((e) => inside.some((p) => sees(e, p)));
     if (!g) return void (this.warned[i] = Math.max(0, heard - 5));
     if (!heard) this.bark(g, t.say);
     // 한 번 본 사람은 눈으로 좇는다. 등 뒤로 지나가도 놓치지 않는다
@@ -484,7 +485,7 @@ export class Works {
   /** 잠든 무리를 깨운다. */
   rouse(band: string): void {
     const n = this.data?.nap;
-    if (n?.band !== band) return;
+    if (!n || n.band !== band) return;
     this.world.party.flags.delete(n.flag);
     this.drunk = 0;
     for (const g of this.world.fight.groups) if (g.band === band) for (const e of g.foes) if (e.mind!.doze) (e.mind!.doze = false), (e.resting = 0), (e.mind!.idle = STATS[e.kind].blows[0].len);

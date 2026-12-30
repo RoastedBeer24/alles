@@ -312,6 +312,8 @@ export const rask: Scene = {
         { text: "당신들이 찾는 하플링이 여기 있어요.", if: { with: "cora" }, to: "sell" },
         { text: "비켜. 아니면 비키게 해 주지. (무기를 든다)", do: [{ turn: true }] },
         { text: "돌아가지요." },
+        { text: "교대입니다. 길목은 조용합니까?", tag: "젠타림 겉옷", if: { guise: "zhent" }, once: true, to: "relief", up: true },
+        { text: "창 둘이 어깨를 붙이고 섰군요. 저러면 한 사람 몫밖에 못 해요.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "spacing", up: true },
       ],
     },
     word: { lines: [n("펜이 멈춘다. 그가 처음으로 고개를 든다."), r("…더린이군. 또."), r("그 말을 아는 자는 통과시키는 게 규칙이다. 규칙은 규칙이지. 지나가라.")], do: [{ flag: "zhent_pass" }, { xp: 75 }] },
@@ -363,6 +365,8 @@ export const rask: Scene = {
     },
     pass: { lines: [r("지나가라. 줄 서 있는 사람 많다."), n("뒤에는 아무도 없다.")] },
     deal: { lines: [r("새 소식이 있으면 가져와라. 값은 그때 정하지.")] },
+    relief: { lines: [r("교대는 그믐이다. 사흘 이르군."), n("펜 끝이 당신의 옷깃에 수놓인 뱀을 한 번 짚고 내려간다."), r("…더린이 또 날짜를 틀렸겠지. 지나가라. 이름은 나중에 적겠다.")], do: [{ flag: "zhent_pass" }, { xp: 75 }] },
+    spacing: { lines: [n("그가 처음으로 장부에서 눈을 떼고 제 부하들을 본다. 그러고는 손가락 하나를 까딱인다. 창 하나가 세 걸음 옆으로 간다."), r("조언은 통행료로 셈한다. 이번 한 번이다.")], do: [{ flag: "zhent_pass" }, { xp: 60 }] },
   },
 };
 
@@ -436,6 +440,8 @@ export const morgan: Scene = {
         { text: "먹을 걸 나눠 줄게요.", if: { food: 3, not: "morgan_fed" }, do: [{ food: -3 }, { flag: "morgan_fed" }], to: "fed" },
         { text: "가진 걸 다 내놔. (무기를 든다)", do: [{ turn: true }] },
         { text: "불만 좀 쬐고 갈게요.", to: "bye" },
+        { text: "망보는 자리가 틀렸어요. 밑에서 보면 연기가 먼저 보여요.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "lookout", up: true },
+        { text: "고기가 공짜가 아니면, 뭘 잡아 오면 돼요?", tag: "바바리안", if: { cls: ["barbarian"] }, once: true, to: "hunt", up: true },
       ],
     },
     price: { lines: [m("봤지. 근데 본 값이 있어. 열 닢.", "wink")], to: "ask" },
@@ -451,6 +457,8 @@ export const morgan: Scene = {
     past: { lines: [m("네버윈터에서 일을 받았어. 상단 하나를 '막아 달라'고. 삯이 너무 좋길래 물었지. 막는 거냐, 없애는 거냐."), m("대답을 안 하더라고. 그래서 안 한다고 했더니, 다음 날 우리 숙소에 불이 났어. 눈은 그때."), m("그 일은 결국 고블린들이 맡았나 봐. 걔들은 안 묻거든.", "sad")], do: [{ flag: "hired_blades" }, { flag: "noble_hint" }, { xp: 50 }], to: "ask" },
     fed: { lines: [n("렌이 먼저 받는다. 셋으로 나누더니, 제일 큰 것을 파이크에게 준다."), m("…젠장. 이러면 못 털잖아.", "shy"), m("탑 뒤에 밧줄이 있어. 우리가 올라올 때 쓴 거야. 절벽 끝 그루터기에 걸면 아래 숲까지 내려가. 너 써.")], do: [{ flag: "rope" }, { flag: "morgan_friend" }, { xp: 50 }], to: "ask" },
     bye: { lines: [m("쬐는 건 공짜라니까.", "smile")] },
+    lookout: { lines: [m("렌, 들었냐. 내가 뭐랬어."), w("대장이 고른 자리잖아요.", "blink", { here: "wren" }), m("그러니까 내가 뭐랬냐고. 서툴다고 했지.", "laugh")], do: [{ xp: 40 }], to: "ask" },
+    hunt: { lines: [m("…보통은 깎아 달라고 하는데.", "blink"), m("이 언덕에 남은 건 늑대하고 우리뿐이야. 둘 다 맛없어.", "laugh")], do: [{ xp: 40 }], to: "ask" },
   },
 };
 export const pike: Scene = {

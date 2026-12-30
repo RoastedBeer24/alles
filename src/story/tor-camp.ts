@@ -79,6 +79,8 @@ export const karga: Scene = {
         { text: "무리를 걸고 도전한다.", to: "challenge" },
         { text: "사냥패가 남쪽에 있소. 귀를 세고 다니던데.", if: { flag: "heda_met", not: ["hunters_gone", "hunters_told"] }, to: "hunters" },
         { text: "잘 먹었소." },
+        { text: "크게 휘두르고 나면 왼쪽 어깨가 열리오.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "shoulder", up: true },
+        { text: "(고기를 뼈째 씹는다)", tag: "바바리안", if: { cls: ["barbarian"] }, once: true, to: "marrow", up: true },
       ],
     },
     boast: { lines: [ka("하! 벽을 넘었지! 고블린들이 우리 북소리에 오줌을 쌌고! 털북숭이 왕은 침대 밑에 숨었다!", "laugh"), n("둘러앉은 오크들이 함께 웃는다. 한 박자 늦게. 불가에는 빈자리가 열하나 있고, 아무도 거기에 앉지 않는다.")], do: [{ flag: "karga_pride" }], to: "ask" },
@@ -235,6 +237,8 @@ export const karga: Scene = {
     },
     wallwon: { lines: [ka("벽 위에 앉아 봤다! 카르가가! 크래그모 성벽에!", "laugh"), n("그의 뒤에 오크들이 앉아 있다. 몇은 기대어 있고, 몇은 누워 있다. 누운 사람에게는 망토가 덮여 있다."), ka("셋이다. 이번엔 셋. …이번엔 내가 지고 갈 거다.", "sad")] },
     retreat: { lines: [n("그가 위를 보고, 뒤를 본다. 뒤에는 살아 있는 오크 일곱이 그를 보고 있다."), ka("…"), ka("물러나라.", "sad"), n("말이 나왔다. 북이 멎는다. 오크들이 하나씩 등을 돌린다. 한 사람도 달리지 않는다."), ka("나왔네. 그 말이. 석 달 늦게.", "smile")], do: [{ flag: "siege_off" }, { flag: "tor_peace" }, { gone: "siege" }, { leave: true }, { xp: 300 }] },
+    shoulder: { lines: [ka("하! 타르쉬 영감하고 똑같은 소리를 하는군!", "laugh"), ka("그 어깨를 보고 들어온 놈이 여태 넷이다. 넷 다 누웠지. 다섯째는 되지 마라.", "wink")], do: [{ xp: 40 }], to: "ask" },
+    marrow: { lines: [n("골수까지 빨아 먹은 뼈를 불에 던지자, 불가의 오크들이 무릎을 두드린다."), ka("봐라! 먹을 줄 아는 놈이 왔다! 저 뼈는 우리 막내도 못 깨는데!", "laugh")], do: [...GUEST, { xp: 40 }], to: "ask" },
   },
 };
 
@@ -287,12 +291,14 @@ export const tarsh: Scene = {
         { text: "봉화는 무슨 뜻으로 올려요?", once: true, to: "beacon" },
         { text: "떠나고 싶죠?", once: true, to: "go" },
         { text: "무릎 조심하세요." },
+        { text: "무릎을 펼 때 숨을 뱉어 보세요. 천천히.", tag: "몽크", if: { cls: ["monk"] }, once: true, to: "knee", up: true },
       ],
     },
     ring: { lines: [ta("도전의 돌일세. 우두머리는 저 안에서만 바뀌지. 하나 대 하나. 나가면 지고, 쓰러지면 지고, 남이 끼어들면 그날은 모두가 무기를 드네."), ta("우리 핏줄이 아니어도 되네. 규칙을 만든 놈들이 그 생각은 못 했더군.", "smile")], do: [{ flag: "duel_rule" }, { xp: 25 }], to: "ask" },
     how: { lines: [ta("크게 휘두르고, 크게 빈다네. 휘두르고 나서 숨을 한 번 쉬어. 어릴 때부터 못 고쳤지."), ta("뒤로 물러나면 돌진하네. 옆으로 도는 놈을 제일 싫어하고."), ta("나는 아무 말도 안 했네.", "wink")], do: [{ flag: "karga_moves" }, { xp: 25 }], to: "ask" },
     beacon: { lines: [ta("북서쪽 언덕 말이지. 연기 하나면 '모여라'. 진이 통째로 비네. 둘이면 '성에서 온다'. 다들 동쪽으로 달려가지."), ta("젖은 풀을 얹어야 연기가 나네. 마른 장작만 때면 그냥 따뜻할 뿐이고."), ta("…그걸 왜 묻나?", "blink")], do: [{ flag: "beacon_word" }, { xp: 25 }], to: "ask" },
     go: { lines: [ta("떠나고 싶은 게 아니라, 앉고 싶은 걸세. 성벽을 안 보고 앉을 수 있는 데."), ta("내 아들이 열하나 가운데 있네. 볼라가 셋째로 지고 온 게 그 녀석이지. 고맙다는 말을 못 했어.", "sad")], do: [{ flag: "tarsh_son" }, { xp: 25 }], to: "ask" },
+    knee: { lines: [n("늙은 오크가 못 미더운 얼굴로 따라 한다. 뚝, 소리가 나고, 그의 눈이 커진다."), ta("…서른 해 만에 조용하구먼. 자네, 여기 눌러앉을 생각은 없나?", "laugh")], do: [{ xp: 50 }], to: "ask" },
   },
 };
 

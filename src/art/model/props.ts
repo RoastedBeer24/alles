@@ -123,6 +123,30 @@ function flask(): ModelDef {
   ]);
 }
 
+/** 회복 물약. 화염병보다 작고 붉다. */
+function vial(): ModelDef {
+  const glass = (y0: number): Paint => (t) => (t.y < y0 ? [208, 60, 60, 255] : [206, 226, 232, 255]).map((v, i) => (i === 3 ? 255 : Math.min(255, v + (t.x < -0.4 ? 32 : 0)))) as unknown as RGBA;
+  return model("vial", [
+    { name: "jar", bone: "root", from: [-2.6, 0, -2.6], to: [2.6, 4.6, 2.6], paint: glass(3.6) },
+    { name: "neck", bone: "root", from: [-1.2, 4.6, -1.2], to: [1.2, 7.4, 1.2], paint: glass(0) },
+    { name: "cork", bone: "root", from: [-1.5, 7.4, -1.5], to: [1.5, 9, 1.5], paint: () => tone(C.wood, 0.7) },
+  ]);
+}
+
+/** 던지려고 고쳐 쥔 무기. 앞(-z)이 날이다. 차례는 items.ts의 ARMS와 같다. */
+function arms(): ModelDef[] {
+  const wood: Paint = (t) => tone(C.wood, 0.5 + noise2(t.z * 0.4, t.x, 31) * 0.2), iron: Paint = (t) => tone(C.iron, t.y > 4.6 ? 0.85 : 0.6), gold: Paint = () => [206, 160, 66, 255], gem: Paint = () => [150, 96, 214, 255];
+  const b = (name: string, from: V3, to: V3, paint: Paint) => ({ name, bone: "root", from, to, paint });
+  return [
+    model("arm-sword", [b("blade", [-1.6, 3.6, -22], [1.6, 4.8, 2], iron), b("tip", [-0.9, 3.7, -24.5], [0.9, 4.7, -22], iron), b("guard", [-4.2, 3.2, 2], [4.2, 5.2, 3.8], gold), b("grip", [-0.9, 3.4, 3.8], [0.9, 5, 9.4], wood), b("knob", [-1.4, 3, 9.4], [1.4, 5.4, 11.6], gold)]),
+    model("arm-axe", [b("haft", [-0.9, 3.3, -14], [0.9, 5, 14], wood), b("head", [0.9, 3, -14.5], [6.4, 5.3, -5.5], iron), b("edge", [6.4, 3.4, -16], [8, 4.9, -4], iron), b("butt", [-3.4, 3.2, -12], [-0.9, 5.1, -8], iron)]),
+    model("arm-mace", [b("haft", [-0.9, 3.3, -8], [0.9, 5, 12], wood), b("head", [-2.8, 1.4, -14.4], [2.8, 7, -8], iron), b("ribx", [-4, 3.2, -13.4], [4, 5.2, -9], iron), b("riby", [-1, 0.2, -13.3], [1, 8.2, -9.1], iron)]),
+    model("arm-staff", [b("pole", [-1, 3.2, -22], [1, 5.2, 22], wood), b("capa", [-1.5, 2.7, -25], [1.5, 5.7, -22], iron), b("capb", [-1.5, 2.7, 22], [1.5, 5.7, 25], iron)]),
+    model("arm-bow", [b("grip", [-1, 3.4, -4], [1, 5.2, 4], wood), b("upa", [0.4, 3.6, -13], [2, 5, -4], wood), b("upb", [2, 3.7, -20], [3.4, 4.9, -13], wood), b("dna", [0.4, 3.6, 4], [2, 5, 13], wood), b("dnb", [2, 3.7, 13], [3.4, 4.9, 20], wood), b("cord", [3.4, 4, -19.6], [3.9, 4.5, 19.6], () => [226, 220, 198, 255])]),
+    model("arm-wand", [b("rod", [-0.9, 3.4, -8], [0.9, 5, 9], wood), b("ring", [-1.7, 2.6, -10], [1.7, 5.8, -8], gold), b("gem", [-1.3, 2.9, -13], [1.3, 5.5, -10], gem)]),
+  ];
+}
+
 // ---- 쓰러진 통나무 (x 방향으로 누웠다)
 
 function log(): ModelDef {
@@ -337,4 +361,4 @@ function cookpot(): ModelDef {
   ]);
 }
 
-export const props: ModelDef[] = [crate("crate", 16, 16, 16, 1), crate("crate-wide", 20, 12, 14, 2), barrel(), barrel("oil"), barrel("water"), flask(), log(), stump(), signpost(), wagon(), tent("tent", C.cloth, 3), tent("tent-red", C.autumn, 7), bedroll("bedroll", C.leaf, 1), bedroll("bedroll-red", C.autumn, 2), cookpot()];
+export const props: ModelDef[] = [crate("crate", 16, 16, 16, 1), crate("crate-wide", 20, 12, 14, 2), barrel(), barrel("oil"), barrel("water"), flask(), vial(), ...arms(), log(), stump(), signpost(), wagon(), tent("tent", C.cloth, 3), tent("tent-red", C.autumn, 7), bedroll("bedroll", C.leaf, 1), bedroll("bedroll-red", C.autumn, 2), cookpot()];

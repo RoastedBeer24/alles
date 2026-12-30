@@ -1770,3 +1770,45 @@ kbd {
 .rank.deadly {
   color: #ff6a58;
 }
+
+/* 직업의 재주로 읽어 낸 것 */
+.read-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 8px;
+  max-width: 230px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #dcecf4;
+  background: rgba(16, 22, 32, 0.84);
+  border-left: 2px solid #8cc8e4;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.read-tag.bad {
+  color: #ffd9cc;
+  border-left-color: #e0705a;
+}
+/* 벗겨 온 옷 */
+.bag .suits {
+  display: grid;
+  margin-top: 5px;
+  gap: 4px;
+}
+.bag .suit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  text-align: left;
+}
+.bag .suit .t > * {
+  display: block;
+}
+.bag .suit.on {
+  border-color: #d8a640;
+}
+.bag .suit small.red {
+  color: #ff9a8a;
+}

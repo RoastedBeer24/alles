@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("키 배정", () => {
   /** 가방이 I, 조종 바꾸기가 Tab이던 때에 저장된 것. */
   const old = () => {
-    const { swapBack: _, ...rest } = { ...saved(null), bag: "KeyI", swap: "Tab" };
+    const { swapBack: _, leap: _a, knack: _b, vial: _c, hurl: _d, ...rest } = { ...saved(null), bag: "KeyI", swap: "Tab" };
     return rest as Record<string, string>;
   };
   it("처음에는 가방이 Tab, 조종 바꾸기가 PgUp과 PgDn이다", () => {

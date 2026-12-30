@@ -6,6 +6,7 @@ import { aimNote } from "../sim/aim";
 import { BUFFS, CLASSES, costOf, SKILLS } from "../sim/classes";
 import { PATHS } from "../sim/growth";
 import { ABIL_NAME, ABILS, BACKS, modOf, RACES, ROLES } from "../sim/hero";
+import { SUIT_IDS, SUITS } from "../sim/guise";
 import { FOOD_IDS, type FoodId, FOODS } from "../sim/food";
 import { canUse, ITEMS, type ItemId, LEVEL_XP, rollCost, type Sheet, sheetOf, type SlotName } from "../sim/items";
 import type { Action, EntityState } from "../sim/types";
@@ -89,11 +90,12 @@ export class Bag {
   }
 
   /** party는 조종하는 캐릭터를 포함한 일행. camp면 고른 성장을 바꿀 수 있다. */
-  update(self: EntityState, party: EntityState[] = [self], camp = false): void {
+  update(self: EntityState, party: EntityState[] = [self], camp = false, rack: number[][] = []): void {
+    this.rack = rack;
     const me = party.find((e) => e.id === this.whose) ?? self;
     if (!this.open || !me.gear || !me.hero) return;
     const calm = me.mode !== "combat";
-    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.bonusWait > 0, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => [e.id, pending(e.hero, e.level)]), camp]);
+    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.bonusWait > 0, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => [e.id, pending(e.hero, e.level)]), camp, me.guise, rack]);
     if (key === this.key) return;
     // 다시 그려도 누르고 있던 단추에 초점이 남게 한다
     const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
@@ -119,6 +121,24 @@ export class Bag {
   private who = 0;
 
   /** 왼쪽: 누구인지, 찬 것, 능력치, 싸움의 숫자. */
+  private rack: number[][] = [];
+  /** 벗겨 온 남의 옷. 누르면 걸치고, 다시 누르면 벗는다. */
+  private suits(me: EntityState): HTMLElement | null {
+    const box = el("div", "suits"), calm = me.mode !== "combat";
+    SUIT_IDS.forEach((s, i) => {
+      const all = this.rack.filter((r) => r[0] === i), on = me.guise === s, free = all.filter((r) => !r[2]).length, red = on ? all.some((r) => r[2] === me.id && r[1]) : free > 0 && all.every((r) => r[2] || r[1]);
+      if (!all.length && !on) return;
+      const b = btn(`suit${on ? " on" : ""}`, "", () => this.act({ kind: "guise", suit: on ? null : s, who: me.id })), t = el("span", "t");
+      b.dataset.f = `suit-${s}`;
+      b.title = SUITS[s].note;
+      b.disabled = !calm || (!on && !free);
+      t.append(el("b", "", SUITS[s].name), el("small", red ? "red" : "", `${on ? "걸치고 있다" : free ? `${free}벌` : "남은 옷이 없다"}${red ? " · 피가 묻었다" : ""}`));
+      b.append(icon(s, 2), t);
+      box.append(b);
+    });
+    return box.children.length ? box : null;
+  }
+
   private person(me: EntityState, party: EntityState[]): HTMLElement {
     const box = el("section", "person"), h = me.hero!, who = el("div", "who"), mates = el("div", "mates");
     box.dataset.s = `person-${me.id}`;
@@ -157,7 +177,8 @@ export class Bag {
     const list: [string, string][] = [["체력", `${me.hp} / ${me.maxHp}`], ["방어도", String(s.ac)], ["명중", signed(s.hit)], ["피해", `${s.dice[0]}d${s.dice[1]}${s.mod ? signed(s.mod) : ""}`], ["치명타", s.crit < 20 ? `${s.crit}~20` : "20"]];
     if (s.slots || s.magic.mod) list.push(["주문 난이도", String(s.magic.dc)]);
     for (const [k, v] of list) nums.append(el("dt", "", k), el("dd", "", v));
-    box.append(worn, el("small", "xpt", next ? `경험치 ${me.xp} / ${next}` : `경험치 ${me.xp} · 가장 높은 레벨`), xp, abil, nums);
+    const suits = this.suits(me);
+    box.append(worn, ...(suits ? [suits] : []), el("small", "xpt", next ? `경험치 ${me.xp} / ${next}` : `경험치 ${me.xp} · 가장 높은 레벨`), xp, abil, nums);
     return box;
   }
 

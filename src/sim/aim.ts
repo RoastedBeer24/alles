@@ -2,12 +2,12 @@
 
 import { PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
-import { type Form, formOf, SKILLS, type SkillId } from "./classes";
+import { type BuffId, type Form, formOf, SKILLS, type SkillId } from "./classes";
 import { perksOf } from "./growth";
 import { type Hero, RACES } from "./hero";
 import { type Gear, ITEMS, sheetOf } from "./items";
 import { type GameMap, heightAt, inBounds, solidTop } from "./map";
-import { FALL_UNIT, fixed, heft, HOIST, isBig, liftOf, massOf, NOISE, PHYS, SHOVE, small, THROW, WEIGHT } from "./rules";
+import { FALL_UNIT, fixed, heft, HOIST, isBig, LEAP, liftOf, massOf, NOISE, PHYS, SHOVE, small, SPLASH, THROW, WEIGHT } from "./rules";
 import type { EntityState, Kind, ThingKind, ThingState } from "./types";
 
 export interface AimShape {
@@ -270,7 +270,7 @@ export function tossOf(e: { hero: Hero | null }, str: number, raging: boolean, k
 }
 
 const sheet = (e: EntityState) => sheetOf(e.kind, e.level, e.gear, e.hero);
-const raging = (e: EntityState) => e.buffs.some((b) => b.id === "rage");
+const raging = (e: EntityState) => e.buffs.some((b) => b.id === "rage" || b.id === "might");
 /** d20에 bonus를 더해 dc를 넘을 확률. adv면 두 번 굴린다. */
 const chance = (dc: number, bonus: number, adv: boolean): number => {
   const p = Math.max(0, Math.min(1, (21 - (dc - bonus)) / 20));
@@ -292,6 +292,22 @@ function slideTo(m: GameMap, things: ThingState[], from: { x: number; z: number;
     (x = nx), (z = nz);
   }
   return { x, z, drop: Math.max(0, top - Math.max(heightAt(m, x, z), (m.waterLevel ?? -99) - 0.6)) };
+}
+
+/** 도약의 거리. */
+export const leapFar = (str: number, has: (b: BuffId) => boolean): number => LEAP.far + Math.max(0, str) * LEAP.plus + (has("stride") ? LEAP.stride : 0) + (has("rage") || has("might") ? LEAP.might : 0);
+/** (ax, az)로 far 안에서 뛰면 어디에 내려서는가. 뛰는 높이보다 높은 턱과 벽 앞에서 멈춘다. 골짜기는 건넌다. */
+export function leapTo(m: GameMap, from: At, ax: number, az: number, far: number): { x: number; z: number; drop: number } {
+  const l = Math.hypot(ax - from.x, az - from.z) || 1, d = Math.min(l, far), dx = (ax - from.x) / l, dz = (az - from.z) / l;
+  let end = 0;
+  for (let s = 0.1; s <= d + 1e-6; s += 0.1) {
+    const x = from.x + dx * s, z = from.z + dz * s, k = s / d, up = from.y + LEAP.steep * Math.min(1, 4 * k * (1 - k) + (k > 0.5 ? 0 : 0.05));
+    if (!inBounds(m, x + dx * 0.25, z + dz * 0.25)) break;
+    if (heightAt(m, x, z) > up + 0.35 || m.props.some((p) => p.solid && !p.solid.shape.soft && Math.hypot(p.solid.x - x, p.solid.z - z) < p.solid.shape.reach * p.solid.scale + 0.3 && solidTop(p.solid, x, z) > 0 && heightAt(m, p.solid.x, p.solid.z) + solidTop(p.solid, x, z) > up + 0.35)) break;
+    end = s;
+  }
+  const x = from.x + dx * end, z = from.z + dz * end;
+  return { x, z, drop: Math.max(0, from.y - Math.max(heightAt(m, x, z), (m.waterLevel ?? -99) - 0.6)) };
 }
 
 const TINT = { mark: "#ffe08a", bad: "#ff7a5a", way: "#a8dcf4" };
@@ -325,6 +341,16 @@ export function planShove(me: EntityState, ax: number, az: number, all: EntitySt
   return out;
 }
 
+/** 도약: 뛸 수 있는 둘레와, 내려설 자리. */
+export function planLeap(me: EntityState, ax: number, az: number, m: GameMap): HandPlan & { far: number } {
+  const far = leapFar(sheet(me).mods.str, (b) => me.buffs.some((q) => q.id === b)), out = { ...blank(), far }, end = leapTo(m, me, ax, az, far), l = Math.hypot(end.x - me.x, end.z - me.z), tint = end.drop >= FALL_UNIT ? TINT.bad : TINT.way;
+  out.end = end;
+  out.lost = l < LEAP.least;
+  out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: far, yaw: 0, arc: 4 });
+  if (!out.lost) out.shapes.push({ kind: "line", x: me.x, z: me.z, r: l, yaw: Math.atan2(-(end.x - me.x), -(end.z - me.z)), arc: 0, tint }, mark(end, tint, 0.42));
+  return out;
+}
+
 /** 빈손의 들기: 손이 닿는 둘레와, 들릴 것. */
 export function planGrab(me: EntityState, ax: number, az: number, all: EntityState[], things: ThingState[]): HandPlan {
   const out = blank(), far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
@@ -353,7 +379,7 @@ export function pickHoist<E extends Body>(me: At & { id: number }, ax: number, a
 
 /** 든 것을 던지기: 던질 수 있는 거리와, 떨어질 자리에서 맞을 상대. 날아가는 곡선은 화면이 따로 그린다. */
 export function planToss(me: EntityState, ax: number, az: number, all: EntityState[], friendly: boolean): HandPlan {
-  const out = blank(), l = Math.hypot(ax - me.x, az - me.z) || 1, k = Math.min(1, me.toss / l), x = me.x + (ax - me.x) * k, z = me.z + (az - me.z) * k, r = me.hold === "body" ? 0.6 : me.hold === "flask" ? 1.2 : me.hold === "pebble" ? 0.35 : THROW.splash;
+  const out = blank(), l = Math.hypot(ax - me.x, az - me.z) || 1, k = Math.min(1, me.toss / l), x = me.x + (ax - me.x) * k, z = me.z + (az - me.z) * k, r = me.hold === "body" ? 0.6 : me.hold === "flask" ? 1.2 : me.hold === "vial" ? SPLASH : me.hold === "arm" ? 0.4 : me.hold === "pebble" ? 0.35 : THROW.splash;
   out.end = { x, z, drop: 0 };
   out.shapes.push({ kind: "circle", x: me.x, z: me.z, r: me.toss, yaw: 0, arc: 4, faint: true });
   // 돌멩이는 맞히는 것이 아니라 들려주는 것이다

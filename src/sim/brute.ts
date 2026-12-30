@@ -84,7 +84,7 @@ export class Brutes {
     e.sightK = 1;
     for (const p of prey) {
       const d = gap(e, p);
-      if (p.hp <= 0 || d > eye.range) continue;
+      if (p.hp <= 0 || d > eye.range || w.guise.fools(e, p)) continue;
       const ok = p.sneak && f.veiled(g, p), k = !p.sneak ? 1 : ok ? SNEAK.sight : SNEAK.fail;
       const seen = f.senses.sees(e, p, k), dark = w.traces.dark(e, p);
       e.sightK = Math.min(e.sightK, k * dark);

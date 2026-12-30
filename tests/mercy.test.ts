@@ -73,7 +73,7 @@ describe("때려눕히기", () => {
     const g = play(), a = g.foes([["goblin", 1, 0]], false).es[0], b = g.foes([["goblin", -4, 4]], false).es[0], mate = g.foes([["goblin", 14, 0]], false).es[0];
     mate.mind!.doze = true;
     for (const e of [a, b]) (e.hp = 0), (e.downFor = 50), g.w.mercy.floored(e);
-    g.w.mercy.bind(b);
+    g.w.mercy.bind(b, g.me);
     a.mind!.wake = b.mind!.wake = g.w.tick;
     g.run(12);
     expect(a.hp).toBeGreaterThan(0);
@@ -183,7 +183,7 @@ describe("붙잡은 적", () => {
   });
   it("묶어 두면 달아나지 못하지만, 제 편이 찾아오면 풀려난다", () => {
     const g = play(), e = g.caught();
-    g.w.mercy.bind(e);
+    g.w.mercy.bind(e, g.me);
     g.w.teleport(g.id, g.at.x + 45, g.at.z);
     g.run(MERCY.wait + 60);
     expect(g.w.mercy.lot(e)).toBe("tied");

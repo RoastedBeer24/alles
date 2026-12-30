@@ -389,13 +389,16 @@ export class Sound {
       case "splash": return this.at("splash", ev, ear), true;
       case "smack": return this.at("drop", ev, ear), true;
       case "putDown": return this.at("land", ev, ear), true;
-      case "shatter": return this.at(ev.what === "flask" ? "glass" : ev.what === "pebble" ? "knock" : "shatter", ev, ear), true;
+      case "shatter": return this.at(ev.what === "flask" || ev.what === "vial" ? "glass" : ev.what === "pebble" ? "knock" : "shatter", ev, ear), true;
       case "burst": return this.at(ev.look === "frost" ? "ice" : "thunk", ev, ear), true;
       case "react": return this.at({ ignite: "fire", douse: "dodge", freeze: "ice", melt: "dodge", electrify: "zap", spill: "splash", blast: "" }[ev.what], ev, ear), true;
       case "hinge": return this.at("hinge", ev, ear), true;
       case "key": return ev.by === me && this.at("key", null, ear), true;
       case "filch": return ev.how === "caught" ? (this.at("refuse", ev, ear), true) : (this.at(ev.how === "pick" ? (ev.ok ? "key" : "knock") : ev.how === "pry" ? (ev.ok ? "shatter" : "thunk") : "putDown", ev, ear), true);
       case "yield": return this.at("drop", ev, ear), true;
+      case "garb": return ev.by === me && this.at(ev.how === "pass" ? "save-ok" : ev.how === "fail" ? "save-bad" : ev.how === "mask" || ev.how === "fade" ? "holy" : "land", null, ear), true;
+      case "knack": return this.at(!ev.ok ? "save-bad" : ["fighter", "rogue", "ranger", "monk"].includes(ev.what) ? "land" : ev.what === "barbarian" ? "surge" : "holy", ev, ear), true;
+      case "read": return ev.by === me && this.at("save-ok", null, ear), true;
       case "slip": return this.at("drop", ev, ear), true;
       case "refuse": return ev.by === me && this.at("refuse", null, ear), true;
       case "broke": return ev.by === me && this.at("save-bad", null, ear), true;

@@ -42,6 +42,7 @@ import drakeGltf from "../art/model/drake.gltf?raw";
 import stagGltf from "../art/model/stag.gltf?raw";
 import reshanaGltf from "../art/model/reshana.gltf?raw";
 import tallisGltf from "../art/model/tallis.gltf?raw";
+import { clothed } from "../sim/guise";
 import { type Look, lookKey, lookOf, repaint } from "./looks";
 import { CLASSES } from "../sim/classes";
 import { DEFAULT_HERO } from "../sim/hero";
@@ -514,11 +515,11 @@ export class ActorModel {
 
   /** 외형이나 장비가 바뀌었으면 옷을 갈아입힌다. */
   private dress(e: EntityState): void {
-    const key = lookKey(e.hero, e.gear);
+    const hero = e.hero && e.guise ? clothed(e.hero, e.guise) : e.hero, key = lookKey(hero, e.gear);
     if (key === this.lookAs && this.look) return;
     this.lookAs = key;
     this.top = 0;
-    const l = (this.look = lookOf(e.hero ?? undefined, e.gear ?? undefined)), closet = this.closet!;
+    const l = (this.look = lookOf(hero ?? undefined, e.gear ?? undefined)), closet = this.closet!;
     this.strip();
     const mats = (this.clothes = this.recolor(this.clothes, repaint(closet.map, l.colors)));
     const wear = (names: Iterable<string>, at: (joint: string) => THREE.Object3D): THREE.Mesh[] =>

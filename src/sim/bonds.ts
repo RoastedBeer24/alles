@@ -201,6 +201,10 @@ export class Bonds {
     if (saw !== own) this.learn(saw, `paw:${own}`, 0);
   }
 
+  /** 홀렸다가 깨어났다. */
+  beguile(who: Npc, by: Ent): void {
+    this.harm("charm", who, this.seatOf(by), landOf(this.world.map));
+  }
   private learn(who: Npc, id: string, hop: number): boolean {
     const m = this.minds.get(who) ?? new Map<string, Memory>();
     this.minds.set(who, m);

@@ -35,6 +35,8 @@ export const gaspa: Scene = {
         { text: "누구를 위해 일하오?", once: true, to: "who" },
         { text: "비켜 주지 않으면 뚫고 가겠소.", do: [{ turn: true }] },
         { text: "지나가는 길이오.", to: "pass" },
+        { text: "교대 왔소. 단상 쪽이오.", tag: "용병의 겉옷", if: { guise: "sellsword", not: "mine_guise" }, once: true, to: "shift", up: true },
+        { text: "용병이 아니라 병사였군. 앉은 자리가 그렇소.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "soldier", up: true },
       ],
     },
     guise: { lines: [n("그가 당신을 위아래로 훑어보고, 한 번 더 훑어본다."), g("단상은 저 위다. 계단으로 가라. 물 빠질 때 가. 물 들어올 때 말고."), g("그리고 나리가 사과를 권하면, 먹어라. 거절하면 서운해하더라.", "smile")], do: [{ flag: "mine_guise" }, { xp: 75 }], to: "ask" },
@@ -70,6 +72,8 @@ export const gaspa: Scene = {
       ],
     },
     last: { lines: [n("다 듣고 나서, 그는 웃는다. 소리는 나지 않는다."), g("그래서 오늘 밤 불침번을 우리만 서라고 했군.")], to: "leave" },
+    shift: { lines: [g("교대는 물 빠질 때 한다. 우리 놈이면 그건 알 텐데."), n("그가 당신의 목도리 매듭을 본다. 비늘을 덧댄 자리도 본다. 제 손으로 기운 자리다."), g("…매듭은 우리 매듭이군. 가 봐라. 대신 돌아올 때는 얼굴을 똑바로 들고 와.")], do: [{ flag: "mine_guise" }, { xp: 75 }] },
+    soldier: { lines: [g("열아홉 해. 깃발이 세 번 바뀌었다. 급료 밀리는 건 셋 다 똑같더군."), g("그래서 이제 깃발은 안 든다. 그 손으로 숟가락을 들지.", "smile")], do: [{ xp: 40 }], to: "ask" },
   },
 };
 

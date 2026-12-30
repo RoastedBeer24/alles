@@ -7,7 +7,7 @@ import { PROP_RADIUS } from "../sim/world";
 import { formOf, SKILLS } from "../sim/classes";
 import { ITEMS, sheetOf } from "../sim/items";
 import { HAND } from "../sim/things";
-import { eyeOf, isBig, lockOf, STATS, THROW } from "../sim/rules";
+import { eyeOf, isBig, lockOf, STATS, THROW, SPLASH } from "../sim/rules";
 import type { DmgType } from "../sim/classes";
 import type { EntityState, Kind, ShotState, SimEvent, Snapshot, ThingState, DropState } from "../sim/types";
 import { FxLayer, hasFx } from "./fx";
@@ -581,6 +581,7 @@ export class GameView {
         return true;
       case "shatter":
         if (ev.what === "pebble") return this.debris.burst(ev.x, ev.y + 0.1, ev.z, 0, 0, 5, 1.6, STONE), this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed }), true;
+        if (ev.what === "vial") return this.debris.burst(ev.x, ev.y + 0.2, ev.z, 0, 0, 9, 3, ["#d03c3c", "#cee2e8", "#ff9a7c"]), this.fx.spawn("alles/dust", ev.x, ev.y, ev.z, { seed }), true;
         this.debris.burst(ev.x, ev.y + 0.3, ev.z, 0, 0, ev.what === "flask" ? 9 : 26, 3.6, ev.what === "flask" ? ["#7a9a7a", "#e8a040", "#c8e0c8"] : ev.what === "oil" ? ["#4a3222", "#6b4a30", "#ce5c28"] : ev.what === "water" ? [...WOOD, "#62a8d0"] : WOOD);
         if (ev.what !== "flask") this.fx.spawn("alles/dust-big", ev.x, ev.y, ev.z, { seed });
         this.jolt = Math.max(this.jolt, 0.05);
@@ -842,7 +843,7 @@ export class GameView {
     const me = this.actors.get(focusId), aim = this.aimAt;
     if (me?.curr.hold && aim && me.curr.act !== "throw" && me.curr.hp > 0) {
       const flask = me.curr.hold === "flask", far = me.curr.toss, l = Math.hypot(aim.x - me.x, aim.z - me.z) || 1, k = Math.min(1, far / l);
-      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, me.curr.hold === "body" ? 0.55 : me.curr.hold === "pebble" ? 0.3 : THROW.splash, flask || me.curr.hold === "oil", this.time);
+      this.marks.arc({ x: me.x, y: me.y + HAND, z: me.z }, { x: me.x + (aim.x - me.x) * k, z: me.z + (aim.z - me.z) * k }, me.curr.hold === "body" ? 0.55 : me.curr.hold === "pebble" || me.curr.hold === "arm" ? 0.3 : me.curr.hold === "vial" ? SPLASH : THROW.splash, flask || me.curr.hold === "oil", this.time);
     } else this.marks.arc(null, { x: 0, z: 0 }, 0, false, 0);
   }
 

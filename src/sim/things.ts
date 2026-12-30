@@ -2,19 +2,20 @@
 // 가만히 있을 때는 다른 소품과 똑같이 부딪히는 블록이고, 움직이는 동안에는 블록에서 빠져 스스로 날아간다.
 
 import { pickThing } from "./aim";
+import { mighty } from "./fight";
 import { heightAt, inBounds, type PropInst } from "./map";
 import { fixed, heft, HOIST, isBeast, liftOf, massOf, PARRY, PHYS, small, THROW, tossDice, tough } from "./rules";
 import { wildNear, wildOf } from "./boulders";
 import type { Shape } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
-import type { Loot } from "./items";
+import { type ItemId, ITEMS, type Loot } from "./items";
 import type { SavedDrop, SavedThing } from "./save";
 import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
 const ROUND = 0.2;
-const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, pebble: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16, minecart: 1e9 };
+const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, pebble: 1, vial: 1, arm: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16, minecart: 1e9 };
 /** 돌벽과 쇠로 된 것은 나무 문보다 질기다: 쇠격자, 금 간 벽, 풀무의 바퀴. */
 const DOORS: Record<number, number> = { 4: 34, 6: 44, 8: 38 };
 /** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
@@ -57,6 +58,8 @@ export interface Thing {
   flag: string;
   /** 문이 열린 우리. */
   open: boolean;
+  /** 던지려고 뽑아 든 무기. */
+  item?: ItemId;
   /** 실려 있는 광차의 id. 바닥에 있으면 0. */
   on: number;
   /** 사람이 여닫는 집의 문. */
@@ -75,7 +78,8 @@ export const lobAt = (v: ReturnType<typeof lob>, t: number): [number, number, nu
 
 export class Things {
   readonly all = new Map<number, Thing>();
-  drops: (DropState & { loot: Loot })[] = [];
+  /** own은 던진 무기의 주인. 밟고 지나가면 도로 집는다. */
+  drops: (Omit<DropState, "arm"> & { loot: Loot; own?: number })[] = [];
   private nextId = 1;
 
   constructor(private world: World) {}
@@ -250,7 +254,7 @@ export class Things {
   /** 든 것의 무게에 따라 느려지는 걸음. */
   burden(e: Ent): number {
     const t = this.held(e);
-    return t && !small(t.kind) ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, e.buffs.has("rage")))) : THROW.slow;
+    return t && !small(t.kind) ? THROW.slow * (1.1 - 0.5 * Math.min(1, this.world.fight.load(t) / liftOf(e.hero?.abil.str ?? 10, mighty(e)))) : THROW.slow;
   }
 
   /** 들린 채로 이따금 버둥거린다. 이기면 빠져나와 곧바로 선다. */
@@ -293,6 +297,8 @@ export class Things {
     if (!t) return true;
     if (small(t.kind)) {
       if (t.kind === "flask") e.flasks++;
+      else if (t.kind === "vial") e.potions++;
+      else if (t.item) w0.fight.pocket(e, { gold: 0, potions: 0, flasks: 0, items: [t.item] }, e, true);
       this.remove(t);
       e.hold = 0;
       return true;
@@ -489,11 +495,22 @@ export class Things {
     if (t.open) return;
     if (t.ajar) this.unbar(t);
     else this.remove(t);
+    if (t.item) {
+      // 던진 무기: 맞은 이만 다치고, 그 발치에 떨어진다
+      const W = ITEMS[t.item].weapon!;
+      if (hit) w.fight.crash(by, hit, x, z, y, t.vx, t.vz, W.dice, false);
+      else w.events.push({ kind: "putDown", tick: w.tick, by, what: "arm", x, y, z });
+      const at = hit ? { x: hit.x, z: hit.z } : { x, z }, me = w.ents.get(by);
+      // 깊은 틈으로 떨어질 것 같으면 가장자리에 걸린다
+      if (me) for (let i = 0; i < 40 && (!inBounds(w.map, at.x, at.z) || w.floor(at.x, at.z) < me.y - 3); i++) (at.x += (me.x - at.x) * 0.12), (at.z += (me.z - at.z) * 0.12);
+      return void this.drops.push({ id: this.nextId++, x: at.x, y: w.floor(at.x, at.z), z: at.z, loot: { gold: 0, potions: 0, flasks: 0, items: [t.item] }, own: by });
+    }
     w.events.push({ kind: "shatter", tick: w.tick, by, what: t.kind, x, y, z });
     if (t.flag) w.party.flags.add(t.flag);
     if (t.kind === "dam") w.works.burst(by);
     if (fixed(t.kind)) return;
     if (t.kind === "pebble") return;
+    if (t.kind === "vial") return w.fight.splash(x, z, y, by);
     if (thrown && t.kind !== "flask") w.fight.crash(by, hit, x, z, y, t.vx, t.vz, tossDice(t));
     if (t.kind === "oil") w.ground.add("oil", x, z, 1.8, 60 * 30, by);
     else if (t.kind === "water") w.ground.add("water", x, z, 1.9, 60 * 30, by);
@@ -512,6 +529,14 @@ export class Things {
   step(): void {
     const w = this.world;
     if (w.tick % 3 === 0) this.knob();
+    // 던진 무기는 주인이 밟고 지나가면 도로 집는다. 싸우는 중에도 그렇다
+    if (w.tick % 5 === 0) for (const d of this.drops) {
+      const e = d.own ? w.ents.get(d.own) : undefined;
+      if (!e || e.hp <= 0 || e.gear?.weapon || e.hold || Math.hypot(e.x - d.x, e.z - d.z) > 0.7 || Math.abs(e.y - d.y) > 0.8) continue;
+      this.drops = this.drops.filter((q) => q !== d);
+      w.fight.pocket(e, d.loot, d);
+      break;
+    }
     for (const t of [...this.all.values()]) {
       if (t.fuse > 0 && --t.fuse === 0) {
         const { x, z } = t, by = t.by;

@@ -293,6 +293,8 @@ export const iso: Scene = {
         { text: "늪을 건너는 길이 있어요?", if: { not: "bog_way" }, to: "bog" },
         { text: "오크들과는 어떻게 지내요?", once: true, to: "orcs" },
         { text: "쉬세요." },
+        { text: "잠깐 옆에 앉아 있을게요. 말은 안 해도 돼요.", tag: "몽크", if: { cls: ["monk"] }, once: true, to: "sit", up: true },
+        { text: "우리 고향에서도 겨울마다 늑대한테 양을 내줬어요.", tag: "바바리안", if: { cls: ["barbarian"] }, once: true, to: "tribute", up: true },
       ],
     },
     night: {
@@ -359,6 +361,8 @@ export const iso: Scene = {
       do: [{ flag: "iso_thanks" }, { flag: "bog_way" }, { food: 3, what: "cheese" }, { gold: 15 }, { xp: 125 }],
       to: "ask",
     },
+    sit: { lines: [n("구름 하나가 산등성이를 다 넘어갈 때까지 아무도 말하지 않는다. 양 한 마리가 당신의 신발에 턱을 괸다."), is("…요새 젊은이 중에도 이런 사람이 있구먼.", "smile")], do: [{ xp: 40 }], to: "ask" },
+    tribute: { lines: [is("그래서, 어떻게 됐나?"), n("당신은 늑대가 어떻게 됐는지 말해 준다. 긴 이야기는 아니다."), is("…그 동네엔 젊은 사람이 많았구먼.", "sad")], do: [{ xp: 40 }], to: "ask" },
   },
 };
 

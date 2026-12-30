@@ -158,8 +158,9 @@ export class Mercy {
   limp(e: Ent): boolean {
     return e.hp <= 0 && e.mind?.lot === "out" && !e.mind.bound && !e.spoils && !isBeast(e.kind);
   }
-  bind(e: Ent): void {
+  bind(e: Ent, p: Ent): void {
     if (!e.mind?.lot) return;
+    if (!e.mind.bound) this.world.guise.strip(p, e, false);
     e.mind.bound = true;
     e.mind.night = this.world.party.nights;
     if (e.hp <= 0) this.hold(e);
@@ -186,7 +187,7 @@ export class Mercy {
   }
 
   /** 이 사람이 아는 것. */
-  private news(e: Ent): News {
+  news(e: Ent): News {
     return this.posts(e).length ? "foe" : !this.dug && this.nest(e) ? "stash" : "none";
   }
   /** 아직 모르는 적의 자리. 가까운 셋까지. */
@@ -204,7 +205,21 @@ export class Mercy {
   private write(): void {
     this.text = this.marks.map((q) => [Math.round(q.x * 10), Math.round(q.z * 10), q.kind === "foe" ? 0 : 1]);
   }
-  private mark(m: Mark): void {
+  /** 이미 적어 둔 자리다. */
+  known(at: { x: number; z: number }): boolean {
+    return this.marks.some((q) => gap(q, at) < 3);
+  }
+  /** 들은 것을 지도에 적는다. 숨긴 것이면 그 자리에 묻는다. */
+  hint(e: Ent, what: "foe" | "stash"): void {
+    if (what === "foe") return void this.posts(e).forEach((q) => this.mark(q));
+    const at = this.nest(e);
+    if (!at) return;
+    this.dug = true;
+    this.mark({ ...at, kind: "stash" });
+    const r = chance(at.x, at.z, 5), loot: Loot = { gold: 12 + Math.floor(r * 18) + 2 * e.level, potions: r < 0.5 ? 1 : 0, flasks: r > 0.7 ? 1 : 0, items: [] };
+    this.world.things.lay(at.x, at.z, loot);
+  }
+  mark(m: Mark): void {
     this.marks = [...this.marks.filter((q) => gap(q, m) > 1), m].slice(-12);
     this.write();
   }
@@ -220,19 +235,12 @@ export class Mercy {
       m.since = w.tick;
       this.say(e, "free");
       w.bonds.captive("spare", p);
-    } else if (what === "tie") this.bind(e);
+    } else if (what === "tie") this.bind(e, p);
     else if (what === "slay") f.slay(e, p);
     else if (!m.told) {
       m.told = true;
-      if (what === "tell" && k?.news === "foe") for (const q of this.posts(e)) this.mark(q);
-      else if (what === "tell" && k?.news === "stash") {
-        const at = this.nest(e);
-        if (!at) return;
-        this.dug = true;
-        this.mark({ ...at, kind: "stash" });
-        const r = chance(at.x, at.z, 5), loot: Loot = { gold: 12 + Math.floor(r * 18) + 2 * e.level, potions: r < 0.5 ? 1 : 0, flasks: r > 0.7 ? 1 : 0, items: [] };
-        w.things.lay(at.x, at.z, loot);
-      } else if (what === "lie") {
+      if (what === "tell" && k && k.news !== "none") this.hint(e, k.news);
+      else if (what === "lie") {
         // 제 편이 기다리는 데로 보낸다. 그럴 만한 데가 없으면 빈 땅을 가리킨다
         const trap = this.posts(e)[0], at = trap ?? this.nest(e, 11);
         if (at) this.mark({ x: at.x, z: at.z, kind: "stash" });

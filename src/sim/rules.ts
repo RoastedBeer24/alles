@@ -490,7 +490,7 @@ export const liftOf = (str: number, raging = false): number => Math.floor(str * 
 export const RIVAL = { rate: 0.6 };
 
 /** 물건의 무게 (파운드). 몸의 무게는 WEIGHT다. */
-export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, pebble: 1, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000, minecart: 400 };
+export const MASS: Record<ThingKind, number> = { crate: 45, barrel: 55, barrelDown: 55, oil: 85, water: 100, flask: 2, pebble: 1, vial: 1, arm: 5, body: 0, rock: 200, log: 240, drum: 4000, dam: 4000, cell: 4000, door: 4000, shoring: 4000, minecart: 400 };
 /** 맵에 놓인 돌과 통나무의 무게. 모델의 변형마다 다르다 (큰 바위 둘, 가운데 바위, 돌덩이, 돌). */
 export const BULK: Record<string, number[]> = { rock: [290, 380, 200, 110, 40], log: [240] };
 export const massOf = (t: { kind: ThingKind; variant: number }): number => BULK[t.kind]?.[t.variant % BULK[t.kind].length] ?? MASS[t.kind];
@@ -500,7 +500,7 @@ export const tough = (kind: ThingKind): boolean => kind in BULK || kind === "min
 export const fixed = (kind: ThingKind): boolean => kind === "drum" || kind === "dam" || kind === "cell" || kind === "door" || kind === "shoring";
 /** 던져서 맞힌 피해. 돌은 무거울수록 아프다. */
 /** 한 손에 쥐는 작은 것. */
-export const small = (kind: ThingKind | null | undefined): boolean => kind === "flask" || kind === "pebble";
+export const small = (kind: ThingKind | null | undefined): boolean => kind === "flask" || kind === "pebble" || kind === "vial" || kind === "arm";
 export const tossDice = (t: { kind: ThingKind; variant: number }): [number, number] => (t.kind === "pebble" ? [1, 1] : tough(t.kind) ? (massOf(t) < 90 ? [2, 4] : massOf(t) < 180 ? [2, 6] : massOf(t) < 270 ? [3, 6] : [4, 6]) : THROW.dice);
 /**
  * 물건의 물리. grip은 바닥에 끌릴 때의 마찰, roll은 누운 통이 구를 때의 마찰, afloat는 물에 떠 있을 때의 저항.
@@ -508,7 +508,12 @@ export const tossDice = (t: { kind: ThingKind; variant: number }): [number, numb
  */
 export const PHYS = {
   gravity: 16, grip: 0.5, roll: 0.17, afloat: 0.16, bounce: 0.3, sink: 0.24, top: 9,
-  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, pebble: 0, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12, minecart: 0 } as Record<ThingKind, number>,
+  brittle: { crate: 0.13, barrel: 0.11, barrelDown: 0.11, oil: 0.2, water: 0.2, flask: 99, pebble: 0, vial: 99, arm: 99, body: 0, rock: 0, log: 0, drum: 0.12, dam: 0.1, cell: 0.1, door: 0.1, shoring: 0.12, minecart: 0 } as Record<ThingKind, number>,
 };
 /** 밀려나는 거리에 곱하는 값. 가벼운 상대는 멀리, 무거운 상대는 조금 밀린다. */
 export const heft = (pounds: number): number => Math.max(0.65, Math.min(1.35, Math.sqrt(120 / pounds))) * Math.min(1, 370 / pounds);
+
+/** 도약: 근력이 셀수록 멀리 뛴다. 전투에서는 보조 행동과 스태미나를 쓴다. steep은 뛰어오를 수 있는 높이. */
+export const LEAP = { far: 2.3, plus: 0.32, stride: 1.1, might: 0.8, least: 0.8, steep: 0.95, cost: 22, bonus: 90, ticks: (far: number): number => Math.round(12 + far * 3.2) };
+/** 물약을 던져 깨뜨린 자리에서 낫는 범위. */
+export const SPLASH = 1.2;

@@ -15,7 +15,7 @@ import { Trade } from "./trade";
 import { share } from "./guests";
 import { Fight, HURT_TICKS, freshBody, type Body } from "./fight";
 import { DEFAULT_HERO, type Hero } from "./hero";
-import { rollCost } from "./items";
+import { lone, rollCost } from "./items";
 import type { Save, SavedSite } from "./save";
 import { GRADE, PEOPLE } from "../story/cast";
 import type { Npc } from "../story/types";
@@ -29,6 +29,8 @@ import { Talks } from "./talk";
 import { Tells } from "./tell";
 import { Works } from "./works";
 import { Traces } from "./traces";
+import { Guises } from "./guise";
+import { CHANTS, Knacks } from "./knack";
 import { Mercy } from "./mercy";
 import { Theft } from "./theft";
 import { mineEnter } from "./mine";
@@ -159,6 +161,8 @@ export class World {
   readonly traces: Traces;
   readonly theft: Theft;
   readonly mercy: Mercy;
+  readonly guise: Guises;
+  readonly knack: Knacks;
   /** 부딪히는 물건을 칸별로 나눠 담아 둔다. */
   private grid = new Map<number, Block[]>();
   /** 맵에 박힌 돌과 통나무의 블록. 번호는 몇 번째 소품인가다 (boulders.ts). */
@@ -182,6 +186,8 @@ export class World {
     this.traces = new Traces(this);
     this.theft = new Theft(this);
     this.mercy = new Mercy(this);
+    this.guise = new Guises(this);
+    this.knack = new Knacks(this);
     this.party = new Party(this);
     this.talks = new Talks(this);
     this.manners = new Manners(this);
@@ -289,7 +295,7 @@ export class World {
 
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number, hero: Hero | null = null): Ent {
     return {
-      id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, dim: false, lot: "", safe: false, front: 0,
+      id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, dim: false, knack: 0, lot: "", safe: false, front: 0,
       input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, seat: "", rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], who: null, ...freshBody(kind, hero),
     };
   }
@@ -365,6 +371,14 @@ export class World {
     if (a.kind === "pry") return this.theft.pry(e);
     if (a.kind === "pocket") return this.theft.pocket(e);
     if (a.kind === "mercy") return this.mercy.toggle(e);
+    if (a.kind === "knack") return this.knack.use(e);
+    if (a.kind === "vial") return this.fight.vial(e);
+    if (a.kind === "hurl") return this.fight.hurl(e);
+    if (a.kind === "leap") return this.fight.leap(e);
+    if (a.kind === "guise") {
+      const t = a.who === undefined ? e : this.ents.get(a.who);
+      return void (t && (t === e || t.bot?.leader === id) && this.guise.wear(t, a.suit));
+    }
     if (a.kind === "parley") return this.mercy.parley(e);
     if (a.kind === "equip") {
       const t = a.who === undefined ? e : this.ents.get(a.who);
@@ -505,6 +519,7 @@ export class World {
     this.trail.mark(p);
     if (why) return void this.events.push({ kind: "gather", tick: this.tick, by: p.id, why });
     for (const e of all) if (e.hold) this.things.putDown(e, true);
+    this.knack.wake();
     this.events.push({ kind: "travel", tick: this.tick, by: p.id, gate });
   }
 
@@ -743,7 +758,7 @@ export class World {
           const spends = !e.mind && e.mode === "combat", tired = spends && e.winded;
           if (spends && !tired && e.input.run && e.grounded && !e.swing) this.fight.spend(e, STAMINA.run * DT * e.sheet.ease);
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
-          sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
+          sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * (e.buffs.has("stride") ? 1.12 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
           if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
           if (e.grounded && this.wet(e) > WADE_DEPTH) sp *= WADE_SLOW;
@@ -852,6 +867,8 @@ export class World {
     this.traces.step();
     this.theft.step();
     this.mercy.step();
+    this.guise.step();
+    this.knack.step();
     this.fight.settle();
   }
 
@@ -909,7 +926,7 @@ export class World {
       e.actT = Math.min(1, (e.swing.t + e.swing.part) / e.swing.len);
       e.blow = e.swing.n;
     } else if (e.task) {
-      e.act = e.task.kind === "cast" || e.task.kind === "shove" || e.task.kind === "throw" || e.task.kind === "aid" ? e.task.kind : "work";
+      e.act = e.task.kind === "knack" && e.hero && CHANTS.includes(e.hero.cls) ? "cast" : e.task.kind === "cast" || e.task.kind === "shove" || e.task.kind === "throw" || e.task.kind === "aid" ? e.task.kind : "work";
       e.actT = Math.min(1, e.task.t / e.task.len);
       e.art = e.task.id;
     } else if (e.parry > 0 || e.parried > 0) {
@@ -932,13 +949,13 @@ export class World {
     const entities: EntityState[] = [];
     for (const e of this.ents.values())
       entities.push({
-        id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front, lot: this.mercy.lot(e), soft: this.mercy.soft(e),
+        id: e.id, kind: e.kind, x: e.x, y: e.y, z: e.z, facing: e.facing, yaw: e.yaw, speed: e.speed, mode: e.mode, act: e.act, actT: e.actT, blow: e.blow, safe: e.safe, front: e.front, lot: this.mercy.lot(e), soft: this.mercy.soft(e), guise: e.guise, knack: this.knack.wait(e),
         hp: e.hp, maxHp: e.maxHp, still: e.still, wary: e.wary, seenBy: e.seenBy, stunned: e.stunned, stamina: e.stamina, winded: e.winded, rollWait: e.cool * DT, bonusWait: e.bonus * DT, potions: e.potions, xp: e.xp, level: e.level, gold: e.gold, gear: e.gear, bag: e.bag, surge: e.surging * DT, surgeReady: e.surgeReady, loot: !!e.spoils, aim: e.aim, rush: e.rushing > 0, sneak: e.sneak || (!!e.climb && this.map.gates?.[e.climb.gate].climb === "crawl"), reactWait: e.react * DT, resting: e.resting / REST.ticks, rests: e.rests, sightK: e.sightK, saves: [e.saves[0], e.saves[1]], saveWait: (ROUND_TICKS - (e.downFor % ROUND_TICKS)) * DT,
         dim: !e.mind && !e.npc && this.traces.light(e.x, e.z) < 0.6, hero: e.hero, art: e.task?.id ?? null, hold: this.things.held(e)?.kind ?? null, toss: e.hold ? this.fight.tossFar(e) : 0, lifted: !!e.lifted, who: e.who, npc: !!e.npc, bot: !!e.bot, foe: !!e.mind, bare: this.fight.bare(e), near: e.mind || e.npc || e.bot ? null : this.fight.prompt(e), talk: this.talks.state(e), buffs: [...e.buffs].map(([id, b]) => ({ id, left: b.left * DT })), slots: [e.slots, e.sheet.slots], ki: [e.ki, e.sheet.ki],
         arts: e.hero ? this.fight.cast.arts(e).map((a) => ({ ...a, wait: a.wait * DT })) : [], flasks: e.flasks, food: e.food,
       });
     const events = this.events;
     this.events = [];
-    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z }) => ({ id, x, y, z })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, told: this.mercy.text, out: this.traces.text, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, bonds: this.bonds.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
+    return { tick: this.tick, entities, shots: this.fight.shotStates(), things: this.things.states(), patches: [...this.ground.states(), ...this.fight.cast.zoneStates()], drops: this.things.drops.map(({ id, x, y, z, loot }) => ({ id, x, y, z, arm: lone(loot) })), party: { order: this.party.order, mark: this.party.mark, thrift: this.party.thrift, night: this.camp.state(), set: this.works.set, told: this.mercy.text, rack: this.guise.text, out: this.traces.text, gale: Math.round(this.works.ash.gale * 20) / 20, tide: Math.round(this.works.mine.swell * 100) / 100 }, book: this.tale.state, bonds: this.bonds.state, chart: this.chart.text, heath: this.works.heath.text, log: this.party.log, events };
   }
 }

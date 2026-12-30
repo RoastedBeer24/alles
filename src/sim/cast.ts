@@ -8,12 +8,12 @@ import { profOf } from "./items";
 import { heightAt } from "./map";
 import { heft, isBig, massOf, ROUND_TICKS, SHOVE, STATS, THROW, TRIP } from "./rules";
 import { DT, type PatchState, type SimEvent } from "./types";
-import type { Fight } from "./fight";
+import { type Fight, mighty } from "./fight";
 import { yawOf, type Ent, type World } from "./world";
 
 /** 시간이 걸리는 행동: 시전, 밀기, 던지기. */
 export interface Task {
-  kind: "cast" | "shove" | "throw" | "aid" | "search" | "pick" | "pry" | "pocket";
+  kind: "cast" | "shove" | "throw" | "aid" | "search" | "pick" | "pry" | "pocket" | "knack";
   id: SkillId | null;
   t: number;
   len: number;
@@ -185,6 +185,7 @@ export class Cast {
       if (k.kind === "shove") this.shove(e, k.ax, k.az);
       else if (k.kind === "throw") this.world.things.toss(e, k.ax, k.az);
       else if (k.kind === "aid") this.fight.raise(e, k.to);
+      else if (k.kind === "knack") this.world.knack.done(e, k.ax, k.az);
       else if (k.kind !== "cast") this.world.theft.done(e, k.kind, k.to);
       else this.effect(e, k, (k.t - k.hit) / 5);
     }
@@ -445,7 +446,7 @@ export class Cast {
     const w = this.world, f = this.fight, { body: best, thing, fx, fz } = shoveWhom(p, ax, az, [...w.ents.values()].filter((e) => e !== p && !e.lifted && e.hp > 0), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
     if (thing) {
-      if (needPush(p.hero, p.buffs.has("rage"), massOf(thing))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });
+      if (needPush(p.hero, mighty(p), massOf(thing))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });
       const t = "state" in thing ? thing : w.things.pluck(thing.id);
       if (!t) return;
       p.bonus = ROUND_TICKS / 6;

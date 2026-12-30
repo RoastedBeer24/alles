@@ -1,9 +1,9 @@
 // 겨누기: 기술, 밀기, 들기 · 던지기 키를 누르고 있으면 닿을 자리와 지정될 상대가 보이고, 떼면 나간다. 짧게 누르면 곧바로 나간다.
 
-import { aimNote, type AimPlan, type HandPlan, instant, planAim, planGrab, planShove, planToss, weighOf } from "../sim/aim";
+import { aimNote, type AimPlan, type HandPlan, instant, planAim, planGrab, planLeap, planShove, planToss, weighOf } from "../sim/aim";
 import { costOf, SKILLS, type SkillId } from "../sim/classes";
 import type { GameMap } from "../sim/map";
-import { FALL_UNIT, HOIST, liftOf, massOf, STATS, tossDice } from "../sim/rules";
+import { FALL_UNIT, HOIST, LEAP, liftOf, massOf, small, STATS, tossDice } from "../sim/rules";
 import type { Action, EntityState, ThingKind, ThingState } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { el } from "./dom";
@@ -13,7 +13,7 @@ import { type Act, settings, TOUCH } from "./settings";
 /** 이보다 길게 누르면 범위가 보인다 (밀리초). */
 const HOLD = 160;
 
-const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", pebble: "돌멩이", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", shoring: "버팀목", minecart: "광차", rock: "바위", log: "통나무" };
+const THING: Record<ThingKind, string> = { crate: "상자", barrel: "통", barrelDown: "누운 통", oil: "기름통", water: "물통", flask: "화염병", pebble: "돌멩이", vial: "회복 물약", arm: "무기", body: "몸", drum: "북", dam: "둑", cell: "우리", door: "문", shoring: "버팀목", minecart: "광차", rock: "바위", log: "통나무" };
 const thingName = (t: { kind: ThingKind; variant: number }) => (t.kind === "door" && t.variant > 3 ? ["쇠격자", "금 간 벽", "풀무 바퀴", "문", "문"][(t.variant - 4) >> 1] : t.kind === "rock" && t.variant > 2 ? ["돌덩이", "돌"][t.variant - 3] : THING[t.kind]);
 const nameOf = (e: EntityState) => (e.who ? PEOPLE[e.who].name : (e.hero?.name ?? STATS[e.kind].name));
 /** 겨누는 동안 읽는 세상. */
@@ -33,8 +33,8 @@ export class Aim {
     this.root.append(el("b"), el("span"), el("small"));
   }
 
-  private hand(act: Act): act is "shove" | "grab" {
-    return act === "shove" || act === "grab";
+  private hand(act: Act): act is "shove" | "grab" | "leap" {
+    return act === "shove" || act === "grab" || act === "leap";
   }
   private of(act: Act): SkillId | null {
     if (this.hand(act)) return null;
@@ -85,6 +85,7 @@ export class Aim {
     const { act, since } = this.on, id = this.of(act), hand = this.hand(act);
     if ((!id && !hand) || me.hp <= 0 || me.talk || (me.hold && !hand) || me.lifted) return this.cancel();
     if (!at || performance.now() - since < HOLD) return;
+    if (act === "leap") return this.paint(...this.leaping(me, planLeap(me, at.x, at.z, map)), mouse);
     if (hand) return this.paint(...(act === "shove" ? this.shoving(me, planShove(me, at.x, at.z, all, things, map), all, things) : me.hold ? this.tossing(me, planToss(me, at.x, at.z, all, settings.opt.friendly), things) : this.grabbing(me, planGrab(me, at.x, at.z, all, things), all, things)), mouse);
     const d = SKILLS[id!], art = me.arts.find((a) => a.id === id)!, plan = planAim(me, id!, at.x, at.z, { x: move.mx, z: move.mz }, all, settings.opt.friendly);
     const pals = plan.on.filter((q) => q.friend && !q.good).length;
@@ -100,9 +101,15 @@ export class Aim {
     return [p, who ? `밀기: ${who}` : "밀기", note, bad, "#ffd9a0"];
   }
 
+  private leaping(me: EntityState, p: HandPlan & { far: number }): [HandPlan, string, string, string, string] {
+    const d = Math.hypot(p.end!.x - me.x, p.end!.z - me.z), hot = me.mode === "combat", heavy = me.hold && !small(me.hold);
+    const note = [`${d.toFixed(1)} / ${p.far.toFixed(1)}칸`, p.end!.drop >= FALL_UNIT && !me.buffs.some((b) => b.id === "stride") && `아래로 떨어진다 (${Math.floor(p.end!.drop / FALL_UNIT)}d6)`].filter(Boolean).join(" · ");
+    return [p, "도약", note, heavy ? "손에 든 것이 있다" : hot && me.bonusWait > 0.05 ? `${me.bonusWait.toFixed(1)}초 뒤` : hot && me.stamina < LEAP.cost ? "숨이 모자라다" : p.lost ? "바로 앞이 막혔다" : "", "#a8dcf4"];
+  }
+
   private grabbing(me: EntityState, p: HandPlan, all: EntityState[], things: ThingState[]): [HandPlan, string, string, string, string] {
     const t = all.find((e) => e.id === p.body), k = things.find((q) => q.id === p.thing), who = t ? nameOf(t) : k ? thingName(k) : "";
-    const load = t ? weighOf(t) : k ? massOf(k) : 0, live = !!t && t.hp > 0, can = liftOf(me.hero?.abil.str ?? 10, me.buffs.some((b) => b.id === "rage"));
+    const load = t ? weighOf(t) : k ? massOf(k) : 0, live = !!t && t.hp > 0, can = liftOf(me.hero?.abil.str ?? 10, me.buffs.some((b) => b.id === "rage" || b.id === "might"));
     const note = who ? [live && (t!.foe || t!.npc) && `성공 ${Math.round(p.odds * 100)}%`, `무게 ${load} / ${can}`, live && t!.npc && "싫어할 것이다"].filter(Boolean).join(" · ") : "";
     const bad = p.need ? `너무 무겁다 (근력 ${p.need} 필요)` : live && me.bonusWait > 0.05 ? `${me.bonusWait.toFixed(1)}초 뒤` : p.lost ? "들 것이 없다" : "";
     return [p, who ? `들기: ${who}` : "들기", note, bad, "#ffd9a0"];
@@ -110,7 +117,7 @@ export class Aim {
 
   private tossing(me: EntityState, p: HandPlan, things: ThingState[]): [HandPlan, string, string, string, string] {
     const k = things.find((t) => t.by === me.id);
-    const str = me.hero ? Math.max(0, Math.floor((me.hero.abil.str - 10) / 2)) : 0, dice = me.hold === "flask" ? "1d6 불" : me.hold === "pebble" ? "소리로 주의를 끈다" : `${(k ? tossDice(k) : HOIST.dice).join("d")}${str ? `+${str}` : ""} 물리`;
+    const str = me.hero ? Math.max(0, Math.floor((me.hero.abil.str - 10) / 2)) : 0, dice = me.hold === "flask" ? "1d6 불" : me.hold === "pebble" ? "소리로 주의를 끈다" : me.hold === "vial" ? "모두 2d4+2 회복" : `${(k ? tossDice(k) : HOIST.dice).join("d")}${str ? `+${str}` : ""} 물리`;
     return [p, `던지기: ${k ? thingName(k) : THING[me.hold!]}`, `${Math.hypot(p.end!.x - me.x, p.end!.z - me.z).toFixed(1)} / ${me.toss.toFixed(1)}칸 · ${dice}`, p.on.some((q) => q.friend) ? "아군이 범위 안에 있다" : "", "#ffd9a0"];
   }
 

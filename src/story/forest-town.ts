@@ -129,10 +129,12 @@ export const hask: Scene = {
         { text: "저 사람들, 어떻게 막아요?", once: true, to: "water" },
         { text: "삽질이 예술이네요.", once: true, to: "art" },
         { text: "계속해요." },
+        { text: "삽이 들어갈 때마다 숨을 뱉네요. 누구한테 배웠어요?", tag: "몽크", if: { cls: ["monk"] }, once: true, to: "spade", up: true },
       ],
     },
     water: { lines: [hs("재는 젖으면 굳는다. 지난주에 하나가 물통에 부딪혔다. 물을 뒤집어쓰더니 그대로 섰다. 석상처럼."), hs("윌라는 울었다. 나는 물통을 문 앞에 하나씩 놨다. 자기 전에.")], do: [{ flag: "water_hint" }, { xp: 25 }], to: "open" },
     art: { lines: [hs("아버지가 무덤을 팠다. 네모가 반듯해야 편히 잔다고 했다."), hs("여긴 다 비뚤다. 그래서 못 자는 거다.", "sad")], to: "open" },
+    spade: { lines: [hs("안 배웠다. 그래야 허리가 안 나간다."), n("삽이 두 번 더 오간다."), hs("…너도 뭘 오래 한 사람이구나.", "blink")], do: [{ xp: 40 }], to: "open" },
   },
 };
 
@@ -290,11 +292,13 @@ export const brann: Scene = {
         { text: "하늘이 어떤데요?", once: true, to: "sky" },
         { text: "산파는 어디 갔어요?", if: { not: "ledger_where" }, once: true, to: "midwife" },
         { text: "앉았다 간다." },
+        { text: "빈 잔이 좋네요. 그대로 주세요.", tag: "몽크", if: { cls: ["monk"] }, once: true, to: "hollow", up: true },
       ],
     },
     drink: { lines: [n("그가 아무것도 없는 손을 당신 앞에 내려놓는다. 당신은 마시는 시늉을 한다."), br("맛이 어떤가?"), n("뭐라고 답해도 그는 흐뭇하게 고개를 끄덕일 것이다. 그날 누군가 맛있다고 했던 모양이다."), t("맛있었어요. 진짜로요.", "smile", { with: "tallis" })], do: [{ xp: 25 }], to: "open" },
     sky: { lines: [br("붉어. 산이 화로처럼 붉어. 그래도 저녁 종은 울릴 테고, 종이 울리면 다들 집에 가겠지."), n("그는 문밖을 본다. 스무 해째, 종소리를 기다리는 얼굴이다.")], do: [{ flag: "bell_word" }], to: "open" },
     midwife: { lines: [br("오르사? 오늘 밤에만 두 번째 불려 나갔지. 아이가 나온다고만 하면 자다가도 뛰어."), br("부를 거면 그렇게 부르게. 다른 말은 귀에 안 들어와.", "smile")], do: [{ xp: 25 }], to: "open" },
+    hollow: { lines: [br("허허, 채워 달란 말을 그렇게 하는 손님은 처음이군.", "laugh"), n("그가 보이지 않는 병을 기울인다. 당신은 넘치기 전에 손을 든다. 그는 정확히 그때 멈춘다.")], do: [{ xp: 40 }], to: "open" },
   },
 };
 

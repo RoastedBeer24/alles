@@ -80,6 +80,7 @@ export class Talks {
     if ((c.torn && !b.torn(c.torn, seat)) || (c.free && b.torn(c.free, seat)) || (c.owes && !b.owes(c.owes, seat)) || (c.tame !== undefined && b.tame.has(seat) !== c.tame)) return false;
     if ((c.theirs && !this.world.theft.theirs(p)) || (c.fee && !(this.world.theft.fee(p) > 0 && p.gold >= this.world.theft.fee(p)))) return false;
     if ((c.bound ?? c.brute ?? c.quizzed ?? c.news ?? c.losing ?? c.toll) !== undefined && !this.world.mercy.meets(p, c)) return false;
+    if ((c.guise && !this.world.guise.worn(p, this.world.ents.get(p.talk?.to ?? 0) ?? null, c.guise)) || (c.charmed && !this.world.knack.charmed(this.world.ents.get(p.talk?.to ?? 0), p))) return false;
     if (c.veiled && !b.veiled(p.talk?.matter ?? "")) return false;
     if (c.seen && !party.all().some((e) => e.who && e !== p && b.backs(e.who, p.talk?.matter ?? "", seat) && !!this.beside(p, e.who))) return false;
     if (c.buzz && !(c.buzz === "bad" ? b.smeared : b.abuzz)) return false;
@@ -112,6 +113,7 @@ export class Talks {
     // 상대 하나, 물건 하나와는 한 사람만 이야기한다
     if ([...this.world.ents.values()].some((e) => e.talk && (to ? e.talk.to === to.id : e.talk.scene === scene))) return void this.world.events.push({ kind: "refuse", tick: this.world.tick, by: p.id, why: "busy" });
     this.world.fight.rouse(p);
+    this.world.guise.met(p, to);
     p.swing = p.task = null;
     p.input = { mx: 0, mz: 0, run: false };
     if (to) p.yaw = yawOf(to.x - p.x, to.z - p.z);
@@ -254,6 +256,8 @@ export class Talks {
     const o = t.opts[n];
     if (!o) return;
     const again = !!o[1].once && this.asked(t, o[0]);
+    // 옷을 믿고 한 이야기가 끝났으면 그 사람은 다시 따지지 않는다
+    if (o[1].if?.guise) this.world.guise.assure(p, t.to);
     this.note(p, `>${o[0]}`);
     if ((o[1].once || o[1].check) && !PASSING.has(t.scene)) party.done.add(`${t.scene}.${t.beat}.${o[0]}`);
     if (o[1].do && !again) p = this.run(p, this.fresh(`${t.scene}.${t.beat}.${o[0]}!`, o[1].do));
@@ -298,7 +302,7 @@ export class Talks {
 
   private toss(p: Ent, no: number, opt: Opt): void {
     const c = { ...opt.check!, dc: opt.check!.dc + this.sway(p, opt.check!.skill) }, f = this.world.fight, again = !!p.talk!.roll?.again;
-    const dice = this.meets(p, c.adv) && c.adv ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = floorOf(p, c.skill, Math.max(...dice)), bonus = skillBonus(p.hero!, c.skill, p.level), ok = die === 20 || (die !== 1 && die + bonus >= c.dc);
+    const dice = (c.adv && this.meets(p, c.adv)) || this.world.knack.charmed(this.world.ents.get(p.talk!.to), p) ? [f.d20(p), f.d20(p)] : [f.d20(p)], die = floorOf(p, c.skill, Math.max(...dice)), bonus = skillBonus(p.hero!, c.skill, p.level), ok = die === 20 || (die !== 1 && die + bonus >= c.dc);
     p.talk!.roll = { no, opt, react: this.react(p, opt, ok, die), skill: c.skill, dice, die, bonus, dc: c.dc, ok, tick: this.world.tick, again };
     this.world.events.push({ kind: "check", tick: this.world.tick, by: p.id, die, ok: p.talk!.roll.ok });
   }
@@ -311,6 +315,7 @@ export class Talks {
     const free = (q?: Ent | null) => { const me = q && party.handBack(q); if (q && q === p && me) p = me; };
     for (const e of list) {
       if ("flag" in e) w.bonds.hand(e.flag, p), party.flags.add(e.flag), w.works.cue(p.id);
+      else if ("garb" in e) w.guise.take(p, e.garb, false), w.guise.wear(p, e.garb);
       else if ("atone" in e) w.bonds.atone(e.atone, p);
       else if ("love" in e) w.bonds.love(e.love, p, e.step, e.only);
       else if ("rumor" in e) w.bonds[e.rumor]();

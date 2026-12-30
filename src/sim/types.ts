@@ -2,7 +2,8 @@
 
 import type { FoodId, Pantry } from "./food";
 import type { Boon, PathId } from "./growth";
-import type { BuffId, DmgType, ShotLook, SkillId, ZoneLook } from "./classes";
+import type { BuffId, ClassId, DmgType, ShotLook, SkillId, ZoneLook } from "./classes";
+import type { Suit } from "./guise";
 import type { Hero } from "./hero";
 import type { Gear, ItemId } from "./items";
 import type { Good, ShopId } from "./trade";
@@ -76,6 +77,15 @@ export type Action = { kind: "cast"; fx: string; x: number; z: number } | { kind
   /** 살려 두기를 켜고 끈다. 싸우다 무기를 내리고 말을 건다. */
   | { kind: "mercy" }
   | { kind: "parley" }
+  /** 남의 옷을 걸치거나(suit) 벗는다(null). who는 옷을 갈아입을 사람. */
+  | { kind: "guise"; suit: Suit | null; who?: number }
+  /** 싸움 밖의 재주. */
+  | { kind: "knack" }
+  /** 던지려고 물약이나 손에 든 무기를 꺼낸다. 이미 들고 있으면 넣는다. */
+  | { kind: "vial" }
+  | { kind: "hurl" }
+  /** 가리킨 자리로 뛴다. */
+  | { kind: "leap" }
   /** 화염병을 꺼내 든다. 이미 들고 있으면 넣는다. */
   | { kind: "flask" }
   /** 기술 칸 (0부터)과 보조 기술. */
@@ -159,6 +169,10 @@ export interface EntityState {
   sneak: boolean;
   /** 근접 공격으로 죽이지 않고 때려눕힌다 (일행만). */
   soft: boolean;
+  /** 걸친 남의 옷. */
+  guise: Suit | null;
+  /** 싸움 밖의 재주를 다시 쓸 수 있을 때까지 남은 시간 (초, 일행만). */
+  knack: number;
   /** 죽지 않은 적의 처지: 기절, 무릎 꿇음, 묶임. */
   lot: "" | "out" | "yield" | "tied";
   /** 어두운 데에 있다 (일행만). */
@@ -281,6 +295,8 @@ export interface PartyState {
   out: number[];
   /** 붙잡은 적에게 들어 지도에 적어 둔 자리 (mercy.ts): [x×10, z×10, 0 적 | 1 숨긴 것]. */
   told: number[][];
+  /** 챙겨 둔 남의 옷 (guise.ts): [무엇, 피가 묻었는가, 걸친 사람의 id]. */
+  rack: number[][];
   /** 재바람의 세기 (0..1). 스물로 나눈 단계로 보낸다. */
   gale: number;
   /** 파도가 치는 곳에서 지금의 수면이 평소보다 높은 만큼. */
@@ -301,7 +317,7 @@ export interface NightState {
   eve: boolean;
 }
 
-export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "pebble" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring" | "minecart";
+export type ThingKind = "crate" | "barrel" | "barrelDown" | "oil" | "water" | "flask" | "pebble" | "vial" | "arm" | "body" | "rock" | "log" | "drum" | "dam" | "cell" | "door" | "shoring" | "minecart";
 /** 밀고 들고 던지고 부술 수 있는 물건. */
 export interface ThingState {
   id: number;
@@ -338,6 +354,8 @@ export interface DropState {
   x: number;
   y: number;
   z: number;
+  /** 던져서 떨어진 무기의 모양 (ARMS의 차례 + 1). 주머니면 0. */
+  arm: number;
 }
 
 /** 날아가거나 꽂혀 있는 화살. */
@@ -387,6 +405,12 @@ export type SimEvent =
   /** 은신 판정. dc는 그 무리에서 가장 밝은 눈치. */
   /** 손재주와 힘으로 하는 짓의 굴림. caught는 들켰다는 알림이다. */
   | { kind: "filch"; tick: number; by: number; how: "pick" | "pry" | "pocket" | "caught"; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
+  /** 남의 옷에 관한 일. pass와 fail은 얼굴을 들여다본 사람과의 굴림이다. */
+  | { kind: "garb"; tick: number; by: number; how: "take" | "wear" | "off" | "wash" | "mask" | "fade" | "pass" | "fail"; suit: Suit; die: number; bonus: number; dc: number; x: number; y: number; z: number }
+  /** 싸움 밖의 재주를 썼다. die가 0이면 굴리지 않았다. (x, z)는 미친 자리. */
+  | { kind: "knack"; tick: number; by: number; what: ClassId; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }
+  /** 재주로 알아낸 것: 자리마다 짧은 글. by에게만 보인다. */
+  | { kind: "read"; tick: number; by: number; marks: { x: number; y: number; z: number; text: string; bad?: true }[] }
   | { kind: "hinge"; tick: number; by: number; open: boolean; x: number; y: number; z: number }
   | { kind: "key"; tick: number; by: number; who: Npc; x: number; y: number; z: number }
   | { kind: "stealth"; tick: number; by: number; die: number; bonus: number; dc: number; ok: boolean; x: number; y: number; z: number }

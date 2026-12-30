@@ -2,6 +2,7 @@
 
 import type { MapId } from "../maps";
 import type { FoodId } from "../sim/food";
+import type { Suit } from "../sim/guise";
 import type { ShopId } from "../sim/trade";
 import type { ClassId } from "../sim/classes";
 import type { ItemId } from "../sim/items";
@@ -38,6 +39,10 @@ export interface Cond {
   here?: Npc;
   /** 이 인물이 같은 맵에 없다 (쓰러졌거나 떠났다). */
   none?: Npc;
+  /** 이 옷을 걸쳤고, 상대가 아직 속고 있다. */
+  guise?: Suit;
+  /** 상대가 홀려 있다. */
+  charmed?: true;
   /** 일행에 자리가 남아 있다. */
   room?: boolean;
   /** 지금 있는 맵. */
@@ -104,6 +109,8 @@ export type Effect =
   | { starlit: true }
   /** 몸을 써서 해낸다: 일행 저마다 최대 체력의 이만큼이 깎인다. 쓰러지지는 않는다. */
   | { wear: number }
+  /** 옷 한 벌을 챙겨 그 자리에서 걸친다. */
+  | { garb: Suit }
   | { xp: number }
   | { potion: number }
   | { gold: number }

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { heightAt, type GameMap } from "../sim/map";
 import type { DropState, PatchKind, PatchState } from "../sim/types";
 import { sheet } from "./marks";
+import { make } from "./prop-models";
 
 const LOOK: Record<PatchKind, number> = { oil: 0, fire: 1, water: 2, ice: 3, shock: 4, poison: 5, ember: 6, spirit: 7, moon: 8, swarm: 9, hunger: 10, guardian: 11 };
 const VERT = /* glsl */ `
@@ -171,7 +172,8 @@ export class GroundLayer {
       have.add(d.id);
       if (this.drops.has(d.id)) continue;
       const g = new THREE.Group();
-      g.add(...this.pouch.map((m) => m.clone()));
+      if (d.arm) void make("arm", d.arm - 1).then(({ holder }) => (holder.position.y = 0.05, g.add(holder)));
+      else g.add(...this.pouch.map((m) => m.clone()));
       g.children.forEach((c) => (c.castShadow = true));
       g.position.set(d.x, d.y, d.z);
       g.rotation.y = d.id * 1.3;

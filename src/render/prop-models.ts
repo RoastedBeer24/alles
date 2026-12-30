@@ -3,6 +3,7 @@
 // 부딪히는 모양은 같은 모델의 블록에서 나온다 (src/maps/solids.ts).
 
 import * as THREE from "three";
+import { ARMS } from "../sim/items";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MODELS } from "../maps/solids";
 import { heightAt, houseAt, type GameMap } from "../sim/map";
@@ -14,7 +15,7 @@ const FILES = import.meta.glob<string>("../art/model/*.gltf", { query: "?raw", i
 /** 나무, 덤불, 바위는 nature-models.ts가 한꺼번에 그린다. */
 const NATURE = ["rock", "bush", "pine", "broadleaf", "autumn", "wheat", "snag", "fade", "thicket", "windfall", "ashbank", "crag", "tallgrass"];
 /** 종류와 변형마다의 모델. 목록과 놓는 자리, 각도는 src/maps/solids.ts가 정한다. */
-const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]], ["cold", ["coldfire", "lamp-out", "torch-out"]], ["fanparts", ["fan-frame", "fan-blades"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
+const GLTF: Record<string, string[]> = Object.fromEntries([...Object.entries(MODELS).filter(([k]) => !NATURE.includes(k) || k === "rock").map(([k, m]) => [k, m.models]), ["flask", ["flask"]], ["vial", ["vial"]], ["arm", ARMS.map((a) => `arm-${a}`)], ["cold", ["coldfire", "lamp-out", "torch-out"]], ["fanparts", ["fan-frame", "fan-blades"]]].map(([k, list]) => [k, (list as string[]).map((n) => FILES[`../art/model/${n}.gltf`])]));
 
 /** 면의 방향에 따른 명암을 얼마나 고르게 펼 것인가. 소품은 덩어리가 읽혀야 하므로 캐릭터보다 덜 편다. */
 const EVEN_LIGHT = 0.35;
@@ -50,7 +51,7 @@ const JOINED = ["cwall", "rwall", "deck", "toppled"], joined: Record<string, num
 
 const baked = new Map<string, Promise<Baked>>();
 /** 소품 하나를 세운다. 눕히는 것은 안쪽에서 눕혀 두므로, 바깥은 자리와 각도만 움직이면 된다. */
-async function make(kind: string, variant: number, id = 0): Promise<{ holder: THREE.Group; body: THREE.MeshLambertMaterial }> {
+export async function make(kind: string, variant: number, id = 0): Promise<{ holder: THREE.Group; body: THREE.MeshLambertMaterial }> {
   const list = GLTF[kind], gltf = list[variant % list.length], lie = MODELS[kind]?.lie;
   if (!baked.has(gltf)) baked.set(gltf, bake(gltf));
   const b = await baked.get(gltf)!;
@@ -166,7 +167,7 @@ export class PropModels {
         }),
       );
     });
-    jobs.push(make("flask", 0));
+    jobs.push(make("flask", 0), make("vial", 0));
     this.ready = Promise.all(jobs);
   }
 
@@ -304,11 +305,11 @@ export class LooseModels {
       if (!h) continue;
       if (wheel) (wheel.rotation.x = time * 3.4), wheel.updateMatrixWorld(true);
       if (line) line.visible = this.lines && !c.by;
-      const by = c.by ? at(c.by) : null, mid = c.kind === "pebble" ? 0.04 : c.kind === "flask" ? 0.12 : c.kind === "barrelDown" ? 0.2 : c.kind === "rock" ? 0.15 : 0.28;
+      const by = c.by ? at(c.by) : null, mid = c.kind === "pebble" ? 0.04 : c.kind === "flask" ? 0.12 : c.kind === "vial" ? 0.1 : c.kind === "arm" ? 0.13 : c.kind === "barrelDown" ? 0.2 : c.kind === "rock" ? 0.15 : 0.28;
       if (by) {
         // 던지기 직전에는 뒤로 젖힌다
         const back = by.act === "throw" ? Math.min(1, by.actT / 0.3) * 0.22 : 0;
-        h.position.set(by.x + Math.sin(by.yaw) * back, by.y + (c.kind === "flask" ? 1.12 : c.kind === "pebble" ? 1.16 : 1.08), by.z + Math.cos(by.yaw) * back);
+        h.position.set(by.x + Math.sin(by.yaw) * back, by.y + (c.kind === "flask" || c.kind === "vial" ? 1.12 : c.kind === "pebble" ? 1.16 : c.kind === "arm" ? 0.98 : 1.08), by.z + Math.cos(by.yaw) * back);
         h.rotation.set(0, by.yaw, 0);
       } else {
         // 광차는 바퀴로 구르지 몸통째 뒹굴지 않는다

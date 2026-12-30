@@ -2,6 +2,8 @@
 
 import type { GameView } from "../render/game-view";
 import { BUFFS } from "../sim/classes";
+import { SUITS } from "../sim/guise";
+import { KNACKS } from "../sim/knack";
 import { foeName, isBig, SHOVE, STAMINA, threatOf } from "../sim/rules";
 import type { SimEvent } from "../sim/types";
 import { PEOPLE } from "../story/cast";
@@ -65,6 +67,9 @@ export class Overlay {
     this.root.append(el);
     this.barks.set(id, { el, left: 1.4 + text.length * 0.09 });
   }
+
+  /** 직업의 재주로 읽어 낸 것. 잠시 그 자리에 떠 있다. */
+  private notes: { el: HTMLElement; x: number; y: number; z: number; left: number }[] = [];
 
   constructor(private root: HTMLElement, private view: GameView) {
     this.stam.className = "stam";
@@ -138,7 +143,21 @@ export class Overlay {
     else if (ev.kind === "filch" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", ev.how === "pick" ? (ev.ok ? "열렸다" : "고리가 휘었다") : ev.how === "pry" ? (ev.ok ? "부서졌다" : "꿈쩍하지 않는다") : ev.ok ? "빼냈다" : "손이 걸렸다", `d20 ${ev.die}+${ev.bonus} / ${ev.dc}`, ev.x, ev.y + 0.9, ev.z);
     else if (ev.kind === "key" && ev.by === me) this.pop("sneak", "열쇠를 빼냈다", "", ev.x, ev.y + 1.5, ev.z);
     else if (ev.kind === "found") this.pop("mine", "들켰다!", ev.live ? "제 편을 찾았다" : "시신을 보았다", ev.x, ev.y + 1.1, ev.z);
-    else if (ev.kind === "yield") this.pop("sneak", "항복", "", ev.x, ev.y + 1.3, ev.z);
+    else if (ev.kind === "garb" && ev.by === me) {
+      const name = SUITS[ev.suit].name;
+      if (ev.how === "pass" || ev.how === "fail") this.pop(ev.how === "pass" ? "sneak" : "mine", ev.how === "pass" ? "속아 넘어갔다" : "들통났다!", this.roll("기만", ev), ev.x, ev.y + 1.4, ev.z);
+      else this.pop("sneak", ev.how === "take" ? `옷을 챙겼다` : ev.how === "wear" ? `${name}` : ev.how === "off" ? "제 차림으로" : ev.how === "wash" ? "핏물이 빠졌다" : ev.how === "mask" ? "딴 얼굴" : "얼굴이 풀렸다", ev.how === "take" ? `${name} · 가방에서 걸친다` : "", ev.x, ev.y + 1.4, ev.z);
+    } else if (ev.kind === "knack" && ev.by === me) this.pop(ev.ok ? "sneak" : "mine", KNACKS[ev.what].name, ev.die ? this.roll("판정", ev) : ev.ok ? "" : "통하지 않았다", ev.x, ev.y + 1.4, ev.z);
+    else if (ev.kind === "read" && ev.by === me) {
+      for (const n of this.notes) n.el.remove();
+      this.notes = ev.marks.map((m) => {
+        const el = document.createElement("div");
+        el.className = `read-tag${m.bad ? " bad" : ""}`;
+        el.textContent = m.text;
+        this.root.append(el);
+        return { el, x: m.x, y: m.y, z: m.z, left: 12 };
+      });
+    } else if (ev.kind === "yield") this.pop("sneak", "항복", "", ev.x, ev.y + 1.3, ev.z);
     else if (ev.kind === "spot" && ev.by === me) this.pop("sneak", ev.die ? "찾아냈다!" : "매복!", ev.die ? `지각 ${ev.die}+${ev.bonus} / ${ev.dc}` : "", ev.x, ev.y + 1.2, ev.z);
     else if (ev.kind === "rested") this.pop("heal", `+${ev.dmg}`, `히트 다이스 ${ev.dice.map((d) => `${d}+${ev.mod}`).join(", ")}`, ev.x, ev.y + 1.1, ev.z);
     else if (ev.kind === "order") this.pop("shield", "돌격!", "", ev.x, ev.y + 1.3, ev.z);
@@ -167,6 +186,8 @@ export class Overlay {
     for (const p of this.pops) p.el.remove();
     for (const p of this.plates.values()) p.bar.remove(), p.sign.remove(), p.name.remove();
     for (const q of this.spoils.values()) q.remove();
+    for (const n of this.notes) n.el.remove();
+    this.notes = [];
     for (const b of this.barks.values()) b.el.remove();
     for (const t of this.tags.values()) t.remove();
     this.barks.clear();
@@ -212,7 +233,7 @@ export class Overlay {
     const hands = over ? `${settings.key("shove")} 밀기 · ${settings.key("grab")} 들기` : "";
     this.hint.style.display = hold || over || (can && !near) ? "" : "none";
     if (hold) {
-      this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" ? "flask" : "interact")} ${hold.e.hold === "flask" ? "넣기" : hold.e.hold === "pebble" ? "버리기" : "내려놓기"}`;
+      this.hint.textContent = `${settings.key(TOUCH ? "attack" : "grab")} 던지기 · ${settings.key(hold.e.hold === "flask" || hold.e.hold === "vial" ? hold.e.hold : hold.e.hold === "arm" ? "hurl" : "interact")} ${hold.e.hold === "flask" || hold.e.hold === "vial" ? "넣기" : hold.e.hold === "arm" ? "거두기" : hold.e.hold === "pebble" ? "버리기" : "내려놓기"}`;
       put(this.hint, hold.x, hold.y + 1.75, hold.z);
     } else if (can && !near) {
       const k = TOUCH ? "" : settings.key("interact"), act = self!.e.act === "aid" ? "일으키는 중…" : self!.e.act === "work" ? "손을 놀리는 중…" : can.need ? `너무 무겁다 (근력 ${can.need} 필요)` : { talk: `${k} ${((q) => (q ? `${q}에게 ` : ""))(this.nameOf(can.to, all))}말 걸기`, aid: `${k} 일으키기`, loot: "", pick: "", gate: `${k} ${can.label}`, bed: `${k} 눕기`, meal: `${k} 저녁상 차리기`, look: `${k} ${can.label}`, ride: `${k} ${can.label}`, fire: `${k} ${can.label}`, door: `${k} ${can.label}`, bind: `${k} ${can.label} · ${settings.key("grab")} 들기`, search: `${k} ${can.label}${can.own === 2 ? " · 보는 눈이 있다" : ""}`, grab: TOUCH ? "들기" : `${settings.key("grab")} 들기 · ${settings.key("shove")} 밀기`, hoist: `${TOUCH ? "" : settings.key("grab")} 들기` }[can.does];
@@ -243,6 +264,12 @@ export class Overlay {
       put(t, x, y + (e.hp > 0 ? this.view.crown(e.id) + 0.02 : 0.4), z, 0, -12);
     }
     for (const [id, t] of this.tags) if (!tagged.has(id)) t.remove(), this.tags.delete(id);
+    this.notes = this.notes.filter((n) => {
+      if ((n.left -= dt) <= 0) return n.el.remove(), false;
+      n.el.style.opacity = String(Math.min(1, n.left));
+      put(n.el, n.x, n.y + 1.1, n.z, 0, -10);
+      return true;
+    });
     for (const [id, b] of this.barks) {
       const q = all.find((p) => p.e.id === id);
       if ((b.left -= dt) <= 0 || !q) {
