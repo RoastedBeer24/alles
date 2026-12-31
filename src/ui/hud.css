@@ -34,6 +34,13 @@ body {
   image-rendering: pixelated;
   cursor: crosshair;
 }
+/* 메인 화면의 배경은 모델이 다 오면 밝아진다. */
+#view {
+  transition: opacity 0.6s;
+}
+#view.dim {
+  opacity: 0;
+}
 /* 큰 화면에서는 UI가 통째로 커진다 (scale.ts) */
 #hud, #marks {
   zoom: var(--k, 1);

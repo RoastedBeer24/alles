@@ -2,7 +2,8 @@
 // 숲길 한가운데 불탄 마차가 서 있다. 북쪽은 언덕 비탈이고 군데군데 암벽이 드러나 있으며, 남동쪽으로 개울이 흐른다.
 // 칸을 찍는 대신 곡선 몇 개로 지형을 정한다: 길, 오솔길, 물길, 비탈의 밑자락, 암벽선. 같은 코드에서는 언제나 같은 맵이 나온다.
 
-import { fbm, noise2, rand } from "pixelfx";
+import { rand } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import { Ground, groundAt, heightAt, inBounds, touches, wallHeight, waterDepth, type Cliff, type FxSpot, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";

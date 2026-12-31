@@ -2,7 +2,8 @@
 // 바위 속(rock이 양수인 곳)은 벽 가장자리만 조금 밝고 곧 어둠에 잠긴다. 카메라가 위에서 보므로 바위의 윗면이 보이기 때문이다.
 // ground.ts처럼 어느 픽셀이든 맵 위의 자리만 보고 색을 정한다.
 
-import { at, fbm, noise2, rand } from "pixelfx";
+import { at } from "pixelfx";
+import { fbm, noise2, rand } from "../sim/noise";
 import type { Box, Field } from "../sim/field";
 import { STEP } from "../sim/field";
 import { heightAt, type GameMap } from "../sim/map";

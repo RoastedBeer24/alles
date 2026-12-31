@@ -114,6 +114,8 @@ export interface Mind {
   /** barFrom에게 갈 길이 없다. 이 틱이 지나면 다시 찾아본다. */
   barred: number;
   barFrom: number;
+  /** 이 틱까지는 도는 쪽을 또 바꾸지 않는다. */
+  pinned: number;
   /** 가려는 자리 (쏠 자리, 숨을 자리, 달아날 자리)와, 다시 고를 수 있는 틱. */
   spot: Spot | null;
   spotTil: number;
@@ -627,6 +629,8 @@ export class Fight {
     if (!by || g.held || this.world.works.heath.startled(g, by)) return;
     if (g.duel && by.id !== g.duel) return this.foul(g, by);
     if (by.mind) return void (this.rivals(by.mind.group, g) && !g.with.has(by.id) && this.clash(by.mind.group, g));
+    // 우리 편에 서서 나온 사람은 난장판에서 잘못 맞아도 등을 돌리지 않는다
+    if (this.world.works.friends(g.band)) return;
     if (g.state !== "fight") return this.engage(g, by, g.state === "calm");
     if (g.with.has(by.id) || !this.truce(g)) return;
     this.break(g);
@@ -701,7 +705,7 @@ export class Fight {
 
   /** 적의 머리를 달아 무리에 넣는다. */
   private arm(e: Ent, g: Group, hide = false): void {
-    e.mind = { group: g, wake: 0, night: 0, homeX: e.x, homeZ: e.z, homeYaw: e.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120), foe: 0, foeTil: 0, barred: 0, barFrom: 0, spot: null, spotTil: 0, fear: 0, feared: false, hint: null, pry: null, eyed: null, hidden: hide ? Math.max(12, Math.min(18, 6 + this.dice.d(20))) : 0, search: 0, wits: e.hero ? newBot(e.id) : null };
+    e.mind = { group: g, wake: 0, night: 0, homeX: e.x, homeZ: e.z, homeYaw: e.yaw, delay: 0, wait: 0, ready: [], side: this.dice.d(2) === 1 ? 1 : -1, sideFor: 0, spotted: new Map(), hop: 0, idle: 60 + this.dice.d(120), foe: 0, foeTil: 0, barred: 0, barFrom: 0, pinned: 0, spot: null, spotTil: 0, fear: 0, feared: false, hint: null, pry: null, eyed: null, hidden: hide ? Math.max(12, Math.min(18, 6 + this.dice.d(20))) : 0, search: 0, wits: e.hero ? newBot(e.id) : null };
     g.foes.push(e);
   }
 
@@ -2477,7 +2481,9 @@ export class Fight {
     if (!inIt.length) return this.finish(g, false);
     // 따돌렸는지: 아무도 가까이서 보지도 듣지도 못한 채로 시간이 흐르면 포기한다
     if (w.tick % 5 === 0) {
-      const held = inIt.some((p) => p.mind && alive.some((e) => gap(e, p) < APART_FAR)) || alive.some((e) => inIt.some((p) => gap(e, p) < LOSE && (this.sees(e, p) || this.senses.hears(e, p)))) && alive.some((e) => Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH);
+      // 사이가 트였다고 다 보이는 것은 아니다. 어둡거나 등 뒤면 놓친 것이다
+      const fresh = (p: Ent) => w.tick - (g.known.get(p.id)?.tick ?? w.tick) < CHASE / 4;
+      const held = inIt.some((p) => p.mind && fresh(p) && alive.some((e) => gap(e, p) < APART_FAR)) || alive.some((e) => inIt.some((p) => gap(e, p) < LOSE && (this.senses.aware(e, p) || (gap(e, p) < 3 && this.sees(e, p))))) && alive.some((e) => Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH);
       // 마지막으로 안 자리로 달려가는 동안에는 포기하지 않는다. 가서 둘러본 뒤에 센다
       const chase = !held && [...g.known.values()].some((k) => w.tick - k.tick < CHASE && alive.some((e) => e.speed > 0.8 && gap(e, k) > 1.4 && Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH));
       g.lost = held ? 0 : chase ? g.lost : g.lost + 5;

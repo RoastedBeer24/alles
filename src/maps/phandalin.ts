@@ -2,7 +2,7 @@
 // 낮은 밭 → 광장 → 윗마을 → 저택 폐허의 네 층이고, 층 사이는 곡선 암벽과 비탈길이다 (계단처럼 각진 단은 만들지 않는다).
 // 저택 밑의 굴에서 나온 물이 층을 깎아 골짜기를 내고 남쪽으로 빠진다.
 
-import { fbm, noise2 } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { settle } from "./phandalin-folk";

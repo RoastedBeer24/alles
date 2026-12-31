@@ -1,7 +1,9 @@
 // 블록형 3D 모델(Blockbench에서 뽑은 .gltf)을 읽고 그리는 데 함께 쓰는 것들: 읽기, 외곽선, 빛.
-// 게임은 아티팩트 페이지에서도 돌아야 하므로 fetch를 쓰지 않는다 (data:, blob: 주소도 막힌다).
+// 빌드한 판에서는 모델을 묶음 하나(pack.ts)로 받고, 개발 서버에서는 .gltf의 글을 그대로 읽는다.
+// data:, blob: 주소는 fetch로 읽지 않는다 (막는 곳이 있다). 그림은 괜찮다.
 
 import * as THREE from "three";
+import { openPack } from "./pack";
 import { PX } from "./view";
 
 /** 외곽선의 굵기 (칸). 텍스처의 한 픽셀. */
@@ -39,7 +41,46 @@ function bytes(uri: string): Uint8Array {
   return out;
 }
 
-export async function loadModel(gltf: string): Promise<Model> {
+/** 읽은 모델의 알맹이. 글자로 된 .gltf에서도, 빌드할 때 싼 묶음에서도 같은 것이 나온다. */
+interface Raw {
+  roots: number[];
+  nodes: { name?: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }[];
+  meshes: { position: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint16Array | Uint32Array }[];
+  clips: { name: string; tracks: { node: number; path: string; times: Float32Array; values: Float32Array; step: boolean }[] }[];
+  image: HTMLImageElement;
+}
+
+async function picture(src: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  await new Promise<void>((ok, fail) => {
+    img.onload = () => ok();
+    img.onerror = () => fail(new Error("모델의 텍스처를 읽지 못했다"));
+    img.src = src;
+  });
+  return img;
+}
+
+/** 묶음(tools/pack.ts)에서 꺼낸다. */
+async function unpack(name: string): Promise<Raw> {
+  const p = await openPack(), m = p.models[name];
+  if (!m) throw new Error(`모델: 묶음에 ${name}이 없다`);
+  // 모델마다 제 숫자를 따로 갖는다. 똑같은 숫자를 함께 적어 둔 자리가 있어서, 그대로 쓰면 한쪽을 고칠 때 다른 쪽도 바뀐다
+  const f = (at: number, n: number) => new Float32Array(p.nums, at * 4, n).slice(), url = URL.createObjectURL(p.png(m));
+  try {
+    return {
+      roots: m.roots,
+      nodes: m.nodes.map((n) => ({ name: n.n, mesh: n.m, children: n.c, translation: n.t, rotation: n.r, scale: n.s })),
+      meshes: m.meshes.map(([n, a, b, c, k, i]) => ({ position: f(a, n * 3), normal: f(b, n * 3), uv: f(c, n * 2), index: new Uint16Array(p.nums, i * 4, k).slice() })),
+      clips: m.clips.map((c) => ({ name: c.n, tracks: c.k.map(([node, path, n, t, v, step]) => ({ node, path, times: f(t, n), values: f(v, n * (path === "rotation" ? 4 : 3)), step: !!step })) })),
+      image: await picture(url),
+    };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** 글자로 된 .gltf를 읽는다 (개발 서버). */
+async function parse(gltf: string): Promise<Raw> {
   const g = JSON.parse(gltf) as Gltf, bufs = g.buffers.map((b) => bytes(b.uri));
   const read = (i: number): Float32Array | Uint16Array | Uint32Array => {
     const a = g.accessors[i], v = g.bufferViews[a.bufferView];
@@ -50,14 +91,27 @@ export async function loadModel(gltf: string): Promise<Model> {
     // 자리가 숫자 크기의 배수가 아닐 수 있으므로 베껴서 읽는다
     return new T((bufs[v.buffer].buffer as ArrayBuffer).slice(from, from + n * T.BYTES_PER_ELEMENT));
   };
-  // 텍스처: 그림은 data: 주소로 읽을 수 있다
-  const img = new Image();
-  await new Promise<void>((ok, fail) => {
-    img.onload = () => ok();
-    img.onerror = () => fail(new Error("모델의 텍스처를 읽지 못했다"));
-    img.src = g.images[0].uri;
-  });
-  const map = new THREE.Texture(img);
+  const f = (i: number) => read(i) as Float32Array;
+  return {
+    roots: g.scenes[g.scene ?? 0].nodes,
+    nodes: g.nodes,
+    meshes: g.meshes.map(({ primitives: [p] }) => ({ position: f(p.attributes.POSITION), normal: f(p.attributes.NORMAL), uv: f(p.attributes.TEXCOORD_0), index: read(p.indices) as Uint16Array })),
+    clips: (g.animations ?? []).map((a) => ({
+      name: a.name,
+      tracks: a.channels.map((c) => {
+        const s = a.samplers[c.sampler];
+        return { node: c.target.node, path: c.target.path, times: f(s.input), values: f(s.output), step: s.interpolation === "STEP" };
+      }),
+    })),
+    // 텍스처: 그림은 data: 주소로 읽을 수 있다
+    image: await picture(g.images[0].uri),
+  };
+}
+
+/** 모델을 읽는다. source는 .gltf의 글이거나, 빌드한 판에서는 묶음 속의 이름("@goblin")이다. */
+export async function loadModel(source: string): Promise<Model> {
+  const g = await (source[0] === "@" ? unpack(source.slice(1)) : parse(source));
+  const map = new THREE.Texture(g.image);
   map.flipY = false;
   map.colorSpace = THREE.SRGBColorSpace;
   map.magFilter = map.minFilter = THREE.NearestFilter;
@@ -65,11 +119,11 @@ export async function loadModel(gltf: string): Promise<Model> {
   map.needsUpdate = true;
 
   const geos = g.meshes.map((m) => {
-    const p = m.primitives[0], geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(read(p.attributes.POSITION), 3));
-    geo.setAttribute("normal", new THREE.BufferAttribute(read(p.attributes.NORMAL), 3));
-    geo.setAttribute("uv", new THREE.BufferAttribute(read(p.attributes.TEXCOORD_0), 2));
-    geo.setIndex(new THREE.BufferAttribute(read(p.indices), 1));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(m.position, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(m.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(m.index, 1));
     return geo;
   });
   const mat = new THREE.MeshBasicMaterial({ map });
@@ -84,15 +138,14 @@ export async function loadModel(gltf: string): Promise<Model> {
   });
   g.nodes.forEach((n, i) => n.children?.forEach((c) => nodes[i].add(nodes[c])));
   const scene = new THREE.Group();
-  for (const i of g.scenes[g.scene ?? 0].nodes) scene.add(nodes[i]);
+  for (const i of g.roots) scene.add(nodes[i]);
 
-  const clips = (g.animations ?? []).map((a) => {
-    const tracks = a.channels.flatMap((c) => {
-      const s = a.samplers[c.sampler], times = read(s.input), values = read(s.output), name = nodes[c.target.node].name;
-      const mode = s.interpolation === "STEP" ? THREE.InterpolateDiscrete : THREE.InterpolateLinear;
-      if (c.target.path === "rotation") return [new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values, mode)];
-      if (c.target.path === "translation") return [new THREE.VectorKeyframeTrack(`${name}.position`, times, values, mode)];
-      if (c.target.path === "scale") return [new THREE.VectorKeyframeTrack(`${name}.scale`, times, values, mode)];
+  const clips = g.clips.map((a) => {
+    const tracks = a.tracks.flatMap((t) => {
+      const name = nodes[t.node].name, mode = t.step ? THREE.InterpolateDiscrete : THREE.InterpolateLinear;
+      if (t.path === "rotation") return [new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, t.times, t.values, mode)];
+      if (t.path === "translation") return [new THREE.VectorKeyframeTrack(`${name}.position`, t.times, t.values, mode)];
+      if (t.path === "scale") return [new THREE.VectorKeyframeTrack(`${name}.scale`, t.times, t.values, mode)];
       return [];
     });
     return new THREE.AnimationClip(a.name, -1, tracks);

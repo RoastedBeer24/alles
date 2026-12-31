@@ -231,3 +231,63 @@ describe("동료의 몫", () => {
     expect(s.bot!.foe).toBe(by.id);
   });
 });
+
+describe("싸우는 걸음", () => {
+  /** 몸이 상대에게서 돌아선 틱과, 한 틱 만에 홱 돈 틱. */
+  const watch = (g: ReturnType<typeof play>, e: Ent, f: Ent, n: number) => {
+    let back = 0, snap = 0, yaw = e.yaw;
+    for (let i = 0; i < n; i++) {
+      g.me.hp = g.me.maxHp, e.hp = e.maxHp, f.hp = f.maxHp;
+      g.run(1);
+      if (gap(e, f) < 3 && !e.swing && e.act === "none" && f.act !== "attack" && Math.abs(turnGap(e.yaw, yawOf(f.x - e.x, f.z - e.z))) > 1.8) back++;
+      if (Math.abs(turnGap(e.yaw, yaw)) > 0.5 && !e.swing && e.roll <= 0 && e.act === "none") snap++;
+      yaw = e.yaw;
+    }
+    return { back, snap };
+  };
+  it("동료는 숨을 고르는 동안에도 상대에게 등을 돌리지 않는다", () => {
+    const g = play(field({ foes: [foe(20, 20, "orc", 0, SOUTH)], folk: [["surina", 20, 23]] })), s = g.recruit("surina"), [f] = g.foes();
+    g.w.teleport(g.id, 20, 24.5);
+    g.w.fight.engage(f.mind!.group, g.me, false);
+    f.maxHp = f.hp = 4000;
+    g.run(60);
+    const { back, snap } = watch(g, s, f, 900);
+    expect(back).toBeLessThan(45);
+    expect(snap).toBeLessThan(4);
+    expect(g.log.filter((e) => e.kind === "hit" && e.by === s.id).length).toBeGreaterThan(6);
+  });
+  it("구석에 몰린 적은 좌우로 떨지 않는다", () => {
+    const g = play(field({ foes: [foe(20, 20, "orc", 0, SOUTH)], props: [wall(20.6, 19.1, 1.6, 0.3), wall(19.1, 20.6, 0.3, 1.6)] })), [f] = g.foes();
+    g.w.teleport(g.id, 20.95, 20.95);
+    g.w.fight.engage(f.mind!.group, g.me, false);
+    f.maxHp = f.hp = 4000;
+    let turns = 0, was = [0, 0], x = f.x, z = f.z;
+    for (let i = 0; i < 600; i++) {
+      g.me.hp = g.me.maxHp;
+      g.w.teleport(g.id, 20.95, 20.95);
+      g.run(1);
+      const m = [f.x - x, f.z - z];
+      if (Math.hypot(m[0], m[1]) > 0.02 && Math.hypot(was[0], was[1]) > 0.02 && m[0] * was[0] + m[1] * was[1] < 0) turns++;
+      (was = m), (x = f.x), (z = f.z);
+    }
+    expect(turns).toBeLessThan(2);
+  });
+  it("불려 온 적은 예순 칸 넘게 돌아야 해도 길을 찾는다", () => {
+    const w = new World(mapOf("tor"), 1), nav = w.fight.nav, a = { x: 144.6, z: 88.4 }, b = { x: 196.4, z: 112.6 };
+    const way = nav.way(1, a.x, a.z, w.floor(a.x, a.z), b.x, b.z, w.floor(b.x, b.z));
+    expect(way).not.toBeNull();
+    expect(way!.left).toBeGreaterThan(55);
+  });
+  it("놓친 상대의 옛 자리보다 눈앞의 상대를 노린다", () => {
+    const g = play(field({ foes: [foe(20, 20, "orc", 0, SOUTH)], folk: [["surina", 20, 23]] })), s = g.recruit("surina"), [f] = g.foes(), grp = f.mind!.group;
+    g.w.teleport(g.id, 20, 25);
+    g.w.fight.engage(grp, g.me, false);
+    grp.with.add(s.id);
+    // 이끄는 사람은 멀리 사라졌고, 적은 그가 있던 자리에 서 있다
+    grp.known.set(g.id, { x: f.x + 1, y: 0, z: f.z, tick: -999 });
+    grp.known.set(s.id, { x: s.x, y: 0, z: s.z, tick: g.w.tick });
+    f.mind!.foe = g.id;
+    f.mind!.foeTil = 0;
+    expect((g.w.fight as unknown as { targetOf(e: Ent): Ent | null }).targetOf(f)).toBe(s);
+  });
+});

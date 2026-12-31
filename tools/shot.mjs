@@ -89,8 +89,8 @@ for (let i = 0; i < 100; i++) {
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 mkdirSync(OUT, { recursive: true });
 try {
-  for (const s of SHOTS) {
-    if (only && !s.name.includes(only)) continue;
+  const queue = SHOTS.filter((s) => !only || s.name.includes(only));
+  const take = async (s) => {
     const [w, h] = s.viewport ?? [1920, 1080];
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: s.touch ? 2 : 1, isMobile: !!s.touch, hasTouch: !!s.touch });
     const errors = [];
@@ -112,9 +112,14 @@ try {
       }
     }
     await page.waitForFunction(() => window.__game, null, { timeout: 120000 });
+    // 맵 이름이 뜨는 가림막은 찍지 않는다
+    await page.addStyleTag({ content: "#veil { display: none !important }" });
     await page.evaluate(() => window.__game.ready);
-    const result = await page.evaluate((s) => {
+    const result = await page.evaluate(async (s) => {
       const g = window.__game;
+      // 장면의 자리는 모두 습격 현장(시험용 맵)의 것이다
+      g.go("ambush", 24, 24);
+      g.teleport(g.map.spawn.x, g.map.spawn.z);
       if (s.set) g.set(s.set);
       if (!s.foes) g.peace();
       if (s.at) g.teleport(s.at[0], s.at[1]);
@@ -172,6 +177,7 @@ try {
         }
         g.input(null);
       }
+      await g.whole();
       if (s.cast) g.cast(...s.cast);
       if (s.act) {
         g.input(s.input);
@@ -187,7 +193,11 @@ try {
     console.log(`${OUT}/${s.name}.png  그리기 ${result.calls}회, 삼각형 ${result.triangles}, 이펙트 ${result.fx}개`);
     for (const e of errors) console.log("  오류:", e);
     await page.close();
-  }
+  };
+  // 셋씩 함께 찍는다
+  await Promise.all([0, 1, 2].map(async () => {
+    for (let s; (s = queue.shift()); ) await take(s);
+  }));
 } finally {
   await browser.close();
   stop();

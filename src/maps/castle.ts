@@ -2,7 +2,7 @@
 // 높은 대지(남쪽은 왕, 북쪽은 심부름꾼)를 깊은 틈이 가른다. 틈의 바닥은 바깥의 낮은 숲과 높이가 같고, 동쪽으로 물이 흘러 나간다.
 // 대지의 가장자리와 틈의 벽은 한 선이다: 대지의 안쪽이면서 틈의 바깥인 곳이 높다.
 
-import { fbm, noise2 } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { garrison } from "./castle-folk";

@@ -205,6 +205,23 @@ describe("판달린의 규칙", () => {
     // 쓰러졌던 사람도 (죽음 내성을 넘기면) 일어나 다시 말 상대가 된다
     for (const id of allies) expect([who(w, id)?.npc, w.party.flags.has(`${id}_dead`)], id).toEqual([id, false]);
   }, 60000);
+  it("함께 나선 사람은 우리 편의 공격에 잘못 스쳐도 등을 돌리지 않고, 끝나면 다시 말 상대가 된다", () => {
+    const w = new World(map, 3), p = w.ents.get(w.addPlayer(DEFAULT_HERO))!, e = who(w, "edran");
+    for (const f of ["bell_hint", "toll_paid", "edran_ally"]) w.party.flags.add(f);
+    w.teleport(p.id, 88, 86);
+    run(w, 5);
+    w.talks.open(p, "bell", null);
+    chat(w, p, "종을 친다");
+    run(w, 5);
+    expect(e.mind).toBeTruthy();
+    w.fight.harm(p, e, 1, "불", { die: 0, bonus: 0, dc: 0, ok: false, dx: 0, dz: 0, push: 0 });
+    run(w, 5);
+    expect(w.party.flags.has("edran_foe")).toBe(false);
+    expect(e.mind!.group.with.has(p.id)).toBe(false);
+    for (const c of cloaks(w)) w.fight.slay(c, p);
+    run(w, 400, () => w.party.flags.has("town_free") && !!e.npc);
+    expect([w.party.flags.has("town_free"), e.npc]).toEqual([true, "edran"]);
+  }, 60000);
   it("로완을 넘기면 로완과 구름이 떠나고, 아직 만나지 않은 웨스트라는 제자리에 남는다", () => {
     const { p, w } = (() => {
       const folk = (["rowan", "gureum"] as Npc[]).map((q, i) => ({ who: q, x: map.spawn.x + 1 + i, z: map.spawn.z, yaw: 0 }));

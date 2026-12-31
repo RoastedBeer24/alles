@@ -2,7 +2,7 @@
 // 드워프가 쌓은 방은 네모로, 파낸 굴은 타원과 굽은 선으로 적는다. 벽과 높이는 거기서 저절로 나온다: 어느 방에도 들지 않는 곳이 바위다.
 // 홀의 바닥은 얕은 사발이다. 평소의 물은 한가운데 못에만 있고, 파도가 밀려오면 수면이 올라 사발이 찬다 (src/sim/mine.ts).
 
-import { noise2 } from "pixelfx";
+import { noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap, Lamp } from "../sim/map";
 import { crownOf, RIM } from "./crown";

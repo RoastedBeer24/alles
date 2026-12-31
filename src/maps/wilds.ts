@@ -2,7 +2,8 @@
 // 호수를 끼고 길이 한 바퀴 돌고, 북쪽에는 크래그모 소굴이 든 높은 절벽이 서 있다.
 // 습격 현장과 마찬가지로 곡선으로 지형을 정한다. 넓으므로 먼 선은 재지 않고 (nearest의 far), 암벽의 값은 그 둘레에만 적는다.
 
-import { fbm, noise2, rand } from "pixelfx";
+import { rand } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import { heightAt, touches, type Cliff, type GameMap } from "../sim/map";
 import { hem } from "./hem";
@@ -170,7 +171,10 @@ export function createWilds(low = false): GameMap {
   };
   const inGlade = (x: number, z: number) => {
     let g = 0;
-    for (const [gx, gz, r] of GLADES) if (Math.abs(x - gx) < r + 4 && Math.abs(z - gz) < r + 4) g = Math.max(g, 1 - smooth(r - 1, r + 4, Math.hypot(x - gx, z - gz) + 2.6 * noise2(x * 0.16, z * 0.16, 26)));
+    for (let i = 0; i < GLADES.length; i++) {
+      const glade = GLADES[i], gx = glade[0], gz = glade[1], r = glade[2];
+      if (Math.abs(x - gx) < r + 4 && Math.abs(z - gz) < r + 4) g = Math.max(g, 1 - smooth(r - 1, r + 4, Math.hypot(x - gx, z - gz) + 2.6 * noise2(x * 0.16, z * 0.16, 26)));
+    }
     return g;
   };
   const glade = F(inGlade);
@@ -198,12 +202,13 @@ export function createWilds(low = false): GameMap {
   });
 
   // ---- 걸어 다닐 수 있는 범위. 가장자리는 빽빽한 숲이고, 깊은 물에는 들어가지 못한다.
+  const decks = [...BRIDGES, SLUICE, PIER].map((b) => ({ x: b.x, z: b.z, c: Math.cos(b.yaw), s: Math.sin(b.yaw), half: b.half + (b === PIER ? 0 : 1), wide: b.wide + 0.3 }));
   const bounds = F((x, z) => {
     const edge = Math.min(x - 7, W - 5 - x, z - 5, H - 9 - z) + 1.4 * noise2(x * 0.2, z * 0.2, 11);
     let deep = low ? Math.max(9.5 - wet.at(x, z), 2.4 - dist(CAUSEWAY, x, z, 5)) : 2.6 - wet.at(x, z);
-    for (const b of [...BRIDGES, SLUICE, PIER]) {
-      const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw), u = dx * c - dz * s, v = dx * s + dz * c;
-      deep = Math.max(deep, Math.min(b.half + (b === PIER ? 0 : 1) - Math.abs(u), b.wide + 0.3 - Math.abs(v)));
+    for (const b of decks) {
+      const dx = x - b.x, dz = z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c;
+      deep = Math.max(deep, Math.min(b.half - Math.abs(u), b.wide - Math.abs(v)));
     }
     return Math.min(edge, deep);
   });

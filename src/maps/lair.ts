@@ -1,7 +1,7 @@
 // 크래그모 소굴: 못을 낀 아래층과, 폭포가 떨어지는 턱 위의 위층. 배치는 docs/act1/lair.md.
 // 방과 굴의 모양을 먼저 적고, 바위벽과 바닥의 높이는 거기서 저절로 나온다: 어느 방에도 들지 않는 곳이 바위다.
 
-import { noise2 } from "pixelfx";
+import { noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap, Lamp } from "../sim/map";
 import { crownOf, RIM } from "./crown";

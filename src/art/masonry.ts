@@ -1,7 +1,8 @@
 // 사람과 드워프가 쌓은 벽과 바닥: 1 벽돌, 2 판석, 3 드워프의 돌 (Cave.built).
 // 벽은 절벽 벽면과 같은 크기로 이어 붙는 띠이고, 바닥은 맵 위의 픽셀 자리만 보고 색을 정한다.
 
-import { at, noise2, rand, tileNoise } from "pixelfx";
+import { at, tileNoise } from "pixelfx";
+import { noise2, rand } from "../sim/noise";
 import { CLIFF } from "./ground";
 import { C } from "./palette";
 import { makePix, type Pix } from "./pix";

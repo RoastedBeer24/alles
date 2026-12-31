@@ -1,5 +1,6 @@
 import { PEOPLE } from "./story/cast";
 import { heroReady } from "./render/hero-model";
+import { onPackTrouble } from "./render/pack";
 import { FIRST, type MapId, mapName, mapOf } from "./maps";
 import { GuestSession } from "./net/guest";
 import { Host } from "./net/host";
@@ -200,17 +201,21 @@ function start(): void {
   };
   /** 동료의 한마디에 알려 줄 형편. 사람이 지은 이름은 넣지 않는다. */
   const scene = () => ({ place: session.map.name, hurt: home.world.party.all().filter((e) => e.hp < e.maxHp * 0.35).map((e) => (e.who ? PEOPLE[e.who].name : "주인공")) });
+  const reveal = () => canvas.classList.remove("dim");
   /** 화면에 남은 것을 치운다. */
   const clean = () => {
     view.clear();
     // 다른 맵으로 옮겼으면 땅부터 새로 세우고, 다 갖춰질 때까지 가려 둔다
     if (view.map !== session.map) {
       const at = session instanceof HostSession ? session.world.ents.get(session.playerId) : undefined;
+      reveal();
       veil.shut(mapName(session.map.id));
       view.load(session.map, at);
       hud.where = session.map.name;
     }
-    if (veil.down) void view.whole().then(() => veil.lift());
+    // 기다리는 사이에 또 다른 맵으로 옮겼으면, 걷는 일은 뒤에 부른 쪽이 맡는다
+    const map = view.map;
+    if (veil.down) void view.whole().then(() => view.map === map && veil.lift());
     overlay.clear();
     tells.clear();
     wheel.close();
@@ -481,6 +486,13 @@ function start(): void {
   };
 
   document.getElementById("loading")?.remove();
+  // 메인 화면의 야영지는 다 갖춰진 뒤에 밝아진다. 메뉴는 기다리지 않고 바로 쓸 수 있다
+  if (!shot) canvas.classList.add("dim"), void view.whole().then(reveal);
+  onPackTrouble(() => {
+    reveal();
+    if (title.open) title.warn("인물과 소품의 그림을 받지 못했다. 인터넷을 확인한다. 닿는 대로 이어서 받는다.");
+    else hud.tell("그림을 받지 못했다", "인터넷을 확인한다. 닿는 대로 이어서 받는다");
+  });
   title.gated = CLOUDY;
   if (CLOUDY)
     void startCloud(title.roster.home).then((c) => {

@@ -6,8 +6,8 @@ import { costOf, formOf, SKILLS, type SkillId } from "./classes";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
 import type { Bot, Order } from "./party";
-import { ALLY, isBig, STAMINA, STATS } from "./rules";
-import { RUN_SPEED, WALK_SPEED, yawOf, type Ent, type World } from "./world";
+import { ALLY, isBig, STAMINA, STATS, TURN } from "./rules";
+import { RUN_SPEED, turnTo, WALK_SPEED, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -71,6 +71,18 @@ export class Allies {
   /** 길을 찾아 걷는다. 갈 길이 없으면 false. */
   private walk(e: Ent, x: number, z: number, y: number, run: boolean, key: number): boolean {
     return !!this.legs.go(e, x, z, y, run, key, key);
+  }
+
+  /** 숨을 고르는 동안 상대를 똑바로 보며 far칸쯤 떨어져 옆으로 돈다. */
+  private circle(e: Ent, b: Bot, t: Ent, far: number): void {
+    const d = gap(e, t) || 1, dx = (t.x - e.x) / d, dz = (t.z - e.z) / d, out = Math.max(-0.9, Math.min(0.9, (far - d) * 2.4));
+    e.eyes = true;
+    if (!this.fight.slipped(t)) e.yaw = turnTo(e.yaw, yawOf(dx, dz), TURN.free);
+    if (b.stay) return;
+    const mx = -dx * out - dz * b.side, mz = -dz * out + dx * b.side, l = Math.hypot(mx, mz) || 1, to = this.legs.open(e, mx / l, mz / l, 0.4);
+    if (!to) return void (b.side = -b.side);
+    const go = this.legs.bend(e, to[0], to[1]);
+    this.head(e, go[0], go[1], false), (e.input.mx *= 0.5), (e.input.mz *= 0.5);
   }
 
   private head(e: Ent, mx: number, mz: number, run: boolean): void {
@@ -220,7 +232,10 @@ export class Allies {
         }
         if (near && b.rest > 0) {
           const l = gap(near, e) || 1, to = this.legs.open(e, (e.x - near.x) / l, (e.z - near.z) / l);
-          if (to) return this.head(e, to[0], to[1], gap(near, e) < 1.6 && e.stamina > 30);
+          // 뛰어 달아날 때가 아니면 상대를 보며 물러난다
+          const flee = gap(near, e) < 1.6 && e.stamina > 30;
+          if (to && !flee && !this.fight.slipped(near)) (e.eyes = true), (e.yaw = turnTo(e.yaw, yawOf(near.x - e.x, near.z - e.z), TURN.free));
+          if (to) return this.head(e, to[0], to[1], flee);
         }
         b.spot = null;
       } else if (!see) return;
@@ -228,14 +243,10 @@ export class Allies {
       return;
     }
     // 벽 하나를 사이에 두고 붙어 있는 것은 닿은 것이 아니다. 돌아간다
-    if (by && d < reach && Math.abs(t.y - e.y) < 0.8) {
-      if (b.rest <= 0 && e.stamina > 14) e.input.attack = true;
-      // 숨을 고르는 동안에는 반걸음 물러나 옆으로 돈다
-      else if (!b.stay) {
-        const l = Math.hypot(-dx * 0.5 - dz * b.side, -dz * 0.5 + dx * b.side) || 1, to = this.legs.open(e, (-dx * 0.5 - dz * b.side) / l, (-dz * 0.5 + dx * b.side) / l, 0.4);
-        if (to) this.head(e, to[0], to[1], false), (e.input.mx *= 0.5), (e.input.mz *= 0.5);
-        else b.side = -b.side;
-      }
+    const calm = b.rest > 0 || e.stamina <= 14;
+    if (by && d < reach + (calm ? 0.7 : 0) && Math.abs(t.y - e.y) < 0.8) {
+      if (!calm) e.input.attack = true;
+      else this.circle(e, b, t, reach * 0.95);
       return;
     }
     if (b.stay && gap(t, b.stay) > e.sheet.reach + 0.6) return;
@@ -315,7 +326,12 @@ export class Allies {
       if (!s || !k || s.t >= k.hit) continue;
       if (k.ring && f.aim) {
         const l = gap(e, f.aim);
-        if (l > k.ring + 0.4) continue;
+        if (l > k.ring + 0.4) {
+          // 비켜난 자리에서 내려찍기를 기다린다. 바로 되돌아가면 앞뒤로 떨게 된다
+          if (e.sheet.shot || e.swing || l > k.ring + 1.2) continue;
+          (e.input.ax = f.x), (e.input.az = f.z), (e.eyes = true);
+          return this.head(e, 0, 0, false), true;
+        }
         const mx = l > 0.05 ? (e.x - f.aim.x) / l : 1, mz = l > 0.05 ? (e.z - f.aim.z) / l : 0;
         this.head(e, mx, mz, true);
         if (e.cool <= 0 && e.stamina > STAMINA.roll && s.t > 14) w.act(e.id, { kind: "roll" });

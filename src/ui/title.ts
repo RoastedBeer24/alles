@@ -124,6 +124,12 @@ export class Title {
     this.cloud = c;
     this.refresh();
   }
+  /** 게임의 파일을 받지 못했다. 받으면 저절로 나아지므로 메뉴는 그대로 쓴다. */
+  warn(text: string): void {
+    this.trouble = text;
+    this.refresh();
+  }
+  private trouble = "";
   /** 구름에 닿지 못했다. */
   unlinked(why: string): void {
     this.dead = why;
@@ -340,7 +346,7 @@ export class Title {
       nav.append(btn("", "돌아가기", () => this.go("menu")));
     }
     // 열려 있는 판이 뜨면 자리가 모자란다
-    if (nav.children.length < 7) box.append(nav, el("p", "fine", this.cloud ? "캐릭터와 진행은 구글 계정에 저절로 저장된다. 다른 PC에서도 이어진다." : this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
+    if (nav.children.length < 7) box.append(nav, el("p", "fine", this.trouble ? this.trouble : this.cloud ? "캐릭터와 진행은 구글 계정에 저절로 저장된다. 다른 PC에서도 이어진다." : this.roster.kept ? `캐릭터와 진행은 이 브라우저에 ${MOST}명까지 저절로 저장된다.` : "이 페이지에서는 저장이 막혀 있어, 창을 닫으면 캐릭터가 사라진다."));
     else box.append(nav);
     return box;
   }

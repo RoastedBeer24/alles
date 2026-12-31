@@ -18,7 +18,7 @@ const FAR = 1e9;
 const BLOCK = 32;
 /** 아직 훑지 않은 점. */
 const UNSEEN = 2;
-/** 이보다 먼 곳까지는 재지 않는다 (한 칸 옆이 10, 대각선이 14). */
+/** 가까운 목표라면 이보다 먼 길은 재지 않는다 (한 칸 옆이 10, 대각선이 14). */
 const LIMIT = 1200;
 /** 거리를 재 둔 목표를 이만큼만 간직한다. */
 const KEEP = 20;
@@ -362,7 +362,8 @@ export class Nav {
     if (from === to || (this.level(this.cell(x1, z1), y1) && this.straight(x0, z0, x1, z1, from))) return go(x1, z1, crow);
     ropes &&= this.tie();
     // 줄을 탈 줄 아는 이의 거리는 따로 재 둔다
-    const { dist, via } = this.field(ropes ? key + 0.5 : key, to, from, LIMIT, ropes);
+    // 멀리서 불려 온 이는 그만큼 멀리까지 재야 돌아오는 길이 잡힌다
+    const { dist, via } = this.field(ropes ? key + 0.5 : key, to, from, Math.max(LIMIT, crow * 36), ropes);
     if (dist[from] >= FAR) return null;
     const left = dist[from] / 20;
     // 뛸 자리에 섰으면 뛴다

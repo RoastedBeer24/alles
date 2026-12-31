@@ -136,7 +136,8 @@ export class Brutes {
     for (const id of m.group.with) {
       const p = w.ents.get(id);
       if (!fit(p)) continue;
-      const v = gap(e, this.fight.trace(m.group, p)) + (e.hero ? 0 : this.taste(e, p)) - (p === old ? 1 : 0) + (m.barred > w.tick && p === old ? 6 : 0);
+      // 놓친 상대는 옛 자리가 가까워도 뒤로 미룬다. 다녀온 자리면 더 볼 것이 없다
+      const at = this.fight.trace(m.group, p), d = gap(e, at), v = d + (at.live ? 0 : d < 1.6 ? 14 : 3) + (e.hero ? 0 : this.taste(e, p)) - (p === old ? 1 : 0) + (m.barred > w.tick && p === old ? 6 : 0);
       if (v < score) (score = v), (best = p);
     }
     m.foe = best?.id ?? 0;
@@ -248,8 +249,11 @@ export class Brutes {
     const circle = (out: number, speed: number) => {
       face();
       const mx = (-dz * m.side - dx * out) / d, mz = (dx * m.side - dz * out) / d, l = Math.hypot(mx, mz) || 1, open = this.legs.open(e, mx / l, mz / l, 0.45), go = open && this.legs.bend(e, open[0], open[1]);
-      // 막혔으면 다음 틱부터 반대로 돈다
-      if (!w.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) (m.side = -m.side), (m.sideFor = 40);
+      // 막혔으면 다음 틱부터 반대로 돈다. 방금 돌아섰는데 또 막혔으면 구석이다. 떨지 않고 버티고 선다
+      if (!w.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) {
+        if (w.tick < m.pinned) return void (e.input = { mx: 0, mz: 0, run: false });
+        (m.side = -m.side), (m.sideFor = 40), (m.pinned = w.tick + 20);
+      }
       e.input = go ? { mx: go[0] * speed, mz: go[1] * speed, run: false } : { mx: 0, mz: 0, run: false };
     };
     /** 이 거리에서 지금 쓸 수 있는 기술. 다시 쓰기까지 오래 걸리는 것을 먼저 쓴다. */

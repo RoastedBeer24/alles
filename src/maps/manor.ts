@@ -2,7 +2,7 @@
 // 사람이 쌓은 방은 네모로, 파낸 굴은 타원과 굽은 선으로 적는다. 벽과 높이는 거기서 저절로 나온다: 어느 방에도 들지 않는 곳이 흙과 바위다.
 // 가운데 층의 높이가 바탕이다. 위층은 거기서 솟고 아래층은 거기서 꺼진다. 그래서 저수조의 물이 아래층까지 차지 않는다.
 
-import { noise2 } from "pixelfx";
+import { noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap, Lamp } from "../sim/map";
 import { crownOf, RIM } from "./crown";

@@ -1,7 +1,8 @@
 // 맵의 가장자리를 두른다. 보이지 않는 벽을 두지 않는다: 걸어갈 수 있어 보이는 끝마다 지나지 못하는 까닭이 눈에 보여야 한다.
 // 깊은 물, 암벽, 굴의 바위처럼 이미 까닭이 있는 자리와 문(gates)의 앞은 비워 둔다. 소품의 번호가 밀리지 않게 맨 마지막에 부른다.
 
-import { noise2, rand } from "pixelfx";
+import { rand } from "pixelfx";
+import { noise2 } from "../sim/noise";
 import { heightAt, type GameMap, solidTop, wallHeight, waterDepth } from "../sim/map";
 import type { Planter } from "./plant";
 

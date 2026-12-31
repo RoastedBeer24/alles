@@ -32,18 +32,17 @@ export interface Near {
   along: number;
 }
 
-/** 긴 선을 토막마다 칸에 나눠 담은 것. 넓은 맵에서 한 점마다 온 선을 훑지 않으려고 쓴다. */
+/** 선마다 한 번만 셈해 두는 것. */
 interface Index {
   /** i번째 점까지 선을 따라 잰 길이. */
   run: Float64Array;
   /** 토막마다 [시작 x, 시작 z, 뻗은 x, 뻗은 z, 길이의 제곱]. */
   seg: Float64Array;
-  /** 토막이 지나는 칸 → 토막 번호들. 짧은 선에는 만들지 않는다. */
-  cells: Map<number, number[]> | null;
+  /** 찾는 거리마다: 물어본 칸 → 그 칸의 어디서든 가장 가까울 수 있는 토막들. 맵을 지을 때 이웃한 점을 줄지어 묻기 때문에 거의 늘 다시 쓴다. */
+  near: Map<number, Map<number, Int32Array>>;
 }
-const BIN = 8, WIDE = 4096;
+const BIN = 4, WIDE = 4096;
 const indexes = new WeakMap<Pt[], Index>();
-const binKey = (i: number, j: number) => (j + 512) * WIDE + i + 512;
 
 function indexOf(line: Pt[]): Index {
   const old = indexes.get(line);
@@ -54,42 +53,46 @@ function indexOf(line: Pt[]): Index {
     run[i] = run[i - 1] + Math.sqrt(len2);
     seg.set([ax, az, dx, dz, len2], i * 5);
   }
-  let cells: Index["cells"] = null;
-  if (line.length > 40) {
-    cells = new Map();
-    for (let n = 1; n < line.length; n++) {
-      const [ax, az] = line[n - 1], [bx, bz] = line[n];
-      for (let j = Math.floor(Math.min(az, bz) / BIN); j <= Math.floor(Math.max(az, bz) / BIN); j++)
-        for (let i = Math.floor(Math.min(ax, bx) / BIN); i <= Math.floor(Math.max(ax, bx) / BIN); i++) {
-          const k = binKey(i, j), list = cells.get(k);
-          if (list) list.push(n);
-          else cells.set(k, [n]);
-        }
-    }
-  }
-  const made = { run, seg, cells };
+  const made = { run, seg, near: new Map() };
   indexes.set(line, made);
   return made;
 }
 
+/** (i, j)칸의 어느 점에서든 가장 가까울 수 있는 토막들. 칸의 한가운데에서 잰 거리로, 될 리 없는 것만 뺀다. */
+function pick(seg: Float64Array, i: number, j: number, far: number): Int32Array {
+  const x = (i + 0.5) * BIN, z = (j + 0.5) * BIN, half = BIN * Math.SQRT1_2 + 1e-6, n = seg.length / 5, d = new Float64Array(n), out: number[] = [];
+  let least = far;
+  for (let k = 1; k < n; k++) {
+    BEST.d2 = Infinity;
+    closer(seg, k, x, z);
+    d[k] = Math.sqrt(BEST.d2);
+    if (d[k] + half < least) least = d[k] + half;
+  }
+  for (let k = 1; k < n; k++) if (d[k] - half <= least) out.push(k);
+  return Int32Array.from(out);
+}
+
 export const lengthOf = (line: Pt[]) => indexOf(line).run[line.length - 1];
 
-/**
- * 꺾은선에서 가장 가까운 점을 찾는다. far를 주면 그보다 먼 선은 찾지 않고 d를 far로 둔다.
- * 넓은 맵의 긴 선은 far를 주어야 빠르다: 가까운 칸에 담긴 토막만 본다.
- */
+/** 꺾은선에서 가장 가까운 점을 찾는다. far를 주면 그보다 먼 선은 찾지 않고 d를 far로 둔다. */
 export function nearest(line: Pt[], x: number, z: number, out: Near = { d: 0, side: 1, along: 0 }, far = Infinity): Near {
-  const { run, cells, seg } = indexOf(line);
-  BEST.d2 = far * far;
-  BEST.i = 0;
-  if (cells && far < Infinity) {
-    const i0 = Math.floor((x - far) / BIN), i1 = Math.floor((x + far) / BIN), j0 = Math.floor((z - far) / BIN), j1 = Math.floor((z + far) / BIN);
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
-        const list = cells.get(binKey(i, j));
-        if (list) for (let n = 0; n < list.length; n++) closer(seg, list[n], x, z);
-      }
-  } else for (let i = 1; i < line.length; i++) closer(seg, i, x, z);
+  const { run, near, seg } = indexOf(line), i = Math.floor(x / BIN), j = Math.floor(z / BIN);
+  if (line.length > 12) {
+    // far는 점마다 다를 수 있으므로 넉넉한 쪽으로 어림해 묶는다
+    const wide = Math.ceil(far / 8) * 8;
+    let bins = near.get(wide);
+    if (!bins) near.set(wide, (bins = new Map()));
+    const key = (j + 1024) * WIDE + i + 1024;
+    let list = bins.get(key);
+    if (!list) bins.set(key, (list = pick(seg, i, j, wide)));
+    BEST.d2 = far * far;
+    BEST.i = 0;
+    for (let n = 0; n < list.length; n++) closer(seg, list[n], x, z);
+  } else {
+    BEST.d2 = far * far;
+    BEST.i = 0;
+    for (let n = 1; n < line.length; n++) closer(seg, n, x, z);
+  }
   out.d = Math.sqrt(BEST.d2);
   out.side = 1;
   out.along = 0;
@@ -138,15 +141,22 @@ export const boxOf = (pts: Pt[], pad = 0): Box => ({
 });
 const TMP: Near = { d: 0, side: 1, along: 0 };
 
-/** 닫힌 선의 안쪽인가. */
+/** 닫힌 선의 안쪽인가. 같은 z를 줄지어 물으므로, 그 줄이 선과 만나는 자리를 적어 두고 다시 쓴다. */
 export function inside(loop: Pt[], x: number, z: number): boolean {
-  let c = false;
-  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-    const [xi, zi] = loop[i], [xj, zj] = loop[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  let row = rows.get(loop);
+  if (!row) rows.set(loop, (row = { z: NaN, xs: [] }));
+  if (row.z !== z) {
+    (row.z = z), (row.xs.length = 0);
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const [xi, zi] = loop[i], [xj, zj] = loop[j];
+      if (zi > z !== zj > z) row.xs.push(((xj - xi) * (z - zi)) / (zj - zi) + xi);
+    }
   }
+  let c = false;
+  for (const at of row.xs) if (x < at) c = !c;
   return c;
 }
+const rows = new WeakMap<Pt[], { z: number; xs: number[] }>();
 
 /** 선의 길이를 따라 일정 간격으로 점을 찍는다. 각 점에서 선의 왼쪽을 가리키는 방향도 함께 준다. */
 export function walk(line: Pt[], gap: number, fn: (x: number, z: number, nx: number, nz: number, i: number) => void): void {

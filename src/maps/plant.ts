@@ -1,16 +1,21 @@
 // 넓은 맵에 자연물을 심는다: 숲과 외딴 나무, 암벽 밑의 바위, 덤불과 풀포기, 물가의 부들과 돌.
 // 같은 자리에는 언제나 같은 것이 난다. 사람 손이 닿은 것은 맵마다 따로 놓는다.
 
-import { fbm, noise2, rand } from "pixelfx";
+import { rand } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import type { Field } from "../sim/field";
 import { Ground, groundAt, inBounds, solidTop, waterDepth, wallHeight, type GameMap, type PropInst, type Solid } from "../sim/map";
 import { BATTER } from "../sim/world";
 import { walk, type Pt } from "./shape";
 import { LOOSE, placeFor, solidFor } from "./solids";
 
+/** 놓은 것을 나눠 담는 칸의 크기와, 넉넉히 재는 가장 큰 폭. */
+const CELL = 4, PAD = 1.2, WIDE = 4096;
+const cellOf = (x: number, z: number) => Math.floor(z / CELL) * WIDE + Math.floor(x / CELL);
+
 export class Planter {
   /** open(x, z)는 비워 둘 자리에서 떨어진 정도 (음수면 비워 둔다). */
-  private placed: Solid[] = [];
+  private placed = new Map<number, Solid[]>();
 
   constructor(private map: GameMap, private open: (x: number, z: number) => number) {}
 
@@ -22,15 +27,26 @@ export class Planter {
     if (place && turn !== undefined) place.yaw = turn;
     if (place && y !== undefined) place.y = y;
     const body = solid ? solidFor(kind, variant, x, z, place) : undefined;
-    if (turn !== undefined && body && body.shape.reach > 0.6 && kind !== "shell") this.placed.push(body);
+    if (turn !== undefined && body && body.shape.reach > 0.6 && kind !== "shell") this.keep(body);
     const p: PropInst = { kind, x, z, variant, flip, place, solid: body, loose: solid && LOOSE.includes(kind) };
     m.props.push(p);
     return p;
   }
 
-  /** 손으로 놓은 것이 차지한 자리인가. pad만큼 넉넉히 잰다. */
+  /** 손으로 놓은 것을, 닿을 수 있는 칸마다 적어 둔다. */
+  private keep(s: Solid): void {
+    const r = s.shape.reach * s.scale + PAD;
+    for (let z = Math.floor((s.z - r) / CELL); z <= Math.floor((s.z + r) / CELL); z++)
+      for (let x = Math.floor((s.x - r) / CELL); x <= Math.floor((s.x + r) / CELL); x++) {
+        const k = z * WIDE + x, list = this.placed.get(k);
+        if (list) list.push(s);
+        else this.placed.set(k, [s]);
+      }
+  }
+
+  /** 손으로 놓은 것이 차지한 자리인가. pad(PAD까지)만큼 넉넉히 잰다. */
   private taken(x: number, z: number, pad: number): boolean {
-    return this.placed.some((s) => Math.hypot(s.x - x, s.z - z) < s.shape.reach * s.scale + pad && (pad > 0.5 || solidTop(s, x, z) > 0.02));
+    return !!this.placed.get(cellOf(x, z))?.some((s) => Math.hypot(s.x - x, s.z - z) < s.shape.reach * s.scale + pad && (pad > 0.5 || solidTop(s, x, z) > 0.02));
   }
 
   private ash(x: number, z: number): number {

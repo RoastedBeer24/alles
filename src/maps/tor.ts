@@ -3,7 +3,7 @@
 // 정해진 차례가 없다: 문 셋 가운데 어디로 들어와도 모든 곳에 닿고, 비탈 말고도 밧줄과 바위와 뛰어내리기로 오르내린다.
 // 마른 풀이 크게 타면 같은 땅이 검게 바뀐다 (cinder). 저장에서는 둘 다 tor와 한자리를 쓴다.
 
-import { fbm, noise2 } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { hem } from "./hem";
@@ -131,4 +131,8 @@ export function createTor(burnt = false): GameMap {
   return map;
 }
 /** 비워 둘 자리에서 떨어진 거리. */
-const clearing = (x: number, z: number) => Math.min(...CLEAR.map(([cx, cz, r]) => Math.hypot(x - cx * 1.25, z - cz * 1.25) - r * 1.25));
+const clearing = (x: number, z: number) => {
+  let d = Infinity;
+  for (const c of CLEAR) d = Math.min(d, Math.hypot(x - c[0] * 1.25, z - c[1] * 1.25) - c[2] * 1.25);
+  return d;
+};

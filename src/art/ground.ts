@@ -4,7 +4,8 @@
 // 경계에서는 두 재질이 얼룩과 점으로 섞이며 넘어가서, 어디에도 반듯한 이음매가 없다.
 // 픽셀 수가 많아서 화가를 거치지 않고 바이트에 직접 쓴다.
 
-import { at, fbm, noise2, rand, tileNoise } from "pixelfx";
+import { at, tileNoise } from "pixelfx";
+import { fbm, noise2, rand } from "../sim/noise";
 import { type Box, type Field, STEP } from "../sim/field";
 import { heightAt, touches, type Cliff, type GameMap } from "../sim/map";
 import { BATTER } from "../sim/world";
@@ -99,6 +100,8 @@ export function paintGround(map: Soil, box: Box): Pix {
   const moor = map.paint.moor, MF = fields.length;
   if (moor) fields.push(read(moor.dry), read(moor.heath), read(moor.mire), moor.char ? read(moor.char) : grid(() => 0));
   const NF = fields.length, corner = new Float32Array(NF * 4), val = new Float32Array(NF);
+  /** 암벽이 아닌 값들의 번호, 그리고 지금 칸에 서는 암벽들. */
+  const plain = fields.map((_, n) => n).filter((n) => n < CF || n >= MF), here = new Uint8Array(K);
   const WL = map.waterLevel ?? -99;
   const rooms = (map.paint.floors ?? []).filter((r) => r.x0 < box.x1 && r.x1 > box.x0 && r.z0 < box.z1 && r.z1 > box.z0);
   /** 깐 바닥의 재질과 밝기. 가장자리와 군데군데는 깨져 나가 흙과 풀이 드러난다. */
@@ -134,10 +137,17 @@ export function paintGround(map: Soil, box: Box): Pix {
         corner[n * 4 + 2] = d[k + cols];
         corner[n * 4 + 3] = d[k + cols + 1];
       }
+      // 이 칸에 벽이 서는 암벽만 본다
+      let walls = 0;
+      for (let k = 0; k < K; k++) {
+        const r = (CF + k * 2 + 1) * 4;
+        if (corner[r] >= 0.14 || corner[r + 1] >= 0.14 || corner[r + 2] >= 0.14 || corner[r + 3] >= 0.14) here[walls++] = k;
+      }
       for (let v = 0; v < CELL; v++)
         for (let u = 0; u < CELL; u++) {
           const lx = ci * CELL + u, ly = cj * CELL + v, px = X0 + lx, py = Y0 + ly, fu = (u + 0.5) / CELL, fv = (v + 0.5) / CELL, i = ly * W + lx;
-          for (let n = 0; n < NF; n++) {
+          for (let q = 0; q < plain.length + walls * 2; q++) {
+            const n = q < plain.length ? plain[q] : CF + here[(q - plain.length) >> 1] * 2 + ((q - plain.length) & 1);
             const a = corner[n * 4] + (corner[n * 4 + 1] - corner[n * 4]) * fu, b = corner[n * 4 + 2] + (corner[n * 4 + 3] - corner[n * 4 + 2]) * fu;
             val[n] = a + (b - a) * fv;
           }
@@ -147,14 +157,14 @@ export function paintGround(map: Soil, box: Box): Pix {
 
           // 암벽: 벽 위쪽 끝까지의 거리와, 밑동까지의 거리 (밑동은 벽 높이에 비례해 앞으로 나와 있다)
           let top = 9, foot = 9;
-          for (let k = 0; k < K; k++) {
-            const f = val[CF + k * 2], rise = val[CF + k * 2 + 1];
+          for (let q = 0; q < walls; q++) {
+            const k = here[q], f = val[CF + k * 2], rise = val[CF + k * 2 + 1];
             if (rise < 0.14) continue;
             if (f > 0) top = Math.min(top, f);
             else foot = Math.min(foot, -f - BATTER * rise);
           }
           // 비탈: 가파른 정도와, 해를 받는 정도 (해는 남서쪽에 낮게 떠 있다)
-          const gx = val[6], gz = val[7], steep = Math.hypot(gx, gz);
+          const gx = val[6], gz = val[7];
           const lit = top < 0.3 || foot < 0.3 ? 0 : cl2((gx * 0.83 - gz * 0.55) * 0.22 + (cm - 0.5) * 0.08, 0.1) + (rand(px, py, 9) - 0.5) * 0.12;
 
           let m: M = M.Grass, t = 0;
@@ -273,7 +283,7 @@ export function paintGround(map: Soil, box: Box): Pix {
   }
 
   // 재질이 만나는 자리: 풀은 흙 위로 도톰하게 올라와 있어서, 아래쪽 끝이 그늘지고 위쪽 끝은 밝다
-  const G = (px: number, py: number) => green(mat[Math.min(H - 1, Math.max(0, py)) * W + Math.min(W - 1, Math.max(0, px))]);
+  const G = (px: number, py: number) => green(mat[(py < 0 ? 0 : py >= H ? H - 1 : py) * W + px]);
   for (let py = 0; py < H; py++)
     for (let px = 0; px < W; px++) {
       const i = py * W + px, m = mat[i];

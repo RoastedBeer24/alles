@@ -2,7 +2,7 @@
 // 경계 한가운데에 벼락 맞은 천둥나무가 서 있고, 높은 땅은 북동쪽 끝의 탑 언덕 하나뿐이다.
 // 마을의 종을 어떻게 했는지에 따라 같은 땅이 네 가지 모습을 띤다 (Mood). 저장에서는 모두 forest와 한자리를 쓴다.
 
-import { fbm, noise2 } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { settle } from "./forest-folk";

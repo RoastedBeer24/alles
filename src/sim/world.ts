@@ -890,7 +890,7 @@ export class World {
           // 적은 제 발로 불길에 들어가지 않는다
           if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y, e) && !this.ground.hot(e.x, e.z, e.y, e)) (gx = gz = 0), (halt = true);
           e.facing = faceOf(mx, mz);
-          if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
+          if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind || e.bot ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
         // 저절로 움직이는 인물은 길 찾기가 이미 결을 골라 준다. 한 박자 늦으면 턱과 모서리에서 어긋난다
         if (halt || (e.spring && (gx || gz))) (e.vx = gx), (e.vz = gz);

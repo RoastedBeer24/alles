@@ -1,7 +1,7 @@
 // 야영지: 숲속의 작은 빈터. 어느 지역에서 와도 같은 곳이다. 불을 둘러 앉을 자리와 잠자리가 있다.
 // 뒤(북쪽)는 바위 턱이 바람을 막고, 앞(남쪽)으로는 못이 달빛을 받는다.
 
-import { fbm, noise2 } from "pixelfx";
+import { fbm, noise2 } from "../sim/noise";
 import { Field } from "../sim/field";
 import type { Cliff, GameMap } from "../sim/map";
 import { Planter } from "./plant";
