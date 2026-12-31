@@ -1,6 +1,5 @@
 // 바닥 효과: 기름, 불, 물, 얼음, 전기, 독. 둥근 자리들이고, 서로 닿으면 반응한다 (docs/design.md 9장).
 
-import { heightAt } from "./map";
 import { SURFACE } from "./rules";
 import { DT, type PatchKind, type PatchState } from "./types";
 import type { DmgType } from "./classes";
@@ -17,7 +16,15 @@ interface Patch extends Omit<PatchState, "left"> {
   /** 전기가 가시면 돌아갈 상태와 남은 틱. */
   then: number;
 }
-const near = (a: { x: number; z: number; r: number }, b: { x: number; z: number; r: number }) => Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 0.1;
+interface Disc {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  river?: boolean;
+}
+/** 다리 위의 것과 그 밑의 물은 서로 닿지 않는다. */
+const near = (a: Disc, b: Disc) => Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 0.1 && Math.abs(a.y - b.y) < 1.2 && !(a.river && b.y > a.y + 0.25) && !(b.river && a.y > b.y + 0.25);
 /** 밟으면 다치는 것들. */
 const HOT: PatchKind[] = ["fire", "ember", "shock", "poison"];
 
@@ -45,7 +52,7 @@ export class Ground {
   }
 
   private put(kind: PatchKind, x: number, z: number, r: number, left: number, by: number, river = false): Patch {
-    const m = this.world.map, p: Patch = { id: this.nextId++, kind, x, z, y: river ? this.world.level! : heightAt(m, x, z), r, left, by, fuse: 0, river, then: 0 };
+    const p: Patch = { id: this.nextId++, kind, x, z, y: river ? this.world.level! : this.world.top(x, z), r, left, by, fuse: 0, river, then: 0 };
     this.list.push(p);
     return p;
   }
@@ -54,13 +61,18 @@ export class Ground {
     this.world.events.push({ kind: "react", tick: this.world.tick, by, what, x: p.x, y: p.y, z: p.z, r: p.r });
   }
 
+  /** (x, z)에 뿌린 것이 물에 떨어지는가. 다리 위는 물이 아니다. */
+  private afloat(x: number, z: number): boolean {
+    return this.world.depth(x, z) > 0.03 && this.world.top(x, z) < this.world.level!;
+  }
+
   /** 새로 깐다. 이미 있는 것과 바로 반응한다. */
   add(kind: PatchKind, x: number, z: number, r: number, left: number, by: number): void {
-    const wet = this.world.depth(x, z) > 0.03;
+    const wet = this.afloat(x, z), y = this.world.top(x, z);
     if (kind === "fire") {
       this.touch("불", x, z, r, by);
       // 물 위에서는 불이 붙지 않는다
-      if (wet || this.list.some((p) => (p.kind === "water" || p.kind === "shock") && Math.hypot(p.x - x, p.z - z) < p.r)) return this.tell("douse", { x, y: heightAt(this.world.map, x, z), z, r }, by);
+      if (wet || this.list.some((p) => (p.kind === "water" || p.kind === "shock") && near(p, { x, y, z, r: 0.1 }))) return this.tell("douse", { x, y, z, r }, by);
     }
     if (kind === "ice") return this.touch("냉기", x, z, r, by);
     if (wet && kind === "water") return;
@@ -105,7 +117,7 @@ export class Ground {
 
   /** 어떤 피해가 이 자리를 휩쓸었다. */
   touch(type: DmgType, x: number, z: number, r: number, by: number): void {
-    const at = { x, z, r };
+    const at = { x, y: this.world.top(x, z), z, r };
     if (type === "불") {
       this.world.works?.heath.light(x, z, r, by);
       this.world.traces?.sweep(x, z, r, true, by);
@@ -129,10 +141,10 @@ export class Ground {
         if (p.kind === "water" || p.kind === "shock") (p.kind = "ice"), (p.left = SURFACE.ice), (p.by = by), this.tell("freeze", p, by), (made = true);
         else if (p.kind === "fire") this.douse(p, by);
       }
-      if (!made && this.world.depth(x, z) > 0.03) this.tell("freeze", this.put("ice", x, z, Math.max(1.3, r), SURFACE.ice, by, true), by);
+      if (!made && this.afloat(x, z)) this.tell("freeze", this.put("ice", x, z, Math.max(1.3, r), SURFACE.ice, by, true), by);
     } else if (type === "번개") {
       for (const p of this.list) if (p.kind === "water" && near(p, at)) (p.then = Math.max(30, p.left - SURFACE.shocked)), (p.kind = "shock"), (p.left = SURFACE.shocked), (p.by = by), this.tell("electrify", p, by);
-      if (this.world.depth(x, z) > 0.03) this.tell("electrify", this.put("shock", x, z, Math.max(2.4, r), SURFACE.shocked, by, true), by);
+      if (this.afloat(x, z)) this.tell("electrify", this.put("shock", x, z, Math.max(2.4, r), SURFACE.shocked, by, true), by);
     }
   }
 

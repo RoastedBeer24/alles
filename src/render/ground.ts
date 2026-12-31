@@ -2,9 +2,10 @@
 // 무늬는 셰이더가 칸마다 32픽셀로 그리고, 불꽃은 캐릭터와 같은 네모 조각이 솟는다.
 
 import * as THREE from "three";
-import { heightAt, type GameMap } from "../sim/map";
+import { type Flags, footing } from "../sim/deck";
+import type { GameMap } from "../sim/map";
 import type { DropState, PatchKind, PatchState } from "../sim/types";
-import { sheet } from "./marks";
+import { drape, sheet } from "./marks";
 import { make } from "./prop-models";
 
 const LOOK: Record<PatchKind, number> = { oil: 0, fire: 1, water: 2, ice: 3, shock: 4, poison: 5, ember: 6, spirit: 7, moon: 8, swarm: 9, hunger: 10, guardian: 11 };
@@ -125,6 +126,9 @@ export class GroundLayer {
     new THREE.Mesh(new THREE.BoxGeometry(5 / 32, 1 / 32, 5 / 32).translate(0, 6 / 32, 0), new THREE.MeshLambertMaterial({ color: "#e0b84c" })),
   ];
 
+  /** 세워진 이야기 표시. */
+  flags: Flags = new Set<string>();
+
   constructor(public map: GameMap) {
     this.flames = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), FLAMES);
     this.flames.frustumCulled = false;
@@ -145,7 +149,8 @@ export class GroundLayer {
     if (s.kind === "ember") return it;
     const wl = this.map.waterLevel, river = wl !== null && Math.abs(s.y - wl - this.tide) < (this.map.surge ? 0.05 : 1e-6), R = s.r * 1.3;
     const walks = s.kind === "guardian";
-    const g = sheet(R, R, R, river || walks ? 1 : Math.ceil(R * 5), 0, (dx, dz) => (walks ? 0.12 : river ? 0.03 : heightAt(this.map, s.x + dx, s.z + dz) - s.y + 0.035));
+    const on = drape(this.map, this.flags, s.x, s.z, s.y, 0.035), under = on.y - s.y;
+    const g = sheet(R, R, R, river || walks ? 1 : Math.ceil(R * 5), 0, (dx, dz) => (walks ? 0.12 : river ? 0.03 : on.at(dx, dz) + under));
     const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uT: this.time, uR: r, uShow: show, uSeed: { value: (s.id % 17) * 1.7 }, uKind: kind }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     it.mesh = new THREE.Mesh(g, mat);
     it.mesh.position.set(s.x, s.y, s.z);
@@ -179,12 +184,19 @@ export class GroundLayer {
     const have = new Set<number>();
     for (const d of drops) {
       have.add(d.id);
-      if (this.drops.has(d.id)) continue;
+      const old = this.drops.get(d.id);
+      if (old) {
+        old.userData.y = d.y;
+        const h = this.hops.get(d.id);
+        if (h) h.y = d.y;
+        continue;
+      }
       const g = new THREE.Group();
       if (d.arm) void make("arm", d.arm - 1).then(({ holder }) => (holder.position.y = 0.05, g.add(holder)));
       else g.add(...this.pouch.map((m) => m.clone()));
       g.children.forEach((c) => (c.castShadow = true));
       g.position.set(d.x, d.y, d.z);
+      g.userData.y = d.y;
       g.rotation.y = d.id * 1.3;
       this.group.add(g);
       this.drops.set(d.id, g);
@@ -201,6 +213,8 @@ export class GroundLayer {
 
   update(dt: number, near: { x: number; z: number }, wild: { x: number; y: number; z: number; r: number }[] = [], charred: { x: number; y: number; z: number; char: number }[] = []): void {
     this.time.value += dt;
+    // 딛고 있던 상자가 치워져 떨어지는 꾸러미
+    for (const g of this.drops.values()) if (g.position.y !== g.userData.y) g.position.y += Math.sign(g.userData.y - g.position.y) * Math.min(Math.abs(g.userData.y - g.position.y), dt * 6);
     for (const [id, h] of this.hops) {
       const g = this.drops.get(id)!, k = (h.t += dt), up = k < 0.42 ? 0.3 + 1.6 * k - 5.5 * k * k : k < 0.62 ? 0.9 * (k - 0.42) - 4.5 * (k - 0.42) ** 2 : 0;
       g.position.y = h.y + Math.max(0, up);
@@ -250,7 +264,7 @@ export class GroundLayer {
       for (let i = 0; i < many && n < FLAMES; i++) {
         const h = (k: number) => { const v = Math.sin((id * 31 + i * 7 + k) * 127.1) * 43758.5453; return v - Math.floor(v); };
         const life = 0.45 + h(1) * 0.4, t = (T / life + h(2)) % 1, a = h(3) * 6.283 + Math.floor(T / life + h(2)) * 2.4, r = Math.sqrt(h(4)) * R * 0.9, x = p.s.x + Math.cos(a) * r, z = p.s.z + Math.sin(a) * r;
-        const y = p.s.y > heightAt(this.map, x, z) ? p.s.y : heightAt(this.map, x, z), size = (0.05 + 0.1 * h(5)) * (1 - t * 0.85) * (0.4 + 0.6 * p.show.value);
+        const y = Math.max(p.s.y, footing(this.map, x, z, p.s.y, this.flags)), size = (0.05 + 0.1 * h(5)) * (1 - t * 0.85) * (0.4 + 0.6 * p.show.value);
         this.o.position.set(x + Math.sin(T * 5 + i) * 0.03, y + 0.04 + t * (0.35 + 0.45 * h(6)), z);
         this.o.scale.set(size, size * 1.7, size);
         this.o.rotation.set(0, i, 0);

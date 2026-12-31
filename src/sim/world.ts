@@ -6,6 +6,7 @@
 //  - 벽: 암벽의 밑동과 물건의 옆면. 발이 그 윗면보다 낮으면 밀려난다.
 
 import { currentAt } from "./flow";
+import { footing } from "./deck";
 import { heightAt, inBounds, solidTop, wallHeight, waterDepth, type GameMap, type Solid } from "./map";
 import { BULK, ORDER_RUSH, PARRY, REST, SNEAK, ROUND_TICKS, STAMINA, THROW, TRIP, TURN } from "./rules";
 import { TALL } from "./shape";
@@ -657,6 +658,10 @@ export class World {
     const wl = this.map.waterLevel;
     return wl === null ? null : wl + (this.works?.mine.swell ?? 0);
   }
+  /** 위에서 보아 (x, z)에 닿는 면: 다리나 부두가 있으면 그 윗면, 없으면 땅. 놓인 물건은 치지 않는다. */
+  top(x: number, z: number, y?: number): number {
+    return footing(this.map, x, z, y, this.party?.flags);
+  }
   /** 지금 이 자리의 물의 깊이. 물 밖이면 음수. */
   depth(x: number, z: number): number {
     return waterDepth(this.map, x, z, this.works?.mine.swell ?? 0);
@@ -773,7 +778,20 @@ export class World {
   /** 벽이나 물건의 옆면에 걸쳤으면 밖으로 밀어낸다. 턱에서 내려서거나 떨어질 때 생긴다. */
   private pushOut(e: Ent): void {
     // 땅에서는 조금씩 밀어 움직임이 튀지 않게 하고, 떠 있을 때는 한 번에 빼낸다
-    const m = this.map, r = BODY_RADIUS, MAX = e.grounded ? 0.12 : 1;
+    const m = this.map;
+    this.shed(e, e.grounded ? 0.12 : 1);
+    const dir = [0, 0];
+    for (let i = 0; i < 3; i++) {
+      const b = this.blocks(e.x, e.z)?.find((q) => this.hits(q, e.x, e.z, e.y, dir));
+      if (!b) break;
+      const nx = e.x + dir[0] * PUSH, nz = e.z + dir[1] * PUSH;
+      if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
+    }
+  }
+
+  /** 암벽의 밑동에 박힌 몸이나 물건을 벽에서 most까지 떼어 놓는다. 밑동은 윗변보다 앞으로 나와 있다. */
+  shed(e: { x: number; y: number; z: number }, most: number): void {
+    const m = this.map, r = BODY_RADIUS;
     for (let k = 0; k < m.cliffs.length; k++) {
       const c = m.cliffs[k], wall = wallHeight(c, e.x, e.z);
       if (wall <= MAX_STEP) continue;
@@ -785,14 +803,7 @@ export class World {
       // 벽에서 멀어지는 쪽: f가 줄어드는 방향
       const gx = c.f.at(e.x + 0.2, e.z) - c.f.at(e.x - 0.2, e.z), gz = c.f.at(e.x, e.z + 0.2) - c.f.at(e.x, e.z - 0.2), gl = Math.hypot(gx, gz);
       if (gl < 1e-6) continue;
-      const d = Math.min(pen, MAX), nx = e.x - (gx / gl) * d, nz = e.z - (gz / gl) * d;
-      if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
-    }
-    const dir = [0, 0];
-    for (let i = 0; i < 3; i++) {
-      const b = this.blocks(e.x, e.z)?.find((q) => this.hits(q, e.x, e.z, e.y, dir));
-      if (!b) break;
-      const nx = e.x + dir[0] * PUSH, nz = e.z + dir[1] * PUSH;
+      const d = Math.min(pen, most), nx = e.x - (gx / gl) * d, nz = e.z - (gz / gl) * d;
       if (inBounds(m, nx, nz)) (e.x = nx), (e.z = nz);
     }
   }
@@ -817,7 +828,11 @@ export class World {
         (e.speed = 0), (e.act = "soar"), (e.actT = 0), (e.asleep = false);
         continue;
       }
-      if (e.asleep) continue;
+      if (e.asleep) {
+        // 쉬는 몸도 딛고 있던 것이 치워지면 떨어진다
+        if ((this.tick + e.id) % 10 !== 0 || e.slumber || this.floor(e.x, e.z) > e.y - 0.12) continue;
+        e.asleep = false;
+      }
       // 침대나 의자에서 자는 사람은 누운 그대로다
       if (e.slumber) {
         e.speed = 0;

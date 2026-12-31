@@ -1,7 +1,8 @@
 // 전투 그림: 베기의 궤적, 적이 노리는 범위, 날아가는 화살. 픽셀 크기는 바닥과 같게(한 칸에 32) 맞춘다.
 
 import * as THREE from "three";
-import { heightAt, type GameMap } from "../sim/map";
+import { deckAt, type Flags, footing } from "../sim/deck";
+import type { GameMap } from "../sim/map";
 import type { ShotLook } from "../sim/classes";
 import { lob, lobAt } from "../sim/things";
 import type { ShotState } from "../sim/types";
@@ -86,23 +87,33 @@ void main() {
 
 /** (x, z)에서 yaw 쪽을 앞으로 하는 네모 판. height가 자리마다의 높이를 정한다. */
 export function sheet(half: number, front: number, back: number, n: number, yaw: number, height: (dx: number, dz: number) => number): THREE.BufferGeometry {
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [], fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [], off: boolean[] = [], fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   for (let j = 0; j <= n; j++)
     for (let i = 0; i <= n; i++) {
       // 오른쪽은 앞을 시계 방향으로 90도 돌린 쪽
       const s = -half + (2 * half * i) / n, f = -back + ((front + back) * j) / n, dx = fx * f - fz * s, dz = fz * f + fx * s;
-      pos.push(dx, height(dx, dz), dz);
+      const y = height(dx, dz);
+      off.push(Number.isNaN(y));
+      pos.push(dx, off[off.length - 1] ? 0 : y, dz);
       uv.push(s, f);
       if (i < n && j < n) {
         const a = j * (n + 1) + i;
         idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1);
       }
     }
+  // 허공으로 비어져 나간 자리(NaN)에는 면을 두지 않는다
+  for (let i = idx.length - 3; i >= 0; i -= 3) if (off[idx[i]] || off[idx[i + 1]] || off[idx[i + 2]]) idx.splice(i, 3);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   return g;
+}
+
+/** (x, z)를 가운데로 바닥에 까는 것의 높이. 다리 위에서는 널을 따라가고, 다리 밖의 허공은 비운다. y는 그것을 까는 몸의 높이. */
+export function drape(m: GameMap, flags: Flags, x: number, z: number, y: number | undefined, lift: number): { y: number; deck: boolean; at: (dx: number, dz: number) => number } {
+  const top = footing(m, x, z, y, flags), deck = deckAt(m, x, z, flags) === top;
+  return { y: top, deck, at: (dx, dz) => { const h = footing(m, x + dx, z + dz, top, flags); return deck && h < top - 0.6 ? NaN : h - top + lift; } };
 }
 
 const flat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -182,6 +193,9 @@ export class Marks {
   private trailGeo = new THREE.BoxGeometry(1 / 32, 1 / 32, 1.1).translate(0, 0, 0.8);
   private trailMat = new THREE.MeshBasicMaterial({ color: "#ffe6c0", transparent: true, opacity: 0.4, depthWrite: false });
 
+  /** 세워진 이야기 표시. */
+  flags: Flags = new Set<string>();
+
   constructor(public map: GameMap) {
     const box = (r: number, l: number, at: number) => new THREE.BoxGeometry(r / 32, r / 32, l / 32).translate(0, 0, at / 32);
     this.arrowGeo = [box(1.2, 14, 0), box(2.4, 3, -7.5), box(2.8, 3.5, 6.5)];
@@ -224,27 +238,27 @@ export class Marks {
   }
 
   /** 적이 노리는 범위를 바닥에 깐다. 땅의 굴곡을 따라간다. arc가 원의 절반을 넘으면 둥글게 깔린다. */
-  danger(by: number, x: number, z: number, yaw: number, reach: number, arc: number, ranged: boolean): void {
+  danger(by: number, x: number, y: number, z: number, yaw: number, reach: number, arc: number, ranged: boolean): void {
     this.endDanger(by);
-    const t = { value: 0 }, y = heightAt(this.map, x, z), len = reach + 0.1;
+    const t = { value: 0 }, on = drape(this.map, this.flags, x, z, y, 0.05), len = reach + 0.1;
     const mesh = new THREE.Mesh(
-      sheet(ranged ? 0.2 : len, len, arc > 3.15 ? len : 0, ranged ? 24 : 8, yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.05),
+      sheet(ranged ? 0.2 : len, len, arc > 3.15 ? len : 0, ranged ? 24 : on.deck ? 16 : 8, yaw, on.at),
       flat(DANGER, { uT: t, uR: { value: len }, uArc: { value: arc }, uLine: { value: ranged ? 1 : 0 }, uP: { value: this.dangerPower } }),
     );
-    mesh.position.set(x, y, z);
+    mesh.position.set(x, on.y, z);
     mesh.renderOrder = 1;
     this.group.add(mesh);
     this.dangers.set(by, { mesh, t, life: 0, by });
   }
 
   /** 적의 시야를 바닥에 깐다. half가 화면 뒤까지 넓을 수 있으므로 네모 판은 몸의 뒤쪽까지 덮는다. */
-  sight(by: number, x: number, z: number, yaw: number, range: number, half: number, wary: number): void {
+  sight(by: number, x: number, y: number, z: number, yaw: number, range: number, half: number, wary: number): void {
     const key = [x.toFixed(1), z.toFixed(1), yaw.toFixed(2), range.toFixed(1)].join(), old = this.sights.get(by);
     if (old?.key === key) return void (old.w.value = wary);
     this.endSight(by);
-    const y = heightAt(this.map, x, z), w = { value: wary };
-    const mesh = new THREE.Mesh(sheet(range, range, 0.3, Math.ceil(range * 2), yaw, (dx, dz) => heightAt(this.map, x + dx, z + dz) - y + 0.06), flat(SIGHT, { uR: { value: range }, uArc: { value: half }, uW: w }));
-    mesh.position.set(x, y, z);
+    const on = drape(this.map, this.flags, x, z, y, 0.06), w = { value: wary };
+    const mesh = new THREE.Mesh(sheet(range, range, 0.3, Math.ceil(range * 2), yaw, on.at), flat(SIGHT, { uR: { value: range }, uArc: { value: half }, uW: w }));
+    mesh.position.set(x, on.y, z);
     mesh.renderOrder = 1;
     this.group.add(mesh);
     this.sights.set(by, { mesh, key, w });
@@ -265,12 +279,12 @@ export class Marks {
       const key = [s.kind, s.x.toFixed(2), s.z.toFixed(2), s.r.toFixed(2), s.yaw.toFixed(2), s.arc, s.faint, s.tint].join();
       if (this.aims[i]?.key !== key) {
         if (this.aims[i]) this.drop(this.aims[i].mesh);
-        const y = heightAt(this.map, s.x, s.z), line = s.kind === "line";
+        const on = drape(this.map, this.flags, s.x, s.z, undefined, 0.07), line = s.kind === "line";
         const mesh = new THREE.Mesh(
-          sheet(line ? 0.1 : s.r, s.r, s.kind === "circle" ? s.r : line ? 0 : s.r * Math.max(0, -Math.cos(s.arc)), Math.min(26, Math.max(6, Math.ceil(s.r * 2.5))), s.yaw, (dx, dz) => heightAt(this.map, s.x + dx, s.z + dz) - y + 0.07),
+          sheet(line ? 0.1 : s.r, s.r, s.kind === "circle" ? s.r : line ? 0 : s.r * Math.max(0, -Math.cos(s.arc)), Math.min(26, Math.max(6, Math.ceil(s.r * 2.5))), s.yaw, on.at),
           flat(AIM, { uT: { value: 0 }, uR: { value: s.r }, uArc: { value: s.arc }, uLine: { value: line ? 1 : 0 }, uFaint: { value: s.faint ? 1 : 0 }, uCol: { value: new THREE.Color(s.tint) } }),
         );
-        mesh.position.set(s.x, y, s.z);
+        mesh.position.set(s.x, on.y, s.z);
         mesh.renderOrder = 1;
         this.group.add(mesh);
         this.aims[i] = { mesh, key };
@@ -305,7 +319,7 @@ export class Marks {
   arc(from: { x: number; y: number; z: number } | null, to: { x: number; z: number }, r: number, hot: boolean, time: number): void {
     this.dots.visible = this.land.visible = !!from;
     if (!from) return;
-    const y = heightAt(this.map, to.x, to.z), v = lob(to.x - from.x, to.z - from.z, y - from.y), n = Math.min(DOTS, Math.ceil(v.time * 22));
+    const on = drape(this.map, this.flags, to.x, to.z, undefined, 0.06), y = on.y, v = lob(to.x - from.x, to.z - from.z, y - from.y), n = Math.min(DOTS, Math.ceil(v.time * 22));
     for (let i = 0; i < n; i++) {
       const [x, h, z] = lobAt(v, ((i + ((time * 6) % 1)) / n) * v.time);
       this.dot.position.set(from.x + x, from.y + h, from.z + z);
@@ -322,7 +336,7 @@ export class Marks {
     if (key === this.landKey) return;
     this.landKey = key;
     this.land.geometry.dispose();
-    this.land.geometry = sheet(r, r, r, 8, 0, (dx, dz) => heightAt(this.map, to.x + dx, to.z + dz) - y + 0.06);
+    this.land.geometry = sheet(r, r, r, 8, 0, on.at);
     this.land.position.set(to.x, y, to.z);
   }
 

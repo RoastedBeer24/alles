@@ -235,7 +235,7 @@ export class Traces {
         continue;
       }
       for (const d of dead) {
-        if (known.has(d.id) || w.depth(d.x, d.z) > TRACE.sunk || f.rivals(g, d.mind!.group)) continue;
+        if (known.has(d.id) || w.wet(d) > TRACE.sunk || f.rivals(g, d.mind!.group)) continue;
         const e = awake.find((q) => f.senses.spots(q, d));
         if (!e) continue;
         known.add(d.id);

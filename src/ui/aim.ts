@@ -2,7 +2,8 @@
 
 import { aimNote, type AimPlan, type HandPlan, instant, planAim, planGrab, planLeap, planShove, planToss, weighOf } from "../sim/aim";
 import { costOf, formOf, SKILLS, type SkillId } from "../sim/classes";
-import { type GameMap, heightAt } from "../sim/map";
+import { type Flags, footing } from "../sim/deck";
+import type { GameMap } from "../sim/map";
 import { FALL_UNIT, HOIST, LEAP, liftOf, massOf, small, STATS, tossDice } from "../sim/rules";
 import { reaches, slabsOf, upTo } from "../sim/wall";
 import type { Action, EntityState, ThingKind, ThingState } from "../sim/types";
@@ -22,6 +23,8 @@ export interface AimScene {
   all: EntityState[];
   things: ThingState[];
   map: GameMap;
+  /** 세워진 이야기 표시. 들어 올리는 다리가 내려와 있는지 안다. */
+  flags: Flags;
 }
 
 export class Aim {
@@ -80,7 +83,7 @@ export class Aim {
     if (this.on) this.on.since = -1e9;
   }
 
-  update(me: EntityState, { all, things, map }: AimScene, at: { x: number; z: number } | null, move: { mx: number; mz: number }, mouse: { x: number; y: number }): void {
+  update(me: EntityState, { all, things, map, flags }: AimScene, at: { x: number; z: number } | null, move: { mx: number; mz: number }, mouse: { x: number; y: number }): void {
     this.me = me;
     if (!this.on) return;
     const { act, since } = this.on, id = this.of(act), hand = this.hand(act);
@@ -88,10 +91,10 @@ export class Aim {
     if (!at || performance.now() - since < HOLD) return;
     // 벽 너머의 것은 지정되지 않는다
     const slabs = slabsOf(map), open = (q: { x: number; y: number; z: number }) => Math.hypot(q.x - me.x, q.z - me.z) > 12 || reaches(map, slabs, me, q);
-    if (act === "leap") return this.paint(...this.leaping(me, planLeap(me, at.x, at.z, map)), mouse);
-    if (hand) return this.paint(...(act === "shove" ? this.shoving(me, planShove(me, at.x, at.z, all.filter(open), things.filter(open), map), all, things) : me.hold ? this.tossing(me, planToss(me, at.x, at.z, all, settings.opt.friendly), things, all) : this.grabbing(me, planGrab(me, at.x, at.z, all.filter(open), things.filter(open)), all, things)), mouse);
+    if (act === "leap") return this.paint(...this.leaping(me, planLeap(me, at.x, at.z, map, flags)), mouse);
+    if (hand) return this.paint(...(act === "shove" ? this.shoving(me, planShove(me, at.x, at.z, all.filter(open), things.filter(open), map, flags), all, things) : me.hold ? this.tossing(me, planToss(me, at.x, at.z, all, settings.opt.friendly), things, all) : this.grabbing(me, planGrab(me, at.x, at.z, all.filter(open), things.filter(open)), all, things)), mouse);
     const d = SKILLS[id!], art = me.arts.find((a) => a.id === id)!, form = formOf(id!, me.level), spot = (form.kind === "burst" && !form.one) || form.kind === "zone";
-    const [ax, az] = spot ? upTo(map, slabs, me, at.x, at.z) : [at.x, at.z], from = { x: ax, y: heightAt(map, ax, az), z: az };
+    const [ax, az] = spot ? upTo(map, slabs, me, at.x, at.z, flags) : [at.x, at.z], from = { x: ax, y: footing(map, ax, az, me.y + 1, flags), z: az };
     const plan = planAim(me, id!, ax, az, { x: move.mx, z: move.mz }, ["cone", "line", "ring", "strike"].includes(form.kind) ? all.filter((e) => e.id === me.id || open(e)) : spot ? all.filter((e) => reaches(map, slabs, from, e)) : all, settings.opt.friendly);
     const pals = plan.on.filter((q) => q.friend && !q.good).length;
     const bad = art.wait > 0.05 ? `${art.wait.toFixed(1)}초 뒤` : art.left === 0 ? "더는 쓸 수 없다" : d.cost === "slot" && me.slots[0] < costOf(art.id) ? "주문 슬롯이 모자라다" : d.cost === "ki" && me.ki[0] < costOf(art.id) ? "기가 모자라다" : plan.lost ? "겨눈 상대가 없다" : pals ? "아군이 범위 안에 있다" : "";

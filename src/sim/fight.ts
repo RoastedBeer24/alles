@@ -1320,7 +1320,7 @@ export class Fight {
     if (p.hp <= 0 || p.task || !p.grounded || p.roll > 0 || p.prone > 0 || p.climb || p.buffs.has("held")) return;
     if (p.hold && !small(w.things.held(p)?.kind)) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "busy" });
     if (hot && (p.bonus > 0 || p.stamina < LEAP.cost)) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "wait" });
-    const at = leapTo(w.map, p, p.input.ax ?? p.x - Math.sin(p.yaw) * 9, p.input.az ?? p.z - Math.cos(p.yaw) * 9, leapFar(p.sheet.mods.str, (b) => p.buffs.has(b))), dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz);
+    const at = leapTo(w.map, p, p.input.ax ?? p.x - Math.sin(p.yaw) * 9, p.input.az ?? p.z - Math.cos(p.yaw) * 9, leapFar(p.sheet.mods.str, (b) => p.buffs.has(b)), w.party.flags), dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz);
     if (far < LEAP.least) return void w.events.push({ kind: "refuse", tick: w.tick, by: p.id, why: "target" });
     this.rouse(p);
     p.swing = null;

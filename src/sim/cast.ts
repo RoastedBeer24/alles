@@ -5,7 +5,6 @@ import { needPush, needShove, shoveFar, shoveWhom } from "./aim";
 import { type BuffId, costOf, type DmgType, type Form, formOf, SKILLS, type ShotLook, type SkillDef, type SkillId } from "./classes";
 import type { Abil } from "./hero";
 import { profOf } from "./items";
-import { heightAt } from "./map";
 import { heft, isBig, massOf, ROUND_TICKS, SHOVE, shoveOf, liftOf, STATS, THROW, TRIP } from "./rules";
 import { DT, type PatchState, type SimEvent } from "./types";
 import { type Fight, mighty } from "./fight";
@@ -512,11 +511,6 @@ export class Cast {
     (t.swing = null), (t.aim = null), (t.task = null);
     t.prone = TRIP.ticks;
     if (!t.mind) t.mercy = TRIP.ticks;
-  }
-
-  /** 겨눈 자리의 높이. */
-  height(x: number, z: number): number {
-    return heightAt(this.world.map, x, z);
   }
 }
 

@@ -81,6 +81,8 @@ export interface Thing {
   oz: number;
   /** 딛고 있던 것이 치워졌는지 바로 살핀다. */
   wake: boolean;
+  /** 낀 채로 움직이지 못한 틱. */
+  jam: number;
   /** 기울어 넘어간 횟수. 좁은 틈에서 끝없이 흔들리지 않게 센다. */
   tips: number;
   /** 타고 있다. char는 탄 틱, heat는 곁불에 달궈진 틱, (fx, fz)는 마지막으로 불길을 놓은 자리. */
@@ -106,7 +108,7 @@ export const lobAt = (v: ReturnType<typeof lob>, t: number): [number, number, nu
 export class Things {
   readonly all = new Map<number, Thing>();
   /** own은 던진 무기의 주인. 밟고 지나가면 도로 집는다. */
-  drops: (Omit<DropState, "arm"> & { loot: Loot; own?: number })[] = [];
+  drops: (Omit<DropState, "arm"> & { loot: Loot; own?: number; /** 떨어지는 빠르기. */ vy?: number })[] = [];
   private nextId = 1;
 
   constructor(private world: World) {}
@@ -203,7 +205,7 @@ export class Things {
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
     const p = n >= 0 ? this.listed()[n] : null;
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, twist: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ox: 0, oy: 0, oz: 0, wake: false, tips: 0, lit: false, char: 0, heat: 0, fx: 0, fz: 0, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, twist: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ox: 0, oy: 0, oz: 0, wake: false, jam: 0, tips: 0, lit: false, char: 0, heat: 0, fx: 0, fz: 0, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
     this.all.set(t.id, t);
     // 집의 문은 열어 두고 산다
     if (t.hinge) return this.unbar(t), t;
@@ -220,7 +222,7 @@ export class Things {
   /** 땅에 놓아 블록으로 만든다. */
   private settle(t: Thing): void {
     t.state = "rest";
-    t.vx = t.vy = t.vz = t.met = t.twist = 0;
+    t.vx = t.vy = t.vz = t.met = t.twist = t.jam = 0;
     // 누운 통은 구르다 멈춘 그대로 둔다
     if (t.kind !== "barrelDown") t.spin = 0;
     t.thrown = false;
@@ -591,9 +593,26 @@ export class Things {
     this.drops.push({ id: this.nextId++, x, y: this.world.floor(x, z), z, loot });
   }
 
+  /** 상자 위에 놓였던 꾸러미는 상자가 치워지면 떨어진다. */
+  private sag(): void {
+    const w = this.world;
+    for (const d of this.drops) {
+      if (!d.vy && (w.tick + d.id) % 6 !== 0) continue;
+      const fl = w.floor(d.x, d.z);
+      if (d.y <= fl + 0.03) {
+        d.vy = 0;
+        continue;
+      }
+      d.vy = (d.vy ?? 0) + G * DT;
+      d.y = Math.max(fl, d.y - d.vy * DT);
+      if (d.y === fl) d.vy = 0;
+    }
+  }
+
   step(): void {
     const w = this.world;
     if (w.tick % 3 === 0) this.knob();
+    this.sag();
     // 던진 무기는 주인이 밟고 지나가면 도로 집는다. 싸우는 중에도 그렇다
     if (w.tick % 5 === 0) for (const d of this.drops) {
       const e = d.own ? w.ents.get(d.own) : undefined;
@@ -782,7 +801,7 @@ export class Things {
   }
   private kindle(t: Thing, by: number): void {
     const w = this.world;
-    if (t.lit || t.state === "held" || w.depth(t.x, t.z) > 0.1) return;
+    if (t.lit || t.state === "held" || (w.depth(t.x, t.z) > 0.1 && t.y < w.level!)) return;
     t.lit = true;
     if (t.state === "rest") t.by = by;
     this.lick(t);
@@ -927,10 +946,14 @@ export class Things {
     if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) {
       // 떠내려가다 걸리면 거기 멎는다
       // 비탈에서 무엇에 기댄 통도 거기 멎는다. 끝없이 밀며 떨지 않는다
-      if (!this.crash(t, nx, nz) && t.state === "slide" && Math.hypot(t.vx, t.vz) < (run > 0.15 ? run + 0.3 : 0.35)) (t.vx = t.vz = 0), (rolls || t.spin === 0) && this.rest(t);
+      const gone = this.crash(t, nx, nz);
+      if (!gone && t.state === "slide" && !w.clear(t.x, t.z, t.y)) w.shed(t, 0.12), (t.y = Math.max(t.y, this.bed(t.kind, t.x, t.z)));
+      // 옴짝달싹 못 하게 낀 것은 거기 멎는다
+      if (!gone && t.state === "slide" && ++t.jam > 20) return this.rest(t);
+      if (!gone && t.state === "slide" && Math.hypot(t.vx, t.vz) < (run > 0.15 ? run + 0.3 : 0.35)) (t.vx = t.vz = 0), (rolls || t.spin === 0) && this.rest(t);
       return;
     }
-    (t.x = nx), (t.z = nz);
+    (t.x = nx), (t.z = nz), (t.jam = 0);
     if (t.y - fl > 0.25) return void Object.assign(t, { state: "fly", thrown: false, peak: t.y, vy: 0 });
     t.y = fl;
     const e = v > 1.4 ? this.bump(t, 0.6) : null;
@@ -960,6 +983,8 @@ export class Things {
       if (fl > t.y + 0.3 || !w.clear(nx, nz, Math.max(t.y, fl))) {
         if (this.crash(t, nx, nz)) return;
         this.slip(t);
+        // 벼랑 밑동에 파묻히지 않고 벽을 타고 비껴 떨어진다
+        w.shed(t, 0.2);
         // 벽에 부딪혀도 아래로는 계속 떨어진다
         const here = this.bed(t.kind, t.x, t.z);
         if (t.y > here) continue;

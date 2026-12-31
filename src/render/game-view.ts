@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { buildCatalog } from "../art/catalog";
+import { footing } from "../sim/deck";
 import { heightAt, houseAt, solidTop, waterDepth, type GameMap, type Solid } from "../sim/map";
 import { PROP_RADIUS } from "../sim/world";
 import { formOf, SKILLS } from "../sim/classes";
@@ -350,6 +351,7 @@ export class GameView {
     this.things = s.things;
     this.loose.push(s.things);
     this.site.moved(s.things, s.party.set, s.party.out);
+    if (s.party.set.join() !== this.setKey) (this.setKey = s.party.set.join()), (this.flags = this.marks.flags = this.ground.flags = new Set(s.party.set));
     this.blown = s.party.gale;
     this.tideTo = s.party.tide;
     this.pulled = s.party.set.includes("spear_out");
@@ -541,7 +543,7 @@ export class GameView {
       }
       case "burst": {
         const cold = ev.look === "frost";
-        this.fx.spawn(cold ? "ice/ice-shatter" : "impacts/blunt-hit", ev.x, heightAt(this.map, ev.x, ev.z), ev.z, { glow: cold ? 0.7 : 0, seed });
+        this.fx.spawn(cold ? "ice/ice-shatter" : "impacts/blunt-hit", ev.x, footing(this.map, ev.x, ev.z, ev.y, this.flags), ev.z, { glow: cold ? 0.7 : 0, seed });
         this.debris.burst(ev.x, ev.y, ev.z, 0, 0, 18, 3.6, cold ? ["#ffffff", "#8cd4f8", "#62c8f4"] : ["#c8e070", "#6a7a34", "#a8c860"]);
         return true;
       }
@@ -667,6 +669,9 @@ export class GameView {
   }
 
   /** 던지려고 겨눈 자리. 손에 든 것이 있을 때만 곡선이 보인다. */
+  /** 세워진 이야기 표시. */
+  flags = new Set<string>();
+  private setKey = "";
   aimAt: { x: number; z: number } | null = null;
 
   /** 화면의 한 점이 가리키는, 높이 y의 자리. 겨눌 때 쓴다. */
@@ -764,7 +769,7 @@ export class GameView {
       const st = STATS[a.curr.kind];
       // 숨어 다닐 때는 보이는 적과 사람마다 시야가 바닥에 깔린다
       const eye = eyeOf(a.curr.kind, a.curr.foe || !!a.curr.npc);
-      if (sneaking && a.curr.sightK > 0 && (a.curr.foe || (a.curr.npc && !a.curr.stunned)) && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, z, a.curr.yaw, eye.range * a.curr.sightK, eye.half, a.curr.wary);
+      if (sneaking && a.curr.sightK > 0 && (a.curr.foe || (a.curr.npc && !a.curr.stunned)) && seen && a.curr.hp > 0 && a.curr.mode !== "combat") this.marks.sight(id, x, y, z, a.curr.yaw, eye.range * a.curr.sightK, eye.half, a.curr.wary);
       else this.marks.endSight(id);
       if (!seen) this.marks.endDanger(id);
       else if (a.curr.foe) {
@@ -773,10 +778,10 @@ export class GameView {
         if (wind && !b.cry) {
           const p = a.prev, c = a.curr, moved = b.leap ? p.aim?.x !== c.aim?.x || p.aim?.z !== c.aim?.z : Math.hypot(p.x - c.x, p.z - c.z) > 0.35;
           if (p.act !== "attack" || !this.marks.hasDanger(id) || p.blow !== c.blow || moved || p.yaw !== c.yaw) {
-            if (b.ring && c.aim) this.marks.danger(id, c.aim.x, c.aim.z, 0, b.ring, 4, false);
+            if (b.ring && c.aim) this.marks.danger(id, c.aim.x, c.y, c.aim.z, 0, b.ring, 4, false);
             // 뛰어드는 길은 좁고 길게 깔린다
-            else if (b.leap) this.marks.danger(id, c.x, c.z, c.yaw, (c.aim ? Math.hypot(c.aim.x - c.x, c.aim.z - c.z) : b.leap.dist) + (b.reach ?? st.reach) * 0.85, 0.28, false);
-            else this.marks.danger(id, c.x, c.z, c.yaw, b.reach ?? st.reach, b.arc ?? st.arc, !!b.shot);
+            else if (b.leap) this.marks.danger(id, c.x, c.y, c.z, c.yaw, (c.aim ? Math.hypot(c.aim.x - c.x, c.aim.z - c.z) : b.leap.dist) + (b.reach ?? st.reach) * 0.85, 0.28, false);
+            else this.marks.danger(id, c.x, c.y, c.z, c.yaw, b.reach ?? st.reach, b.arc ?? st.arc, !!b.shot);
           }
           this.marks.setDanger(id, c.actT / hit);
           // 방향이 굳는 순간 무기 끝이 반짝인다. 지금 비키라는 신호다.

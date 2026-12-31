@@ -55,8 +55,10 @@ export const MODELS: Record<string, Kind> = {
   tent: { models: ["tent", "tent-red"], tall: true },
   bedroll: { models: ["bedroll", "bedroll-red"] },
   cookpot: { models: ["cookpot"], tall: true },
+  // 울타리는 가슴 아래라 뛰어넘는다
+  fence: { models: ["fence"] },
   // 건물과 장소의 소품 (src/art/model/places.ts)
-  ...Object.fromEntries(["inn", "mill", "millwheel", "cabin", "barn", "palisade", "watchtower", "totem", "cage", "barrier", "shrine", "tomb", "ruin", "cave", "cave-low", "lamp", "scarecrow", "deadtree", "well", "fence", "drum", "dam", "throne", "bridgepost", "casks", "dwarfwall", "torch"].map((n) => [n, { models: [n], tall: true }])),
+  ...Object.fromEntries(["inn", "mill", "millwheel", "cabin", "barn", "palisade", "watchtower", "totem", "cage", "barrier", "shrine", "tomb", "ruin", "cave", "cave-low", "lamp", "scarecrow", "deadtree", "well", "drum", "dam", "throne", "bridgepost", "casks", "dwarfwall", "torch"].map((n) => [n, { models: [n], tall: true }])),
   ...Object.fromEntries(["pier", "boat", "boat-over", "grave", "cairn", "rubble", "table", "hay", "trap", "coffer", "vent", "hangbridge", "rope", "bones"].map((n) => [n, { models: [n] }])),
   bridge: { models: ["bridge", "bridge-high"] },
   // 크래그모 성 (src/art/model/castle.ts)

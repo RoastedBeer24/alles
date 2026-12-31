@@ -7,6 +7,7 @@ import { MASS } from "../src/sim/rules";
 import type { Thing } from "../src/sim/things";
 import type { Kind, SimEvent } from "../src/sim/types";
 import { World, type Ent } from "../src/sim/world";
+import { play } from "./stage";
 
 const W = 30, H = 30;
 /** slope는 z가 커질수록 낮아지는 비탈, water는 z < 12 의 물. */
@@ -354,5 +355,39 @@ describe("쌓은 것과 타는 것", () => {
     w.things.press(a, 0, 1, 1, 0);
     run(2);
     expect(f.shots.length).toBe(0);
+  });
+
+  it("상자 위의 꾸러미는 상자가 치워지면 떨어진다", () => {
+    const { w, run } = begin(site()), [a] = pile(w, 1);
+    w.things.lay(a.x, a.z, { gold: 1, potions: 0, flasks: 0, items: [] });
+    const d = w.things.drops[0];
+    expect(d.y).toBeGreaterThan(0.3);
+    run(20);
+    expect(d.y).toBeGreaterThan(0.3);
+    w.things.press(a, 1, 0, 2, 0);
+    run(60);
+    expect(d.y).toBeCloseTo(0, 2);
+  });
+
+  it("멀리서 쉬던 몸도 딛고 있던 상자가 부서지면 떨어진다", () => {
+    const { w, foes, run } = begin(site({ foes: [[3, 3]], props: [loose("crate", 3, 3)] })), [e] = foes(), [a] = [...w.things.all.values()];
+    (e.hp = 0), (e.y = 0.6), run(40);
+    expect(e.y).toBeGreaterThan(0.3);
+    e.asleep = true;
+    w.things.hurt(a, 99, 0);
+    run(40);
+    expect(e.y).toBeCloseTo(0, 1);
+  });
+
+  it("벼랑에서 떨어진 돌은 밑동에 박혀 떨지 않는다", () => {
+    const { w, run } = play("ambush");
+    for (const [x, z] of [[30.86, 6.29], [14.7, 11.78], [39.2, 11.44]]) {
+      const t = w.things.pluck(w.things.wild(x, z, 99).find((q) => q.kind === "rock")!.id)!;
+      w.things.push(t, 0, 1, 1, 0);
+      Object.assign(t, { x, z, y: w.floor(x, z), vx: 0, vz: 0.4 });
+      run(200);
+      expect(t.state).toBe("rest");
+      expect(w.clear(t.x, t.z, t.y) || !!w.blocker(t.x, t.z, t.y)).toBe(true);
+    }
   });
 });

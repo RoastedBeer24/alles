@@ -56,7 +56,7 @@ export class Senses {
   }
   /** a에서 (x, z)로 던진 주문이 벽을 넘지 못하고 멈추는 자리. */
   upTo(a: Spot, x: number, z: number): [number, number] {
-    return upTo(this.world.map, this.slabs(), a, x, z);
+    return upTo(this.world.map, this.slabs(), a, x, z, this.world.party.flags);
   }
 
   /** a의 눈에 b가 들어온다. k는 숨어 다니는 상대에게 줄어드는 거리. */

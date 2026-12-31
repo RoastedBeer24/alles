@@ -1,6 +1,7 @@
 // 사이가 트였는가: 칼, 폭발, 손, 불은 벽을 지나지 못한다. 보이는 것(sense.ts의 clear)과 달리 실제 높이로 재므로 낮은 울타리나 계산대 너머로는 닿는다.
 // 판정하는 쪽(sense.ts)과 미리 보여 주는 쪽(src/ui/aim.ts)이 같은 계산을 쓴다.
 
+import { type Flags, footing } from "./deck";
 import { heightAt, inRock, type GameMap, type Solid, solidTop } from "./map";
 import { BULK } from "./rules";
 
@@ -35,11 +36,11 @@ export function reaches(m: GameMap, at: SlabsAt, a: Spot, b: Spot, high = HIGH):
 }
 
 /** a에서 (x, z)로 가다가 벽에 막히면 그 앞에서 멈춘 자리. 가리킨 바닥에 터뜨리는 주문이 쓴다. */
-export function upTo(m: GameMap, at: SlabsAt, a: Spot, x: number, z: number): [number, number] {
+export function upTo(m: GameMap, at: SlabsAt, a: Spot, x: number, z: number, flags?: Flags): [number, number] {
   const n = Math.ceil(Math.hypot(x - a.x, z - a.z) / 0.25);
   for (let i = n; i > 0; i--) {
     const px = a.x + ((x - a.x) * i) / n, pz = a.z + ((z - a.z) * i) / n;
-    if (reaches(m, at, a, { x: px, y: heightAt(m, px, pz), z: pz })) return [px, pz];
+    if (reaches(m, at, a, { x: px, y: footing(m, px, pz, a.y + 1, flags), z: pz })) return [px, pz];
   }
   return [a.x, a.z];
 }
