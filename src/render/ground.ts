@@ -116,6 +116,9 @@ export class GroundLayer {
   private lights = [0, 1].map(() => new THREE.PointLight("#ff9a4a", 0, 9, 1.6));
   private o = new THREE.Object3D();
   private drops = new Map<number, THREE.Object3D>();
+  /** 막 떨어진 꾸러미가 튀는 동안. opened는 처음 받은 때. */
+  private hops = new Map<number, { y: number; t: number }>();
+  private opened = 0;
   private pouch = [
     new THREE.Mesh(new THREE.BoxGeometry(7 / 32, 6 / 32, 7 / 32).translate(0, 3 / 32, 0), new THREE.MeshLambertMaterial({ color: "#9a6a3c" })),
     new THREE.Mesh(new THREE.BoxGeometry(4 / 32, 3 / 32, 4 / 32).translate(0, 7.5 / 32, 0), new THREE.MeshLambertMaterial({ color: "#6b4424" })),
@@ -151,6 +154,12 @@ export class GroundLayer {
     return it;
   }
 
+  /** 맵이 바뀌었다. 이미 놓여 있던 꾸러미는 튀어 오르지 않는다. */
+  settle(): void {
+    this.opened = this.time.value;
+    this.hops.clear();
+  }
+
   push(list: PatchState[], drops: DropState[]): void {
     const seen = new Set<number>();
     for (const s of list) {
@@ -179,16 +188,25 @@ export class GroundLayer {
       g.rotation.y = d.id * 1.3;
       this.group.add(g);
       this.drops.set(d.id, g);
+      // 놀던 중에 새로 생긴 것은 톡 튀어나와 떨어진다
+      if (this.time.value - this.opened > 0.5) this.hops.set(d.id, { y: d.y, t: 0 });
     }
     for (const [id, g] of this.drops)
       if (!have.has(id)) {
         this.group.remove(g);
         this.drops.delete(id);
+        this.hops.delete(id);
       }
   }
 
-  update(dt: number, near: { x: number; z: number }, wild: { x: number; y: number; z: number; r: number }[] = []): void {
+  update(dt: number, near: { x: number; z: number }, wild: { x: number; y: number; z: number; r: number }[] = [], charred: { x: number; y: number; z: number; char: number }[] = []): void {
     this.time.value += dt;
+    for (const [id, h] of this.hops) {
+      const g = this.drops.get(id)!, k = (h.t += dt), up = k < 0.42 ? 0.3 + 1.6 * k - 5.5 * k * k : k < 0.62 ? 0.9 * (k - 0.42) - 4.5 * (k - 0.42) ** 2 : 0;
+      g.position.y = h.y + Math.max(0, up);
+      g.rotation.x = k < 0.42 ? (0.42 - k) * 1.8 : 0;
+      if (k >= 0.62) (g.position.y = h.y), this.hops.delete(id);
+    }
     let n = 0, m = 0;
     const block = (x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, tilt: number, tint: THREE.Color) => {
       if (m >= 64) return;
@@ -239,6 +257,20 @@ export class GroundLayer {
         this.o.updateMatrix();
         this.flames.setMatrixAt(n, this.o.matrix);
         this.flames.setColorAt(n++, FIRE[Math.min(4, Math.floor(t * 4 + h(7) * 1.2))]);
+      }
+    }
+    // 타는 상자와 통은 옆구리를 타고 불이 오른다. 꺼진 것에는 그을음만 남는다
+    for (const c of charred) {
+      if (!fires.some((f) => Math.hypot(f.x - c.x, f.z - c.z) < 0.3 && Math.abs(f.y - c.y) < 0.6)) continue;
+      const many = 8 + Math.round(c.char * 16);
+      for (let i = 0; i < many && n < FLAMES; i++) {
+        const life = 0.5 + ((i * 0.37) % 1) * 0.4, t = (T / life + i * 0.618) % 1, a = i * 2.4 + Math.floor(T / life + i * 0.618) * 1.7, low = ((i * 0.29) % 1) * (0.1 + 0.35 * c.char), size = (0.06 + 0.07 * ((i * 0.53) % 1)) * (1 - t * 0.85);
+        this.o.position.set(c.x + Math.cos(a) * 0.29, c.y + low + t * 0.45, c.z + Math.sin(a) * 0.29);
+        this.o.scale.set(size, size * 1.8, size);
+        this.o.rotation.set(0, i, 0);
+        this.o.updateMatrix();
+        this.flames.setMatrixAt(n, this.o.matrix);
+        this.flames.setColorAt(n++, FIRE[Math.min(4, Math.floor(t * 4 + ((i * 0.7) % 1) * 1.2))]);
       }
     }
     this.spirits.count = m;

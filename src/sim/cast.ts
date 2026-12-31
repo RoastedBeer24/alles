@@ -138,6 +138,7 @@ export class Cast {
     } else if (f.kind === "burst" || (f.kind === "zone" && f.range)) {
       const l = Math.hypot(ax - p.x, az - p.z);
       if (l > f.range!) (ax = p.x + ((ax - p.x) / l) * f.range!), (az = p.z + ((az - p.z) / l) * f.range!);
+      [ax, az] = this.fight.senses.upTo(p, ax, az);
     } else if (f.kind === "dash") {
       // 가려던 쪽으로, 서 있으면 가리킨 쪽으로
       const { mx, mz } = p.input;
@@ -454,7 +455,7 @@ export class Cast {
 
   private shove(p: Ent, ax: number, az: number): void {
     const lift = liftOf(p.hero?.abil.str ?? 10, mighty(p));
-    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = shoveWhom(p, ax, az, [...w.ents.values()].filter((e) => e !== p && !e.lifted), [...w.things.all.values()].filter((t) => t.state === "rest"), w.things.wild(p.x, p.z, SHOVE.reach));
+    const w = this.world, f = this.fight, { body: best, thing, fx, fz } = shoveWhom(p, ax, az, [...w.ents.values()].filter((e) => e !== p && !e.lifted && gap(e, p) <= SHOVE.reach && f.senses.open(p, e)), [...w.things.all.values()].filter((t) => t.state === "rest" && gap(t, p) <= SHOVE.reach && f.senses.open(p, t, t.id)), w.things.wild(p.x, p.z, SHOVE.reach));
     const at = { x: p.x + fx * 0.8, y: p.y + 0.5, z: p.z + fz * 0.8 };
     if (thing) {
       if (needPush(p.hero, mighty(p), massOf(thing))) return this.say({ kind: "refuse", tick: w.tick, by: p.id, why: "heavy" });

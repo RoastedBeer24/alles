@@ -354,6 +354,8 @@ interface Shot extends ShotState {
   /** 사람이 콕 집어 겨눈, 저항하지 못하는 상대. */
   mark: number;
   echo: boolean;
+  /** 화살이 박힌 움직이는 물건. 없으면 0. */
+  pin?: number;
 }
 
 /** 한 번 맞히는 데 드는 숫자. */
@@ -978,7 +980,7 @@ export class Fight {
     let best = null as World["things"]["drops"][number] | null;
     for (const d of this.world.things.drops) {
       const far = Math.hypot(d.x - x, d.z - z);
-      if (gap(p, d) < LOOT_REACH && Math.abs(d.y - p.y) < 1.2 && far < near) (best = d), (near = far);
+      if (gap(p, d) < LOOT_REACH && Math.abs(d.y - p.y) < 1.2 && far < near && this.senses.open(p, d)) (best = d), (near = far);
     }
     return best;
   }
@@ -1051,7 +1053,7 @@ export class Fight {
     if (p.hold || p.hp <= 0 || p.lifted || p.talk || p.task || p.abed || p.climb) return null;
     if (p.aboard) return grabs ? null : { does: "ride", to: p.aboard, x: p.x, y: p.y + 0.6, z: p.z, label: "광차에서 내리기" };
     const fight = p.mode === "combat", w = this.world, ax = p.input.ax ?? p.x, az = p.input.az ?? p.z;
-    const pick = (list: Ent[], reach: number, ok: (e: Ent) => boolean) => pickBody(p, ax, az, reach, list.filter((e) => e !== p && !e.lifted && ok(e)));
+    const pick = (list: Ent[], reach: number, ok: (e: Ent) => boolean) => pickBody(p, ax, az, reach, list.filter((e) => e !== p && !e.lifted && gap(e, p) <= reach && ok(e) && this.senses.open(p, e, 0, 1)));
     const at = (does: Prompt["does"], e: { id: number; x: number; y: number; z: number }): Prompt => ({ does, to: e.id, x: e.x, y: e.y, z: e.z }), all = [...w.ents.values()];
     if (!grabs) {
       const down = pick(all, ALLY.aid, (e) => !e.mind && !e.npc && e.hp <= 0 && e.saves[1] < 3);
@@ -1093,7 +1095,7 @@ export class Fight {
     // 물건과 몸 가운데 커서에 가까운 것을 든다. 산 상대는 싸울 때나 들려고 할 때만 짚는다
     // 박힌 돌은 들려고 하거나 커서로 가리킬 때만 짚는다
     const wild = w.things.wild(p.x, p.z, THROW.reach).filter((t) => grabs || Math.hypot(t.x - ax, t.z - az) < 0.6);
-    const thing = pickThing(p, ax, az, THROW.reach, [...[...w.things.all.values()].filter((t) => t.state === "rest" && !fixed(t.kind) && t.kind !== "minecart"), ...wild]), body = pickHoist(p, ax, az, all.filter((e) => e !== p && !e.lifted && (grabs || (!!e.mind && (fight || e.hp <= 0)))), fight);
+    const thing = pickThing(p, ax, az, THROW.reach, [...[...w.things.all.values()].filter((t) => t.state === "rest" && !fixed(t.kind) && t.kind !== "minecart" && gap(t, p) <= THROW.reach && this.senses.open(p, t, t.id)), ...wild]), body = pickHoist(p, ax, az, all.filter((e) => e !== p && !e.lifted && gap(e, p) <= HOIST.reach && (grabs || (!!e.mind && (fight || e.hp <= 0))) && this.senses.open(p, e)), fight);
     const far = (q: { x: number; z: number }) => Math.hypot(q.x - ax, q.z - az);
     const i2 = grabs || fight ? -1 : w.traces.near(p), fire = w.traces.fires[i2];
     if (fire && ((!thing && !body) || far(fire) < Math.min(thing ? far(thing) : 1e9, body ? far(body) : 1e9))) return { ...at("fire", { id: i2, x: fire.x, y: fire.y, z: fire.z }), label: w.traces.out.has(i2) ? "불 붙이기" : fire.camp ? "불 밟아 끄기" : "불 끄기" };
@@ -1625,11 +1627,11 @@ export class Fight {
       // 둘레의 상대를 모두 맞힌다. 가운데에서 바깥으로 밀어낸다.
       for (const t of [...w.ents.values()]) {
         const d = gap(e, t);
-        if (t.hp > 0 && this.hostile(e, t) && d < b.ring && Math.abs(t.y - e.y) < SWING_TALL) this.strike(e, t, d > 0.05 ? (t.x - e.x) / d : s.dx, d > 0.05 ? (t.z - e.z) / d : s.dz, s.n, false);
+        if (t.hp > 0 && this.hostile(e, t) && d < b.ring && Math.abs(t.y - e.y) < SWING_TALL && this.senses.open(e, t)) this.strike(e, t, d > 0.05 ? (t.x - e.x) / d : s.dx, d > 0.05 ? (t.z - e.z) / d : s.dz, s.n, false);
       }
       for (const t of [...w.things.all.values()]) {
         const d = gap(e, t) || 1;
-        if (t.state !== "rest" || d > b.ring + 0.3 || Math.abs(t.y - e.y) > SWING_TALL) continue;
+        if (t.state !== "rest" || d > b.ring + 0.3 || Math.abs(t.y - e.y) > SWING_TALL || !this.senses.open(e, t, t.id)) continue;
         w.things.hurt(t, this.dice.roll(...e.sheet.dice) + e.sheet.mod, e.id, (t.x - e.x) / d, (t.z - e.z) / d);
         if (w.things.all.has(t.id)) w.things.heave(t, (t.x - e.x) / d, (t.z - e.z) / d, b.push, e.id);
       }
@@ -1707,7 +1709,7 @@ export class Fight {
       if ((t.hp <= 0 && !(low && this.meant(e, t))) || !this.hostile(e, t) || Math.abs(t.y - e.y) > SWING_TALL) continue;
       if (low && o.all && !this.world.party.friendly) continue;
       const d = gap(e, t), c = d > 0.05 ? ((t.x - e.x) * dx + (t.z - e.z) * dz) / d : 1;
-      if (d > reach || (c < Math.cos(o.arc) && d > 0.45)) continue;
+      if (d > reach || (c < Math.cos(o.arc) && d > 0.45) || !this.senses.open(e, t)) continue;
       list.push([t, d + (1 - c) + (low ? 10 : 0)]);
     }
     list.sort((a, b) => a[1] - b[1]);
@@ -1730,7 +1732,7 @@ export class Fight {
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz), a = Math.acos(Math.max(-1, Math.min(1, (dx * s.dx + dz * s.dz) / (d || 1))));
       if (d > reach || (a > arc && d > 0.45)) continue;
       const v = d + a * 0.7 + (low ? 10 : 0) + (t.hp <= 0 ? 10 : 0);
-      if (v < score) (score = v), (best = t);
+      if (v < score && this.senses.open(e, t)) (score = v), (best = t);
     }
     return best;
   }
@@ -1966,9 +1968,13 @@ export class Fight {
   /** (x, z) 둘레를 휩쓴다. 내성에 성공하면 절반. 편을 가리지 않는다. 맞은 상대와 내성의 성공 여부를 돌려준다. */
   blast(id: number, x: number, z: number, r: number, dice: [number, number] | null, type: DmgType, o: { save: Abil; dc: number; plus?: number; push?: number; spare?: number; /** 제 편은 비켜 간다. */ sculpt?: boolean; /** 무기를 뽑지 않았어도 남이 그냥 넘기지 않는다. 이 거리 안이면 노린 것으로 친다. */ rude?: number; cone?: { dx: number; dz: number; arc: number }; line?: { dx: number; dz: number; w: number } }): [Ent, boolean][] {
     const w = this.world, by = w.ents.get(id) ?? null, y = w.floor(x, z), out: [Ent, boolean][] = [], full = dice ? this.dice.roll(dice[0] + (this.world.works.mine.starry({ x, z }) ? 2 : 0), dice[1]) + (o.plus ?? 0) : 0;
-    const inside = (q: { x: number; y: number; z: number }, pad: number) => {
+    const inside = (q: { x: number; y: number; z: number }, pad: number, own = 0) => {
       const d = gap(q, { x, z });
-      if (d > r + pad || Math.abs(q.y - y) > 1.4) return false;
+      if (d > r + pad || Math.abs(q.y - y) > 1.4 || !within(q, d, pad)) return false;
+      // 벽 뒤에는 닿지 않는다
+      return this.senses.open({ x, y, z }, q, own);
+    };
+    const within = (q: { x: number; z: number }, d: number, pad: number) => {
       if (o.line) return (q.x - x) * o.line.dx + (q.z - z) * o.line.dz > 0 && Math.abs((q.x - x) * o.line.dz - (q.z - z) * o.line.dx) < o.line.w + pad;
       return !o.cone || d < 0.4 || Math.acos(Math.max(-1, Math.min(1, ((q.x - x) * o.cone.dx + (q.z - z) * o.cone.dz) / d))) < o.cone.arc;
     };
@@ -1992,7 +1998,7 @@ export class Fight {
       if (t.hp <= 0 && (t.mind || t.npc) && !t.lifted && inside(t, 0.15)) this.cast.send(t, d > 0.05 ? (t.x - x) / d : 0, d > 0.05 ? (t.z - z) / d : 1, o.push * (1 - (0.5 * d) / r), true, id);
     }
     for (const t of [...w.things.all.values()]) {
-      if (t.state !== "rest" || !inside(t, 0.3)) continue;
+      if (t.state !== "rest" || !inside(t, 0.3, t.id)) continue;
       const d = gap(t, { x, z }) || 1;
       if (type === "불") w.things.ignite(t, id);
       if (dice && type !== "정신" && type !== "독") {
@@ -2014,7 +2020,7 @@ export class Fight {
     if (hit?.npc && by && !this.hostile(by, hit)) this.world.manners.nudge(hit, by, dice[0] * dice[1] >= 12 ? "throw" : "hit");
     const l = Math.hypot(vx, vz) || 1, full = this.dice.roll(...dice) + (dice[1] > 1 ? Math.max(0, by?.sheet.mods.str ?? 0) : 0);
     for (const t of [...this.world.ents.values()]) {
-      if ((!burst && t !== hit) || (t.hp <= 0 && !this.world.mercy.helpless(t)) || t.safe || t === by || (t.npc && !this.hostile(by, t)) || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2))) continue;
+      if ((!burst && t !== hit) || (t.hp <= 0 && !this.world.mercy.helpless(t)) || t.safe || t === by || (t.npc && !this.hostile(by, t)) || this.spared(by, t) || (t !== hit && (gap(t, { x, z }) > THROW.splash || Math.abs(t.y - y) > 1.2 || !this.senses.open({ x, y: this.world.floor(x, z), z }, t)))) continue;
       this.harm(by, t, t === hit ? full : Math.max(1, Math.floor(full / 2)), "물리", { die: 0, bonus: 0, dc: 0, ok: false, dx: vx / l, dz: vz / l, push: t === hit ? 0.6 : 0.3 });
     }
   }
@@ -2200,7 +2206,11 @@ export class Fight {
     const w = this.world;
     for (const s of [...this.shots]) {
       s.left--;
-      if (s.stuck) continue;
+      if (s.stuck) {
+        // 박혀 있던 물건이 움직이거나 부서지면 화살도 부러져 떨어진다
+        if (s.pin && w.things.all.get(s.pin)?.state !== "rest") s.left = 0;
+        continue;
+      }
       const chase = s.to ? w.ents.get(s.to) : null;
       if (chase && (chase.hp > 0 || s.mark === chase.id)) {
         const d = Math.hypot(chase.x - s.x, chase.y + 0.5 - s.y, chase.z - s.z) || 1, v = Math.hypot(s.dx, s.dy, s.dz), k = 0.25;
@@ -2234,9 +2244,10 @@ export class Fight {
           w.things.hurt(thing, by ? this.dice.roll(...(s.bolt?.dice ?? by.sheet.dice)) : 2, s.by, s.dx / l, s.dz / l);
         }
         w.events.push({ kind: "thunk", tick: w.tick, by: s.by, x: s.x, y: s.y, z: s.z });
-        this.scatter(s, type);
+        // 벽 속이 아니라 벽 앞에서 터진다
+        this.scatter({ ...s, x: s.x - s.dx * 0.75, z: s.z - s.dz * 0.75 }, type);
         // 화살과 단검은 박히고, 마법은 흩어진다
-        if (s.look === "arrow" || s.look === "knife" || s.look === "thorn") (s.stuck = !thing), (s.left = thing ? 0 : ARROW_STAY);
+        if (s.look === "arrow" || s.look === "knife" || s.look === "thorn") (s.stuck = !thing || w.things.all.get(thing.id)?.state === "rest"), (s.left = s.stuck ? ARROW_STAY : 0), (s.pin = thing ? thing.id : 0);
         else s.left = 0;
       }
     }

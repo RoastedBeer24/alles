@@ -343,6 +343,8 @@ export interface ThingState {
   by: number;
   /** 곧 터진다. */
   lit: boolean;
+  /** 불에 탄 정도 (0..1). */
+  char: number;
   /** 맵에 박혀 있던 것이면 몇 번째 소품이었나. 아니면 -1. */
   from: number;
 }

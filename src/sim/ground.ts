@@ -68,6 +68,7 @@ export class Ground {
     this.tell(kind === "fire" ? "ignite" : "spill", p, by);
     if (kind === "water") {
       for (const q of this.list) if (q.kind === "fire" && near(q, p)) this.douse(q, by);
+      this.world.things.quench(x, z, r);
       this.world.works.heath.quench(x, z, r);
       this.world.traces?.sweep(x, z, r, false, by);
     } else if (kind === "oil" || kind === "poison") {
@@ -77,6 +78,19 @@ export class Ground {
     // 끝없이 쌓이지 않게 오래된 것부터 치운다
     const extra = this.list.filter((q) => q.left >= 0);
     if (extra.length > 24) this.list.splice(this.list.indexOf(extra[0]), 1);
+  }
+
+  /** 타는 물건을 핥는 작은 불길. 바닥에 까는 불과 달리 소리도 없고, 곁의 것을 한꺼번에 태우지 않는다. */
+  flicker(x: number, y: number, z: number, r: number, left: number, by: number): void {
+    const old = this.list.find((p) => p.kind === "fire" && Math.hypot(p.x - x, p.z - z) < 0.12 && Math.abs(p.y - y) < 0.3);
+    if (old) return void (old.left = Math.max(old.left, left));
+    this.put("fire", x, z, r, left, by).y = y;
+    this.world.works.heath.light(x, z, r, by);
+  }
+
+  /** 고인 물이나 얼음 위인가. */
+  damp(x: number, z: number, y: number): boolean {
+    return this.list.some((p) => (p.kind === "water" || p.kind === "shock" || p.kind === "ice") && this.inside(p, x, z, y));
   }
 
   private douse(p: Patch, by: number): void {
@@ -104,11 +118,12 @@ export class Ground {
           p.river ? (p.left = 0) : ((p.kind = "water"), (p.left = 40 * 30));
         }
       }
-      for (const t of this.world.things.all.values()) if (Math.hypot(t.x - x, t.z - z) < r + 0.35) this.world.things.ignite(t, by);
+      for (const t of this.world.things.all.values()) if (Math.hypot(t.x - x, t.z - z) < r + 0.35 && this.world.fight.senses.open({ x, y: this.world.floor(x, z), z }, t, t.id)) this.world.things.ignite(t, by);
     } else if (type === "냉기") {
       let made = false;
       this.world.traces.sweep(x, z, r, false, by);
       this.world.works.heath.quench(x, z, r);
+      this.world.things.quench(x, z, r);
       for (const p of this.list) {
         if (!near(p, at) || p.left === 0) continue;
         if (p.kind === "water" || p.kind === "shock") (p.kind = "ice"), (p.left = SURFACE.ice), (p.by = by), this.tell("freeze", p, by), (made = true);
@@ -180,7 +195,7 @@ export class Ground {
       // 불은 닿아 있는 기름과 독구름으로 번진다
       if ((p.kind === "fire" || p.kind === "ember") && (w.tick + p.id) % 5 === 0) {
         for (const q of this.list) if ((q.kind === "oil" || q.kind === "poison") && !q.fuse && q.left !== 0 && near(p, q)) q.fuse = 7;
-        for (const t of w.things.all.values()) if (t.state !== "held" && Math.hypot(t.x - p.x, t.z - p.z) < p.r + 0.2 && Math.abs(t.y - p.y) < 0.6) w.things.ignite(t, p.by);
+        for (const t of w.things.all.values()) if (t.state !== "held" && Math.hypot(t.x - p.x, t.z - p.z) < p.r + 0.2 && Math.abs(t.y - p.y) < 0.6) w.things.warm(t, p.by);
       }
       if (p.fuse > 0 && --p.fuse === 0) p.kind === "oil" ? this.light(p, p.by) : this.blow(p, p.by);
     }
@@ -190,7 +205,7 @@ export class Ground {
       for (const p of this.list) {
         if (!this.inside(p, e.x, e.z, e.y)) continue;
         if (HOT.includes(p.kind)) {
-          if (w.tick >= e.sting && !e.safe && !proof(e, p.kind)) f.scald(e, p.kind as "fire", p.by);
+          if (w.tick >= e.sting && !e.safe && !proof(e, p.kind) && f.senses.open(p, e)) f.scald(e, p.kind as "fire", p.by);
         } else if ((p.kind === "ice" || p.kind === "oil") && e.speed > 4 && w.tick >= e.slipAt && e.roll <= 0 && !e.sheet.perks.sure) f.slip(e);
       }
     }

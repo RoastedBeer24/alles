@@ -244,3 +244,90 @@ describe("힘과 무게", () => {
     expect(light.went).toBeGreaterThan(heavy.went);
   });
 });
+
+describe("쌓은 것과 타는 것", () => {
+  const pile = (w: World, n: number, x = 15, z = 12) => { const s = solidFor("crate", 0, x, z, placeFor("crate", 0, x, z, false)!)!.shape; return Array.from({ length: n }, () => { const t = w.things.add("crate", 0, x, z, 0, s); t.hp = 1e6; return t; }); };
+
+  it("아래 상자를 밀면 얹힌 것도 함께 가고, 무거운 만큼 덜 간다", () => {
+    const a = begin(site()), b = begin(site()), [one] = pile(a.w, 1), three = pile(b.w, 3);
+    a.w.things.press(one, 1, 0, 1.5, 0), b.w.things.press(three[0], 1, 0, 1.5, 0);
+    a.run(60), b.run(60);
+    expect(one.x - 15).toBeGreaterThan(1.2);
+    expect(three[0].x - 15).toBeGreaterThan(0.3);
+    expect(three[0].x).toBeLessThan(one.x - 0.5);
+    three.forEach((t, i) => (expect(t.x).toBeCloseTo(three[0].x, 2), expect(t.y).toBeCloseTo(i * 0.5, 1), expect(t.state).toBe("rest")));
+  });
+
+  it("실려 가는 도중에 가운데를 밀어도 위의 것이 겹쳐 들지 않는다", () => {
+    for (const wait of [2, 6, 10, 14, 15, 16, 20]) {
+      const { w, run } = begin(site()), list = pile(w, 3);
+      w.things.press(list[0], 1, 0, 3, 0);
+      run(wait);
+      w.things.press(list[1], 1, 0, 0.7, 0);
+      run(120);
+      for (const a of list) for (const b of list) if (a !== b) expect(Math.hypot(a.x - b.x, (a.y - b.y) * 1, a.z - b.z), `${wait}`).toBeGreaterThan(0.42);
+    }
+  });
+
+  it("쌓은 채 단단한 것에 부딪히면 위의 것이 앞으로 쏟아진다", () => {
+    const { w, run } = begin(site({ props: [loose("crate", 17, 12)] })), wall = [...w.things.all.values()][0], [a, b] = pile(w, 2);
+    wall.hp = 1e6;
+    w.things.press(a, 1, 0, 5, 0);
+    run(80);
+    expect(b.x - a.x).toBeGreaterThan(0.2);
+  });
+
+  it("반 넘게 허공에 나간 상자는 걸쳐 있지 않고 떨어지고, 서로 파고들지 않는다", () => {
+    for (const d of [0.25, 0.3, 0.4, 0.6]) {
+      const { w, run } = begin(site()), [a, b] = pile(w, 2);
+      w.things.press(b, 1, 0, d, 0);
+      run(90);
+      expect(b.state).toBe("rest");
+      if (b.y > 0.3) expect(b.x - a.x).toBeLessThan(0.26);
+      else expect(b.x - a.x).toBeGreaterThan(0.44);
+    }
+  });
+
+  it("밑의 상자가 부서지면 위의 것이 곧바로 떨어진다", () => {
+    const { w, run } = begin(site()), [a, b] = pile(w, 2);
+    run(3);
+    w.things.shatter(a, 0, null);
+    run(2);
+    expect(b.y).toBeLessThan(0.49);
+    run(20);
+    expect(b.y).toBeCloseTo(0, 1);
+  });
+
+  it("불이 닿은 나무 상자는 타다가 무너지고, 맞붙은 것에만 옮겨붙고, 물을 뒤집어쓰면 꺼진다", () => {
+    const { w, run } = begin(site()), [a] = pile(w, 1), [b] = pile(w, 1, 15.52), [c] = pile(w, 1, 17);
+    w.things.ignite(a, 0);
+    run(30);
+    expect([a.lit, b.lit, c.lit]).toEqual([true, false, false]);
+    expect(w.ground.list.some((p) => p.kind === "fire")).toBe(true);
+    run(60);
+    expect(b.lit).toBe(true);
+    w.ground.add("water", 15.9, 12, 0.6, 300, 0);
+    run(10);
+    expect(b.lit).toBe(false);
+    run(200);
+    expect([w.things.all.has(a.id), w.things.all.has(b.id), w.things.all.has(c.id)]).toEqual([false, true, true]);
+    expect(w.things.states().find((t) => t.id === b.id)!.char).toBeGreaterThan(0);
+  });
+
+  it("느리게 미끄러지는 상자는 사람을 뚫고 지나가지 않는다", () => {
+    const { w, me, run } = begin(site()), [a] = pile(w, 1, 13.9, 20);
+    w.things.press(a, 1, 0, 0.9, 0);
+    run(50);
+    expect(a.x).toBeLessThan(me.x - 0.35);
+  });
+
+  it("화살은 상자에 꽂히고, 상자가 밀리면 떨어진다", () => {
+    const { w, run } = begin(site()), [a] = pile(w, 1), f = w.fight as any;
+    f.shots.push({ id: 900, by: 0, x: 13.5, y: 0.3, z: 12, dx: 0.4, dy: 0, dz: 0, blow: 0, stuck: false, left: 200, foe: false, bolt: null, to: 0, mark: 0, look: "arrow", echo: false });
+    run(10);
+    expect(f.shots[0]?.stuck).toBe(true);
+    w.things.press(a, 0, 1, 1, 0);
+    run(2);
+    expect(f.shots.length).toBe(0);
+  });
+});

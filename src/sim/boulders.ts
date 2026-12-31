@@ -12,7 +12,7 @@ export function wildOf(map: GameMap): ThingState[] {
   if (!list) {
     list = map.props.flatMap((p, i) => {
       const bulk = BULK[p.kind], s = p.solid;
-      return bulk && s && !p.loose ? [{ id: -1 - i, kind: p.kind as ThingKind, variant: p.variant % bulk.length, x: s.x, y: s.y ?? heightAt(map, s.x, s.z), z: s.z, yaw: s.yaw, spin: 0, by: 0, lit: false, from: i }] : [];
+      return bulk && s && !p.loose ? [{ id: -1 - i, kind: p.kind as ThingKind, variant: p.variant % bulk.length, x: s.x, y: s.y ?? heightAt(map, s.x, s.z), z: s.z, yaw: s.yaw, spin: 0, by: 0, lit: false, char: 0, from: i }] : [];
     });
     known.set(map, list);
   }

@@ -3,7 +3,9 @@
 
 import { GALE } from "./ashes";
 import { heightAt, inRock } from "./map";
+import type { Thing } from "./things";
 import { eyeOf, HEAR, NIGHT, SNEAK, type Sight } from "./rules";
+import { reaches, type Slab, type SlabsAt, upTo } from "./wall";
 import { topAt, turnGap, yawOf, type Ent, type World } from "./world";
 
 interface Spot {
@@ -15,6 +17,8 @@ const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.h
 
 /** 덤불 속에 있으면 이 안에서만 보인다. */
 const BUSH_SIGHT = 2.2, SMOKE_SIGHT = 3.6;
+/** 사이로 칼도 불길도 드나드는 창살과 쇠격자, 그리고 낮은 광차. */
+const BARS = (t: Thing | undefined) => !t || t.kind === "cell" || t.kind === "minecart" || (t.kind === "door" && (t.variant & ~1) === 4);
 
 export class Senses {
   constructor(private world: World) {}
@@ -40,6 +44,19 @@ export class Senses {
       if (this.world.blocks(x, z)?.some((q) => !q.shape.soft && topAt(q, x, z) > y)) return false;
     }
     return true;
+  }
+
+  /** a에서 b로 칼과 손과 불길이 닿는가. 벽과 닫힌 문이 막고, 부술 수 있는 물건과 쇠창살은 막지 않는다. own은 스스로를 가리지 않는 물건의 id. */
+  open(a: Spot, b: Spot, own = 0, high?: number): boolean {
+    return reaches(this.world.map, this.slabs(own), a, b, high);
+  }
+  private slabs(own = 0): SlabsAt {
+    const w = this.world, all = w.things.all;
+    return (x, z) => w.blocks(x, z)?.filter((q): q is typeof q & Slab => !q.thing || (!!q.tough && q.thing !== own && !BARS(all.get(q.thing))));
+  }
+  /** a에서 (x, z)로 던진 주문이 벽을 넘지 못하고 멈추는 자리. */
+  upTo(a: Spot, x: number, z: number): [number, number] {
+    return upTo(this.world.map, this.slabs(), a, x, z);
   }
 
   /** a의 눈에 b가 들어온다. k는 숨어 다니는 상대에게 줄어드는 거리. */

@@ -7,11 +7,11 @@ import { currentAt } from "./flow";
 import { heightAt, inBounds, type PropInst } from "./map";
 import { fixed, heft, HOIST, isBeast, liftOf, massOf, PARRY, PHYS, small, THROW, tossDice, tough } from "./rules";
 import { wildNear, wildOf } from "./boulders";
-import type { Shape } from "./shape";
+import { type Shape, shapeTop, TALL } from "./shape";
 import { DT, type DropState, type ThingKind, type ThingState } from "./types";
 import { type ItemId, ITEMS, type Loot } from "./items";
 import type { SavedDrop, SavedThing } from "./save";
-import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
+import { topAt, turnTo, yawOf, type Block, type Ent, type World } from "./world";
 
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
@@ -23,6 +23,11 @@ const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil:
 const DOORS: Record<number, number> = { 4: 34, 6: 44, 8: 38 };
 /** 물에 뜨는 것. 물이 가득 든 통은 가라앉는다. */
 const FLOATS: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown", "oil", "log"]);
+/** 불이 옮겨붙어 타는 것과, 옮겨붙기까지 달궈지는 틱, 다 타는 틱, 불길의 반지름. */
+const WOOD: ReadonlySet<ThingKind> = new Set<ThingKind>(["crate", "barrel", "barrelDown"]);
+const BURN = { catch: 45, ticks: 6 * 30, r: 0.42 };
+/** 상자와 통의 밑동 가장자리. */
+const RIM = [[0.24, 0.24], [0.24, -0.24], [-0.24, 0.24], [-0.24, -0.24], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]];
 /** 던진 것이 손을 떠나는 높이. */
 export const HAND = 1.05;
 
@@ -68,6 +73,20 @@ export interface Thing {
   item?: ItemId;
   /** 실려 있는 광차의 id. 바닥에 있으면 0. */
   on: number;
+  /** 무엇에 얹혀 함께 갈 때, 그것에서 떨어진 자리. */
+  ox: number;
+  oy: number;
+  oz: number;
+  /** 딛고 있던 것이 치워졌는지 바로 살핀다. */
+  wake: boolean;
+  /** 기울어 넘어간 횟수. 좁은 틈에서 끝없이 흔들리지 않게 센다. */
+  tips: number;
+  /** 타고 있다. char는 탄 틱, heat는 곁불에 달궈진 틱, (fx, fz)는 마지막으로 불길을 놓은 자리. */
+  lit: boolean;
+  char: number;
+  heat: number;
+  fx: number;
+  fz: number;
   /** 사람이 여닫는 집의 문. */
   hinge: boolean;
   /** 열린 뒤의 모양. */
@@ -181,7 +200,7 @@ export class Things {
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
     const p = n >= 0 ? this.listed()[n] : null;
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, twist: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, twist: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, ox: 0, oy: 0, oz: 0, wake: false, tips: 0, lit: false, char: 0, heat: 0, fx: 0, fz: 0, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
     this.all.set(t.id, t);
     // 집의 문은 열어 두고 산다
     if (t.hinge) return this.unbar(t), t;
@@ -202,13 +221,18 @@ export class Things {
     // 누운 통은 구르다 멈춘 그대로 둔다
     if (t.kind !== "barrelDown") t.spin = 0;
     t.thrown = false;
-    t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) || fixed(t.kind), ...(t.hinge && !t.open ? { hinge: true } : {}) };
+    t.block = this.mold(t);
     this.world.addBlock(t.block);
+  }
+  private mold(t: Thing): Block {
+    return { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) || fixed(t.kind), ...(t.hinge && !t.open ? { hinge: true } : {}) };
   }
 
   /** 블록에서 빼낸다. */
   private lift(t: Thing): void {
     if (t.block) this.world.removeBlock(t.block);
+    // 위에 얹혀 있던 것은 곧바로 떨어진다
+    if (t.block) for (const q of this.all.values()) if (q !== t && q.state === "rest" && q.y > t.y + 0.1 && Math.hypot(q.x - t.x, q.z - t.z) < t.shape.reach + 0.4) q.wake = true;
     t.block = null;
   }
 
@@ -218,6 +242,7 @@ export class Things {
     this.all.delete(t.id);
     const e = this.world.ents.get(t.by);
     if (e?.hold === t.id) e.hold = 0;
+    this.spill(t, t.vx, t.vz);
   }
 
   /** (x, z)에서 far 안의, (ax, az)에 가까운 놓인 물건. */
@@ -347,7 +372,7 @@ export class Things {
     if (!t) return;
     const [x, z] = this.world.fight.tossSpot(e, ax, az), v = lob(x - e.x, z - e.z, this.world.floor(x, z) - (e.y + HAND));
     e.hold = 0;
-    Object.assign(t, { state: "fly", x: e.x, y: e.y + HAND, z: e.z, vx: v.vx, vy: v.vy, vz: v.vz, thrown: true, met: 0, peak: e.y + HAND, by: e.id });
+    Object.assign(t, { state: "fly", x: e.x, y: e.y + HAND, z: e.z, vx: v.vx, vy: v.vy, vz: v.vz, thrown: true, met: 0, peak: e.y + HAND, by: e.id, tips: 0 });
     this.world.events.push({ kind: "toss", tick: this.world.tick, by: e.id, what: t.kind, x: e.x, y: e.y + HAND, z: e.z });
   }
 
@@ -373,6 +398,7 @@ export class Things {
   /** 폭발에 휩쓸려 떠오른다. */
   heave(t: Thing, dx: number, dz: number, dist: number, by: number): void {
     if (fixed(t.kind)) return;
+    if (t.kind !== "minecart") this.lift(t);
     this.push(t, dx, dz, dist, by);
     if (t.kind === "minecart") return;
     Object.assign(t, { state: "fly", vy: 3.4 * heft(massOf(t) * 2), peak: t.y });
@@ -382,11 +408,15 @@ export class Things {
   private nudge(t: Thing, dx: number, dz: number, v: number, by: number): void {
     // 광차는 레일이 가는 쪽으로만 구른다
     if (t.kind === "minecart") return void (t.state === "rest" && this.world.works.mine.shove(t, dx, dz, v, by));
+    // 얹힌 것은 함께 간다. 그 무게까지 밀어야 하니 덜 밀린다. 실려 가던 중이면 저보다 위에 있던 것을 데리고 떨어져 나온다
+    const pile = t.on ? [...this.all.values()].filter((q) => q !== t && q.on === t.on && q.oy > t.oy + 0.1 && Math.hypot(q.ox - t.ox, q.oz - t.oz) < t.shape.reach) : this.pile(t), load = pile.reduce((n, q) => n + massOf(q), 0);
     t.on = 0;
+    for (const q of pile) (q.on = t.id), (q.ox = q.x - t.x), (q.oy = q.y - t.y), (q.oz = q.z - t.z), this.lift(q);
     this.lift(t);
+    v *= Math.sqrt(massOf(t) / (massOf(t) + load));
     // 가운데를 비껴 밀면 그만큼 돌아간다
     const p = this.world.ents.get(by), off = p && Math.hypot(t.x - p.x, t.z - p.z) < 1.4 ? dx * (t.z - p.z) - dz * (t.x - p.x) : 0;
-    Object.assign(t, { state: "slide", by, met: 0, thrown: false, vx: dx * v, vy: 0, vz: dz * v, twist: clamp(-off * v * 2.4, 5) });
+    Object.assign(t, { state: "slide", by, met: 0, tips: 0, thrown: false, vx: dx * v, vy: 0, vz: dz * v, twist: clamp(-off * v * 2.4, 5) });
     this.world.events.push({ kind: "knock", tick: this.world.tick, by, what: t.kind, x: t.x, y: t.y, z: t.z, dx, dz });
   }
 
@@ -461,6 +491,7 @@ export class Things {
 
   /** 불이 닿았다. 기름통은 잠깐 뒤에 터진다. */
   ignite(t: Thing, by: number): void {
+    if (WOOD.has(t.kind)) return this.kindle(t, by);
     if (t.kind === "oil" && !t.fuse) (t.fuse = 9), by && (t.by = t.state === "held" ? t.by : by);
   }
 
@@ -572,6 +603,7 @@ export class Things {
         w.fight.explode(x, z, by);
         continue;
       }
+      if (t.lit && this.smolder(t)) continue;
       if (t.on) continue;
       if (t.kind === "minecart" && t.state !== "rest") {
         if (!w.works.mine.roll(t)) this.settle(t);
@@ -579,7 +611,8 @@ export class Things {
       }
       if (t.state === "rest") {
         // 딛고 있던 것이 치워졌으면 떨어진다
-        if ((w.tick + t.id) % 10 === 0) {
+        if (t.wake || (w.tick + t.id) % 10 === 0) {
+          t.wake = false;
           // 재는 동안만 잠깐 빼낸다. 길 찾기에는 알리지 않는다: 알리면 재 둔 길이 모두 지워지고, 물건이 없는 자리로 적힌다
           const was = t.block;
           if (was) w.removeBlock(was, false);
@@ -587,10 +620,11 @@ export class Things {
           const fl = this.bed(t.kind, t.x, t.z);
           if (t.y - fl > 0.05 && was) w.fight?.nav.rescan(was.x, was.z, was.shape.reach + 0.6);
           if (t.y - fl > 0.05) Object.assign(t, { state: "fly", thrown: false, met: 0, peak: t.y, vx: 0, vy: 0, vz: 0 });
-          else (t.block = { x: t.x, z: t.z, yaw: t.yaw, scale: 1, shape: t.shape, baseY: t.y, thing: t.id, tough: tough(t.kind) || fixed(t.kind) }), w.addBlock(t.block, false);
+          else (t.block = this.mold(t)), w.addBlock(t.block, false);
         }
         continue;
       }
+      if (t.state !== "held") this.part(t);
       if (t.state === "held") {
         const e = w.ents.get(t.by);
         if (!e || e.hp <= 0) {
@@ -602,7 +636,8 @@ export class Things {
         if (t.kind === "body" && !this.squirm(t, e)) this.haul(t);
         continue;
       }
-      if (t.state === "slide") this.slide(t);
+      const { vx, vz } = t;
+      if (t.state === "slide") this.slide(t), this.tow(t, vx, vz);
       else if (t.kind === "body") this.hurl(t);
       else this.fly(t);
     }
@@ -618,6 +653,115 @@ export class Things {
   private bump(t: Thing, r: number): Ent | null {
     for (const e of this.world.ents.values()) if (e.hp > 0 && (!e.npc || this.ours(t.by)) && !e.lifted && e.id !== t.by && e.id !== t.met && Math.hypot(e.x - t.x, e.z - t.z) < r && t.y < e.y + 1.1 && t.y > e.y - 0.7) return e;
     return null;
+  }
+
+  // ---- 쌓인 것, 기운 것, 타는 것
+
+  /** t 위에 얹힌 것. 그 위에 또 얹힌 것까지 아래부터 적는다. */
+  private pile(t: Thing): Thing[] {
+    const b = t.block;
+    if (!b) return [];
+    const on = [...this.all.values()].filter((q) => q !== t && q.block && q.state === "rest" && !q.on && !fixed(q.kind) && q.kind !== "minecart" && Math.hypot(q.x - t.x, q.z - t.z) < t.shape.reach && q.y > t.y + 0.1 && Math.abs(topAt(b, q.x, q.z) - q.y) < 0.08);
+    return on.flatMap((q) => [q, ...this.pile(q)]);
+  }
+
+  /** 얹혀 가던 것이 떨어져 나온다. 가던 빠르기는 그대로 남는다. */
+  private spill(t: Thing, vx: number, vz: number, vy = 0): void {
+    for (const q of this.all.values()) if (q.on === t.id) {
+      q.on = 0;
+      Object.assign(q, { state: "fly", vx, vz, vy, thrown: false, met: 0, by: t.by, peak: q.y });
+    }
+  }
+
+  /** 얹힌 것을 함께 옮긴다. 밑의 것이 갑자기 멎거나 떨어지면 앞으로 쏟아지고, 조용히 멎으면 그대로 얹혀 있다. */
+  private tow(t: Thing, vx: number, vz: number): void {
+    const list = [...this.all.values()].filter((q) => q.on === t.id);
+    if (!list.length) return;
+    if (!this.all.has(t.id) || t.state === "fly" || Math.hypot(t.vx - vx, t.vz - vz) > (t.state === "rest" ? 1.2 : 0.9)) return this.spill(t, vx * 0.8, vz * 0.8, 0.6);
+    for (const q of list) (q.x = t.x + q.ox), (q.z = t.z + q.oz), (q.y = t.y + q.oy);
+    if (t.state !== "rest") return;
+    for (const q of list.sort((a, b) => a.oy - b.oy)) {
+      const y = this.bed(q.kind, q.x, q.z);
+      q.on = 0;
+      // 사이에 끼어 있던 것이 빠졌으면 그만큼 떨어진다
+      if (q.y - y > 0.15) Object.assign(q, { state: "fly", vx: 0, vz: 0, vy: 0, thrown: false, met: 0, peak: q.y });
+      else (q.y = y), this.settle(q);
+    }
+  }
+
+  /** 가운데가 받침 밖으로 나가 있으면 기울 쪽. 바닥에 놓였거나 잘 얹혔으면 null. */
+  private lean(t: Thing): [number, number] | null {
+    const w = this.world, top = (x: number, z: number) => Math.max(heightAt(w.map, x, z), ...(w.blocks(x, z) ?? []).filter((b) => !b.shape.soft && b.thing !== t.id).map((b) => topAt(b, x, z)).filter((y) => y < TALL));
+    if (t.y - heightAt(w.map, t.x, t.z) < 0.15 || top(t.x, t.z) > t.y - 0.06 || (w.level !== null && t.y <= w.level)) return null;
+    let x = 0, z = 0;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      if (top(t.x + Math.cos(a) * 0.2, t.z + Math.sin(a) * 0.2) > t.y - 0.06) (x -= Math.cos(a)), (z -= Math.sin(a));
+    }
+    const l = Math.hypot(x, z);
+    return l > 0.1 ? [x / l, z / l] : null;
+  }
+
+  /** 움직이던 것이 멎는다. 반 넘게 허공에 나가 있으면 멎지 않고 그쪽으로 넘어간다. */
+  private rest(t: Thing): void {
+    const out = t.kind === "minecart" ? null : this.lean(t);
+    if (out && t.tips < 3) {
+      t.tips++;
+      Object.assign(t, { state: "slide", vx: out[0] * 1.6, vz: out[1] * 1.6, vy: 0, twist: 0 });
+      return;
+    }
+    this.ease(t);
+    this.settle(t);
+  }
+
+  /** 모서리가 벽이나 이웃한 것에 박힌 채 멎지 않게 조금 비켜 놓는다. */
+  private ease(t: Thing): void {
+    if (t.shape.reach > 0.5 || small(t.kind)) return;
+    const w = this.world, c = Math.cos(t.yaw), n = Math.sin(t.yaw);
+    for (let k = 0; k < 6; k++) {
+      let x = 0, z = 0;
+      for (const [a, b] of RIM) {
+        if (shapeTop(t.shape, a, b) < 0.1) continue;
+        const dx = a * c + b * n, dz = b * c - a * n, px = t.x + dx, pz = t.z + dz;
+        if (heightAt(w.map, px, pz) > t.y + 0.2 || w.blocks(px, pz)?.some((q) => !q.shape.soft && q.baseY < t.y + 0.3 && topAt(q, px, pz) > t.y + 0.2)) (x -= dx), (z -= dz);
+      }
+      const l = Math.hypot(x, z);
+      if (l < 0.02) return;
+      const nx = t.x + (x / l) * 0.03, nz = t.z + (z / l) * 0.03;
+      if (!w.clear(nx, nz, t.y) || Math.abs(this.bed(t.kind, nx, nz) - t.y) > 0.12) return;
+      (t.x = nx), (t.z = nz), (t.y = this.bed(t.kind, nx, nz));
+    }
+  }
+
+  /** 불길이 곁에 있다. 나무로 된 것은 한참 달궈져야 옮겨붙는다. */
+  warm(t: Thing, by: number): void {
+    if (WOOD.has(t.kind) && t.state !== "held" && !t.lit && (t.heat += 5) >= BURN.catch) this.kindle(t, by);
+    else if (!WOOD.has(t.kind)) this.ignite(t, by);
+  }
+  private kindle(t: Thing, by: number): void {
+    const w = this.world;
+    if (t.lit || t.state === "held" || w.depth(t.x, t.z) > 0.1) return;
+    t.lit = true;
+    if (t.state === "rest") t.by = by;
+    this.lick(t);
+  }
+  /** 타는 것 밑의 불길. 옮겨 가면 자취를 남기고 따라붙는다. */
+  private lick(t: Thing): void {
+    (t.fx = t.x), (t.fz = t.z);
+    this.world.ground.flicker(t.x, t.y, t.z, BURN.r, 45, t.by);
+  }
+  /** 물이나 냉기가 덮쳤다. 그을린 자국은 남는다. */
+  quench(x: number, z: number, r: number): void {
+    for (const t of this.all.values()) if (Math.hypot(t.x - x, t.z - z) < r + 0.3) (t.lit = false), (t.heat = 0);
+  }
+  /** 한 틱 탄다. 다 타서 무너졌으면 true. */
+  private smolder(t: Thing): boolean {
+    if ((this.world.depth(t.x, t.z) > 0.1 && t.y < this.world.level!) || this.world.ground.damp(t.x, t.z, t.y)) return (t.lit = false), (t.heat = 0), false;
+    t.char++;
+    if (t.char % 30 === 0 || Math.hypot(t.x - t.fx, t.z - t.fz) > 0.35) this.lick(t);
+    if (t.char < BURN.ticks) return false;
+    this.shatter(t, t.by, null);
+    return true;
   }
 
   /** 던져진 몸. 부딪히거나 땅에 닿으면 거기서 떨어진다. */
@@ -730,15 +874,18 @@ export class Things {
       v *= keep;
       if (v < 0.12) {
         // 다 넘어간 뒤에 멎는다
-        if (rolls || t.spin === 0) return this.settle(t);
+        if (rolls || t.spin === 0) return this.rest(t);
         t.vx = t.vz = 0;
       }
     }
+    // 느린 것은 사람을 치지 못하고 발치에서 멎는다
+    const foot = v <= 1.4 && !afloat ? this.bump(t, 0.5) : null;
+    if (foot && (foot.x - t.x) * t.vx + (foot.z - t.z) * t.vz > 0) return (t.vx = t.vz = 0), void ((rolls || t.spin === 0) && this.rest(t));
     const nx = t.x + t.vx * DT, nz = t.z + t.vz * DT, fl = this.bed(t.kind, nx, nz);
     if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) {
       // 떠내려가다 걸리면 거기 멎는다
       // 비탈에서 무엇에 기댄 통도 거기 멎는다. 끝없이 밀며 떨지 않는다
-      if (!this.crash(t, nx, nz) && t.state === "slide" && Math.hypot(t.vx, t.vz) < (run > 0.15 ? run + 0.3 : 0.35)) (t.vx = t.vz = 0), (rolls || t.spin === 0) && this.settle(t);
+      if (!this.crash(t, nx, nz) && t.state === "slide" && Math.hypot(t.vx, t.vz) < (run > 0.15 ? run + 0.3 : 0.35)) (t.vx = t.vz = 0), (rolls || t.spin === 0) && this.rest(t);
       return;
     }
     (t.x = nx), (t.z = nz);
@@ -770,6 +917,7 @@ export class Things {
       const fl = this.bed(t.kind, nx, nz);
       if (fl > t.y + 0.3 || !w.clear(nx, nz, Math.max(t.y, fl))) {
         if (this.crash(t, nx, nz)) return;
+        this.slip(t);
         // 벽에 부딪혀도 아래로는 계속 떨어진다
         const here = this.bed(t.kind, t.x, t.z);
         if (t.y > here) continue;
@@ -781,6 +929,30 @@ export class Things {
       }
       return this.touch(t);
     }
+  }
+
+  /** 함께 움직이던 둘이 겹치면 서로 비켜 난다. 놓인 것끼리는 블록이 막지만, 움직이는 것에는 블록이 없다. */
+  private part(t: Thing): void {
+    if (small(t.kind) || t.kind === "body" || t.kind === "minecart") return;
+    for (const q of this.all.values()) {
+      if (q === t || q.on || (q.state !== "slide" && q.state !== "fly") || small(q.kind) || q.kind === "body" || q.kind === "minecart" || Math.abs(q.y - t.y) > 0.44) continue;
+      const dx = t.x - q.x, dz = t.z - q.z, l = Math.hypot(dx, dz);
+      if (l > 0.5) continue;
+      // 꼭 포개졌으면 번호로 쪽을 가른다
+      const s = t.id < q.id ? 1 : -1, ux = l > 0.02 ? dx / l : s, uz = l > 0.02 ? dz / l : 0, x = t.x + ux * 0.05, z = t.z + uz * 0.05;
+      if (this.world.clear(x, z, t.y) && inBounds(this.world.map, x, z) && heightAt(this.world.map, x, z) <= t.y + 0.2) (t.x = x), (t.z = z);
+      if (t.vx * ux + t.vz * uz < 0.5) (t.vx += ux * 0.3), (t.vz += uz * 0.3);
+    }
+  }
+
+  /** 떨어지다 다른 물건의 옆구리에 걸치면 그 바깥으로 미끄러져 내린다. */
+  private slip(t: Thing): void {
+    const id = this.world.blocker(t.x, t.z, t.y)?.thing, q = id ? this.all.get(id) : null;
+    if (!q) return;
+    const l = Math.hypot(t.x - q.x, t.z - q.z), ux = l > 0.02 ? (t.x - q.x) / l : 1, uz = l > 0.02 ? (t.z - q.z) / l : 0, x = t.x + ux * 0.04, z = t.z + uz * 0.04, b = this.world.blocker(x, z, t.y);
+    if ((!b || b.thing === q.id) && inBounds(this.world.map, x, z) && this.bed(t.kind, x, z) <= t.y + 0.1) (t.x = x), (t.z = z);
+    // 좁은 틈에 끼면 옆의 것을 밀어내며 들어앉는다
+    else if (q.state === "rest" && !fixed(q.kind) && q.kind !== "minecart" && massOf(q) < 150) this.press(q, -ux, -uz, 0.12, 0);
   }
 
   /** 땅이나 물에 닿았다. */
@@ -806,6 +978,6 @@ export class Things {
   }
 
   states(): ThingState[] {
-    return [...this.all.values()].filter((t) => t.kind !== "body").map((t) => ({ id: t.id, kind: t.kind, variant: t.variant, x: t.x, y: t.y, z: t.z, yaw: t.yaw, spin: t.spin, by: t.state === "held" ? t.by : 0, lit: t.fuse > 0, from: t.from }));
+    return [...this.all.values()].filter((t) => t.kind !== "body").map((t) => ({ id: t.id, kind: t.kind, variant: t.variant, x: t.x, y: t.y, z: t.z, yaw: t.yaw, spin: t.spin, by: t.state === "held" ? t.by : 0, lit: t.fuse > 0, char: Math.round((t.char / BURN.ticks) * 10) / 10, from: t.from }));
   }
 }

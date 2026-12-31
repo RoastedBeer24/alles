@@ -257,7 +257,9 @@ export class GameView {
       this.clear();
       this.site.dispose();
     }
+    this.ground.settle();
     this.map = this.ground.map = this.marks.map = this.debris.map = map;
+    this.loose.map = map;
     this.site = new Site(map, this.renderer.capabilities.getMaxAnisotropy(), this.fx, this.loose);
     this.site.showSolids = this.lines;
     this.scene.add(this.site.group);
@@ -894,7 +896,7 @@ export class GameView {
       return a ? { x: a.x, y: a.y, z: a.z, yaw: a.sprite.facing, act: a.curr.act, actT: a.curr.actT } : null;
     });
     this.site.blaze?.update(dt, this.target.x, this.target.z);
-    this.ground.update(dt, { x: fx, z: fz }, this.site.blaze?.near);
+    this.ground.update(dt, { x: fx, z: fz }, this.site.blaze?.near, this.things.filter((t) => t.char > 0));
     this.aiming();
     // 든 것을 던질 곡선
     const me = this.actors.get(focusId), aim = this.aimAt;

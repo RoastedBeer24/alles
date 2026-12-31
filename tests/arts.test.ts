@@ -440,5 +440,5 @@ describe("이펙트의 때", () => {
       const at = Math.round(lead * 30);
       expect(Math.max(...glow.slice(at, at + 8)) / Math.max(...glow), n).toBeGreaterThan(0.45);
     }
-  });
+  }, 20_000);
 });

@@ -7,6 +7,7 @@ import { ARMS } from "../sim/items";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MODELS } from "../maps/solids";
 import { heightAt, houseAt, type GameMap } from "../sim/map";
+import { fixed } from "../sim/rules";
 import type { ThingState } from "../sim/types";
 import type { Frame } from "./near";
 import { bodyStencil, evenLight, lineStencil, loadModel, nextId, OUTLINE_COLOR } from "./models";
@@ -232,6 +233,8 @@ interface Shown {
   /** 넘어가는 축. 구르기 시작할 때 정해진다. */
   ax: number;
   az: number;
+  /** 놓인 땅의 기울기를 서서히 따라가는 위쪽. */
+  up: THREE.Vector3;
   /** 충돌 범위의 선. */
   line: THREE.LineLoop | null;
   prev: ThingState;
@@ -243,7 +246,7 @@ interface Shown {
 }
 
 /** 밀고 들고 던지는 물건. 스냅샷을 따라 움직인다. */
-const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIFT = new THREE.Vector3(), UPRIGHT = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIFT = new THREE.Vector3(), UPRIGHT = new THREE.Quaternion(), SLOPE = new THREE.Vector3(), NORMAL = new THREE.Vector3(), TILT = new THREE.Quaternion();
 /** 가까운 쪽으로 도는 각도. */
 const near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -258,6 +261,18 @@ export class LooseModels {
   outline(kind: string, variant: number, ring: number[][]): void {
     const key = `${kind}:${variant}`;
     if (!this.rings.has(key)) this.rings.set(key, new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ring.flat(), 3)));
+  }
+
+  /** 물건이 놓인 땅. 비탈에 놓인 것은 땅을 따라 기운다. */
+  map: GameMap | null = null;
+  private leanOf(x: number, y: number, z: number, out: THREE.Vector3): boolean {
+    const m = this.map, h = 0.2;
+    if (!m || Math.abs(heightAt(m, x, z) - y) > 0.05) return false;
+    const gx = (heightAt(m, x + h, z) - heightAt(m, x - h, z)) / (2 * h), gz = (heightAt(m, x, z + h) - heightAt(m, x, z - h)) / (2 * h), s = Math.hypot(gx, gz);
+    // 가파르게 꺾인 데는 절벽의 턱이다
+    if (s < 0.03 || s > 0.8) return false;
+    out.set(-gx, 1, -gz).normalize();
+    return true;
   }
 
   /** 맵이 바뀌면 모두 치운다. */
@@ -280,7 +295,7 @@ export class LooseModels {
         o.curr = t;
         continue;
       }
-      const n: Shown = { prev: t, curr: t, ax: 1, az: 0, holder: null, body: null, line: null };
+      const n: Shown = { prev: t, curr: t, ax: 1, az: 0, up: new THREE.Vector3(0, 1, 0), holder: null, body: null, line: null };
       this.all.set(t.id, n);
       const fan = t.kind === "door" && t.variant === 8;
       if (fan) void make("fanparts", 1).then(({ holder }) => ((n.wheel = axle(holder, 54 / 32)), (n.wheel.userData.of = holder), n.holder?.add(holder)));
@@ -337,10 +352,16 @@ export class LooseModels {
         // 돌리는 축이 밑동이 아니라 가운데에 오도록 되민다. 모서리로 설 때는 그만큼 들린다
         const off = LIFT.set(0, -mid, 0).applyQuaternion(h.quaternion), lift = rolls || mid < 0.28 ? 0 : mid * (Math.abs(Math.cos(spin)) + Math.abs(Math.sin(spin)) - 1);
         h.position.set(x + off.x, y + mid + off.y + lift, z + off.z);
+        // 땅의 기울기는 멎은 물건에만, 서서히 입힌다
+        const flat = !rolls && !c.by && c.kind !== "minecart" && !fixed(c.kind) && far < 0.05 && Math.abs(near(spin)) < 0.01 && this.leanOf(x, y, z, SLOPE);
+        o.up.lerp(flat ? SLOPE : UP, 0.25);
+        if (o.up.y < 0.9995) h.quaternion.premultiply(TILT.setFromUnitVectors(UP, NORMAL.copy(o.up).normalize()));
       }
       // 곧 터질 통은 붉게 깜박인다
       const k = c.lit ? 0.5 + 0.5 * Math.sin(time * 40) : 0;
       body!.emissive.setRGB(k * 0.9, k * 0.25, 0);
+      // 탈수록 검게 그을린다
+      if (c.char || p.char) body!.color.setRGB(1 - 0.8 * c.char, 1 - 0.86 * c.char, 1 - 0.88 * c.char);
     }
   }
 }
