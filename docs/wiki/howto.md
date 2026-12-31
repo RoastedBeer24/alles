@@ -166,7 +166,7 @@ node tools/teaser/film.mjs boss,final --fps 30 --port 4402   # 1080p 본 촬영.
 node tools/teaser/edit.mjs                              # 음악, 효과음, 자막을 얹어 records/teaser.mp4로
 ```
 
-- 트레일러는 `film.mjs`에 `--clips trailer.js --out .cache/trailer`를 붙여 찍고 `edit.mjs trailer`로 묶는다. `--sound`는 소리만 다시 만든다.
+- 트레일러는 `film.mjs`에 `--clips trailer.js --out .cache/trailer`를 붙여 찍고 `edit.mjs trailer`로 묶는다. `--sound`는 소리만, `--picture`는 만들어 둔 소리에 화면만 다시 만든다 (소리를 섞는 데 8분쯤 걸리므로 자막만 고칠 때는 `--picture`).
 - 장면의 순서, 자막, 어두워지는 때는 `cut.mjs`에 편마다 있다. 악기와 섞기는 `band.js`, 곡은 `music.js`(티저)와 `trailer-music.js`(트레일러)다.
 - 자막 글꼴은 `.cache/font`에서 읽는다: `npm pack @fontsource/nanum-myeongjo@6.0.0`으로 받아 `.cache/font/fontsource-nanum-myeongjo-6.0.0/`에 푼다.
 - 영상과 찍은 조각은 저장소에 올리지 않는다 (`records/`, `.cache/`).
