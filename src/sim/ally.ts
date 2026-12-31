@@ -151,7 +151,7 @@ export class Allies {
   private hunt(e: Ent, at: Spot[]): void {
     if (e.swing || e.task || e.roll > 0 || e.prone > 0 || !e.grounded) return;
     const s = at.sort((p, q) => gap(e, p) - gap(e, q))[0];
-    if (gap(e, s) > 1.2 && this.walk(e, s.x, s.z, s.y, true, 4000 + e.id)) return;
+    if ((gap(e, s) > 1.2 || !this.fight.senses.open(e, s)) && this.walk(e, s.x, s.z, s.y, true, 4000 + e.id)) return;
     e.eyes = true;
     if ((this.world.tick + e.id * 7) % 26 === 0) e.scan = e.yaw + this.fight.dice.range(0.8, 1.6);
     this.legs.scan(e, 0.11);
@@ -172,7 +172,7 @@ export class Allies {
     // 이미 누가 돕고 있다
     if (w.party.all().some((q) => q !== e && q.task?.kind === "aid" && q.task.to === down.id)) return false;
     if (e.task?.kind === "aid") return true;
-    if (gap(e, down) < ALLY.aid) return this.fight.aid(e, down), true;
+    if (gap(e, down) < ALLY.aid && this.fight.senses.open(e, down, 0, 1)) return this.fight.aid(e, down), true;
     return this.walk(e, down.x, down.z, down.y, true, down.id);
   }
 
@@ -195,17 +195,17 @@ export class Allies {
       if (gap(e, at) > 2) this.walk(e, at.x, at.z, w.floor(at.x, at.z), true, b.stay ? 2000 + e.id : L.id);
       return;
     }
-    const d = gap(e, t), see = this.fight.sees(e, t), dx = (t.x - e.x) / (d || 1), dz = (t.z - e.z) / (d || 1);
+    const d = gap(e, t), see = this.fight.sees(e, t), by = d < 4 && this.fight.senses.open(e, t), dx = (t.x - e.x) / (d || 1), dz = (t.z - e.z) / (d || 1);
     e.input.ax = t.x;
     e.input.az = t.z;
     if (e.hp < e.maxHp * 0.35 && e.potions > 1 && e.bonus <= 0) this.fight.potion(e);
-    if (b.think <= 0 && !e.swing && this.skill(e, side, foes, t, d, see)) {
+    if (b.think <= 0 && !e.swing && this.skill(e, side, foes, t, d, see, by)) {
       b.think = (side.thrift ? 75 : 40) + this.fight.dice.d(40);
       return;
     }
     if (part === "heal" && !e.swing && !b.stay && side.order !== "hold" && this.tend(e, side, foes)) return;
     // 세 번 휘두르면 숨을 고른다
-    if (e.swing) return void ((e.input.attack = !shot && e.swing.n < 2 && e.stamina > 20 && d < e.sheet.reach * 1.1), (b.rest = shot ? 8 + ((w.tick + e.id) % 14) : ALLY.rest + ((w.tick * 7 + e.id) % 14)), (b.loop = 0));
+    if (e.swing) return void ((e.input.attack = !shot && e.swing.n < 2 && e.stamina > 20 && by && d < e.sheet.reach * 1.1), (b.rest = shot ? 8 + ((w.tick + e.id) % 14) : ALLY.rest + ((w.tick * 7 + e.id) % 14)), (b.loop = 0));
     const reach = shot ? 8 : e.sheet.reach * 0.88;
     if (shot) {
       const near = foes.filter((f) => gap(f, e) < 2.4 && !f.stunned).sort((p, q) => gap(p, e) - gap(q, e))[0];
@@ -227,7 +227,8 @@ export class Allies {
       if (b.rest <= 0) e.input.attack = true;
       return;
     }
-    if (d < reach && Math.abs(t.y - e.y) < 0.8) {
+    // 벽 하나를 사이에 두고 붙어 있는 것은 닿은 것이 아니다. 돌아간다
+    if (by && d < reach && Math.abs(t.y - e.y) < 0.8) {
       if (b.rest <= 0 && e.stamina > 14) e.input.attack = true;
       // 숨을 고르는 동안에는 반걸음 물러나 옆으로 돈다
       else if (!b.stay) {
@@ -267,7 +268,7 @@ export class Allies {
     const can = this.fight.cast.arts(e).map(({ id, left }) => ({ s: SKILLS[id], left, n: costOf(id) })).filter(({ s, left, n }) => s.form.kind === "heal" && left !== 0 && (s.cost !== "slot" || e.slots >= n));
     if (!can.length || foes.some((f) => gap(f, e) < 1.6 && !f.stunned)) return false;
     const far = Math.max(1.2, ...can.map(({ s }) => (s.form.kind === "heal" ? s.form.range : 0)));
-    const hurt = side.mates.filter((q) => q !== e && q.hp > 0 && q.hp < q.maxHp * 0.55 && gap(q, e) > far * 0.9 && gap(q, e) < 12).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+    const hurt = side.mates.filter((q) => q !== e && q.hp > 0 && q.hp < q.maxHp * 0.55 && (gap(q, e) > far * 0.9 || !this.fight.touches(e, q)) && gap(q, e) < 12).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
     return !!hurt && this.walk(e, hurt.x, hurt.z, hurt.y, true, hurt.id);
   }
 
@@ -295,8 +296,8 @@ export class Allies {
     // 걸어가서 쳐야 하는 사람은 돌아가는 길까지 셈한다
     if (!shot) {
       for (const o of list.slice(0, 4)) {
-        const way = o.own < 1.5 ? null : this.fight.nav.way(o.f.id, e.x, e.z, e.y, o.f.x, o.f.z, o.f.y);
-        if (o.own >= 1.5) o.v += way ? Math.max(0, way.left - o.own) : 30;
+        const near = o.own < 1.5 && this.fight.senses.open(e, o.f), way = near ? null : this.fight.nav.way(o.f.id, e.x, e.z, e.y, o.f.x, o.f.z, o.f.y);
+        if (!near) o.v += way ? Math.max(0, way.left - o.own) : 30;
       }
       list.sort((p, q) => p.v - q.v);
     }
@@ -336,7 +337,7 @@ export class Allies {
       // 모두를 고치는 말은 둘 넘게 다쳤을 때, 큰 치유는 크게 다쳤을 때 쓴다
       if (f.party && side.mates.filter((q) => q.hp < q.maxHp * 0.6 && q.saves[1] < 3 && gap(q, e) < f.range).length < 2) continue;
       if (n > 2 && !side.mates.some((q) => q.hp < q.maxHp * 0.3 && q.saves[1] < 3 && gap(q, e) < f.range)) continue;
-      const hurt = side.mates.filter((q) => (q.hp > 0 || !e.mind) && (q === e || f.range > 0) && gap(q, e) <= Math.max(0.1, f.range) && q.saves[1] < 3 && q.hp / q.maxHp < (s.cost === "slot" ? low : 0.5)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+      const hurt = side.mates.filter((q) => (q.hp > 0 || !e.mind) && (q === e || (f.range > 0 && this.fight.touches(e, q))) && gap(q, e) <= Math.max(0.1, f.range) && q.saves[1] < 3 && q.hp / q.maxHp < (s.cost === "slot" ? low : 0.5)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
       if (!hurt) continue;
       e.input.ax = hurt.x;
       e.input.az = hurt.z;
@@ -349,15 +350,15 @@ export class Allies {
   }
 
   /** 지금 쓸 만한 기술이 있으면 쓴다. */
-  private skill(e: Ent, side: Side, foes: Ent[], t: Ent, d: number, see: boolean): boolean {
+  private skill(e: Ent, side: Side, foes: Ent[], t: Ent, d: number, see: boolean, by: boolean): boolean {
     const { lead: L, thrift } = side, tough = foes.length >= 3 || foes.some((f) => isBig(f.kind)) || L.hp < L.maxHp / 2;
     const mates = side.harms && !e.sheet.perks.sculpt ? side.mates.filter((q) => q !== e && q.hp > 0) : [];
-    const crowd = (x: number, z: number, r: number) => foes.filter((f) => Math.hypot(f.x - x, f.z - z) < r).length;
+    const crowd = (x: number, z: number, r: number) => foes.filter((f) => Math.hypot(f.x - x, f.z - z) < r && this.fight.senses.open({ x, y: f.y, z }, f)).length;
     const free = (x: number, z: number, r: number) => mates.every((q) => Math.hypot(q.x - x, q.z - z) > r + 0.5);
     const dx = (t.x - e.x) / (d || 1), dz = (t.z - e.z) / (d || 1);
-    const dead = (q: { x: number; z: number }, arc: number, r: number) => {
+    const dead = (q: Ent, arc: number, r: number) => {
       const l = Math.hypot(q.x - e.x, q.z - e.z) || 1;
-      return l < r + 0.2 && ((q.x - e.x) * dx + (q.z - e.z) * dz) / l > Math.cos(arc);
+      return l < r + 0.2 && this.fight.senses.open(e, q) && ((q.x - e.x) * dx + (q.z - e.z) * dz) / l > Math.cos(arc);
     };
     let pick: SkillId | null = null, best = 0;
     const bid = (id: SkillId, v: number, at?: { x: number; z: number }) => {
@@ -375,8 +376,8 @@ export class Allies {
       // 높은 주문일수록 먼저 꺼낸다. 값어치는 드는 슬롯만큼 오른다
       const up = slot ? (n - 1) * 0.7 : 0;
       switch (f.kind) {
-        case "strike": if (d < e.sheet.reach && (!f.wide || crowd(e.x, e.z, e.sheet.reach + 0.2) >= 2 || !tough) && !(f.buff && t.buffs.has(f.buff[0])) && !(f.trip && t.prone > 0)) bid(id, f.wide ? 5 : f.buff || f.trip ? 5.5 : 4); break;
-        case "surge": if (tough && d < 2 && e.surgeReady) bid(id, 7); break;
+        case "strike": if (by && d < e.sheet.reach && (!f.wide || crowd(e.x, e.z, e.sheet.reach + 0.2) >= 2 || !tough) && !(f.buff && t.buffs.has(f.buff[0])) && !(f.trip && t.prone > 0)) bid(id, f.wide ? 5 : f.buff || f.trip ? 5.5 : 4); break;
+        case "surge": if (tough && by && d < 2 && e.surgeReady) bid(id, 7); break;
         case "bolt": if (see && d < 8 && (!f.burst || free(t.x, t.z, f.burst.r))) bid(id, slot ? 6 + up : 3); break;
         case "burst":
           if (!see || d > f.range) break;

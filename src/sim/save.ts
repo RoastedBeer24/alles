@@ -77,7 +77,8 @@ export interface SavedFoe {
   night?: number;
 }
 /** 물건: [맵에 적힌 순서, x, z, 각도, 남은 체력]. 없는 것은 부서졌다. */
-export type SavedThing = [number, number, number, number, number];
+/** 몇 번째 물건, 자리, 돌아간 각도, 남은 체력, 그을린 정도 (타는 중이면 음수). */
+export type SavedThing = [number, number, number, number, number, number?];
 export interface SavedDrop {
   x: number;
   z: number;
@@ -320,7 +321,7 @@ function tidySaved(v: unknown): SavedHero | null {
   return { who, hero: who ? null : hero, ...(grow ? { grow } : {}), x: real(c.x, -1), z: real(c.z, -1), yaw: real(c.yaw), xp, hp: whole(c.hp, 1, 999), gear: tidyGear(c.gear, hero), slots: whole(c.slots, 0, 99), ki: whole(c.ki, 0, 99), uses, endure: c.endure !== false, stand: c.stand !== false, rests: whole(c.rests, 0, 3), sneak: c.sneak === true };
 }
 
-const rows = (v: unknown) => list(v).filter((t): t is SavedThing => Array.isArray(t) && t.length === 5 && t.every((n) => typeof n === "number" && Number.isFinite(n)));
+const rows = (v: unknown) => list(v).filter((t): t is SavedThing => Array.isArray(t) && (t.length === 5 || t.length === 6) && t.every((n) => typeof n === "number" && Number.isFinite(n)));
 
 /** 맵 하나에 남은 것을 다듬는다. */
 /** 다른 지역의 무리와 이름이 겹쳐 고쳐 부르는 무리. 예전에 저장한 판은 새 이름으로 읽는다. */

@@ -162,6 +162,16 @@ export class Ground {
     return this.world.works.heath.burns(x, z) || this.list.some((p) => HOT.includes(p.kind) && !(e && proof(e, p.kind)) && this.inside(p, x, z, y, 0.1));
   }
 
+  /** 발치까지 번진 불. 늘 그 자리에 있는 모닥불은 치지 않는다. */
+  fire(e: Ent, far: number): { x: number; z: number; r: number; by: number } | null {
+    let best: Patch | null = null, near = far;
+    for (const p of this.list) {
+      const d = Math.hypot(e.x - p.x, e.z - p.z) - p.r;
+      if (p.kind === "fire" && d < near && Math.abs(p.y - e.y) < 1 && this.world.fight.senses.open(p, e)) (best = p), (near = d);
+    }
+    return best;
+  }
+
   /** 다치는 자리에 서 있으면 빠져나갈 방향. */
   flee(e: Ent): [number, number] | null {
     const p = this.list.find((q) => HOT.includes(q.kind) && !proof(e, q.kind) && this.inside(q, e.x, e.z, e.y));

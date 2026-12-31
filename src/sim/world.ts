@@ -975,7 +975,7 @@ export class World {
       this.pushOut(e);
 
       // ---- 위아래로
-      const fl = this.floor(e.x, e.z);
+      const fl = Math.max(this.floor(e.x, e.z), this.things.deck(e) ?? -1e9);
       if (e.grounded) {
         // 비탈과 낮은 턱은 발이 바닥을 따라간다. 그보다 높은 턱에서 내려서면 떨어진다.
         if (e.y - fl > MAX_STEP) {

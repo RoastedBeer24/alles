@@ -482,7 +482,7 @@ export const HOIST = { reach: 1.25, point: 0.75, power: 0.9, rage: 1.4, every: 6
 /** 사람에게 손대기: 몇 번째에 참지 못하는가, 잊는 데 걸리는 틱, 일행이 다시 투덜댈 때까지, 제자리로 돌아가기 전에 서 있는 틱과 걷는 데 쓰는 틱, 걸음. */
 /** 숨결의 건강 내성과, 독구름이 머무는 틱. */
 export const BREATH = { dc: 12, linger: 110 };
-export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7 };
+export const MANNERS = { last: 3, forget: 60 * 30, quiet: 90, wait: 75, walk: 30 * 30, pace: 0.7, /** 불에서 이만큼 물러서고, 이만큼마다 한 번 소리친다. */ heat: 1.3, cry: 300 };
 export const WEIGHT: Record<Kind, number> = { player: 160, goblin: 50, archer: 45, wolf: 85, boss: 185, king: 330, shaman: 45, owlbear: 900, skeleton: 45, nothic: 170, horse: 1000, ashen: 40, blight: 25, drake: 1500, stag: 330, orc: 230, hurler: 210, chief: 300, ogre: 700, wyvern: 1400, rothe: 900, sheep: 90, delver: 40, raider: 70, rust: 260 };
 export const liftOf = (str: number, raging = false): number => Math.floor(str * str * HOIST.power * (raging ? HOIST.rage : 1));
 

@@ -239,7 +239,11 @@ export class Works {
       else if (f.foe && g.state !== "fight" && !this.leg.has(g) && w.tick % 60 === 0) {
         const rivals = [...w.fight.groups.filter((q) => this.team(q.band) === 1 - side).flatMap((q) => q.foes), ...(side ? [] : w.fight.players())].filter((e) => e.hp > 0);
         const near = rivals.sort((a, b) => gap(a, alive[0]) - gap(b, alive[0]) || a.id - b.id)[0];
-        if (near) w.fight.summon(g, near);
+        if (!near) continue;
+        // 길 찾기가 닿지 않게 먼 상대라면, 제 길목을 따라 모이는 자리로 간다
+        const i = path.reduce((b, q, k) => (gap(alive[0], { x: q[0], z: q[1] }) < gap(alive[0], { x: path[b][0], z: path[b][1] }) ? k : b), 0);
+        if (gap(alive[0], near) < 30) w.fight.summon(g, near);
+        else if (i < path.length - 1 || gap(alive[0], { x: path[i][0], z: path[i][1] }) > 3.6) this.leg.set(g, i), this.send(g, i);
       }
     }
     if (left[0] && (left[1] || f.foe)) return;

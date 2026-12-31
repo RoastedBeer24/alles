@@ -5,7 +5,7 @@
 import { SHOUTS } from "../story/cast";
 import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
-import { CALL, FEAR, isBeast, isBig, isMute, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
+import { CALL, FEAR, isBeast, isBig, isMute, MANNERS, ORDER_RUSH, SNEAK, STATS, fixed, tough, TURN } from "./rules";
 import { turnGap, turnTo, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -60,7 +60,13 @@ export class Brutes {
     e.eyes = false;
     if (m.pry && m.pry.until <= w.tick) m.pry = null;
     this.legs.scan(e, 0.09);
-    if (m.pry) {
+    const hot = w.ground.list.length && !e.stunned ? w.ground.fire(e, MANNERS.heat) : null;
+    if (hot) {
+      // 곁에서 불이 나면 자던 것도 깨어 물러선다
+      if (m.doze) (m.doze = false), (e.nod = false), (e.resting = 0);
+      w.manners.recoil(e, hot);
+      if (w.manners.yells(e)) w.manners.yell(e, "fire");
+    } else if (m.pry) {
       const p = m.pry;
       if (!p.there && gap(e, p) > 0.9 && this.walk(e, p.x, p.z, p.y, false, -e.id)) {
         // 가는 중
@@ -230,7 +236,8 @@ export class Brutes {
     e.eyes = false;
     if ((m.fear > 0 || this.scared(g, e, alive)) && this.flee(g, e, foe)) return;
     const see = t.live && f.sees(e, t);
-    if (!t.live && d < 1.4) return this.search(e);
+    // 벽 너머가 마지막 자리면 아직 다 온 것이 아니다
+    if (!t.live && d < 1.4 && f.senses.open(e, t)) return this.search(e);
     const face = () => {
       e.eyes = true;
       if (!f.slipped(foe)) e.yaw = turnTo(e.yaw, yawOf(dx, dz), TURN.free);

@@ -314,6 +314,31 @@ describe("쌓은 것과 타는 것", () => {
     expect(w.things.states().find((t) => t.id === b.id)!.char).toBeGreaterThan(0);
   });
 
+  it("올라선 사람은 다치지 않고 상자와 함께 실려 가고, 세게 빠지면 제자리에 떨어진다", () => {
+    for (const [dist, along] of [[2, true], [12, false]] as const) {
+      const { w, me, log, run } = begin(site()), [a] = pile(w, 1, 15, 16);
+      w.teleport(me.id, 15, 16), (me.y = 0.5), run(5);
+      const hp = me.hp;
+      expect(me.y).toBeCloseTo(0.5, 1);
+      log.length = 0;
+      w.things.press(a, 1, 0, dist, 0);
+      run(60);
+      expect(a.x - 15).toBeGreaterThan(0.2);
+      if (along) expect(me.x).toBeCloseTo(a.x, 1), expect(me.y).toBeCloseTo(0.5, 1), expect(log.some((e) => e.kind === "land")).toBe(false);
+      else expect(me.x).toBeCloseTo(15, 1), expect(me.y).toBeCloseTo(0, 1);
+      expect(me.hp).toBe(hp);
+    }
+  });
+
+  it("쓰러진 몸은 상자에 밀려 간다", () => {
+    const { w, foes, run } = begin(site({ foes: [[16, 12]] })), [e] = foes(), [a] = pile(w, 1);
+    (e.hp = 0), run(3);
+    w.things.press(a, 1, 0, 3, 0);
+    run(60);
+    expect(e.x).toBeGreaterThan(16.3);
+    expect(a.x).toBeLessThan(e.x);
+  });
+
   it("느리게 미끄러지는 상자는 사람을 뚫고 지나가지 않는다", () => {
     const { w, me, run } = begin(site()), [a] = pile(w, 1, 13.9, 20);
     w.things.press(a, 1, 0, 0.9, 0);

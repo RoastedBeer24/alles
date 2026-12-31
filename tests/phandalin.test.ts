@@ -198,7 +198,8 @@ describe("판달린의 규칙", () => {
     expect([...seen]).toEqual(expect.arrayContaining([...allies, "idris", "pol"]));
     expect(w.party.flags.has("bell_won")).toBe(true);
     expect(w.party.flags.has("town_free")).toBe(true);
-    run(w, 90);
+    // 나섰던 사람은 제자리로 걸어 돌아간 뒤에 다시 말 상대가 된다
+    run(w, 270);
     // 싸우다 무릎 꿇은 자는 처분을 기다린다
     expect(cloaks(w).filter((e) => !w.mercy.captive(e))).toEqual([]);
     // 쓰러졌던 사람도 (죽음 내성을 넘기면) 일어나 다시 말 상대가 된다

@@ -42,6 +42,10 @@ const APART = 0.5;
 /** 싸움에 휘말리는 거리와, 놓쳤다고 보는 거리. */
 const JOIN = 9, LOSE = 15;
 const LOSE_TICKS = 150;
+/** 놓친 상대를 마지막으로 안 자리까지 이만큼은 쫓아간다. */
+const CHASE = 600;
+/** 저희끼리 싸우던 두 패도 이보다 멀어지면 놓친 것이다. 길 찾기가 닿는 거리보다 짧다. */
+const APART_FAR = 30;
 /** 싸움도 없이 뽑은 무기를 이만큼 쓰지 않으면 넣는다. */
 const SLACK_TICKS = 45;
 /** 이만큼 가까이에서 본 사람은 편을 정한다. */
@@ -998,7 +1002,7 @@ export class Fight {
     let best: Ent | null = null, near = LOOT_REACH;
     for (const e of this.world.ents.values()) {
       const d = gap(e, p);
-      if (!e.spoils || e.lifted || d > near || Math.abs(e.y - p.y) > 1 || (at && gap(e, at) > 0.9)) continue;
+      if (!e.spoils || e.lifted || d > near || Math.abs(e.y - p.y) > 1 || (at && gap(e, at) > 0.9) || !this.senses.open(p, e, 0, 1)) continue;
       (best = e), (near = d);
     }
     const bag = this.pouch(p, at?.x ?? p.x, at?.z ?? p.z, at ? 0.9 : best ? near : 9);
@@ -1132,7 +1136,7 @@ export class Fight {
 
   /** 쓰러진 일행을 일으키기 시작한다. 맞거나 움직이면 그만둔다. */
   aid(p: Ent, to: Ent): void {
-    if (p.task || p.hold || p.roll > 0 || p.prone > 0 || !p.grounded || to.hp > 0 || gap(p, to) > ALLY.aid + 0.1) return;
+    if (p.task || p.hold || p.roll > 0 || p.prone > 0 || !p.grounded || to.hp > 0 || gap(p, to) > ALLY.aid + 0.1 || !this.senses.open(p, to, 0, 1)) return;
     this.rouse(p);
     p.swing = null;
     this.cast.begin(p, "aid", to.x, to.z, ALLY.aidTicks, ALLY.aidTicks, null, to.id);
@@ -2351,6 +2355,11 @@ export class Fight {
     return this.senses.clear(a, b);
   }
 
+  /** a의 손이나 살리는 주문이 b에게 닿는가. 벽 너머로는 닿지 않고, 창 너머라도 눈에 보이면 닿는다. */
+  touches(a: Ent, b: Ent): boolean {
+    return a === b || this.senses.open(a, b, 0, 1) || this.senses.clear(a, b);
+  }
+
   /** 무리 g가 아는 p의 자리. live면 지금 보거나 듣고 있다. 놓쳤으면 마지막으로 알던 자리다. */
   trace(g: Group, p: Ent): Spot & { id: number; live: boolean } {
     let k = g.known.get(p.id);
@@ -2466,10 +2475,12 @@ export class Fight {
     for (const p of ps) if (!p.mind && !g.with.has(p.id) && !p.sneak && (alive.some((e) => gap(e, p) < JOIN && this.sees(e, p)) || (p.bot && !p.bot.stay && g.with.has(p.bot.leader) && gap(p, this.world.party.lead(p)) < ALLY.lost))) g.with.add(p.id);
     const inIt = ps.filter((p) => g.with.has(p.id));
     if (!inIt.length) return this.finish(g, false);
-    // 따돌렸는지: 아무도 가까이서 보지 못한 채로 시간이 흐르면 포기한다
+    // 따돌렸는지: 아무도 가까이서 보지도 듣지도 못한 채로 시간이 흐르면 포기한다
     if (w.tick % 5 === 0) {
-      const held = inIt.some((p) => p.mind) || alive.some((e) => inIt.some((p) => gap(e, p) < LOSE && this.sees(e, p))) && alive.some((e) => Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH);
-      g.lost = held ? 0 : g.lost + 5;
+      const held = inIt.some((p) => p.mind && alive.some((e) => gap(e, p) < APART_FAR)) || alive.some((e) => inIt.some((p) => gap(e, p) < LOSE && (this.sees(e, p) || this.senses.hears(e, p)))) && alive.some((e) => Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH);
+      // 마지막으로 안 자리로 달려가는 동안에는 포기하지 않는다. 가서 둘러본 뒤에 센다
+      const chase = !held && [...g.known.values()].some((k) => w.tick - k.tick < CHASE && alive.some((e) => e.speed > 0.8 && gap(e, k) > 1.4 && Math.hypot(e.x - e.mind!.homeX, e.z - e.mind!.homeZ) < LEASH));
+      g.lost = held ? 0 : chase ? g.lost : g.lost + 5;
       if (g.lost > LOSE_TICKS) return this.finish(g, false);
     }
     // 보거나 들은 것만 안다. 한 사람이 알아채면 무리가 함께 안다

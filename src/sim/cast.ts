@@ -210,7 +210,7 @@ export class Cast {
     let best: Ent | null = null, near = 1.4;
     for (const e of this.world.ents.values()) {
       const d = Math.hypot(e.x - x, e.z - z);
-      if (!e.mind !== !p.mind || (p.mind && e.mind!.group !== p.mind.group) || e.npc || e === p || (p.mind && e.hp <= 0) || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0)) continue;
+      if (!e.mind !== !p.mind || (p.mind && e.mind!.group !== p.mind.group) || e.npc || e === p || (p.mind && e.hp <= 0) || e.saves[1] >= 3 || gap(e, p) > range || d > near || (hurt ? e.hp >= e.maxHp : e.hp <= 0) || !this.fight.touches(p, e)) continue;
       (best = e), (near = d);
     }
     return best;

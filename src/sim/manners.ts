@@ -1,11 +1,11 @@
 // 사람에게 손을 대는 일. 일행은 투덜대고 말지만, 남은 두 번까지 참고 세 번째에는 덤비거나 달아난다.
 // 던지는 것은 한 번으로 충분하다. 밀리거나 들려 옮겨진 사람은 조용해지면 제자리로 걸어 돌아간다.
 
-import { PEOPLE } from "../story/cast";
+import { LURES, PEOPLE } from "../story/cast";
 import { complaint, TEASED, type Touch } from "../story/touch";
 import type { Pal } from "../story/types";
-import { MANNERS } from "./rules";
-import type { Ent, World } from "./world";
+import { isMute, MANNERS } from "./rules";
+import { type Ent, type World, yawOf } from "./world";
 
 export class Manners {
   private quiet = 0;
@@ -53,6 +53,44 @@ export class Manners {
   private say(e: Ent, text: string): void {
     this.world.events.push({ kind: "bark", tick: this.world.tick, by: e.id, text });
   }
+
+  /** 곁에서 불이 나면 물러선다. 꺼지면 제자리로 돌아간다(back). 불을 놓는 것을 본 사람은 따진다. 물러서는 중이면 true. */
+  scorched(e: Ent): boolean {
+    const w = this.world;
+    if (!w.ground.list.length || e.hp <= 0 || e.lifted || e.stunned || e.slumber || e.abed || !e.grounded) return false;
+    const p = w.ground.fire(e, MANNERS.heat);
+    if (!p) return false;
+    if (this.yells(e)) {
+      const by = w.ents.get(p.by), seen = !!by && !by.mind && !by.npc && !w.fight.inFight(by) && w.fight.senses.sees(e, by);
+      this.yell(e, seen ? "arson" : "fire");
+      if (seen) {
+        if (w.tick - e.soreAt > MANNERS.forget) e.sore = 0;
+        (e.soreBy = by.id), e.sore++;
+        if (e.sore >= MANNERS.last) return this.snap(e, by);
+      }
+    }
+    if (PEOPLE[e.npc!].stuck || w.party.all().some((q) => q.talk?.to === e.id)) return false;
+    e.home ??= { x: e.x, z: e.z, yaw: e.heed?.yaw ?? e.yaw, sits: e.resting > 0 };
+    (e.soreAt = w.tick), (e.resting = 0);
+    return this.recoil(e, p), true;
+  }
+  /** 불에서 물러서고, 다 물러섰으면 불을 바라본다. */
+  recoil(e: Ent, p: { x: number; z: number; r: number }): void {
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1, near = d < p.r + MANNERS.heat - 0.3;
+    e.input = { mx: near ? dx / d : 0, mz: near ? dz / d : 0, run: false };
+    if (!near) e.yaw = yawOf(-dx, -dz);
+  }
+  /** 불을 보고 한 번 소리칠 때가 되었는가. */
+  yells(e: Ent): boolean {
+    if (this.world.tick < (this.cried.get(e.id) ?? 0)) return false;
+    return this.cried.set(e.id, this.world.tick + MANNERS.cry), true;
+  }
+  yell(e: Ent, why: "fire" | "arson"): void {
+    if (isMute(e.kind)) return;
+    const set = LURES[why], lines = e.hero ? set.folk : set.brute;
+    this.say(e, lines[(this.world.tick + e.id) % lines.length]);
+  }
+  private cried = new Map<number, number>();
 
   /** 제자리로 걸어 돌아가는 중이면 true. */
   back(e: Ent): boolean {

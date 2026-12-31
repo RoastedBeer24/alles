@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { heightAt, houseAt } from "../src/sim/map";
 import { reaches, slabsOf, upTo } from "../src/sim/wall";
-import { play } from "./stage";
+import type { Ent } from "../src/sim/world";
+import { play, reopen } from "./stage";
+import { placeFor, solidFor } from "../src/maps/solids";
 
 /** 판달린에서 얇은 집 벽을 사이에 두고 마주 선 두 자리들. */
 function pairs(w: ReturnType<typeof play>["w"], n = 60) {
@@ -62,5 +64,103 @@ describe("벽 너머", () => {
     run(40);
     expect(t.block?.hinge).toBe(true);
     expect(w.clear(t.x, t.z, t.y, "doors")).toBe(true);
+  });
+
+  it("벽을 사이에 둔 동료와 적은 벽을 치지 않고 돌아와서 친다", () => {
+    const list = pairs(play("phandalin").w).filter((_, i) => i % 9 === 0).slice(0, 4);
+    for (const [x, z, x2, z2] of list) {
+      const { w, me, id, run } = play("phandalin", { cls: "fighter" }), f = w.fight as any, g = f.newGroup();
+      w.teleport(id, x2, z2);
+      const e = w.addFoe("goblin", x, z, 0);
+      f.arm(e, g), f.engage(g, me, false);
+      e.hp = e.maxHp = 500, me.hp = me.maxHp = 9999;
+      let beside = 0;
+      run(700, () => (e.swing && !w.fight.senses.open(e, me) && beside++, me.hp < 9999));
+      expect(me.hp, `적 ${x},${z}`).toBeLessThan(9999);
+      expect(beside).toBe(0);
+    }
+    for (const [x, z, x2, z2] of list) {
+      const { w, me, id, run } = play("phandalin", { cls: "fighter" }), f = w.fight as any, g = f.newGroup();
+      w.teleport(id, x, z - 1.2);
+      const p = (w as any).raise("surina", { x, z, yaw: 0 }) as Ent;
+      w.talks.join(me, p);
+      (p.x = x), (p.z = z), (p.y = w.floor(x, z)), (p.hp = p.maxHp = 9999);
+      const e = w.addFoe("goblin", x2, z2, 0);
+      f.arm(e, g), f.engage(g, me, false);
+      e.hp = e.maxHp = 500, me.hp = me.maxHp = 9999;
+      let beside = 0;
+      run(500, () => ((e.stop = 9999), p.swing && !w.fight.senses.open(p, e) && beside++, e.hp < 500));
+      expect(e.hp, `동료 ${x},${z}`).toBeLessThan(500);
+      expect(beside).toBe(0);
+    }
+  }, 30_000);
+
+  it("벽 너머의 쓰러진 동료는 일으키지 못하고, 살리는 주문도 닿지 않는다", () => {
+    const { w, me, id } = play("phandalin", { cls: "cleric" }), [x, z, x2, z2] = pairs(w)[0];
+    w.teleport(id, x, z);
+    const p = (w as any).raise("surina", { x: x2, z: z2, yaw: 0 }) as Ent;
+    w.talks.join(me, p);
+    (p.x = x2), (p.z = z2), (p.y = w.floor(x2, z2)), (p.hp = 0);
+    w.fight.aid(me, p);
+    expect(me.task).toBe(null);
+    expect(w.fight.touches(me, p)).toBe(false);
+    (p.x = x + 1), (p.z = z), (p.y = w.floor(x + 1, z));
+    expect(w.fight.touches(me, p)).toBe(true);
+  });
+});
+
+describe("두 패의 싸움", () => {
+  it("멀리 떨어진 채로 싸우는 중에 굳지 않고, 길목을 따라 모여서 만난다", () => {
+    const { w, id, run } = play("phandalin"), f = w.fight as any;
+    w.teleport(id, 9, 117);
+    for (const q of ["bell_rung", "grun_ally"]) w.party.flags.add(q);
+    run(20);
+    const of = (b: string) => w.fight.groups.find((g) => g.band === b)!, a = of("tavern"), b = of("towneast");
+    for (const g of w.fight.groups) if (g !== a && g !== b) for (const e of g.foes) e.hp = 0;
+    for (const e of a.foes) (e.x = 87 + (e.id % 3) * 0.8), (e.z = 81), (e.y = w.floor(e.x, e.z));
+    const far = () => Math.min(...a.foes.filter((e) => e.hp > 0).flatMap((e) => b.foes.filter((q) => q.hp > 0).map((q) => Math.hypot(e.x - q.x, e.z - q.z))));
+    f.clash(a, b);
+    expect(far()).toBeGreaterThan(50);
+    let least = 1e9;
+    for (let i = 0; i < 40 && least > 3; i++) run(60), (least = Math.min(least, far()));
+    expect(least).toBeLessThan(4);
+  }, 30_000);
+});
+
+describe("곁의 불", () => {
+  const crate = (w: ReturnType<typeof play>["w"], x: number, z: number) => w.things.add("crate", 0, x, z, 0, solidFor("crate", 0, x, z, placeFor("crate", 0, x, z, false)!)!.shape);
+
+  it("주민은 소리치며 물러섰다가 꺼지면 돌아오고, 불을 놓는 것을 봤으면 따진다", () => {
+    const { w, me, id, run, who, log } = play("phandalin"), e = who("nan"), { x, z } = e;
+    w.teleport(id, x - Math.sin(e.yaw) * 3, z - Math.cos(e.yaw) * 3);
+    run(5);
+    const c = crate(w, x + 0.8, z);
+    log.length = 0;
+    w.things.ignite(c, me.id);
+    run(80);
+    expect(Math.hypot(e.x - c.x, e.z - c.z)).toBeGreaterThan(1.3);
+    expect(log.some((q) => q.kind === "bark" && q.by === e.id)).toBe(true);
+    expect(e.sore).toBe(1);
+    w.teleport(id, x + 14, z);
+    run(400);
+    expect(Math.hypot(e.x - x, e.z - z)).toBeLessThan(0.35);
+  });
+
+  it("태평하던 적도 곁의 불에서 물러선다", () => {
+    const { w, id, run } = play("lair"), e = [...w.ents.values()].find((q) => q.kind === "wolf" && q.mind?.group.state === "calm")!, { x, z } = e;
+    w.teleport(id, x + 12, z);
+    w.things.ignite(crate(w, x + 0.7, z), 0);
+    run(40);
+    expect(Math.hypot(e.x - x, e.z - z)).toBeGreaterThan(0.4);
+  });
+
+  it("타던 상자는 저장했다 열어도 마저 탄다", () => {
+    const { w, id, run } = play("phandalin"), a = [...w.things.all.values()].find((t) => t.kind === "crate" && t.n >= 0)!;
+    w.things.ignite(a, 0);
+    run(100);
+    const next = reopen(w, id).w, b = [...next.things.all.values()].find((t) => t.n === a.n)!;
+    expect([b.lit, b.char]).toEqual([true, a.char]);
+    for (let i = 0; i < 100; i++) next.step();
+    expect(next.things.all.has(b.id)).toBe(false);
   });
 });
