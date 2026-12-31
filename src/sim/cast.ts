@@ -428,6 +428,15 @@ export class Cast {
 
   // ---- 밀기와 던지기
 
+  /** 휘두르거나 기다리는 끝이라 곧 쓸 수 있게 될 기술인가. 많이 남았으면 받아 두지 않고 곧바로 알린다. */
+  engaged(p: Ent, a: { kind: string; n?: number }): boolean {
+    const s = p.swing, w = this.world.tick, soon = (t: number) => t > 0 && t <= 8;
+    if (a.kind === "shove") return (!!s && s.t < 10) || soon(p.bonus);
+    const id = a.kind === "bonus" ? p.sheet.bonus : p.sheet.skills[a.n ?? 0];
+    if (!id || id === "surge") return false;
+    return (!!s && s.t < 14 && a.kind !== "bonus") || soon((p.ready[id] ?? 0) - w) || (a.kind === "bonus" && soon(p.bonus));
+  }
+
   startShove(p: Ent): void {
     if (p.hp <= 0 || p.roll > 0 || p.prone > 0 || !p.grounded || p.task || p.hold) return;
     if (p.bonus > 0) return this.refuse(p, "wait");

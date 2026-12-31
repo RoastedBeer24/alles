@@ -107,22 +107,26 @@ describe("맵", () => {
 describe("이동", () => {
   it("걷기와 달리기 속도가 맞다", () => {
     const w = new World(flat()), id = w.addPlayer();
-    w.setInput(id, { mx: 1, mz: 0, run: false });
-    run(w, 30);
-    expect(me(w, id).x - 2).toBeCloseTo(WALK_SPEED, 3);
-    expect(me(w, id).speed).toBeCloseTo(WALK_SPEED, 3);
-    w.teleport(id, 2, 2);
-    w.setInput(id, { mx: 1, mz: 0, run: true });
-    run(w, 30);
-    expect(me(w, id).x - 2).toBeCloseTo(RUN_SPEED, 3);
+    // 처음 몇 틱은 빨라지는 동안이라 빼고 잰다
+    for (const [go, v] of [[false, WALK_SPEED], [true, RUN_SPEED]] as const) {
+      w.teleport(id, 2, 2);
+      w.setInput(id, { mx: 1, mz: 0, run: go });
+      run(w, 6);
+      const x = me(w, id).x;
+      run(w, 30);
+      expect(me(w, id).x - x).toBeCloseTo(v, 3);
+      expect(me(w, id).speed).toBeCloseTo(v, 3);
+    }
   });
 
   it("대각선으로 가도 더 빠르지 않다", () => {
     const w = new World(flat()), id = w.addPlayer();
     w.setInput(id, { mx: 1, mz: 1, run: false });
+    run(w, 6);
+    const { x, z } = me(w, id);
     run(w, 30);
     const e = me(w, id);
-    expect(Math.hypot(e.x - 2, e.z - 2)).toBeCloseTo(WALK_SPEED, 3);
+    expect(Math.hypot(e.x - x, e.z - z)).toBeCloseTo(WALK_SPEED, 3);
   });
 
   it("벽에 비스듬히 부딪히면 벽을 타고 미끄러진다", () => {
@@ -354,7 +358,7 @@ describe("이동", () => {
     for (let i = 0; i < 25; i++) {
       w.step();
       expect(me(w, id).y).toBeCloseTo(0, 5);
-      slowest = Math.min(slowest, me(w, id).speed);
+      if (i > 5) slowest = Math.min(slowest, me(w, id).speed);
     }
     expect(slowest).toBeCloseTo(RUN_SPEED * BUSH_SLOW, 3);
     expect(me(w, id).x).toBeGreaterThan(7);

@@ -136,6 +136,23 @@ export class GameView {
   /** 때린 쪽으로 쏠린 카메라 (x, z)와 당겨진 정도. */
   private kick = new THREE.Vector2();
   private punch = 0;
+  /** 카메라가 앞서 가는 만큼. */
+  private ahead = new THREE.Vector2();
+  private last = new THREE.Vector2(1e9, 0);
+  /** 카메라가 따르는 발밑의 높이. */
+  private footing = 0;
+  /** 가는 빠르기에 맞춰 카메라가 앞설 거리. 갑자기 옮겨진 자리로는 끌려가지 않는다. */
+  private lead(x: number, z: number, dt: number): THREE.Vector2 {
+    let vx = (x - this.last.x) / dt, vz = (z - this.last.y) / dt;
+    const v = Math.hypot(vx, vz), far = 0.2 + 0.13 * (1 - this.tense);
+    if (Math.hypot(x - this.last.x, z - this.last.y) > 1.5) vx = vz = 0;
+    else if (v > 6) (vx *= 6 / v), (vz *= 6 / v);
+    this.last.set(x, z);
+    const k = 1 - Math.exp(-dt * 3.6);
+    this.ahead.x += (vx * far - this.ahead.x) * k;
+    this.ahead.y += (vz * far - this.ahead.y) * k;
+    return this.ahead;
+  }
   private target = new THREE.Vector3();
   private hasTarget = false;
   private time = 0;
@@ -639,6 +656,8 @@ export class GameView {
     this.fx.clear();
     this.loose.clear();
     this.hasTarget = false;
+    this.ahead.set(0, 0);
+    this.last.set(1e9, 0);
   }
 
   /** 던지려고 겨눈 자리. 손에 든 것이 있을 때만 곡선이 보인다. */
@@ -763,7 +782,13 @@ export class GameView {
     const stage = this.stage, wide = (this.canvas.height / (32 * this.zoom)) * this.camera.aspect;
     this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.38 : 1)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
     if (found) {
-      const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + (stage.near ? this.actors.get(focusId)!.sprite.headAt : stage.lift), fz) : new THREE.Vector3(clamp(fx, v.x0, v.x1), fy * 0.6 + 0.9, clamp(fz, v.z0, v.z1));
+      const me = this.actors.get(focusId)!, air = me.curr.act === "jump" || me.curr.act === "soar";
+      // 뛰는 동안에는 땅의 높이를 따라간다. 내려앉거나 올라선 뒤에 그 높이로 옮긴다
+      if (!air || !this.hasTarget || fy < this.footing - 1) this.footing = fy;
+      const v = this.map.view, goal = stage ? new THREE.Vector3(fx - wide * stage.zoom * stage.shift, fy + (stage.near ? this.actors.get(focusId)!.sprite.headAt : stage.lift), fz) : new THREE.Vector3(clamp(fx + this.ahead.x, v.x0, v.x1), this.footing * 0.6 + 0.9, clamp(fz + this.ahead.y, v.z0, v.z1));
+      // 카메라가 뒤처지는 만큼을 메우고, 가는 쪽이 조금 더 보이게 한다
+      const go = dt > 0 && this.hasTarget && !stage ? this.lead(fx, fz, dt) : this.ahead.set(0, 0);
+      if (this.talkTo !== null) go.set(0, 0);
       const with_ = this.talkTo ? this.actors.get(this.talkTo) : null;
       // 이야기할 때는 두 사람 사이로 다가가, 위의 띠와 대화 창 사이의 빈 곳 한가운데에 둔다
       if (!stage && this.talkTo !== null) {

@@ -73,13 +73,27 @@ export const BUSH_SLOW = 0.45;
 /** 이보다 높은 데서 떨어지면 세게 착지한 것으로 알린다. */
 const HARD_LANDING = 1.2;
 
-/** 막혔을 때 비켜 가 볼 각도들. 가까운 각도부터 본다. 암벽이나 바위의 굽은 면을 타고 미끄러지게 된다. */
-const DEFLECT = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2].map((a) => [Math.cos(a), Math.sin(a)]);
+/** 막혔을 때 비켜 가 볼 각도의 간격과 끝. 트인 각도를 찾으면 그 사이를 반씩 좁혀 벽의 결을 찾는다. 이보다 정면으로 부딪히면 멈춘다. */
+const DEFLECT = 0.2, DEFLECT_MAX = 1.41;
+/** 이보다 많이 트는 것은 처음 고른 쪽으로만 한다. 구석에서 왔다 갔다 하지 않는다. 막힘없이 LEAN_TICKS 틱을 가면 다시 고른다. */
+const DEFLECT_KEEP = 1.1, LEAN_TICKS = 6;
+/** 발을 디뎌 빨라지는 정도와 멈추는 정도 (칸/초²). 달리기까지 0.1초 남짓, 멈추는 데도 그쯤이다. */
+const SPEED_UP = 54, SLOW_DOWN = 62;
+/** 떠 있는 동안 방향을 트는 정도. 발 디딜 데가 없으니 땅에서만큼 홱 돌지 못한다. */
+const AIR_TURN = 24;
+/** 얼음과 기름 위에서 발이 먹는 정도. */
+const SLICK = 0.16;
+/** 아직 할 수 없는 때에 누른 조작을 받아 두는 시간 (틱). 움직임은 짧게, 휘두르는 끝에 누른 기술은 조금 길게. */
+const EAGER = { move: 6, art: 13 };
+/** 턱에서 막 발을 헛디딘 뒤에도 뛸 수 있는 시간 (틱). */
+const LEDGE = 3;
 /** 물건을 나눠 담는 칸 번호를 만들 때 쓰는 폭. 맵보다 넉넉하면 된다. */
 const GRID_W = 4096;
 const NO_INPUT: InputCmd = { mx: 0, mz: 0, run: false };
 /** 무기를 휘두르는 동안의 걸음. */
 const SWING_SLOW = 0.3;
+/** 다 휘두르고 자세를 푸는 끝 무렵의 걸음. */
+const SWING_LOOSE = 0.85;
 const faceOf = (dx: number, dz: number) => (Math.abs(dx) > Math.abs(dz) + 0.01 ? (dx > 0 ? 2 : 3) : dz > 0 ? 0 : 1) as Facing;
 export const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 /** from에서 to로 가까운 쪽으로 돌 때의 각도 차이 (-π..π). */
@@ -107,6 +121,19 @@ export interface Ent extends Omit<EntityState, Told>, Body {
   cool: number;
   /** 뛰는 순간의 달리기 여부. 떠 있는 동안 속도가 바뀌지 않게 한다. */
   airRun: boolean;
+  /** 제 발로 가는 빠르기 (칸/초). 밀리는 힘과 물살은 따로다. */
+  vx: number;
+  vz: number;
+  /** 막 뛰어오른다: 멎어 있었어도 그 순간의 힘으로 나아간다. */
+  spring: boolean;
+  /** 벽을 탈 때 마지막으로 비켜 간 쪽. 모서리에서 이리저리 떨지 않게 같은 쪽을 먼저 본다. 0이면 아직 고르지 않았다. */
+  lean: number;
+  /** 막힘없이 간 틱. */
+  clearT: number;
+  /** 걸어서 턱을 벗어난 틱. */
+  edge: number;
+  /** 아직 할 수 없는 때에 누른 조작. 할 수 있게 되는 대로 한다. */
+  want: { a: Action; until: number } | null;
   /** 손님이 데려온 캐릭터면 그 손님의 열쇠 (guests.ts). 아니면 빈 글. */
   seat: string;
 }
@@ -305,7 +332,7 @@ export class World {
   private newEnt(id: number, kind: Kind, x: number, z: number, yaw: number, hero: Hero | null = null): Ent {
     return {
       id, kind, x, z, y: this.floor(x, z), facing: faceOf(-Math.sin(yaw), -Math.cos(yaw)), yaw, speed: 0, mode: "adventure", act: "none", actT: 0, dim: false, knack: 0, lot: "", safe: false, front: 0,
-      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, seat: "", rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], who: null, ...freshBody(kind, hero),
+      input: NO_INPUT, vy: 0, grounded: true, peak: 0, roll: 0, rollX: 0, rollZ: 0, cool: 0, airRun: false, vx: 0, vz: 0, spring: false, lean: 0, clearT: 0, edge: -99, want: null, seat: "", rollWait: 0, bonusWait: 0, saveWait: 0, still: false, surge: 0, loot: false, aim: null, rush: false, reactWait: 0, art: null, arts: [], who: null, ...freshBody(kind, hero),
     };
   }
 
@@ -356,6 +383,7 @@ export class World {
     if (a.kind === "meal") return this.camp.serve(a.food, a.n);
     if (a.kind === "table") return this.camp.lay(a.auto);
     if (e.abed) return void (e.abed = false);
+    if (this.early(e, a)) return;
     if (a.kind === "lie") return this.camp.lie(e, true);
     if (a.kind === "night") return this.nightfall(e);
     if (a.kind === "grow") {
@@ -401,8 +429,10 @@ export class World {
       this.events.push({ kind: "cast", tick: this.tick, by: id, fx: String(a.fx), x, z, y: heightAt(this.map, x, z) });
     } else if (a.kind === "jump") {
       if (e.climb) return this.climbs.drop(e);
-      // 땅을 딛고 있을 때만. 구르는 중에는 뛰지 못한다.
-      if (!e.grounded || e.roll > 0 || e.prone > 0) return;
+      // 땅을 딛고 있을 때만. 막 턱을 벗어났으면 아직 딛고 있던 것으로 친다. 구르는 중에는 뛰지 못한다.
+      if ((!e.grounded && !this.ledge(e)) || e.roll > 0 || e.prone > 0) return;
+      e.edge = -99;
+      e.spring = true;
       e.swing = e.task = null;
       this.fight.rouse(e);
       e.stop = 0;
@@ -442,6 +472,32 @@ export class World {
     }
   }
 
+  /** 막 턱을 벗어난 참인가. */
+  private ledge(e: Ent): boolean {
+    return !e.grounded && this.tick - e.edge <= LEDGE && !e.tossed && e.fly <= 0;
+  }
+
+  /** 때만 이른 조작이면 잠깐 받아 둔다. 땅에 닿기 직전의 점프, 휘두르는 끝에 누른 기술이 사라지지 않는다. */
+  private early(e: Ent, a: Action): boolean {
+    const art = a.kind === "skill" || a.kind === "bonus" || a.kind === "shove";
+    if (!art && a.kind !== "jump" && a.kind !== "roll") return false;
+    if (e.climb || !this.unready(e, a)) return (e.want = null), false;
+    e.want = { a, until: this.tick + (art ? EAGER.art : EAGER.move) };
+    return true;
+  }
+  /** 곧 할 수 있게 되지만 지금은 못 하는가. */
+  private unready(e: Ent, a: Action): boolean {
+    if (a.kind === "jump") return (!e.grounded && !this.ledge(e)) || e.roll > 0 || e.prone > 0;
+    if (a.kind === "roll") return !e.grounded || e.roll > 0 || e.cool > 0 || e.prone > TRIP.ticks - TRIP.rollAfter;
+    return e.roll > 0 || e.prone > 0 || !e.grounded || e.fly > 0 || !!e.task || this.fight.cast.engaged(e, a);
+  }
+  /** 받아 둔 조작을 할 때가 되었으면 한다. */
+  private eager(e: Ent): void {
+    const q = e.want!;
+    if (this.tick > q.until || e.hp <= 0 || e.talk || e.lifted) return void (e.want = null);
+    if (!this.unready(e, q.a)) (e.want = null), this.act(e.id, q.a);
+  }
+
   /** 뛰어든다: air틱 동안 (dx, dz)만큼 나아가고, high면 그동안 몸이 뜬다. */
   fling(e: Ent, dx: number, dz: number, air: number, high: boolean): void {
     e.fly = air;
@@ -472,6 +528,8 @@ export class World {
     e.vy = 0;
     e.climb = null;
     e.aboard = 0;
+    e.vx = e.vz = 0;
+    e.want = null;
     e.grounded = true;
     e.roll = 0;
   }
@@ -683,6 +741,33 @@ export class World {
     return fl - e.y <= MAX_STEP && e.y - fl <= DROP_MAX;
   }
 
+  /** (dx, dz)로 가다 막혔을 때 실제로 갈 수 있는 만큼. 벽의 결을 찾아 그쪽으로 틀고, 튼 만큼 짧아진다. */
+  private slide(e: Ent, dx: number, dz: number): [number, number] {
+    const turn = (a: number): [number, number] => {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [(dx * c - dz * s) * c, (dx * s + dz * c) * c];
+    };
+    const open = (a: number) => {
+      const [x, z] = turn(a);
+      return this.free(e, e.x + x, e.z + z);
+    };
+    const first = e.lean || 1;
+    e.clearT = 0;
+    for (let a = DEFLECT; a <= DEFLECT_MAX; a += DEFLECT)
+      for (const side of [first, -first]) {
+        if ((e.lean && side !== first && a > DEFLECT_KEEP) || !open(a * side)) continue;
+        e.lean = side;
+        let lo = a - DEFLECT, hi = a;
+        for (let i = 0; i < 3; i++) {
+          const mid = (lo + hi) / 2;
+          if (open(mid * side)) hi = mid;
+          else lo = mid;
+        }
+        return turn(hi * side);
+      }
+    return [0, 0];
+  }
+
   /** 벽이나 물건의 옆면에 걸쳤으면 밖으로 밀어낸다. 턱에서 내려서거나 떨어질 때 생긴다. */
   private pushOut(e: Ent): void {
     // 땅에서는 조금씩 밀어 움직임이 튀지 않게 하고, 떠 있을 때는 한 번에 빼낸다
@@ -722,6 +807,7 @@ export class World {
     this.tick++;
     this.turnOver();
     if (this.tick % 10 === 1) this.doze(), this.climbs.tell();
+    for (const e of this.ents.values()) if (e.want) this.eager(e);
     this.fight.think();
     for (const e of this.ents.values()) {
       if (e.soar) {
@@ -738,6 +824,7 @@ export class World {
       if (e.cool > 0) e.cool--;
       const ox = e.x, oz = e.z;
       e.still = e.stop > 0;
+      if (e.lifted || e.aboard || e.climb) e.vx = e.vz = 0;
       if (e.lifted) {
         e.climb = null;
         // 들렸거나 던져졌다. 자리는 things.ts가 옮긴다
@@ -775,9 +862,11 @@ export class World {
         const i = ROLL_TICKS - e.roll, w = 1.5 - i / (ROLL_TICKS - 1), d = (ROLL_DIST / ROLL_TICKS) * w;
         dx = e.rollX * d;
         dz = e.rollZ * d;
+        // 구르던 힘이 다음 걸음으로 이어진다
+        (e.vx = dx / DT), (e.vz = dz / DT);
         e.roll--;
       } else {
-        let { mx, mz } = e.input;
+        let { mx, mz } = e.input, gx = 0, gz = 0, halt = false;
         const len = Math.hypot(mx, mz);
         if (len >= 0.05 && e.hp > 0 && !e.buffs.has("held") && e.hurt <= 0 && e.prone <= 0 && e.resting <= 0 && !e.abed) {
           if (len > 1) (mx /= len), (mz /= len);
@@ -787,16 +876,30 @@ export class World {
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
           sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * (e.buffs.has("stride") ? 1.12 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
-          if (e.swing || e.parry > 0 || e.task) sp *= SWING_SLOW;
+          // 휘두른 뒤에는 자세가 풀리면서 걸음이 돌아온다
+          if (e.swing) sp *= Math.max(SWING_SLOW, SWING_LOOSE * this.fight.loosened(e));
+          else if (e.parry > 0 || e.task) sp *= SWING_SLOW;
           if (e.grounded) sp *= 1 - Math.min(0.5, Math.max(0, this.wet(e) - WADE_DEPTH) * 0.9);
           if (e.grounded && this.inBush(e.x, e.z, e.y)) sp *= BUSH_SLOW;
-          dx = mx * sp * DT;
-          dz = mz * sp * DT;
+          gx = mx * sp;
+          gz = mz * sp;
           // 적은 제 발로 불길에 들어가지 않는다
-          if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y, e) && !this.ground.hot(e.x, e.z, e.y, e)) dx = dz = 0;
+          if ((e.mind || e.bot) && this.ground.hot(e.x + mx * 0.35, e.z + mz * 0.35, e.y, e) && !this.ground.hot(e.x, e.z, e.y, e)) (gx = gz = 0), (halt = true);
           e.facing = faceOf(mx, mz);
           if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
+        // 저절로 움직이는 인물은 길 찾기가 이미 결을 골라 준다. 한 박자 늦으면 턱과 모서리에서 어긋난다
+        if (halt || e.mind || e.bot || e.npc || (e.spring && (gx || gz))) (e.vx = gx), (e.vz = gz);
+        else {
+          // 몸에는 무게가 있다. 한순간에 빨라지거나 멎지 않고, 달리다 돌아서면 발을 버틴다
+          const ux = gx - e.vx, uz = gz - e.vz, l = Math.hypot(ux, uz), brake = gx * e.vx + gz * e.vz <= 0 && (e.vx !== 0 || e.vz !== 0);
+          const k = (e.grounded ? (brake ? SLOW_DOWN : SPEED_UP) * this.ground.grip(e, SLICK) : AIR_TURN) * DT;
+          if (l <= k) (e.vx = gx), (e.vz = gz);
+          else (e.vx += (ux / l) * k), (e.vz += (uz / l) * k);
+        }
+        e.spring = false;
+        dx = e.vx * DT;
+        dz = e.vz * DT;
       }
       // 겨눈 자리로 뛰는 중. 맞거나 밀쳐지면 그만둔다
       if (e.hopTo) {
@@ -804,6 +907,7 @@ export class World {
         else {
           const x = e.hopTo.x - e.x, z = e.hopTo.z - e.z, l = Math.hypot(x, z), d = Math.min(l, HOP.pace * DT);
           (dx = l > 1e-6 ? (x / l) * d : 0), (dz = l > 1e-6 ? (z / l) * d : 0);
+          (e.vx = dx / DT), (e.vz = dz / DT);
         }
       }
       // 뛰어드는 중: 정해 둔 만큼 곧게 나아간다
@@ -811,6 +915,7 @@ export class World {
         e.fly--;
         dx = e.flyX;
         dz = e.flyZ;
+        e.vx = e.vz = 0;
         // 밀쳐진 몸은 땅에 닿은 뒤에도 조금 더 미끄러진다
         if (e.fly === 0 && e.tossed) (e.kx += dx * 0.45), (e.kz += dz * 0.45);
       }
@@ -832,21 +937,25 @@ export class World {
       }
 
       // ---- 옆으로
-      if (dx !== 0 || dz !== 0) {
+      if (dx === 0 && dz === 0) e.lean = 0;
+      else {
         const go = this.free(e, e.x + dx, e.z + dz);
         if (e.tossed) this.bumped(e, dx, dz, go);
         if (go) {
           e.x += dx;
           e.z += dz;
+          if (e.lean && ++e.clearT > LEAN_TICKS) e.lean = 0;
         } else {
-          // 막히면 가려던 방향에서 조금씩 틀어 본다. 많이 틀수록 느려지고, 정면으로 부딪히면 멈춘다.
-          for (const [c, sn] of DEFLECT) {
-            const tx = (dx * c - dz * sn) * c, tz = (dx * sn + dz * c) * c;
-            if (!this.free(e, e.x + tx, e.z + tz)) continue;
-            e.x += tx;
-            e.z += tz;
-            break;
-          }
+          // 막히면 벽의 결을 따라 미끄러진다. 비스듬할수록 덜 느려지고, 정면으로 부딪히면 멈춘다.
+          if (e.grounded && !e.mind && !e.npc && !e.bot) this.things.kick(e, dx, dz);
+          let [tx, tz] = this.slide(e, dx, dz);
+          // 막 발을 떼는 짧은 걸음은 모서리의 잔 턱에도 걸린다. 제 걸음의 너비로 한 번 더 본다
+          const l = Math.hypot(dx, dz), wide = WALK_SPEED * DT;
+          if (!tx && !tz && l > 1e-4 && l < wide && e.kx === 0 && e.kz === 0) [tx, tz] = this.slide(e, (dx / l) * wide, (dz / l) * wide);
+          e.x += tx;
+          e.z += tz;
+          // 벽에 대고 뛰던 힘은 벽이 받아 준다
+          if (!rolling && e.fly <= 0 && e.kx === 0 && e.kz === 0) (e.vx = tx / DT), (e.vz = tz / DT);
         }
       }
       this.pushOut(e);
@@ -860,6 +969,7 @@ export class World {
           e.vy = 0;
           e.peak = e.y;
           e.airRun = e.input.run;
+          e.edge = this.tick;
         } else e.y = fl;
       }
       if (!e.grounded) {

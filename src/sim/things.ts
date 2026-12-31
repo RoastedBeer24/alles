@@ -16,6 +16,8 @@ import { turnTo, yawOf, type Block, type Ent, type World } from "./world";
 const G = PHYS.gravity;
 /** 누운 통의 반지름. */
 const ROUND = 0.2;
+const TURN = Math.PI * 2;
+const clamp = (v: number, k: number): number => Math.max(-k, Math.min(k, v));
 const HP: Record<ThingKind, number> = { crate: 7, barrel: 7, barrelDown: 7, oil: 5, water: 5, flask: 1, pebble: 1, vial: 1, arm: 1, body: 1e9, rock: 1e9, log: 1e9, drum: 12, dam: 18, cell: 18, door: 22, shoring: 16, minecart: 1e9 };
 /** 돌벽과 쇠로 된 것은 나무 문보다 질기다: 쇠격자, 금 간 벽, 풀무의 바퀴. */
 const DOORS: Record<number, number> = { 4: 34, 6: 44, 8: 38 };
@@ -32,7 +34,10 @@ export interface Thing {
   y: number;
   z: number;
   yaw: number;
+  /** 앞으로 구른 각도. */
   spin: number;
+  /** 바닥에서 맴도는 빠르기 (라디안/초). 한쪽으로 치우쳐 밀리면 생긴다. */
+  twist: number;
   vx: number;
   vy: number;
   vz: number;
@@ -176,7 +181,7 @@ export class Things {
 
   add(kind: ThingKind, variant: number, x: number, z: number, yaw: number, shape: Shape, n = -1): Thing {
     const p = n >= 0 ? this.listed()[n] : null;
-    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
+    const t: Thing = { id: this.nextId++, kind, variant, x, y: this.bed(kind, x, z), z, yaw, spin: 0, twist: 0, vx: 0, vy: 0, vz: 0, state: "rest", by: 0, thrown: false, met: 0, peak: 0, hp: (kind === "door" && DOORS[variant]) || HP[kind], fuse: 0, on: 0, shape, block: null, ent: 0, n, from: -1, flag: p?.flag ?? "", open: false, hinge: !!p?.hinge, ajar: p?.ajar ?? null };
     this.all.set(t.id, t);
     // 집의 문은 열어 두고 산다
     if (t.hinge) return this.unbar(t), t;
@@ -193,7 +198,7 @@ export class Things {
   /** 땅에 놓아 블록으로 만든다. */
   private settle(t: Thing): void {
     t.state = "rest";
-    t.vx = t.vy = t.vz = t.met = 0;
+    t.vx = t.vy = t.vz = t.met = t.twist = 0;
     // 누운 통은 구르다 멈춘 그대로 둔다
     if (t.kind !== "barrelDown") t.spin = 0;
     t.thrown = false;
@@ -355,6 +360,16 @@ export class Things {
     if (!fixed(t.kind)) this.nudge(t, dx, dz, Math.sqrt(2 * PHYS.grip * G * dist), by);
   }
 
+  /** 달려와 부딪힌 발에 누운 통이 구른다. 굴대와 나란히 부딪히면 구르지 않는다. 구르는 통이 남을 치어도 시비가 되지 않게, 부딪힌 이의 짓으로 적지 않는다. */
+  kick(e: Ent, dx: number, dz: number): void {
+    const id = this.world.blocker(e.x + dx, e.z + dz, e.y)?.thing, t = id ? this.all.get(id) : null, l = Math.hypot(dx, dz);
+    if (t?.kind !== "barrelDown" || t.state !== "rest" || l < 0.12) return;
+    const fx = -Math.sin(t.yaw), fz = -Math.cos(t.yaw), k = (dx * fx + dz * fz) / l;
+    if (Math.abs(k) < 0.45 || (t.x - e.x) * dx + (t.z - e.z) * dz <= 0) return;
+    this.nudge(t, fx * Math.sign(k), fz * Math.sign(k), (l / DT) * Math.abs(k) * 0.9, 0);
+    t.met = e.id;
+  }
+
   /** 폭발에 휩쓸려 떠오른다. */
   heave(t: Thing, dx: number, dz: number, dist: number, by: number): void {
     if (fixed(t.kind)) return;
@@ -369,7 +384,9 @@ export class Things {
     if (t.kind === "minecart") return void (t.state === "rest" && this.world.works.mine.shove(t, dx, dz, v, by));
     t.on = 0;
     this.lift(t);
-    Object.assign(t, { state: "slide", by, met: 0, thrown: false, vx: dx * v, vy: 0, vz: dz * v });
+    // 가운데를 비껴 밀면 그만큼 돌아간다
+    const p = this.world.ents.get(by), off = p && Math.hypot(t.x - p.x, t.z - p.z) < 1.4 ? dx * (t.z - p.z) - dz * (t.x - p.x) : 0;
+    Object.assign(t, { state: "slide", by, met: 0, thrown: false, vx: dx * v, vy: 0, vz: dz * v, twist: clamp(-off * v * 2.4, 5) });
     this.world.events.push({ kind: "knock", tick: this.world.tick, by, what: t.kind, x: t.x, y: t.y, z: t.z, dx, dz });
   }
 
@@ -628,7 +645,8 @@ export class Things {
       w.events.push({ kind: "knock", tick: w.tick, by, what: "body", x: t.x, y: t.y, z: t.z, dx: 0, dz: 0 });
       return w.fight.slam(by, e, hit, drop, vx, vz);
     }
-    t.yaw += 0.5;
+    // 사람은 접시처럼 돌지 않는다. 던진 힘에 천천히 돌아눕는다
+    t.yaw += 0.13;
     this.haul(t);
   }
 
@@ -654,6 +672,8 @@ export class Things {
       return this.dent(t, along, t.by);
     }
     const hard = Math.hypot(sx < 0 ? t.vx : 0, sz < 0 ? t.vz : 0);
+    // 벽에 쓸리며 돈다
+    t.twist = clamp(t.twist * -0.4 + (sx < 0 ? Math.sign(t.vx) * t.vz : 0) - (sz < 0 ? Math.sign(t.vz) * t.vx : 0), 5);
     t.vx *= sx < 0 ? -PHYS.bounce : 0.8;
     t.vz *= sz < 0 ? -PHYS.bounce : 0.8;
     if (hard > 2) w.events.push({ kind: "knock", tick: w.tick, by: t.by, what: t.kind, x: t.x, y: t.y, z: t.z, dx: t.vx / (v || 1), dz: t.vz / (v || 1) });
@@ -691,7 +711,13 @@ export class Things {
       const a = yawOf(t.vx, t.vz), back = Math.cos(a - t.yaw) < 0;
       t.yaw = turnTo(t.yaw, back ? a + Math.PI : a, 0.25);
       t.spin += ((back ? -1 : 1) * v * DT) / ROUND;
-    } else t.spin *= 0.6;
+    } else {
+      // 던져져 구르던 것은 구르던 쪽으로 마저 넘어가 바로 선다. 반도 못 굴렀으면 도로 눕는다
+      const goal = Math.ceil(t.spin / TURN - 0.4) * TURN, gap = goal - t.spin;
+      t.spin = Math.abs(gap) < 0.05 ? 0 : t.spin + Math.sign(gap) * Math.min(Math.abs(gap), Math.max(0.12, Math.min(0.34, Math.abs(gap) * 0.32)));
+      t.yaw += t.twist * DT;
+      t.twist *= afloat ? 0.97 : 0.88;
+    }
     const drag = (afloat ? PHYS.afloat : rolls ? PHYS.roll : PHYS.grip) * G * DT, keep = v > 0 ? Math.min(PHYS.top, Math.max(0, v - drag)) / v : 0;
     if (run > 0.15) {
       const x = t.vx - cu * 0.85, z = t.vz - cv * 0.85, d = Math.hypot(x, z), left = d > 0 ? Math.max(0, d - drag) / d : 0;
@@ -702,12 +728,17 @@ export class Things {
       t.vx *= keep;
       t.vz *= keep;
       v *= keep;
-      if (v < 0.12) return this.settle(t);
+      if (v < 0.12) {
+        // 다 넘어간 뒤에 멎는다
+        if (rolls || t.spin === 0) return this.settle(t);
+        t.vx = t.vz = 0;
+      }
     }
     const nx = t.x + t.vx * DT, nz = t.z + t.vz * DT, fl = this.bed(t.kind, nx, nz);
     if (fl - t.y > 0.28 || !w.clear(nx, nz, t.y)) {
       // 떠내려가다 걸리면 거기 멎는다
-      if (!this.crash(t, nx, nz) && run > 0.15 && Math.hypot(t.vx, t.vz) < run + 0.3) this.settle(t);
+      // 비탈에서 무엇에 기댄 통도 거기 멎는다. 끝없이 밀며 떨지 않는다
+      if (!this.crash(t, nx, nz) && t.state === "slide" && Math.hypot(t.vx, t.vz) < (run > 0.15 ? run + 0.3 : 0.35)) (t.vx = t.vz = 0), (rolls || t.spin === 0) && this.settle(t);
       return;
     }
     (t.x = nx), (t.z = nz);

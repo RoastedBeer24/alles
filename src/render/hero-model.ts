@@ -187,6 +187,18 @@ export class ActorModel {
   private heat = new THREE.Color(0);
   private glow = 0;
   private lean = 0;
+  /** 무게가 쏠린 정도와, 그것을 재는 데 쓰는 지난 자리와 고른 빠르기. */
+  private swayX = 0;
+  private swayZ = 0;
+  private atX = 1e9;
+  private atY = 0;
+  private atZ = 0;
+  private goX = 0;
+  private goZ = 0;
+  /** 떨어지던 빠르기와, 내려앉아 접힌 정도. */
+  private sink = 0;
+  private sag = 0;
+  private wasAir = false;
   private leanX = 0;
   private leanZ = 0;
   private shiver = 0;
@@ -316,6 +328,28 @@ export class ActorModel {
     this.leanZ = dz;
   }
 
+  /** 몸의 무게: 뛰어나갈 때는 앞으로, 멈춰 설 때는 뒤로, 돌아설 때는 안쪽으로 기울고, 뛰어내리면 무릎이 접힌다. */
+  private sway(dt: number, x: number, y: number, z: number, e: EntityState): void {
+    const still = dt <= 0 || e.lifted || e.still || e.hp <= 0 || e.act === "climb" || e.act === "roll" || e.act === "prone" || e.act === "down", air = e.act === "jump" || e.act === "soar";
+    const dx = x - this.atX, dy = y - this.atY, dz = z - this.atZ, jump = Math.hypot(dx, dz) > 1.5;
+    (this.atX = x), (this.atY = y), (this.atZ = z);
+    if (dt <= 0) return;
+    const vx = jump ? 0 : dx / dt, vz = jump ? 0 : dz / dt, k = 1 - Math.exp(-dt * 7);
+    this.goX += (vx - this.goX) * k;
+    this.goZ += (vz - this.goZ) * k;
+    let ax = still || jump ? 0 : (vx - this.goX) * 0.045, az = still || jump ? 0 : (vz - this.goZ) * 0.045;
+    const l = Math.hypot(ax, az), top = 0.15;
+    if (l > top) (ax *= top / l), (az *= top / l);
+    const s = 1 - Math.exp(-dt * 16);
+    this.swayX += (ax - this.swayX) * s;
+    this.swayZ += (az - this.swayZ) * s;
+    if (air) this.sink = Math.max(0, -dy / dt);
+    else if (this.wasAir && !still) this.sag = Math.min(1, this.sink / 7);
+    this.wasAir = air;
+    this.sag *= Math.exp(-dt * 11);
+    if (this.sag < 0.01) this.sag = 0;
+  }
+
   /** 얻어맞아 하얗게 번쩍인다. */
   flash(power = 1): void {
     this.glow = power;
@@ -339,17 +373,15 @@ export class ActorModel {
     this.casts = casts;
     // 물건 위에 올라섰으면 그 물건의 그림보다 앞에 오도록 카메라 쪽으로 당긴다 (보는 방향을 따라 당기므로 화면에서의 자리는 그대로다)
     this.mesh.position.set(x, y + e.front * TAN_PITCH, z + e.front);
+    this.sway(dt, x, y, z, e);
     // 충격: 굳어 있는 동안은 꺾인 채로 떨고, 풀리면 한 번 출렁이며 돌아온다
     if (this.lean > 0.01) {
       if (e.still) this.mesh.position.x += (Math.floor((this.shiver += dt) * 40) % 2 ? 1 : -1) * PX * Math.min(2, 0.6 + this.lean * 1.6);
       else this.lean *= Math.exp(-dt * 11);
-      this.mesh.rotation.set(this.leanZ * this.lean * 0.42, 0, -this.leanX * this.lean * 0.42);
-      this.mesh.scale.set(1 + this.lean * 0.1, 1 - this.lean * 0.14, 1 + this.lean * 0.1);
-    } else if (this.lean) {
-      this.lean = 0;
-      this.mesh.rotation.set(0, 0, 0);
-      this.mesh.scale.setScalar(1);
-    }
+    } else this.lean = 0;
+    const sag = this.lean + this.sag * 0.75;
+    this.mesh.rotation.set(this.leanZ * this.lean * 0.42 + this.swayZ, 0, -this.leanX * this.lean * 0.42 - this.swayX);
+    this.mesh.scale.set(1 + sag * 0.1, 1 - sag * 0.14, 1 + sag * 0.1);
     this.water.value = waterY !== null && e.act !== "jump" && e.act !== "soar" ? waterY : -1e6;
 
     // 모델의 앞은 -Z다

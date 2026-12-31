@@ -156,6 +156,12 @@ export class Ground {
   }
 
   /** 걸음이 느려지는 정도. */
+  /** 발이 땅을 먹는 정도: 얼음과 기름 위에서는 slick. 잘 넘어지지 않는 사람은 그 가운데쯤이다. */
+  grip(e: Ent, slick: number): number {
+    for (const p of this.list) if ((p.kind === "oil" || p.kind === "ice") && this.inside(p, e.x, e.z, e.y)) return e.sheet.perks.sure ? 0.5 : slick;
+    return 1;
+  }
+
   drag(e: Ent): number {
     if (!e.grounded || !this.list.length || e.sheet.perks.sure) return 1;
     let k = 1;

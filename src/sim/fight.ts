@@ -32,6 +32,8 @@ import { ROLL_COOLDOWN_TICKS, topAt, turnGap, turnTo, yawOf, type Ent, type Worl
 export const HURT_TICKS = 10;
 /** 한 번 맞은 플레이어가 다시 맞지 않는 시간. 여럿에게 둘러싸여도 한꺼번에 무너지지 않는다. */
 const MERCY_TICKS = 14;
+/** 이르게 누른 공격을 받아 두는 시간과, 이보다 오래 누르고 있으면 이어 휘두르려는 것으로 치는 시간 (틱). */
+const TAP_TICKS = 8, HELD_TICKS = 6;
 /** 발 높이가 이보다 많이 다르면 무기가 닿지 않는다. */
 const SWING_TALL = 0.9;
 /** 캐릭터끼리 겹치지 않는 거리. */
@@ -182,6 +184,10 @@ export interface Body {
   mercy: number;
   /** 넘어져 있는 남은 틱. */
   prone: number;
+  /** 지난 틱에 공격을 누르고 있었는가. */
+  struck: boolean;
+  /** 이르게 누른 공격을 받아 둔 때 (틱). */
+  tap: number;
   /** 타격의 충격으로 굳어 있는 남은 틱. */
   stop: number;
   /** 뛰어드는 남은 틱과 틱마다의 거리. */
@@ -321,7 +327,7 @@ export function freshBody(kind: Kind, h: Hero | null = null): Body {
   return {
     hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, slumber: 0, nod: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
-    hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
+    hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, struck: false, tap: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, slack: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,
     guise: null, mask: 0, knackAt: 0, charm: null, sneak: false, soft: false, parry: 0, parried: 0, react: 0, resting: 0, rests: s.foe ? 0 : restsOf(hero), sightK: 1,
   };
@@ -1492,13 +1498,20 @@ export class Fight {
     const i = p.input, able = p.hp > 0 && p.roll <= 0 && p.grounded && p.prone <= 0 && p.parry <= 0 && p.resting <= 0 && !p.talk && !p.lifted && !p.abed;
     const ax = (i.ax ?? p.x) - p.x, az = (i.az ?? p.z) - p.z;
     if (p.mode === "combat" && able && !p.swing && !p.task && Math.hypot(i.mx, i.mz) < 0.05 && Math.hypot(ax, az) > 0.2) p.yaw = yawOf(ax, az);
+    // 새로 누른 공격은 조금 일러도 받아 둔다: 구르거나 맞아 비틀거리는 끝에 누른 것이 사라지지 않는다
+    const fresh = !!i.attack && !p.struck;
+    p.struck = !!i.attack;
+    if (fresh && p.mode === "combat") p.tap = this.world.tick + TAP_TICKS;
+    const go = i.attack || p.tap >= this.world.tick;
     // 멍한 동안에는 휘두르지 못한다
-    if (!i.attack || !able || p.task || p.buffs.has("daze")) return;
-    if (p.hold) return this.cast.startThrow(p);
+    if (!go || !able || p.task || p.buffs.has("daze")) return;
     if (p.swing) {
-      if (p.swing.t >= 3) p.swing.more = true;
+      // 누르고 있으면 이어서 휘두른다. 한 번 톡 누른 것이 두 번이 되지 않게, 새로 누른 것이 아니면 조금 지켜본다
+      if (p.swing.t >= HELD_TICKS || (p.tap >= this.world.tick && p.swing.t > 0)) (p.swing.more = true), (p.tap = 0);
       return;
     }
+    p.tap = 0;
+    if (p.hold) return this.cast.startThrow(p);
     if (p.mode !== "combat") {
       // 모험 상태의 클릭은 조사다. 적을 콕 집었을 때만 무기를 뽑아 덤빈다.
       const foe = [...this.world.ents.values()].some((e) => e.seenBy.includes(p.id) && e.hp > 0 && Math.hypot(e.x - (i.ax ?? 1e9), e.z - (i.az ?? 1e9)) < 0.9);
@@ -1541,6 +1554,12 @@ export class Fight {
     }
   }
 
+  /** 휘두르고 난 자세가 풀린 정도 (0..1). 닿기 전에는 0. */
+  loosened(e: Ent): number {
+    const s = e.swing, b = s && STATS[e.kind].blows[s.n];
+    return !s || !b || e.mind ? 0 : Math.max(0, Math.min(1, (s.t - b.hit - 1) / (s.len - b.hit - 1)));
+  }
+
   /** 막 굴러서 눈으로 따라가지 못하는 상대인가. */
   slipped(t: Ent): boolean {
     return t.cool > ROLL_COOLDOWN_TICKS - LOSE_TRACK_TICKS;
@@ -1576,7 +1595,7 @@ export class Fight {
     if (s.t === b.hit) this.land(e, s);
     if (b.away && s.t === b.hit + 5 && e.grounded && !e.buffs.has("held")) this.world.hop(e, -s.dx, -s.dz);
     if (e.swing !== s) return;
-    if (s.more && s.t >= b.chain) {
+    if (s.more && s.t >= b.chain && !e.want) {
       const i = e.input;
       this.strikeAt(e, (i.ax ?? e.x + s.dx) - e.x, (i.az ?? e.z + s.dz) - e.z, e.mind && !e.hero ? b.then![0] : s.n >= 3 ? s.n : (s.n + 1) % Math.min(3, st.blows.length));
     } else if (s.t >= s.len) {

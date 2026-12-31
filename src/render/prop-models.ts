@@ -229,6 +229,9 @@ export class PropModels {
 }
 
 interface Shown {
+  /** 넘어가는 축. 구르기 시작할 때 정해진다. */
+  ax: number;
+  az: number;
   /** 충돌 범위의 선. */
   line: THREE.LineLoop | null;
   prev: ThingState;
@@ -240,6 +243,10 @@ interface Shown {
 }
 
 /** 밀고 들고 던지는 물건. 스냅샷을 따라 움직인다. */
+const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIFT = new THREE.Vector3(), UPRIGHT = new THREE.Quaternion();
+/** 가까운 쪽으로 도는 각도. */
+const near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
 export class LooseModels {
   readonly group = new THREE.Group();
   private all = new Map<number, Shown>();
@@ -273,7 +280,7 @@ export class LooseModels {
         o.curr = t;
         continue;
       }
-      const n: Shown = { prev: t, curr: t, holder: null, body: null, line: null };
+      const n: Shown = { prev: t, curr: t, ax: 1, az: 0, holder: null, body: null, line: null };
       this.all.set(t.id, n);
       const fan = t.kind === "door" && t.variant === 8;
       if (fan) void make("fanparts", 1).then(({ holder }) => ((n.wheel = axle(holder, 54 / 32)), (n.wheel.userData.of = holder), n.holder?.add(holder)));
@@ -305,7 +312,8 @@ export class LooseModels {
 
   /** at은 들고 있는 사람이 화면에 그려진 자리. 물건이 손과 따로 떨리지 않게 한다. */
   update(alpha: number, time: number, at: (id: number) => { x: number; y: number; z: number; yaw: number; act: string; actT: number } | null): void {
-    for (const { prev: p, curr: c, holder: h, body, line, wheel } of this.all.values()) {
+    for (const o of this.all.values()) {
+      const { prev: p, curr: c, holder: h, body, line, wheel } = o;
       if (!h) continue;
       if (wheel) (wheel.rotation.x = time * 3.4), wheel.updateMatrixWorld(true);
       if (line) line.visible = this.lines && !c.by;
@@ -317,11 +325,18 @@ export class LooseModels {
         h.rotation.set(0, by.yaw, 0);
       } else {
         // 광차는 바퀴로 구르지 몸통째 뒹굴지 않는다
-        const spin = c.kind === "minecart" ? 0 : p.by ? c.spin : p.spin + (c.spin - p.spin) * alpha, x = p.x + (c.x - p.x) * alpha, y = p.y + (c.y - p.y) * alpha, z = p.z + (c.z - p.z) * alpha;
-        h.rotation.set(-spin, c.yaw, 0);
-        // 돌리는 축이 밑동이 아니라 가운데에 오도록 되민다
-        const off = new THREE.Vector3(0, -mid, 0).applyEuler(h.rotation);
-        h.position.set(x + off.x, y + mid + off.y, z + off.z);
+        const spin = c.kind === "minecart" ? 0 : p.by ? c.spin : p.spin + near(c.spin - p.spin) * alpha, yaw = p.by ? c.yaw : p.yaw + near(c.yaw - p.yaw) * alpha, x = p.x + (c.x - p.x) * alpha, y = p.y + (c.y - p.y) * alpha, z = p.z + (c.z - p.z) * alpha;
+        const rolls = c.kind === "barrelDown", mx = c.x - p.x, mz = c.z - p.z, far = Math.hypot(mx, mz);
+        if (rolls || Math.abs(near(spin)) < 0.01) h.rotation.set(-spin, yaw, 0);
+        else {
+          // 날아가는 쪽으로 넘어간다. 어느 쪽을 보고 놓여 있었든 같다
+          if (far > 0.004 && !p.by && Math.abs(near(p.spin)) < 0.3) (o.ax = mz / far), (o.az = -mx / far);
+          else if (p.by) (o.ax = -Math.cos(yaw)), (o.az = Math.sin(yaw));
+          h.quaternion.setFromAxisAngle(AXIS.set(o.ax, 0, o.az), spin).multiply(UPRIGHT.setFromAxisAngle(UP, yaw));
+        }
+        // 돌리는 축이 밑동이 아니라 가운데에 오도록 되민다. 모서리로 설 때는 그만큼 들린다
+        const off = LIFT.set(0, -mid, 0).applyQuaternion(h.quaternion), lift = rolls || mid < 0.28 ? 0 : mid * (Math.abs(Math.cos(spin)) + Math.abs(Math.sin(spin)) - 1);
+        h.position.set(x + off.x, y + mid + off.y + lift, z + off.z);
       }
       // 곧 터질 통은 붉게 깜박인다
       const k = c.lit ? 0.5 + 0.5 * Math.sin(time * 40) : 0;
