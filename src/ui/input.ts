@@ -21,6 +21,8 @@ export class Keys {
   clicked = false;
   /** 설정 창이 열려 있는 동안에는 조작을 받지 않는다. */
   enabled = true;
+  /** 싸우는 중이 아니다. "늘 달리기"는 이때만 듣는다. 싸울 때 늘 달리면 숨이 바닥난다. */
+  calm = false;
 
   constructor(canvas: HTMLElement) {
     window.addEventListener("keydown", (e) => {
@@ -77,6 +79,6 @@ export class Keys {
     const arrow = (code: string) => this.down.has(code) && !Object.values(settings.binds).includes(code);
     const mx = (on("right") || arrow("ArrowRight") ? 1 : 0) - (on("left") || arrow("ArrowLeft") ? 1 : 0);
     const mz = (on("down") || arrow("ArrowDown") ? 1 : 0) - (on("up") || arrow("ArrowUp") ? 1 : 0);
-    return { mx, mz, run: on("run"), attack: on("attack") || this.clicked };
+    return { mx, mz, run: on("run") !== (settings.opt.dash && this.calm), attack: on("attack") || this.clicked };
   }
 }

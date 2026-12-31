@@ -76,6 +76,28 @@ try {
   await p.locator(".menu label", { hasText: "전체 화면" }).locator("input").click();
   await p.waitForTimeout(400);
   ok("설정에서 끈다", !(await full()) && !(await p.locator(".menu label", { hasText: "전체 화면" }).locator("input").isChecked()));
+  // 휠은 카메라를 당기고 물리고, 다른 창으로 나가면 멈춘다
+  await p.keyboard.press("Escape");
+  await p.waitForFunction(() => !document.querySelector(".menu.on"));
+  await p.mouse.move(480, 260);
+  for (let i = 0; i < 3; i++) await p.mouse.wheel(0, 100);
+  await p.waitForTimeout(900);
+  const far = await p.evaluate(() => JSON.parse(localStorage.getItem("alles.settings.1")).opt.view);
+  ok("휠로 카메라가 멀어지고 저장된다", far > 1, String(far));
+  const away = () => p.evaluate(() => document.querySelector(".away").classList.contains("on"));
+  const leave = async (gone) => (await p.evaluate((g) => ((document.hasFocus = () => !g), window.dispatchEvent(new Event("blur"))), gone), await p.waitForTimeout(700));
+  await leave(false);
+  ok("잠깐 스친 것으로는 멈추지 않는다", !(await away()));
+  await leave(true);
+  ok("다른 창으로 나가면 멈춘다", await away());
+  await p.screenshot({ path: `${OUT}/away.png` });
+  await p.mouse.click(480, 260);
+  await p.waitForTimeout(200);
+  ok("누르면 이어진다", !(await away()));
+  await leave(true);
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(700);
+  ok("Esc로도 이어지고 설정 창은 열리지 않는다", !(await away()) && !(await menu.count()));
   await b.close();
 } finally {
   process.kill(-srv.pid);

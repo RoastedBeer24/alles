@@ -10,7 +10,7 @@ import { SUIT_IDS, SUITS } from "../sim/guise";
 import { FOOD_IDS, type FoodId, FOODS } from "../sim/food";
 import { canUse, ITEMS, type ItemId, LEVEL_XP, rollCost, type Sheet, sheetOf, type SlotName } from "../sim/items";
 import type { Action, EntityState } from "../sim/types";
-import { btn, el, signed } from "./dom";
+import { btn, el, josa, signed } from "./dom";
 import { GrowPage, pending } from "./grow";
 import { type Act, settings, TOUCH } from "./settings";
 import { Frame } from "./window";
@@ -48,11 +48,21 @@ export const brief = (id: ItemId, s: Sheet): string => {
   return ITEMS[id].slot === "weapon" ? f[0][1] : `${f[0][0]} ${f[0][1]}`;
 };
 
+/** 기술의 값과 쉬는 시간을 한 줄로. */
+export function toll(me: EntityState, i: number): string {
+  const a = me.arts[i], d = SKILLS[a.id];
+  return [i === me.arts.length - 1 ? "보조 행동" : "", d.cost === "slot" ? `슬롯 ${costOf(a.id)}` : d.cost === "ki" ? `기 ${costOf(a.id)}` : a.left >= 0 ? `${a.left}번 남음` : "", d.cool ? `다시 쓰기 ${d.cool / 30}초` : "", d.focus ? "집중" : ""].filter(Boolean).join(" · ");
+}
+
 export class Bag {
   readonly root = el("div", "panel bag");
   private head = el("div", "head");
   private body = el("div", "body");
   private key = "";
+  /** 한 번이라도 지닌 적이 있는 것과, 창을 닫은 뒤로 새로 들어온 것. */
+  private known: Set<ItemId> | null = null;
+  private fresh = new Set<ItemId>();
+  private party: EntityState[] = [];
   private tab: Tab = "가방";
   private filter: Filter = "전체";
   private pick: Pick | null = null;
@@ -75,6 +85,8 @@ export class Bag {
   }
 
   toggle(on = !this.open): void {
+    // 보고 닫았으면 더는 새것이 아니다
+    if (!on && this.open) this.fresh.clear();
     this.open = on;
     this.key = "";
     if (!on) this.growth.forget();
@@ -92,10 +104,12 @@ export class Bag {
   /** party는 조종하는 캐릭터를 포함한 일행. camp면 고른 성장을 바꿀 수 있다. */
   update(self: EntityState, party: EntityState[] = [self], camp = false, rack: number[][] = []): void {
     this.rack = rack;
+    this.party = party;
+    this.track([...self.bag, ...party.flatMap((e) => Object.values(e.gear ?? {}).filter((g): g is ItemId => !!g))]);
     const me = party.find((e) => e.id === this.whose) ?? self;
     if (!this.open || !me.gear || !me.hero) return;
     const calm = me.mode !== "combat";
-    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.bonusWait > 0, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => [e.id, pending(e.hero, e.level)]), camp, me.guise, rack]);
+    const key = JSON.stringify([this.tab, this.filter, this.pick, me.level, me.xp, me.gold, me.potions, me.flasks, me.food, me.rests, me.gear, me.bag, me.maxHp, me.hp, me.bonusWait > 0, me.hero, calm, me.slots, me.ki, me.buffs.map((b) => b.id), me.id, self.id, party.map((e) => [e.id, pending(e.hero, e.level)]), camp, me.guise, rack, [...this.fresh]]);
     if (key === this.key) return;
     // 다시 그려도 누르고 있던 단추에 초점이 남게 한다
     const at = (document.activeElement as HTMLElement | null)?.dataset?.f;
@@ -116,6 +130,16 @@ export class Bag {
     this.body.replaceChildren(this.person(me, party), ...(this.tab === "가방" ? this.items(me, calm) : [this.tab === "기술" ? this.skills(me) : this.tab === "성장" ? this.growth.draw(me, calm, camp) : this.story(me)]));
     for (const e of this.body.querySelectorAll<HTMLElement>("[data-s]")) e.scrollTop = was.get(e.dataset.s) ?? 0;
     if (at) this.root.querySelector<HTMLElement>(`[data-f="${at}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** 다른 판을 열었다. 거기서 지닌 것은 모두 본래 있던 것이다. */
+  forget(): void {
+    this.known = null;
+    this.fresh.clear();
+  }
+  private track(all: ItemId[]): void {
+    if (!this.known) return void (this.known = new Set(all));
+    for (const id of all) if (!this.known.has(id)) this.known.add(id), this.fresh.add(id);
   }
 
   private who = 0;
@@ -165,7 +189,7 @@ export class Bag {
       worn.append(b);
     }
     const xp = el("div", "xp"), fill = el("i", "");
-    fill.style.width = `${next ? (100 * (me.xp - from)) / (next - from) : 100}%`;
+    fill.style.width = `${next ? Math.max(0, Math.min(100, (100 * (me.xp - from)) / (next - from))) : 100}%`;
     xp.append(fill);
     const abil = el("div", "abil");
     for (const a of ABILS) {
@@ -192,10 +216,10 @@ export class Bag {
       bar.append(b);
     }
     const goods = ([["potion", me.potions], ["flask", me.flasks], ...FOOD_IDS.map((id) => [id, me.food[id] ?? 0]), ["gold", me.gold]] as [Pick, number][]).filter(([, n]) => n > 0);
-    const has = (f: Filter): Pick[] => (f === "소모품" ? goods.map(([id]) => id) : me.bag.filter((id) => ITEMS[id].slot === f));
+    const has = (f: Filter): Pick[] => (f === "소모품" ? goods.map(([id]) => id) : me.bag.filter((id) => ITEMS[id].slot === f).sort((a, b) => Number(!canUse(me.hero!, a)) - Number(!canUse(me.hero!, b))));
     const shown = KINDS.filter(([f]) => this.filter === "전체" || this.filter === f), all = shown.flatMap(([f]) => has(f));
     if (this.pick && !all.includes(this.pick) && !Object.values(me.gear!).includes(this.pick as ItemId)) this.pick = null;
-    if (!this.pick) this.pick = all[0] ?? me.gear!.weapon;
+    if (!this.pick) this.pick = all.find((id) => this.fresh.has(id as ItemId)) ?? all[0] ?? me.gear!.weapon;
     for (const [f, name] of shown) {
       const ids = has(f);
       if (!ids.length) continue;
@@ -220,11 +244,13 @@ export class Bag {
       if (!bad) {
         const f = facts(gear, then)[0], o = mine ? facts(mine, sheetOf(me.kind, me.level, me.gear, me.hero))[0] : null, d = o && o[0] !== f[0] ? 0 : f[2] - (o?.[2] ?? 0);
         if (Math.abs(d) > 1e-6) sub.append(el("i", d > 0 ? "up" : "down", d > 0 ? "▲" : "▼"));
-        if (calm) b.addEventListener("dblclick", () => this.act({ kind: "equip", item: gear, who: this.who }));
+        const wear = () => this.act({ kind: "equip", item: gear, who: this.who });
+        if (calm) b.addEventListener("dblclick", wear), b.addEventListener("contextmenu", wear);
       }
     } else sub.textContent = isFood(id) ? `${n}개 · 배 ${FOODS[id].fill}` : `${n}개`;
     t.append(el("b", "", this.nameOf(id)), sub);
     b.append(pic, t);
+    if (gear && this.fresh.has(gear)) b.append(el("em", "new", "새것"));
     return b;
   }
 
@@ -243,7 +269,7 @@ export class Bag {
     top.append(pic, t);
     box.append(top);
     if (!(id in ITEMS)) {
-      const eats = isFood(id) ? FOODS[id] : null, about: [string, number] = eats ? [`${eats.note} 야영지의 저녁상에 올리면 배를 ${eats.fill}만큼 채운다. 여덟이면 푹 쉰다.`, me.food[id as FoodId] ?? 0] : ({ potion: ["2d4+2만큼 회복한다. 쓰면 한 라운드 동안 보조 행동을 쉰다.", me.potions], flask: ["던지면 깨지며 불이 번진다. 기름과 나무통에 옮겨붙는다.", me.flasks], gold: ["아직 쓸 곳이 없다. 판달린에 닿으면 가게가 있을 것이다.", me.gold] } as Record<string, [string, number]>)[id];
+      const eats = isFood(id) ? FOODS[id] : null, about: [string, number] = eats ? [`${eats.note} 야영지의 저녁상에 올리면 배를 ${eats.fill}만큼 채운다. 여덟이면 푹 쉰다.`, me.food[id as FoodId] ?? 0] : ({ potion: ["2d4+2만큼 회복한다. 쓰면 한 라운드 동안 보조 행동을 쉰다.", me.potions], flask: ["던지면 깨지며 불이 번진다. 기름과 나무통에 옮겨붙는다.", me.flasks], gold: ["장비와 먹을 것을 사고, 값을 치러야 할 때 쓴다. 가게는 판달린에 있다.", me.gold] } as Record<string, [string, number]>)[id];
       t.append(el("b", "", this.nameOf(id)), el("small", "", `${eats ? (eats.meat ? "먹을 것 · 고기" : "먹을 것") : "소모품"} · ${about[1]}개`));
       box.append(el("p", "note", about[0]));
       const key = (a: Act) => settings.key(a);
@@ -252,7 +278,7 @@ export class Bag {
         b.disabled = me.potions <= 0 || me.hp >= me.maxHp || me.bonusWait > 0;
         b.dataset.f = "do";
         foot.append(b);
-      } else if (id === "flask") foot.append(el("small", "", `${settings.by("flask")} 꺼내 들고, ${key("attack")}으로 던진다`));
+      } else if (id === "flask") foot.append(el("small", "", `${settings.by("flask")} 꺼내 들고, ${settings.with("attack", "으로", "로")} 던진다`));
       return side;
     }
     const it = ITEMS[id as ItemId], worn = me.gear![it.slot] === id, can = canUse(me.hero!, id as ItemId);
@@ -269,14 +295,20 @@ export class Bag {
       });
     box.append(table);
     if (old && can) box.append(el("small", "vs", `작은 글자는 지금 찬 ${ITEMS[mine!].name}의 값`));
-    if (!can && !worn) foot.append(el("p", "cannot", `${CLASSES[me.hero!.cls].name}는 다룰 줄 모른다`.replace(/([가-힣])는/, (_, c: string) => c + ((c.charCodeAt(0) - 0xac00) % 28 ? "은" : "는"))));
+    if (!can && !worn) foot.append(el("p", "cannot", `${CLASSES[me.hero!.cls].name}는 다룰 줄 모른다`.replace(/([가-힣])는/, (_, c: string) => c + ((c.charCodeAt(0) - 0xac00) % 28 ? "은" : "는"))), ...this.others(me, id as ItemId));
     else if (!worn) {
       const b = btn("do", calm ? "차기" : "싸우는 동안에는 바꿀 수 없다", () => this.act({ kind: "equip", item: id as ItemId, who: this.who }));
       b.disabled = !calm;
       b.dataset.f = "do";
-      foot.append(b);
+      foot.append(b, ...(calm && !TOUCH ? [el("small", "", "두 번 누르거나 오른쪽 클릭하면 바로 찬다")] : []));
     } else foot.append(el("small", "", "지금 차고 있다"));
     return side;
+  }
+
+  /** 내가 못 쓰는 것을 쓸 수 있는 일행. */
+  private others(me: EntityState, id: ItemId): HTMLElement[] {
+    const able = this.party.filter((e) => e.id !== me.id && e.hero && canUse(e.hero, id)).map((e) => e.hero!.name);
+    return able.length ? [el("small", "", `${josa(able.join(", "), "은", "는")} 다룰 수 있다`)] : [];
   }
 
   private skills(me: EntityState): HTMLElement {
@@ -287,7 +319,7 @@ export class Bag {
     me.arts.forEach((a, i) => {
       const d = SKILLS[a.id], last = i === me.arts.length - 1, r = el("div", "skill"), pic = el("div", "cell"), t = el("div", "t"), tags = el("small", "");
       pic.append(glyph(d.glyph, d.tint, 3));
-      tags.textContent = [last ? "보조 행동" : "", d.cost === "slot" ? `슬롯 ${costOf(a.id)}` : d.cost === "ki" ? `기 ${costOf(a.id)}` : a.left >= 0 ? `${a.left}번 남음` : "", d.cool ? `다시 쓰기 ${d.cool / 30}초` : "", d.focus ? "집중" : ""].filter(Boolean).join(" · ");
+      tags.textContent = toll(me, i);
       const sum = aimNote(me, a.id);
       t.append(el("b", "", d.name), tags, el("span", "note", d.note));
       if (sum) t.append(el("span", "sum", sum));

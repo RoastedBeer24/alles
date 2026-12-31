@@ -1,6 +1,6 @@
 // 설정 창(Esc): 조작 배정, 소리, 화면. 혼자 할 때는 열어 둔 동안 게임이 멈춘다.
 
-import { ACTS, type Act, codeOf, type Options, settings, TOUCH } from "./settings";
+import { ACTS, type Act, codeOf, type Options, settings, TOUCH, VIEW } from "./settings";
 import { guess, MODELS, type Muse } from "./muse";
 import { fullscreen, onShield, wide, widens } from "./shield";
 import { TOUCH_GUIDE } from "./touch";
@@ -13,7 +13,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
   if (text) e.textContent = text;
   return e;
 };
-type Tab = "조작" | "소리" | "화면" | "AI" | "함께";
+type Tab = "조작" | "놀이" | "소리" | "화면" | "AI" | "함께";
 /** 함께하기의 지금 모습. */
 export interface RoomState {
   role: "solo" | "host" | "guest";
@@ -194,7 +194,7 @@ export class Menu {
   private draw(): void {
     const head = el("div", "head"), tabs = el("div", "tabs"), body = el("div", "body"), close = el("button", "close", "닫기");
     close.addEventListener("click", () => this.toggle(false));
-    for (const t of ["조작", "소리", "화면", "AI", ...(this.playing ? ["함께"] : [])] as Tab[]) {
+    for (const t of ["조작", "놀이", "소리", "화면", "AI", ...(this.playing ? ["함께"] : [])] as Tab[]) {
       const b = el("button", t === this.tab ? "on" : "", t);
       b.addEventListener("click", () => {
         this.tab = t;
@@ -208,6 +208,16 @@ export class Menu {
     if (this.tab === "조작") this.keys(body);
     else if (this.tab === "AI") this.wit(body, guest);
     else if (this.tab === "함께") this.together(body);
+    else if (this.tab === "놀이")
+      body.append(
+        ...(TOUCH ? [] : [this.check("다른 창으로 나가면 멈추기", "away", "혼자 할 때만. 함께하는 사람이 있으면 멈추지 않는다")]),
+        this.pick("대화의 글자 속도", "pace", [[0.5, "느리게"], [1, "보통"], [2, "빠르게"], [0, "바로"]]),
+        this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
+        this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
+        this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
+        this.check("밤 장면 넘기기", "tame", "동료와 마음을 나눈 뒤의 밤을 한 줄로 넘긴다. 이야기는 그대로 이어진다"),
+        ...(TOUCH ? [] : [this.check("처음 하는 사람을 위한 도움말", "guide", "필요해진 순간에 한 가지씩 알려 준다. 껐다가 켜면 처음부터 다시 알려 준다"), this.check("조작 안내 보이기", "help", "화면 왼쪽 아래")]),
+      );
     else if (this.tab === "소리") body.append(this.slide("효과음 크기", "volume", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("소리 끄기", "muted"), this.slide("말소리 크기", "voice", 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`), this.check("대화할 때 말소리", "voiced", "인물마다 높낮이가 다른 짧은 소리. 지문에서는 나지 않는다"));
     else
       body.append(
@@ -215,14 +225,9 @@ export class Menu {
         this.pick("해상도", "scale", [[0.5, "50%"], [0.67, "67%"], [0.75, "75%"], [1, "100%"]], "낮추면 빨라진다"),
         ...(TOUCH ? [] : [this.pick("글자와 창의 크기", "size", [[0.85, "작게"], [1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]], "큰 모니터에서는 저절로 커진다. 창이 잘릴 만큼은 커지지 않는다")]),
         this.check("후처리", "post", "먼 곳의 흐림과 빛 번짐"),
-        this.pick("대화의 글자 속도", "pace", [[0.5, "느리게"], [1, "보통"], [2, "빠르게"], [0, "바로"]]),
+        this.slide("카메라 거리", "view", VIEW.near, VIEW.far, 0.05, (v) => `${Math.round(v * 100)}%`, "놀이 화면에서 마우스 휠로도 바꾼다. 멀수록 넓게 보인다"),
         this.pick("화면 흔들림", "shake", [[0, "없음"], [0.5, "약하게"], [1, "보통"]]),
-        this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
-        this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
-        this.check("밤 장면 넘기기", "tame", "동료와 마음을 나눈 뒤의 밤을 한 줄로 넘긴다. 이야기는 그대로 이어진다"),
-        this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
         this.check("작은 지도 보이기", "minimap", "화면 오른쪽 위. 누르면 큰 지도가 열린다"),
-        ...(TOUCH ? [] : [this.check("조작 안내 보이기", "help"), this.check("처음 하는 사람을 위한 도움말", "guide", "필요해진 순간에 한 가지씩 알려 준다. 껐다가 켜면 처음부터 다시 알려 준다")]),
         this.check("속도 표시 보이기", "fps"),
         this.row("충돌과 시야 범위 보이기", this.box2(this.solids.get(), (on) => this.solids.set(on)), "시험용. 저장하지 않는다"),
       );
@@ -254,13 +259,13 @@ export class Menu {
   private check(name: string, k: { [K in keyof Options]: Options[K] extends boolean ? K : never }[keyof Options], sub = ""): HTMLElement {
     return this.row(name, this.box2(settings.opt[k], (on) => settings.set(k, on)), sub);
   }
-  private slide(name: string, k: "volume" | "voice", min: number, max: number, step: number, show: (v: number) => string): HTMLElement {
+  private slide(name: string, k: "volume" | "voice" | "view", min: number, max: number, step: number, show: (v: number) => string, sub = ""): HTMLElement {
     const w = el("span", "slide"), i = el("input", ""), v = el("output", "", show(settings.opt[k]));
     i.type = "range";
     Object.assign(i, { min, max, step, value: settings.opt[k] });
     i.addEventListener("input", () => (settings.set(k, Number(i.value)), (v.textContent = show(Number(i.value)))));
     w.append(i, v);
-    return this.row(name, w);
+    return this.row(name, w, sub);
   }
   private pick(name: string, k: "scale" | "size" | "shake" | "danger" | "pace", list: [number, string][], sub = ""): HTMLElement {
     const w = el("span", "pick"), r = el("div", "opt"), t = el("span", "", name);
@@ -302,9 +307,10 @@ export class Menu {
       for (const a of (Object.keys(ACTS) as Act[]).filter((a) => ACTS[a].group === g)) {
         const r = el("div", "opt"), b = el("button", `bind${this.asking === a ? " asking" : ""}${settings.binds[a] ? "" : " none"}`, this.asking === a ? "새 키를 누른다" : settings.key(a));
         b.dataset.act = a;
-        b.setAttribute("aria-label", `${ACTS[a].name}: ${settings.key(a)}. 눌러서 바꾸기`);
+        const name = a === "run" && settings.opt.dash ? "걷기 (누르고 있기)" : ACTS[a].name;
+        b.setAttribute("aria-label", `${name}: ${settings.key(a)}. 눌러서 바꾸기`);
         b.addEventListener("click", () => this.ask(a));
-        r.append(el("span", "", ACTS[a].name), b);
+        r.append(el("span", "", name), b);
         c.append(r);
       }
       cols.append(c);
@@ -313,8 +319,9 @@ export class Menu {
     reset.addEventListener("click", () => (settings.resetKeys(), this.ask(null, "모든 키를 처음으로 되돌렸다")));
     body.append(
       el("div", "hint", this.note || (this.asking ? "Esc를 누르면 그만두고, Backspace를 누르면 키를 비운다" : "바꿀 키를 누른 다음 새 키나 마우스 단추를 누른다. 기술, 밀기, 들기는 누르고 있으면 겨눈다")),
-      cols,
+      this.row("늘 달리기", this.box2(settings.opt.dash, (on) => (settings.set("dash", on), this.draw())), "싸우지 않을 때는 그냥 달리고, 달리기 키를 누르고 있으면 걷는다. 싸울 때는 숨이 차므로 누르고 있어야 달린다"),
       this.check("달리기 키를 짧게 눌러 구르기", "tapRoll", "끄면 구르기에 따로 배정한 키만 쓴다"),
+      cols,
       reset,
     );
   }

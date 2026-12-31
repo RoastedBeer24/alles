@@ -128,7 +128,7 @@ try {
   console.log(`    그대로 ${long.length}줄, 넘기면 ${brief.length}줄`);
   await p.evaluate(async () => { const g = window.__game; g.settings.set("tame", false); g.play(); await g.whole(); g.step(5); });
   await p.waitForTimeout(1500);
-  ok("설정에 단추가 있다", await p.evaluate(() => (window.__game.menu.toggle(true), [...document.querySelectorAll(".menu button")].find((b) => b.textContent.includes("화면"))?.click(), window.__game.step(1), document.querySelector(".menu").textContent.includes("밤 장면 넘기기"))));
+  ok("설정에 단추가 있다", await p.evaluate(() => (window.__game.menu.toggle(true), [...document.querySelectorAll(".menu button")].find((b) => b.textContent.includes("놀이"))?.click(), window.__game.step(1), document.querySelector(".menu").textContent.includes("밤 장면 넘기기"))));
   await shot("menu");
 } catch (e) {
   bad.push(String(e));

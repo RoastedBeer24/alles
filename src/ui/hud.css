@@ -122,6 +122,9 @@ body {
 .sneaking .help {
   opacity: 0;
 }
+.help kbd {
+  min-width: 84px;
+}
 .help .row {
   display: flex;
   gap: 10px;
@@ -221,9 +224,96 @@ kbd {
   border: 1px solid #000;
 }
 .life .info {
-  font-size: 11px;
-  color: #c4b898;
-  text-shadow: 0 0 2px #000, 0 1px 2px #000;
+  display: inline-block;
+  margin-top: 4px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #d8ccac;
+  background: var(--panel);
+  border-radius: 2px;
+}
+/* 누른 것이 왜 안 되는지. 자리를 차지하지 않아 다른 것이 밀리지 않는다 */
+.nag {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  margin-bottom: 8px;
+  padding: 3px 14px;
+  white-space: nowrap;
+  background: rgba(20, 12, 16, 0.86);
+  border: 1px solid rgba(216, 138, 120, 0.55);
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.nag.on {
+  opacity: 1;
+}
+.nag b {
+  color: #ffb8a4;
+}
+.nag span {
+  margin-left: 10px;
+  color: var(--text);
+}
+/* 전투 칸에 커서를 얹으면 뜨는 설명 */
+.slot-tip {
+  bottom: calc(100% + 8px);
+  width: 280px;
+  translate: -50% 0;
+  display: none;
+  background: rgba(14, 11, 20, 0.95);
+  word-break: keep-all;
+}
+.slot-tip.on {
+  display: block;
+}
+/* 왜 안 되는지가 떠 있는 동안에는 설명을 물린다 */
+.nag.on ~ .bar .slot-tip {
+  display: none;
+}
+.slot-tip b {
+  display: block;
+  font-size: 14px;
+}
+.slot-tip small {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+}
+.slot-tip p {
+  margin: 4px 0;
+}
+.slot-tip .sum {
+  color: var(--gold);
+}
+/* 다른 창으로 나가 멈춘 동안 */
+.away {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(6, 5, 10, 0.5);
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 6;
+}
+.away.on {
+  display: grid;
+}
+.away .panel {
+  position: static;
+  padding: 14px 28px;
+  text-align: center;
+  background: rgba(14, 11, 20, 0.94);
+}
+.away b {
+  display: block;
+  font-size: 22px;
+}
+.away span {
+  color: var(--dim);
 }
 .bar {
   opacity: 0;
@@ -310,7 +400,7 @@ kbd {
   position: absolute;
   top: 2px;
   left: 5px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dim);
 }
 .toast {
@@ -336,6 +426,11 @@ kbd {
 .toast .small,
 .fallen .small {
   font-size: 14px;
+}
+.toast .small:not(:empty) {
+  display: inline-block;
+  padding: 1px 14px;
+  background: linear-gradient(90deg, transparent, rgba(10, 8, 14, 0.62) 18% 82%, transparent);
 }
 .toast.good .big {
   color: #ffd766;
@@ -548,7 +643,7 @@ kbd {
 }
 .num-pop small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #cfc4a8;
 }
@@ -788,10 +883,25 @@ kbd {
 .bag .row.bad small {
   color: #b08078;
 }
+.bag .row .new {
+  flex: none;
+  align-self: start;
+  padding: 0 6px;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 2px;
+}
+.bag .foot small + small,
+.bag .foot .do + small {
+  display: block;
+  margin-top: 4px;
+}
 .bag .row i {
   margin-left: 5px;
   font-style: normal;
-  font-size: 10px;
+  font-size: 11px;
 }
 .bag .xpt {
   display: block;
@@ -926,7 +1036,7 @@ kbd {
 .bag .facts i {
   margin: 0 5px 0 8px;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
 }
 .bag .up {
   color: #9ad06a;
@@ -1183,10 +1293,20 @@ kbd {
 .menu .sheet {
   position: relative;
   width: min(760px, calc(calc(100vw / var(--k, 1)) - 24px));
-  max-height: calc(calc(100vh / var(--k, 1)) - 24px);
-  overflow-y: auto;
+  /* 탭을 옮겨도 창이 늘었다 줄었다 하지 않는다. 넘치는 것은 가운데에서만 넘긴다 */
+  height: min(640px, calc(calc(100vh / var(--k, 1)) - 24px));
+  display: flex;
+  flex-direction: column;
   padding: 14px 18px;
-  background: rgba(14, 11, 20, 0.96);
+  background: rgba(14, 11, 20, 0.97);
+}
+.menu .head,
+.menu .foot {
+  flex: none;
+}
+.menu .foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .menu .head {
   display: flex;
@@ -1209,19 +1329,28 @@ kbd {
   border-color: var(--gold);
 }
 .menu .body {
-  min-height: 330px;
-  padding: 10px 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  padding: 10px 6px 10px 0;
+  /* 아래에 더 있으면 끝이 어두워진다. 다 넘기면 사라진다 */
+  background: linear-gradient(#0e0b14 40%, transparent) top / 100% 28px no-repeat local, linear-gradient(transparent, #0e0b14 60%) bottom / 100% 28px no-repeat local, linear-gradient(rgba(240, 180, 36, 0.2), transparent) left top / calc(100% - 18px) 14px no-repeat scroll, linear-gradient(transparent, rgba(240, 180, 36, 0.2)) left bottom / calc(100% - 18px) 14px no-repeat scroll;
 }
 .menu .opt {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  min-height: 32px;
+  min-height: 34px;
+}
+.menu .body > .opt {
+  min-height: 42px;
+  border-bottom: 1px solid rgba(226, 214, 184, 0.07);
 }
 .menu .opt small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dim);
 }
 .menu input {
@@ -1386,7 +1515,7 @@ kbd {
   top: 7px;
   translate: -50% 0;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   color: #e0a8ff;
   text-shadow: 0 0 2px #000, 0 1px 0 #000;
 }
@@ -1440,8 +1569,11 @@ kbd {
   position: absolute;
   translate: -50% -50%;
 }
+.wheel .core {
+  fill: rgba(14, 11, 20, 0.86);
+}
 .wheel .pie {
-  fill: rgba(14, 11, 20, 0.8);
+  fill: rgba(14, 11, 20, 0.84);
   stroke: var(--line);
 }
 .wheel .pie.on {
@@ -1470,7 +1602,7 @@ kbd {
   text-shadow: 0 0 2px #000, 0 1px 0 #000;
 }
 .wheel .pic small {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   color: var(--text);
 }
@@ -1480,18 +1612,29 @@ kbd {
   translate: -50% -50%;
   text-align: center;
   line-height: 1.25;
-  text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 8px #000;
+  word-break: keep-all;
+}
+.wheel .hub b {
+  font-size: 14px;
+}
+.wheel .hub small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #ffb09a;
 }
 .wheel .tip {
   position: absolute;
   top: 136px;
-  width: 300px;
+  width: max-content;
+  max-width: 340px;
+  padding: 4px 14px;
   translate: -50% 0;
   text-align: center;
-  text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 8px #000;
-}
-.wheel .tip.off {
-  color: #ffb09a;
+  word-break: keep-all;
+  background: rgba(14, 11, 20, 0.86);
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }
 .booked .help,
 .bagged .help,
@@ -1602,7 +1745,7 @@ kbd {
 }
 .bag .way strong em {
   margin-left: 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   color: #a8e07a;
 }
@@ -1766,7 +1909,7 @@ kbd {
 .rank {
   translate: -50% -100%;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #e8dcc0;
   text-shadow: 0 0 2px #000, 0 1px 0 #000, 0 0 4px #000;

@@ -997,7 +997,30 @@ export class Fight {
     const th = this.world.things;
     th.drops = th.drops.filter((q) => q !== d);
     if (gap(p, d) > 0.05) p.yaw = yawOf(d.x - p.x, d.z - p.z);
-    this.pocket(p, d.loot, d);
+    this.reap(p, d.loot, d);
+  }
+
+  /** 하나를 뒤지면 손 닿는 데의 시신과 주머니를 함께 챙긴다. 살아 있는 이의 품은 콕 집어야만 뒤진다. */
+  private reap(p: Ent, first: Loot, at: { x: number; y: number; z: number }): void {
+    const list = [first], w = this.world;
+    for (const e of w.ents.values()) {
+      if (!e.spoils || e.lifted || e.hp > 0 || e.mind?.lot || gap(e, p) > LOOT_REACH || Math.abs(e.y - p.y) > 1 || !this.senses.open(p, e, 0, 1)) continue;
+      list.push(e.spoils);
+      this.rob(p, e);
+    }
+    for (let d = this.pouch(p, p.x, p.z); d; d = this.pouch(p, p.x, p.z)) {
+      list.push(d.loot);
+      const got = d;
+      w.things.drops = w.things.drops.filter((q) => q !== got);
+    }
+    const sum = (k: "gold" | "potions" | "flasks") => list.reduce((n, l) => n + l[k], 0);
+    this.pocket(p, { gold: sum("gold"), potions: sum("potions"), flasks: sum("flasks"), food: list.reduce((f, l) => mix(f, l.food ?? {}), {}), items: list.flatMap((l) => l.items) }, at);
+  }
+  /** 뒤진 몸은 빈손이 된다. 남의 옷도 벗겨 온다. */
+  private rob(p: Ent, e: Ent): void {
+    e.spoils = null;
+    if (e.mind) e.mind.picked = true;
+    this.world.guise.strip(p, e, !e.mind?.lot);
   }
 
   /** 시신이나 바닥의 주머니를 뒤진다. at이 있으면 그 자리를 콕 집은 것이다. 무기를 빼 든 것만으로는 막지 않는다. */
@@ -1013,18 +1036,17 @@ export class Fight {
     if (bag) return this.pick(p, bag), true;
     if (!best) return false;
     const loot = best.spoils!;
-    best.spoils = null;
-    if (best.mind) best.mind.picked = true;
+    this.rob(p, best);
     if (near > 0.05) p.yaw = yawOf(best.x - p.x, best.z - p.z);
-    this.pocket(p, loot, best);
-    this.world.guise.strip(p, best, !best.mind?.lot);
+    this.reap(p, loot, best);
     return true;
   }
 
   /** 주운 것을 챙긴다. */
   pocket(p: Ent, { gold, potions, flasks, food = {}, items }: Loot, at: { x: number; y: number; z: number }, hush = false): void {
     const has = (i: ItemId) => p.bag.includes(i) || Object.values(p.gear!).includes(i);
-    const fresh = items.filter((i) => !has(i)), spare = items.filter(has);
+    // 한꺼번에 같은 것을 둘 주웠으면 하나만 남긴다
+    const fresh = items.filter((i, n) => !has(i) && items.indexOf(i) === n), spare = items.filter((i, n) => has(i) || items.indexOf(i) !== n);
     p.gold += gold + spare.length * SPARE_GOLD;
     p.potions += potions;
     p.flasks += flasks;

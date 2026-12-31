@@ -170,7 +170,7 @@
 }
 .quests .names i {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--gold);
 }
 .quests .names .new {
@@ -354,7 +354,7 @@
   top: 3px;
   left: 50%;
   translate: -50% 0;
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   line-height: 1.2;
   color: var(--text);
@@ -406,7 +406,7 @@
 .card small {
   grid-column: 1 / -1;
   color: var(--gold);
-  font-size: 11px;
+  font-size: 12px;
 }
 .card.add {
   border-color: var(--line);

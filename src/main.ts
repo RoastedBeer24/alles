@@ -16,6 +16,7 @@ import { STATS, THROW } from "./sim/rules";
 import { wildNear } from "./sim/boulders";
 import { type Action, DT, type EntityState, type InputCmd, type Snapshot } from "./sim/types";
 import { Aim } from "./ui/aim";
+import { Away } from "./ui/away";
 import { Bag } from "./ui/bag";
 import { Shop } from "./ui/shop";
 import { Supper } from "./ui/supper";
@@ -28,7 +29,7 @@ import { Overlay } from "./ui/overlay";
 import { PartyPanel } from "./ui/party";
 import { LogPanel } from "./ui/log";
 import { Keeper } from "./ui/saves";
-import { settings, TOUCH } from "./ui/settings";
+import { settings, TOUCH, VIEW } from "./ui/settings";
 import { Sound } from "./ui/sound";
 import { TalkBox } from "./ui/talk";
 import { Title } from "./ui/title";
@@ -247,7 +248,13 @@ function start(): void {
   session.advance(DT);
 
   /** 설정을 여는 동안 멈춘다. 함께하는 사람이 있으면 멈추지 않는다. */
-  const hold = () => (home.paused = menu.open && !title.open && !host?.guests.length);
+  const hold = () => {
+    if (host?.guests.length) away.set(false);
+    home.paused = (menu.open || away.on) && !title.open && !host?.guests.length;
+  };
+  /** 혼자 하다가 다른 창으로 나갔다. 이야기하는 동안에는 어차피 기다려 준다. */
+  const away: Away = new Away(() => !shot && session === home && !title.open && !menu.open && !me?.talk && !host?.guests.length, () => hold());
+  document.getElementById("hud")!.append(away.root);
   menu.onToggle = (open) => {
     gate();
     keys.clear();
@@ -266,6 +273,7 @@ function start(): void {
     view.shake = o.shake;
     view.dangerPower = o.danger;
     overlay.dice = o.dice;
+    view.range = Math.max(VIEW.near, Math.min(VIEW.far, o.view));
     ui.set(o.size);
     view.uiScale = ui.k;
     if (view.scale !== o.scale) (view.scale = o.scale), view.resize();
@@ -354,6 +362,7 @@ function start(): void {
     title.hide();
     mini.forget();
     book.forget();
+    bag.forget();
     document.body.classList.remove("titled");
     view.stage = null;
     menu.playing = true;
@@ -414,7 +423,9 @@ function start(): void {
     for (const w of [wheel, command]) if (w.open && act === "attack") return (keys.clicked = false), w.release();
     if (aim.open && act === "attack") return (keys.clicked = false), aim.release();
     if (aim.open && act === "parry") return aim.cancel();
+    for (const w of [wheel, command]) if (w.open && act === "parry") return w.close();
     hud.tried = act;
+    if (me && !me.talk) hud.press(act, me);
     if (act === "bag") supper.toggle(false), shop.close(), book.close(), bag.toggle();
     else if (act === "map" || act === "quests") bag.toggle(false), supper.toggle(false), shop.close(), book.toggle(act === "map" ? "지도" : "임무");
     else if (act === "log") past.toggle();
@@ -429,14 +440,23 @@ function start(): void {
     sound.wake();
     if (code === "Escape") wheel.from ? wheel.close() : command.from ? command.close() : aim.open ? aim.cancel() : supper.open ? supper.toggle(false) : shop.open ? shop.close() : bag.open ? bag.toggle(false) : book.open ? book.close() : menu.toggle(true);
   };
+  /** 휠을 다 굴린 뒤에 한 번만 적는다. */
+  let rolled = 0;
   window.addEventListener("wheel", (e) => {
-    if (me?.talk && !title.open && !menu.open && !past.open) talk.spin(e);
+    if (title.open || menu.open || past.open) return;
+    if (me?.talk) return talk.spin(e);
+    // 창 위에서 굴린 것은 그 창의 것이다
+    if (e.target !== canvas || e.ctrlKey || !e.deltaY) return;
+    view.range = settings.opt.view = Math.round(Math.max(VIEW.near, Math.min(VIEW.far, settings.opt.view + Math.sign(e.deltaY) * 0.05)) * 100) / 100;
+    clearTimeout(rolled);
+    rolled = window.setTimeout(() => settings.set("view", settings.opt.view), 500);
   }, { passive: true });
   window.addEventListener("keydown", (e) => e.code === "Escape" && !e.isComposing && title.open && !menu.open && title.back());
   for (const kind of ["pointermove", "pointerdown"] as const) window.addEventListener(kind, (e) => touch || ((mouse.x = e.clientX), (mouse.y = e.clientY)), true);
   window.addEventListener("resize", () => ((view.uiScale = ui.k), view.resize()));
 
   const frame = (dt: number) => {
+    keys.calm = me?.mode !== "combat";
     // 겨눈 자리는 캐릭터의 몸통 높이에서 잰다. 그래야 커서로 적의 몸을 가리킨 대로 맞는다.
     const held = [wheel, command].find((w) => w.from && w.open), to = held?.from ?? mouse, cmd = touch && me ? touch.cmd(me, foes, keys.clicked, dt) : keys.cmd(), at = touch ? me && touch.point(me, foes, aim.skill) : view.aim(to.x, to.y, (me?.y ?? 0) + 0.4);
     if (held || aim.open) cmd.attack = false;
@@ -470,6 +490,7 @@ function start(): void {
     if (tells.update(dt, !!me?.talk || veil.down || !!squad.night?.dark, me?.mode === "combat")?.found) sound.tap("notice");
     if (me) mini.update(dt, session.map, chart, tale, me, view.shown(), squad.told, !!me.talk || veil.down || !!squad.night?.dark, veil.down), book.update(session.map, tale, bonds, me, view.shown(), squad.told);
     if (me) guide.update(dt, { me, all: foes, squad, trek: tale.trek.length, bag: bag.open, book: book.open, camp: !!session.map.camp }, !!me.talk || veil.down || !!squad.night?.dark || bag.open || book.open || supper.open || shop.open || menu.open);
+    if (me) hud.hover(dt, mouse, me, wheel.open || command.open || aim.open || bag.open || book.open || shop.open || menu.open || !!me.talk);
     if (me) hud.update(dt, me, foes), bag.update(me, foes.filter((e) => !e.foe && !e.npc), !!session.map.camp, squad.rack), supper.update(me, squad.night), shop.update(me, foes), wheel.update(me, mouse, () => pies(me!, !!session.map.camp, !!squad.night?.out, foes.some((e) => e.lot && !e.lifted && Math.hypot(e.x - me!.x, e.z - me!.z) < 1.8))), command.update(me, mouse, () => orders(squad)), party.update(me, foes, squad, bonds), talk.update(dt, me, foes), past.update(history, me.talk ? me.talk.who : undefined, session instanceof GuestSession ? session.key : "", foes.flatMap((e) => (!e.foe && !e.npc && !e.bot && e.id !== me!.id && e.hero ? [e.hero.name] : [])));
   };
 

@@ -644,6 +644,8 @@ export class GameView {
   /** 메인 화면과 캐릭터 만들기의 카메라. 조종하는 캐릭터를 이렇게 세워 보여 준다. */
   stage: { yaw: number; armed: boolean; zoom: number; shift: number; lift: number; near?: boolean; mood?: Mood | null } | null = null;
   private zoomed = 1;
+  /** 사람이 고른 카메라의 거리. 이야기하거나 메인 화면에 있을 때는 따르지 않는다. */
+  range = 1;
 
   /** 새 게임을 시작할 때 앞 판의 캐릭터를 치운다. */
   clear(): void {
@@ -813,7 +815,7 @@ export class GameView {
     }
 
     const stage = this.stage, wide = (this.canvas.height / (32 * this.zoom)) * this.camera.aspect;
-    this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.38 : 1)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
+    this.zoomed += ((stage?.zoom ?? (this.talkTo !== null ? 0.38 : this.range)) - this.zoomed) * (this.hasTarget ? 1 - Math.exp(-dt * 4) : 1);
     if (found) {
       const me = this.actors.get(focusId)!, air = me.curr.act === "jump" || me.curr.act === "soar";
       // 뛰는 동안에는 땅의 높이를 따라간다. 내려앉거나 올라선 뒤에 그 높이로 옮긴다

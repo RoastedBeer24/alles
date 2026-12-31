@@ -5,7 +5,7 @@
 import type { EntityState, Snapshot } from "../sim/types";
 import { btn, el } from "./dom";
 import { pending } from "./grow";
-import { type Act, settings, TOUCH } from "./settings";
+import { type Act, keyJosa, settings, TOUCH } from "./settings";
 
 /** 도움말이 보는 것. */
 export interface Scene {
@@ -22,7 +22,7 @@ export interface Scene {
 export interface Lesson {
   id: string;
   title: string;
-  /** 글. {키 이름}은 지금 배정된 키로 바뀐다. */
+  /** 글. {키 이름}은 지금 배정된 키로 바뀌고, 바로 뒤의 조사도 그 키에 맞춰진다. */
   text: string;
   /** 알려 줄 때와, 배운 때. */
   when(s: Scene): boolean;
@@ -124,6 +124,17 @@ export class Lessons {
   }
 }
 
+const PAIRS: [string, string][] = [["으로", "로"], ["을", "를"], ["이다", "다"]];
+/** 글을 조각으로: 키는 따로 떼고, 뒤의 조사는 그 키를 읽는 소리에 맞춘다. */
+export function phrase(text: string, name: (act: Act) => string): { key?: true; text: string }[] {
+  return text.split(/(\{\w+\}(?:으로|로|을|를|이다|다)?(?![가-힣]))/).flatMap((part) => {
+    const m = /^\{(\w+)\}(.*)$/.exec(part);
+    if (!m) return part.split(/(\{\w+\})/).filter(Boolean).map((q) => (q[0] === "{" ? { key: true as const, text: name(q.slice(1, -1) as Act) } : { text: q }));
+    const key = name(m[1] as Act), pair = PAIRS.find((q) => q.includes(m[2]));
+    return [{ key: true as const, text: key }, ...(pair ? [{ text: keyJosa(key, ...pair) }] : [])];
+  });
+}
+
 export class Guide {
   readonly root = el("div", "guide");
   private lessons: Lessons;
@@ -168,7 +179,7 @@ export class Guide {
   }
   private words(text: string): HTMLElement {
     const p = el("p");
-    for (const part of text.split(/(\{\w+\})/)) p.append(part[0] === "{" ? el("kbd", "", settings.key(part.slice(1, -1) as Act)) : part);
+    for (const q of phrase(text, (a) => settings.key(a))) p.append(q.key ? el("kbd", "", q.text) : q.text);
     return p;
   }
 }

@@ -1,5 +1,7 @@
 // 설정: 조작 배정, 소리, 화면. 이 브라우저에만 저장한다. 게임의 결과에는 영향을 주지 않는다.
 
+import { josa } from "../story/say";
+
 export type Act =
   | "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "sneak"
   | "attack" | "parry" | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8" | "skill9" | "skill10" | "bonus" | "shove" | "grab" | "flask" | "pebble" | "potion" | "vial" | "hurl" | "leap" | "knack" | "draw" | "mercy"
@@ -82,6 +84,12 @@ export interface Options {
   minimap: boolean;
   /** 달리기 키를 짧게 누르면 구른다. */
   tapRoll: boolean;
+  /** 싸우지 않을 때는 늘 달린다. 달리기 키를 누르고 있으면 걷는다. */
+  dash: boolean;
+  /** 카메라의 거리. 1이 보통이고 클수록 멀다. 마우스 휠로도 바뀐다. */
+  view: number;
+  /** 혼자 할 때 다른 창으로 나가면 멈춘다 (away.ts). */
+  away: boolean;
   /** 광역 주문과 폭발이 일행도 다치게 한다. */
   friendly: boolean;
   /** 둘만의 밤 장면을 짧은 말로 넘긴다. */
@@ -90,7 +98,9 @@ export interface Options {
 /** 손가락으로 하는 기기인가. 시험용 터치 조작(touch.ts)을 켤지 정한다. PC에서도 주소에 ?touch를 붙이면 켜진다. */
 export const TOUCH = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || new URLSearchParams(location.search).has("touch"));
 /** 폰은 그래픽이 약하므로 가볍게 시작한다. 설정에서 올릴 수 있다. */
-const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, full: false, scale: TOUCH ? 0.75 : 1, size: 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: false, help: true, guide: true, minimap: true, tapRoll: true, friendly: true, tame: false };
+const DEFAULTS: Options = { volume: 1, muted: false, voice: 0.7, voiced: true, pace: 1, full: false, scale: TOUCH ? 0.75 : 1, size: 1, post: !TOUCH, shake: 1, danger: 1, dice: true, fps: false, help: true, guide: true, minimap: true, tapRoll: true, dash: false, view: 1, away: true, friendly: true, tame: false };
+/** 카메라를 당기고 물릴 수 있는 끝. */
+export const VIEW = { near: 0.7, far: 1.25 };
 /** 터치에서 키 대신 부르는 단추의 이름. */
 const TAPS: Partial<Record<Act, string>> = { attack: "공격", parry: "받아치기", interact: "행동", shove: "행동(길게)", grab: "행동", flask: "화염병", potion: "물약", order: "지시", swap: "초상화", swapBack: "초상화", bag: "가방", restart: "아래", log: "지난 대화" };
 const STORE = "alles.settings.1";
@@ -104,6 +114,14 @@ export function keyName(code: string): string {
     PageUp: "PgUp", PageDown: "PgDn", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`",
   };
   return named[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "숫자판 ");
+}
+
+/** 한글로 읽었을 때 받침이 있는 키. 나머지는 받침 없이 끝난다 (에프, 시프트, 스페이스). */
+const READ: Record<string, string> = { L: "엘", M: "엠", N: "엔", R: "알", 0: "영", 1: "일", 3: "삼", 6: "육", 7: "칠", 8: "팔", Tab: "탭", PgUp: "업", PgDn: "다운", CapsLock: "락", Home: "홈", ";": "론" };
+/** 키 이름 뒤의 조사만: "M" → "으로", "R" → "로", "F" → "로". */
+export function keyJosa(name: string, shut: string, open: string): string {
+  const read = READ[name] ?? READ[name.length > 1 ? name.slice(-1) : ""] ?? name;
+  return josa(read, shut, open).slice(read.length);
 }
 
 export class Settings {
@@ -175,6 +193,11 @@ export class Settings {
   /** "R 키로", 터치에서는 "가방 단추로". */
   by(act: Act): string {
     return `${this.key(act)} ${TOUCH ? "단추로" : "키로"}`;
+  }
+
+  /** 키 이름에 조사를 붙인다: "M으로", "R로". */
+  with(act: Act, shut: string, open: string): string {
+    return this.key(act) + keyJosa(this.key(act), shut, open);
   }
 
   /** 좁은 자리에 적는 짧은 이름. */

@@ -89,7 +89,7 @@ await Promise.all([
     ok("지문은 조용하고 말에는 소리가 난다", quiet === 0 && loud >= 4, JSON.stringify([quiet, loud]));
     await p.evaluate(() => { const g = window.__game; g.act("leave"); g.menu.toggle(true); g.step(2); });
     for (const t of ["화면", "소리"]) { await p.getByText(t, { exact: true }).first().click(); await shot(p, t === "화면" ? "set-view" : "set-sound"); }
-    await p.getByText("화면", { exact: true }).first().click(); await p.getByText("바로", { exact: true }).click(); await p.evaluate(() => window.__game.menu.toggle(false));
+    await p.getByText("놀이", { exact: true }).first().click(); await p.getByText("바로", { exact: true }).click(); await p.evaluate(() => window.__game.menu.toggle(false));
     await begin(p);
     ok("글자 속도 '바로'면 한꺼번에 나온다", await p.evaluate(() => window.__game.talk.shown === window.__game.talk.full.length && window.__game.talk.full.length > 5));
   })(),

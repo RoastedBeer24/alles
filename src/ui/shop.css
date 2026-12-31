@@ -78,6 +78,14 @@
   padding: 8px 4px;
   border-bottom: 1px solid rgba(226, 214, 184, 0.08);
 }
+.shop .junk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  background: rgba(226, 214, 184, 0.06);
+  border: 1px solid var(--line);
+}
 .shop .cell {
   flex: none;
   display: grid;
@@ -113,7 +121,7 @@
 .shop .say i {
   margin-left: 6px;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
 }
 .shop .say .up {
   color: #a9d47e;

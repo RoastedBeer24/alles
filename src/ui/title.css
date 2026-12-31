@@ -211,7 +211,7 @@
   line-height: 1.4;
 }
 .option small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dim);
 }
 .title-screen .option.on {
@@ -270,7 +270,7 @@
 }
 .art em {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   color: var(--gold);
 }
@@ -381,7 +381,7 @@
   line-height: 1.35;
 }
 .score .n small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dim);
 }
 .score.key .n b {
