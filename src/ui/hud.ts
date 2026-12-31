@@ -443,11 +443,11 @@ export class Hud {
       const wait = this.waits ? `동료는 제자리를 지키는 중이다 · ${settings.with("order", "을", "를")} 길게 눌러 지시를 바꾼다` : "";
       if (wait) this.say(ev.surprise ? "기습!" : "싸움이 났다", wait, "bad", 3.4);
       else if (ev.surprise) this.say("기습!", "적이 잠시 아무것도 하지 못한다", "good", 2.4);
-      else this.say(ev.ambush ? "매복이다!" : ev.first ? "먼저 움직인다" : "적이 먼저 움직인다", ev.ambush ? "숨어 있던 적이 먼저 덮친다" : `우선권 ${ev.you} 대 ${ev.foe}`, ev.first ? "good" : "bad", 2.4);
+      else this.say(ev.ambush ? "매복이다!" : ev.first ? "먼저 움직인다" : "적이 먼저 움직인다", ev.ambush ? "숨어 있던 적이 먼저 덮친다" : `우선권 굴림 ${ev.you} 대 ${ev.foe}`, ev.first ? "good" : "bad", 2.4);
     } else if (ev.kind === "rest") {
       const why = { start: ["숨을 고른다", "움직이면 그만둔다"], fight: ["쉴 수 없다", "싸우는 중이다"], full: ["쉴 필요가 없다", "체력이 가득하다"], none: ["더는 쉴 수 없다", "짧은 휴식을 모두 썼다"], near: ["쉴 수 없다", "가까이에 적이 있다"], stop: ["휴식을 그만두었다", "횟수는 줄지 않았다"] }[ev.why];
       this.say(why[0], why[1], "", 1.6);
-    } else if (ev.kind === "rested") this.say("짧은 휴식을 마쳤다", `히트 다이스로 체력 +${ev.dmg}`, "good", 2.4);
+    } else if (ev.kind === "rested") this.say("짧은 휴식을 마쳤다", `체력 +${ev.dmg}`, "good", 2.4);
     else if (ev.kind === "end") {
       if (ev.won) this.say("승리", `경험치 +${ev.xp}`, "good", 3);
       else if (!this.down) this.say("적이 물러났다", "더는 쫓아오지 않는다", "", 2.4);

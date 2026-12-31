@@ -57,7 +57,7 @@ export const caught: Scene = {
   start: [{ if: { theirs: true }, to: "mine" }, { to: "seen" }],
   beats: {
     mine: { lines: [n("주인이다. 눈길이 당신의 얼굴에서 손으로, 손에서 다시 얼굴로 옮겨 온다.")], opts: all },
-    seen: { lines: [n("누군가 숨을 들이켜는 소리. 돌아보니 눈이 마주친다. 주인은 아니지만, 누구 것인지는 아는 눈이다.")], opts: all },
+    seen: { lines: [n("누군가 숨을 들이켜는 소리. 돌아보니 눈이 마주친다. 주인은 아니지만, 누구 것인지는 아는 눈치다.")], opts: all },
     back: { lines: [n("손을 뗀다. 상대는 당신이 물러설 때까지 눈을 떼지 않는다."), n("없어진 것은 없다. 그래도 오늘 본 것을 잊지는 않을 것이다.")], do: [{ theft: "back" }] },
     paid: { lines: [n("금화를 센다. 상대도 따라 센다. 한 번 더 센다."), n("셈은 맞는다. 다음에는 먼저 물어보라는 말이 따라온다.")], do: [{ theft: "pay" }] },
     fooled: { lines: [n("당신과 물건을 번갈아 본다. 이내 어깨가 내려간다. 괜한 의심을 했다며 멋쩍어하기까지 한다.")], do: [{ theft: "clean" }] },

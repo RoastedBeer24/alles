@@ -13,7 +13,7 @@ import { Frame } from "./window";
 
 const isGear = (id: Good): id is ItemId => Object.hasOwn(ITEMS, id);
 const isFood = (id: Good): id is FoodId => Object.hasOwn(FOODS, id);
-const NOTE = { potion: "마시면 체력을 2d4+2 되찾는다", flask: "던지면 깨지며 둘레가 불탄다" };
+const NOTE = { potion: "마시면 체력을 2d4+2 되찾는다", flask: "던지면 깨지며 주위가 불탄다" };
 
 export class Shop {
   readonly root = el("div", "panel shop");
@@ -102,7 +102,7 @@ export class Shop {
     if (isGear(id)) {
       const slot = ITEMS[id].slot, mine = me.gear![slot], able = canUse(me.hero!, id), then = sheetOf(me.kind, me.level, { ...me.gear!, [slot]: id }, me.hero), f = facts(id, then)[0];
       const pals = able ? [] : this.party.filter((e) => e.id !== me.id && canUse(e.hero!, id)).map((e) => e.hero!.name);
-      sub.textContent = able ? brief(id, then) : pals.length ? `${josa(pals.join(", "), "이", "가")} 다룰 수 있는 장비다` : `${me.hero!.name}에게는 다룰 줄 모르는 장비다`;
+      sub.textContent = able ? brief(id, then) : pals.length ? `${josa(pals.join(", "), "이", "가")} 다룰 수 있는 장비다` : `${me.hero!.name}에게는 손에 익지 않은 장비다`;
       if (!able) r.classList.add("bad");
       const old = mine ? facts(mine, sheetOf(me.kind, me.level, me.gear, me.hero))[0] : null;
       if (able && !sell && old && old[0] === f[0] && Math.abs(f[2] - old[2]) > 1e-6) sub.append(el("i", f[2] > old[2] ? "up" : "down", f[2] > old[2] ? "▲" : "▼"));

@@ -9,7 +9,7 @@ import type { Action, EntityState, ThingKind, ThingState } from "../sim/types";
 import { PEOPLE } from "../story/cast";
 import { el } from "./dom";
 import { ui } from "./scale";
-import { type Act, settings, TOUCH } from "./settings";
+import { type Act, keyJosa, settings, TOUCH } from "./settings";
 
 /** 이보다 길게 누르면 범위가 보인다 (밀리초). */
 const HOLD = 160;
@@ -128,10 +128,11 @@ export class Aim {
 
   private paint(plan: AimPlan, title: string, text: string, bad: string, tint: string, mouse: { x: number; y: number }): void {
     this.plan = { ...plan, tint };
+    const stop = settings.short(settings.key("parry"));
     const [name, note, tip] = [...this.root.children] as HTMLElement[];
     name.textContent = title;
     note.textContent = text;
-    tip.textContent = bad || (TOUCH ? "끌어서 겨누고, 떼면 쓴다" : `떼면 쓴다 · ${settings.short(settings.key("parry"))}으로 그만두기`);
+    tip.textContent = bad || (TOUCH ? "끌어서 겨누고, 떼면 쓴다" : `떼면 쓴다 · ${stop}${keyJosa(stop, "으로", "로")} 그만두기`);
     this.root.classList.add("on");
     this.root.classList.toggle("bad", !!bad);
     const at = ui.at(mouse);

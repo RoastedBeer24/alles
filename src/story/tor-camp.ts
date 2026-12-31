@@ -42,7 +42,7 @@ export const karga: Scene = {
     ...CALL.karga,
     meet: {
       lines: [
-        n("불가에서 가장 큰 오크가 고기를 뜯다 말고 당신을 본다. 왼쪽 어금니가 부러졌고, 부러진 자리에 금을 씌웠다. 아주 새 금이다."),
+        n("불가에서 가장 큰 오크가 고기를 뜯다 말고 이쪽을 본다. 왼쪽 어금니가 부러졌고, 부러진 자리에 금을 씌웠다. 아주 새 금이다."),
         ka("하! 걸어서 들어왔어! 봤나, 다들? 기지도, 숨지도 않고 걸어서!", "laugh"),
         ka("나는 카르가다. 여기는 내 불가고, 불가에 온 놈은 셋 중 하나지. 손님이거나, 도전이거나, 고기거나."),
         vo("…나는 그냥 지나가는 길.", "calm", { with: "vola" }),
@@ -50,16 +50,16 @@ export const karga: Scene = {
       ],
       do: [{ flag: "karga_met" }],
       opts: [
-        { text: "손님으로 왔소.", to: "guest" },
-        { text: "도전하러 왔다.", to: "challenge" },
+        { text: "손님으로 왔어요.", to: "guest" },
+        { text: "도전하러 왔어요.", to: "challenge" },
         { text: "고기는 그쪽이 될 텐데. (무기를 든다)", do: [{ turn: true }] },
       ],
     },
-    sore: { lines: [n("솥이 엎어져 있고, 땅에 핏자국이 있다. 카르가는 부러진 창을 지팡이 삼아 짚고 서 있다."), ka("뭉이 왔다 갔다. 누가 사슬을 풀었더군. 너냐?", "fight")], do: [{ flag: "karga_met" }], opts: [{ text: "그래, 내가 풀었다.", to: "challenge" }, { text: "사슬이 삭았던 모양이오.", check: { skill: "기만", dc: 14, ok: "guest", no: "smell", react: { cora: [["손에 녹 묻은 거, 닦았지? 응. 잘했어.", "wink"], ["녹. 손에 녹!", "surprise"]] } } }] },
+    sore: { lines: [n("솥이 엎어져 있고, 땅에 핏자국이 있다. 카르가는 부러진 창을 지팡이 삼아 짚고 서 있다."), ka("뭉이 왔다 갔다. 누가 사슬을 풀었더군. 너냐?", "fight")], do: [{ flag: "karga_met" }], opts: [{ text: "그래요. 내가 풀었어요.", to: "challenge" }, { text: "사슬이 삭았던 모양이죠.", check: { skill: "기만", dc: 14, ok: "guest", no: "smell", react: { cora: [["손에 녹 묻은 거, 닦았지? 응. 잘했어.", "wink"], ["녹. 손에 녹!", "surprise"]] } } }] },
     smell: { lines: [ka("손에서 녹 냄새가 나는데! 하! 거짓말도 도전으로 쳐 주지. 돌에서 보자.", "laugh")], to: "challenge" },
     guest: {
       lines: [
-        n("뼈가 붙은 고기 한 덩이가 날아온다. 못 받으면 뭔가 끝장날 것 같은 기세다. 당신은 받아 낸다."),
+        n("뼈가 붙은 고기 한 덩이가 날아온다. 못 받으면 끝장날 것 같은 기세다. 어떻게든 받아 낸다."),
         ka("좋아! 먹어라. 먹는 동안은 아무도 너를 안 죽인다. 우리 할머니의 할머니 때부터 그랬다."),
         c("먹는 동안만이래. 천천히 먹어. 아주 천천히.", "wink", { with: "cora" }),
       ],
@@ -70,23 +70,23 @@ export const karga: Scene = {
     ask: {
       lines: [ka("말해라. 나는 귀가 크다!")],
       opts: [
-        { text: "불가에 끼워 주시오. 손님으로.", if: { not: "tor_guest" }, to: "guest" },
-        { text: "성에서 무슨 일이 있었소?", if: { not: "wall_way" }, check: { skill: "통찰", dc: 14, adv: { flag: "karga_pride" }, ok: "truth", no: "boast", react: { vistra: [["저 사람, 웃는데 하나도 안 웃겨.", "sad"], ["와, 이긴 얘기네! …이긴 거 맞지?", "blink"]], westra: [["지휘관의 거짓말은 대개 남은 이들을 위한 거지.", "calm"], ["승전보치고는 잔이 많이 비었군.", "calm"]] } } },
-        { text: "누가 당신들에게 황야를 비우라고 했소?", once: true, to: "hired" },
-        { text: "나머지 반이 어디 있는지 알고 있소.", if: { flag: "lead_known", not: "lead_told" }, to: "lead" },
-        { text: "이 황야에 묻힌 왕 이야기를 아시오?", if: { flag: "howe_truth", not: "karga_king" }, to: "king" },
-        { text: "볼라가 벼랑에서 구덩이를 파고 있소.", if: { flag: "vola_met", not: ["vola_dead", "vola_leads", "karga_vola"] }, to: "ofVola" },
+        { text: "불가에 끼워 주세요. 손님으로.", if: { not: "tor_guest" }, to: "guest" },
+        { text: "성에서 무슨 일이 있었어요?", if: { not: "wall_way" }, check: { skill: "통찰", dc: 14, adv: { flag: "karga_pride" }, ok: "truth", no: "boast", react: { vistra: [["저 사람, 웃는데 하나도 안 웃겨.", "sad"], ["와, 이긴 얘기네! …이긴 거 맞지?", "blink"]], westra: [["지휘관의 거짓말은 대개 남은 이들을 위한 거지.", "calm"], ["승전보치고는 잔이 많이 비었군.", "calm"]] } } },
+        { text: "누가 당신들에게 황야를 비우라고 했어요?", once: true, to: "hired" },
+        { text: "나머지 반이 어디 있는지 알아요.", if: { flag: "lead_known", not: "lead_told" }, to: "lead" },
+        { text: "이 황야에 묻힌 왕 이야기를 알아요?", if: { flag: "howe_truth", not: "karga_king" }, to: "king" },
+        { text: "볼라가 벼랑에서 구덩이를 파고 있어요.", if: { flag: "vola_met", not: ["vola_dead", "vola_leads", "karga_vola"] }, to: "ofVola" },
         { text: "무리를 걸고 도전한다.", to: "challenge" },
-        { text: "사냥패가 남쪽에 있소. 귀를 세고 다니던데.", if: { flag: "heda_met", not: ["hunters_gone", "hunters_told"] }, to: "hunters" },
-        { text: "잘 먹었소." },
-        { text: "크게 휘두르고 나면 왼쪽 어깨가 열리오.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "shoulder", up: true },
+        { text: "사냥패가 남쪽에 있어요. 귀를 세고 다니던데요.", if: { flag: "heda_met", not: ["hunters_gone", "hunters_told"] }, to: "hunters" },
+        { text: "잘 먹었어요." },
+        { text: "크게 휘두르고 나면 왼쪽 어깨가 비어요.", tag: "파이터", if: { cls: ["fighter"] }, once: true, to: "shoulder", up: true },
         { text: "(고기를 뼈째 씹는다)", tag: "바바리안", if: { cls: ["barbarian"] }, once: true, to: "marrow", up: true },
       ],
     },
     boast: { lines: [ka("하! 벽을 넘었지! 고블린들이 우리 북소리에 오줌을 쌌고! 털북숭이 왕은 침대 밑에 숨었다!", "laugh"), n("둘러앉은 오크들이 함께 웃는다. 한 박자 늦게. 불가에는 빈자리가 열하나 있고, 아무도 거기에 앉지 않는다.")], do: [{ flag: "karga_pride" }], to: "ask" },
     truth: {
       lines: [
-        n("당신은 빈자리를 센다. 열하나다. 당신의 눈길을 따라가던 그가 웃음을 멈춘다."),
+        n("빈자리를 센다. 열하나다. 그 눈길을 따라오던 카르가가 웃음을 멈춘다."),
         ka("…목소리 낮춰라.", "sad"),
         ka("벽은 서쪽이 무너져 있다. 거기까지는 이긴 싸움이었지. 안에 곰이 있었다. 부리가 달린 놈. 앞에 선 놈부터 하나씩."),
         ka("내가 물러나라고 했어야 했다. 했어야 했는데, 그 말이 안 나왔다. 목에 걸려서. 볼라가 대신 소리쳤지.", "sad"),
@@ -98,7 +98,7 @@ export const karga: Scene = {
     hired: {
       lines: [
         ka("손이 깨끗한 젊은 놈이었다. 사과를 깎더군. 끊지도 않고 한 줄로! 껍질은 저기 있다. 재수가 좋을 것 같아서 걸어 놨지."),
-        n("그의 자리 위에 말라비틀어진 사과 껍질이 한 줄로 걸려 있다."),
+        n("카르가의 자리 위에 말라비틀어진 사과 껍질이 한 줄로 걸려 있다."),
         ka("반은 받았고, 반은 성에 있다더군. 그 털북숭이 왕이 갖고 있다고. 그러니 내가 받으러 간 거다!"),
         k("그 왕은 돈 얘기를 들은 적이 없을걸. 둘 다 속인 거야, 자기.", "sad", { with: "callista" }),
         vo("…사과.", "sad", { with: "vola" }),
@@ -107,31 +107,31 @@ export const karga: Scene = {
       to: "ask",
     },
     lead: {
-      lines: [n("당신은 이야기한다. 와이번이 덮친 마차, 봉랍이 찍힌 함, 윗줄의 금화와 그 밑의 납.")],
+      lines: [n("본 대로 이야기한다. 와이번이 덮친 마차, 봉랍이 찍힌 함, 윗줄의 금화와 그 밑의 납까지.")],
       opts: [
         { text: "함에서 꺼낸 납덩이를 불가에 던진다.", if: { flag: "lead_held" }, to: "leadproof" },
-        { text: "말로만 하는 게 아니오. 가서 보시오. 골짜기에 있소.", check: { skill: "설득", dc: 13, adv: { flag: "tor_guest" }, ok: "leadproof", no: "leadno", react: { surina: [["사실은 짧게 말할수록 무겁습니다.", "calm"], ["안 믿기는 게 아니라, 믿고 싶지 않은 겁니다.", "sad"]] } } },
-        { text: "…아니오. 못 들은 걸로 하시오.", to: "ask" },
+        { text: "말로만 하는 게 아니에요. 가서 보세요. 골짜기에 있어요.", check: { skill: "설득", dc: 13, adv: { flag: "tor_guest" }, ok: "leadproof", no: "leadno", react: { surina: [["사실은 짧게 말할수록 무겁습니다.", "calm"], ["안 믿기는 게 아니라, 믿고 싶지 않은 겁니다.", "sad"]] } } },
+        { text: "…아니에요. 못 들은 걸로 하세요.", to: "ask" },
       ],
     },
-    leadno: { lines: [ka("납이라고? 하! 네가 금화를 챙기고 납을 넣었겠지!", "shout"), n("그의 손이 어금니의 금을 만진다. 그 돈으로 씌운 금이다. 손톱으로 긁어 본다. 금이다. 그것만은 진짜다.")], to: "ask" },
+    leadno: { lines: [ka("납이라고? 하! 네가 금화를 챙기고 납을 넣었겠지!", "shout"), n("그러면서도 손은 어금니의 금을 만진다. 그 돈으로 씌운 금이다. 손톱으로 긁어 본다. 그것만은 진짜다.")], to: "ask" },
     witness: { lines: [fe("저, 저는 펠릭이고요. 서기고요. 새 금화 이천 닢이라고 적었는데 백 닢이었어요. 나머지는 납이에요. 제가 적었어요. 제 글씨예요."), n("불가가 조용해진다. 장부가 손에서 손으로 넘어간다. 글을 읽는 오크는 할멈뿐이다. 할멈이 고개를 끄덕인다.")], to: "leadproof" },
     leadproof: {
       lines: [
         n("카르가는 오래 아무 말도 하지 않는다. 불꽃이 튀는 소리만 난다."),
         ka("열하나다."),
         ka("백 닢이면, 한 놈에 아홉 닢. 한 닢이 남는군.", "sad"),
-        n("그가 일어선다. 벽에 걸린 사과 껍질을 떼어 불에 던진다. 탄내가 달다."),
+        n("그가 일어선다. 자리 위에 걸린 사과 껍질을 떼어 불에 던진다. 탄내가 달다."),
         ka("너는 손님이 아니다. 손님은 고기를 먹고 가지. 너는 들고 왔다. 말해 봐라. 나는 이제 어디로 가야 하냐."),
       ],
       do: [{ flag: "lead_told" }, { flag: "lead_shown" }, ...GUEST, { xp: 200 }],
-      opts: [...ORDER, { text: "그건 당신이 정할 일이오.", to: "own" }],
+      opts: [...ORDER, { text: "그건 당신이 정할 일이에요.", to: "own" }],
     },
-    own: { lines: [ka("내가 정하면 또 성이다. 나는 그런 놈이야. 그걸 이제 알겠군.", "sad"), n("그는 도끼를 들었다 놓는다. 며칠 안에 북이 울릴 것이다. 누가 말리지 않으면.")], to: "ask" },
+    own: { lines: [ka("내가 정하면 또 성이다. 나는 그런 놈이야. 그걸 이제 알겠군.", "sad"), n("카르가가 도끼를 들었다 놓는다. 며칠 안에 북이 울릴 것이다. 누가 말리지 않으면.")], to: "ask" },
     king: {
       lines: [
         ka("알지! 부족을 하나로 묶은 왕! 우리 할머니가 자장가로 불렀다!", "laugh"),
-        n("당신은 관을 열어 보았다고 말한다. 안에는 돌멩이뿐이었다고. 싸움을 멈추려고 없는 왕을 지어내 묻은 거라고."),
+        n("관을 열어 보았다고 말한다. 안에는 돌멩이뿐이었다고. 싸움을 멈추려고 없는 왕을 지어내 묻은 거라고."),
         ka("…없었다고."),
         ka("그럼 백 년 동안 다들 누구한테 진 거냐?", "surprise"),
         nu("아무한테도 안 졌지. 그래서 다들 살았단다.", "calm", { here: "nuga" }),
@@ -139,12 +139,12 @@ export const karga: Scene = {
       ],
       do: [{ flag: "karga_king" }, { xp: 75 }],
       opts: [
-        { text: "당신도 그럴 수 있소. 성에 진 게 아니라, 속은 거요.", check: { skill: "설득", dc: 14, adv: { flag: ["karga_truth"] }, ok: "turned", no: "stub", react: { gureum: [["놓아 주는 것도 이기는 일입니다.", "smile"], ["한 번 더 들으면 달라질 겁니다.", "calm"]], westra: [["물러나라는 명령은 누구나 가장 늦게 배우지.", "sad"], ["아직 듣고 있다. 내버려 두지.", "calm"]] } } },
-        { text: "생각해 보시오.", to: "ask" },
+        { text: "당신도 그럴 수 있어요. 성에 진 게 아니라, 속은 거예요.", check: { skill: "설득", dc: 14, adv: { flag: ["karga_truth"] }, ok: "turned", no: "stub", react: { gureum: [["놓아 주는 것도 이기는 일입니다.", "smile"], ["한 번 더 들으면 달라질 겁니다.", "calm"]], westra: [["물러나라는 명령은 누구나 가장 늦게 배우지.", "sad"], ["아직 듣고 있다. 내버려 두지.", "calm"]] } } },
+        { text: "생각해 보세요.", to: "ask" },
       ],
     },
     stub: { lines: [ka("돌멩이한테 배우라고? 하! 나는 카르가다! 돌멩이는 도끼를 못 들지!", "laugh"), n("웃음 끝이 조금 갈라졌다.")], to: "ask" },
-    turned: { lines: [ka("속은 거다."), ka("진 게 아니라. 속은 거. …그건, 말할 수 있겠군.", "smile"), n("그가 불가의 빈자리들을 본다. 처음으로 똑바로."), ka("좋다. 네 말을 듣지. 한 번.")], do: [...GUEST, { xp: 150 }], opts: ORDER },
+    turned: { lines: [ka("속은 거다."), ka("진 게 아니라. 속은 거. …그건, 말할 수 있겠군.", "smile"), n("카르가가 불가의 빈자리들을 본다. 처음으로 똑바로."), ka("좋다. 네 말을 듣지. 한 번.")], do: [...GUEST, { xp: 150 }], opts: ORDER },
     ofVola: { lines: [n("고기를 뜯던 손이 멈춘다."), ka("몇 개나 팠더냐."), ka("열하나. …셋을 채웠다고. 혼자서.", "sad"), ka("그 고집쟁이가 불가에서 나한테 졌다고 했다. 다들 듣는 데서. 내가 틀린 말 하는 놈은 때려도, 맞는 말 하는 놈은 못 때린다."), ka("이 말은 전하지 마라. 전하면 도전으로 치겠다.", "blink")], do: [{ flag: "karga_vola" }, { xp: 50 }], to: "ask" },
     hunters: { lines: [ka("귀를? 우리 귀를?", "shout"), ka("하! 드디어 재미있는 놈들이 왔군! 가자! 저녁 전에 끝낸다!", "laugh"), n("한나절 뒤, 남쪽에서 고함이 났다가 그친다. 오크 둘이 돌아오지 않았고, 사냥패는 아무도 돌아오지 않았다."), vo("귀 얘기 안 해도 갔을 거야. 심심했거든.", "sad", { with: "vola" })], do: [{ flag: "hunters_told" }, { flag: "hunters_gone" }, { rout: "guards", n: 2 }, { off: "heda" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }, ...GUEST, { xp: 100 }], to: "ask" },
 
@@ -168,15 +168,15 @@ export const karga: Scene = {
         { text: "도전을 거둔다.", to: "calloff" },
       ],
     },
-    calloff: { lines: [ka("뭐? 북까지 꺼냈는데?", "surprise"), n("그는 정말로 실망한 얼굴이다. 소풍날 비를 만난 아이 같다."), ka("됐다. 고기나 먹자. 마음 바뀌면 말해라. 나는 언제든 좋다!")], do: [{ clear: "duel_called" }, { walk: [158.8, 74.6] }] },
-    foul: { lines: [ka("하나 대 하나라고 했다.", "sad"), n("그는 화를 내지 않는다. 그래서 더 무섭다."), ka("한 번은 귀가 어두워서 그랬다고 치지. 다음은 없다.")], do: [{ clear: "duel_foul" }, { clear: "duel_called" }, { clear: "duel_lost" }], to: "ask" },
-    lost: { lines: [n("눈을 뜨니 하늘과, 하늘을 가린 커다란 얼굴이 있다."), ka("좋은 싸움이었다! 세 번째 것은 진짜 아팠어! 이야기할 때는 네 번째도 있었다고 해 주마!", "laugh"), n("누군가 물을 끼얹는다. 누군가 등을 두드린다. 졌는데, 아무도 당신을 비웃지 않는다."), v("다시 하지 마. 아니, 하려면 나 자고 있을 때 해.", "hurt", { with: "vistra" })], do: [{ clear: "duel_lost" }, { clear: "duel_ran" }, { clear: "duel_called" }, { heal: true }, { walk: [158.8, 74.6] }, { flag: "duel_fought" }, { xp: 50 }] },
+    calloff: { lines: [ka("뭐? 북까지 꺼냈는데?", "surprise"), n("정말로 실망한 얼굴이다. 소풍날 비를 만난 아이 같다."), ka("됐다. 고기나 먹자. 마음 바뀌면 말해라. 나는 언제든 좋다!")], do: [{ clear: "duel_called" }, { walk: [158.8, 74.6] }] },
+    foul: { lines: [ka("하나 대 하나라고 했다.", "sad"), n("카르가는 화를 내지 않는다. 그래서 더 무섭다."), ka("한 번은 귀가 어두워서 그랬다고 치지. 다음은 없다.")], do: [{ clear: "duel_foul" }, { clear: "duel_called" }, { clear: "duel_lost" }], to: "ask" },
+    lost: { lines: [n("눈을 뜨니 커다란 얼굴이 하늘을 가리고 있다."), ka("좋은 싸움이었다! 세 번째 건 진짜 아팠다! 이야기할 때는 네 번째도 있었다고 해 주마!", "laugh"), n("누군가 물을 끼얹는다. 누군가 등을 두드린다. 졌는데, 아무도 당신을 비웃지 않는다."), v("다시 하지 마. 아니, 하려면 나 자고 있을 때 해.", "hurt", { with: "vistra" })], do: [{ clear: "duel_lost" }, { clear: "duel_ran" }, { clear: "duel_called" }, { heal: true }, { walk: [158.8, 74.6] }, { flag: "duel_fought" }, { xp: 50 }] },
     won: {
       lines: [
         n("카르가가 한쪽 무릎을 꿇고 있다. 둘러선 오크들의 북이 멎는다. 그가 피 섞인 침을 뱉고, 고개를 든다."),
         ka("…"),
         ka("졌다."),
-        n("아주 작은 목소리인데, 모두가 들었다. 가장 놀란 얼굴은 카르가 자신이다."),
+        n("아주 작은 목소리인데, 모두가 들었다. 가장 놀란 것은 카르가 자신이다."),
         ka("하. 하하! 졌다! 이거, 말하니까 별것 아니잖아! 졌다!", "laugh"),
         vo("거봐.", "smile", { with: "vola" }),
         ka("자, 주인. 하나다. 무엇이든 하나. 말해라."),
@@ -193,15 +193,15 @@ export const karga: Scene = {
       do: [{ flag: "horde_word" }, ...MARCH, { xp: 150 }],
     },
     orderguard: {
-      lines: [ka("지키라고? 안 뺏고? 그럼 뭘 먹고 사나?"), n("당신은 통행세 이야기를 한다. 위험한 길을 함께 걸어 주고 받는 돈이다. 그는 손가락을 꼽아 셈을 한다. 세 번이나 다시 센다."), ka("때리지 않았는데 돈을 준다. …이상한 장사군. 해 보지!", "surprise"), ka("전쟁길 이름부터 바꿔야겠어. 뭐가 좋을까. 카르가 길!", "laugh")],
+      lines: [ka("지키라고? 안 뺏고? 그럼 뭘 먹고 사나?"), n("통행세 이야기를 해 준다. 위험한 길을 함께 걸어 주고 받는 돈이다. 카르가가 손가락을 꼽는다. 세 번이나 다시 센다."), ka("때리지 않았는데 돈을 준다. …이상한 장사군. 해 보지!", "surprise"), ka("전쟁길 이름부터 바꿔야겠어. 뭐가 좋을까. 카르가 길!", "laugh")],
       do: [{ flag: "horde_word" }, { flag: "horde_guard" }, { flag: "tor_peace" }, ...GUEST, ...WALL, { xp: 200 }, { walk: [158.8, 74.6] }],
     },
     ordervola: {
       lines: [
-        n("불가가 술렁인다. 카르가는 술렁이지 않는다. 그는 금을 씌운 어금니를 혀로 한 번 만진다."),
+        n("불가가 술렁인다. 카르가는 술렁이지 않는다. 금을 씌운 어금니를 혀로 한 번 더듬을 뿐이다."),
         ka("그 애가 앉겠다고 하면."),
         vo("…안 앉아.", "sad", { with: "vola" }),
-        n("그녀가 빈자리들을 본다. 늙은이들을 본다. 아이를 본다.", { with: "vola" }),
+        n("볼라가 빈자리들을 본다. 늙은이들을 본다. 아이를 본다.", { with: "vola" }),
         vo("서서 할 거야.", "calm", { with: "vola" }),
         ka("하! 그래! 나는 이제 뭘 하지? 아, 그래. 여덟을 데리러 가야지. 내가 두고 왔으니까.", "smile"),
       ],
@@ -225,9 +225,9 @@ export const karga: Scene = {
     wallask: {
       lines: [n("북소리가 돌벽에 부딪혀 돌아온다. 위에서 고블린들이 뛰어다니는 소리가 난다.")],
       opts: [
-        { text: "지금이다. 북을 더 크게 쳐라. 우리는 옆으로 들어간다.", to: "assault" },
-        { text: "그만두시오. 살아 있는 사람을 데리고 돌아가시오.", check: { skill: "설득", dc: 15, adv: { with: "vola" }, ok: "retreat", no: "deaf", react: { vola: [["…고마워. 진짜로.", "sad"], ["귀만 크지, 안 들어.", "sad"]], gureum: [["북이 멎으니, 바람 소리가 들립니다.", "calm"], ["제 북소리가 너무 커서 아무것도 안 들리는 겁니다.", "sad"]] } } },
-        { text: "잠시만 버티시오." },
+        { text: "지금이에요. 북을 더 크게 쳐요. 우리는 옆으로 들어갈게요.", to: "assault" },
+        { text: "그만둬요. 살아 있는 사람을 데리고 돌아가세요.", check: { skill: "설득", dc: 15, adv: { with: "vola" }, ok: "retreat", no: "deaf", react: { vola: [["…고마워. 진짜로.", "sad"], ["귀만 크지, 안 들어.", "sad"]], gureum: [["북이 멎으니, 바람 소리가 들립니다.", "calm"], ["제 북소리가 너무 커서 아무것도 안 들리는 겁니다.", "sad"]] } } },
+        { text: "잠시만 버텨 줘요." },
       ],
     },
     deaf: { lines: [ka("돌아가? 빈손으로? 이번엔 못 해!", "fight"), n("화살이 하나 더 날아와 그의 투구를 스친다.")], to: "wallask" },
@@ -235,8 +235,8 @@ export const karga: Scene = {
       lines: [ka("쳐라! 할머니도 들으시게 쳐라!", "shout"), n("북이 울린다. 땅이 울린다. 성안의 발소리가 모두 서쪽으로 몰린다. 뜰이 비고, 감시대가 비고, 문이 빈다."), n("도끼와 돌이 부딪히는 소리가 오래 이어진다. 이긴 소리인지 진 소리인지는, 그치기 전에는 모른다.")],
       do: [{ flag: "siege_helped" }, { rout: "yard", n: 3 }, { rout: "winch", n: 2 }, { rout: "barracks", n: 3 }, { xp: 200 }],
     },
-    wallwon: { lines: [ka("벽 위에 앉아 봤다! 카르가가! 크래그모 성벽에!", "laugh"), n("그의 뒤에 오크들이 앉아 있다. 몇은 기대어 있고, 몇은 누워 있다. 누운 사람에게는 망토가 덮여 있다."), ka("셋이다. 이번엔 셋. …이번엔 내가 지고 갈 거다.", "sad")] },
-    retreat: { lines: [n("그가 위를 보고, 뒤를 본다. 뒤에는 살아 있는 오크 일곱이 그를 보고 있다."), ka("…"), ka("물러나라.", "sad"), n("말이 나왔다. 북이 멎는다. 오크들이 하나씩 등을 돌린다. 한 사람도 달리지 않는다."), ka("나왔네. 그 말이. 석 달 늦게.", "smile")], do: [{ flag: "siege_off" }, { flag: "tor_peace" }, { gone: "siege" }, { leave: true }, { xp: 300 }] },
+    wallwon: { lines: [ka("벽 위에 앉아 봤다! 카르가가! 크래그모 성벽에!", "laugh"), n("등 뒤로 오크들이 앉아 있다. 몇은 기대어 있고, 몇은 누워 있다. 누운 사람에게는 망토가 덮여 있다."), ka("셋이다. 이번엔 셋. …이번엔 내가 지고 갈 거다.", "sad")] },
+    retreat: { lines: [n("카르가가 위를 보고, 뒤를 본다. 살아 있는 오크 일곱이 마주 본다."), ka("…"), ka("물러나라.", "sad"), n("말이 나왔다. 북이 멎는다. 오크들이 하나씩 등을 돌린다. 한 사람도 달리지 않는다."), ka("나왔네. 그 말이. 석 달 늦게.", "smile")], do: [{ flag: "siege_off" }, { flag: "tor_peace" }, { gone: "siege" }, { leave: true }, { xp: 300 }] },
     shoulder: { lines: [ka("하! 타르쉬 영감하고 똑같은 소리를 하는군!", "laugh"), ka("그 어깨를 보고 들어온 놈이 여태 넷이다. 넷 다 누웠지. 다섯째는 되지 마라.", "wink")], do: [{ xp: 40 }], to: "ask" },
     marrow: { lines: [n("골수까지 빨아 먹은 뼈를 불에 던지자, 불가의 오크들이 무릎을 두드린다."), ka("봐라! 먹을 줄 아는 놈이 왔다! 저 뼈는 우리 막내도 못 깨는데!", "laugh")], do: [...GUEST, { xp: 40 }], to: "ask" },
   },
@@ -289,7 +289,7 @@ export const tarsh: Scene = {
         { text: "저 돌은 뭐예요?", once: true, to: "ring" },
         { text: "카르가는 어떻게 싸워요?", if: { flag: "duel_rule" }, once: true, to: "how" },
         { text: "봉화는 무슨 뜻으로 올려요?", once: true, to: "beacon" },
-        { text: "떠나고 싶죠?", once: true, to: "go" },
+        { text: "떠나고 싶으시죠?", once: true, to: "go" },
         { text: "무릎 조심하세요." },
         { text: "무릎을 펼 때 숨을 뱉어 보세요. 천천히.", tag: "몽크", if: { cls: ["monk"] }, once: true, to: "knee", up: true },
       ],
@@ -298,7 +298,7 @@ export const tarsh: Scene = {
     how: { lines: [ta("크게 휘두르고, 크게 빈다네. 휘두르고 나서 숨을 한 번 쉬어. 어릴 때부터 못 고쳤지."), ta("뒤로 물러나면 돌진하네. 옆으로 도는 놈을 제일 싫어하고."), ta("나는 아무 말도 안 했네.", "wink")], do: [{ flag: "karga_moves" }, { xp: 25 }], to: "ask" },
     beacon: { lines: [ta("북서쪽 언덕 말이지. 연기 하나면 '모여라'. 진이 통째로 비네. 둘이면 '성에서 온다'. 다들 동쪽으로 달려가지."), ta("젖은 풀을 얹어야 연기가 나네. 마른 장작만 때면 그냥 따뜻할 뿐이고."), ta("…그걸 왜 묻나?", "blink")], do: [{ flag: "beacon_word" }, { xp: 25 }], to: "ask" },
     go: { lines: [ta("떠나고 싶은 게 아니라, 앉고 싶은 걸세. 성벽을 안 보고 앉을 수 있는 데."), ta("내 아들이 열하나 가운데 있네. 볼라가 셋째로 지고 온 게 그 녀석이지. 고맙다는 말을 못 했어.", "sad")], do: [{ flag: "tarsh_son" }, { xp: 25 }], to: "ask" },
-    knee: { lines: [n("늙은 오크가 못 미더운 얼굴로 따라 한다. 뚝, 소리가 나고, 그의 눈이 커진다."), ta("…서른 해 만에 조용하구먼. 자네, 여기 눌러앉을 생각은 없나?", "laugh")], do: [{ xp: 50 }], to: "ask" },
+    knee: { lines: [n("늙은 오크가 못 미더운 얼굴로 따라 한다. 뚝, 소리가 나고, 눈이 커진다."), ta("…서른 해 만에 조용하구먼. 자네, 여기 눌러앉을 생각은 없나?", "laugh")], do: [{ xp: 50 }], to: "ask" },
   },
 };
 
@@ -316,7 +316,7 @@ export const bo: Scene = {
         { text: "잘 그렸네." },
       ],
     },
-    button: { lines: [bo_("단추!", "surprise"), bo_("이름이 있어? 양이? 그럼 못 먹잖아!", "surprise"), n("아이는 한참 생각한다. 아이의 세상이 조금 넓어지는 중이다."), bo_("…안 먹을래. 이름 있는 건 안 먹을래.", "calm")], do: [{ flag: "bo_button" }, { xp: 25 }], to: "ask" },
+    button: { lines: [bo_("단추!", "surprise"), bo_("이름이 있어? 양이? 그럼 못 먹잖아!", "surprise"), n("아이가 한참 생각한다. 세상이 조금 넓어지는 얼굴이다."), bo_("…안 먹을래. 이름 있는 건 안 먹을래.", "calm")], do: [{ flag: "bo_button" }, { xp: 25 }], to: "ask" },
     peel: { lines: [bo_("깨끗한 아저씨가 깎아 놓고 갔어. 사과는 자기가 먹고."), bo_("나 달라고 했는데 '이건 네 게 아니란다' 그랬어. 웃으면서. 그 아저씨 웃을 때 눈은 안 웃어.", "sad")], do: [{ flag: "apple_man" }, { xp: 25 }], to: "ask" },
     live: { lines: [bo_("좋아! 할머니가 이야기 해 주고, 타르쉬 할아버지가 업어 줘. 삼촌은 안 돌아왔어."), bo_("다들 조용히 하는 놀이를 해. 내가 삼촌 얘기 하면.", "sad")], to: "ask" },
   },
@@ -352,17 +352,17 @@ export const heda: Scene = {
     again: { lines: [he("셈이 바뀌었어? 우리 셈은 그대로야.")], to: "ask" },
     ask: { lines: [he("귀는 여섯. 아직 멀었지.")], opts: [{ text: "한패로 끼워 줘요. 진을 같이 치죠.", to: "raid" }, { text: "여기를 떠나요. 진에 오크가 스물이 넘어요.", check: { skill: "위협", dc: 15, ok: "scared", no: "noluck", react: { westra: [["물러날 줄 아는 것도 셈이다.", "calm"], ["저 여자는 겁이 없는 게 아니다. 셈이 틀린 거지.", "calm"]] } } }, ...DEAL, { text: "그 끈, 내려놔. (무기를 든다)", do: [{ turn: true }] }, { text: "그럼 이만." }] },
     whose: { lines: [he("하나는 봉화대에서 졸던 놈. 하나는 물 뜨러 온 놈. 하나는…", "calm"), mi("하나는 작았어요. 반값으로 쳐야 돼요. 세 쌍이 아니라 두 쌍 반…", { here: "minka" }), n("야로가 불에서 고개를 돌린다.", { here: "jaro" }), s("…작았다고 했습니까.", "fight", { with: "surina" })], do: [{ flag: "ears_seen" }], to: "ask" },
-    noluck: { lines: [he("재밌다. 그런데 우리는 귀를 세지 말을 세지 않아.", "wink")], to: "ask" },
+    noluck: { lines: [he("재밌네. 그런데 우리가 세는 건 귀지, 말이 아니야.", "wink")], to: "ask" },
     raid: {
       lines: [he("좋지! 너희가 앞, 우리는 뒤에서 활. 귀는 반반.", "smile"), a("앞에 세우고 뒤에서 쏜다. 그 화살이 누구 등을 볼지 묻지 않겠다.", "calm", { with: "naivara" })],
       opts: [
-        { text: "그러지. 파수부터 치자.", to: "raided" },
+        { text: "좋아요. 파수부터 치죠.", to: "raided" },
         { text: "생각해 볼게요.", to: "ask" },
       ],
     },
     raided: { lines: [n("해가 기울기 전에 일이 끝난다. 능선에서 넷, 진의 입구에서 둘. 사냥패는 뒤에서 활을 쏘았고, 귀는 앞에서 잘랐다."), n("진에서 북이 울린다. 이제 저쪽에서도 당신들을 안다."), he("열여덟. 아홉 쌍. 셈이 빠른 날이네.", "laugh"), ro("…나 저 끈 못 보겠어.", "sad", { with: "rowan" })], do: [{ flag: "hunters_side" }, { clear: "pact_patrol" }, { clear: "pact_beacon" }, { rout: "patrol", n: 3 }, { rout: "guards", n: 2 }, { gold: 25 }, { flag: "karga_sore" }, { xp: 100 }] },
     nomoney: {
-      lines: [n("헤다의 웃음이 얼굴에 남아 있고, 눈만 먼저 식는다."), he("없다고."), mi("그, 그럼 화살값이랑 밥값이랑 빼면, 우리가 지금 열네 닢 빚진 거예요."), ja("집에 보낼 돈이…", "sad"), he("백 닢이 필요해. 어디서든.", "calm"), n("그녀의 눈이 당신의 지갑에서 멈춘다.")],
+      lines: [n("헤다의 얼굴에 웃음은 남아 있는데, 눈이 먼저 식는다."), he("없다고."), mi("그, 그럼 화살값이랑 밥값이랑 빼면, 우리가 지금 열네 닢 빚진 거예요."), ja("집에 보낼 돈이…", "sad"), he("백 닢이 필요해. 어디서든.", "calm"), n("식은 눈이 당신의 지갑에 가서 멎는다.")],
       do: [{ flag: "hunters_know" }, { xp: 75 }],
       opts: [
         { text: "골짜기에 엎어진 마차가 있어요. 새 금화 백 닢이 그대로 있고요.", if: { flag: "lead_seen", not: "gold_taken" }, to: "wreckgold" },
@@ -371,15 +371,15 @@ export const heda: Scene = {
         { text: "먼저 친다. (무기를 든다)", do: [{ turn: true }] },
       ],
     },
-    wreckgold: { lines: [n("다섯 사람이 서로를 본다. 짐을 싸는 데는 열을 셀 만큼도 걸리지 않는다."), he("너희, 셈을 할 줄 아네.", "smile"), n("그들은 윗줄만 걷어 갈 것이다. 밑을 파 보기 전에 능선의 그림자가 돌아오지 않는다면.")], do: [{ flag: "hunters_gone" }, { flag: "gold_taken" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }, { leave: true }, { xp: 150 }] },
+    wreckgold: { lines: [n("다섯 사람이 서로를 본다. 짐은 열을 세기도 전에 다 싼다."), he("너희, 셈을 할 줄 아네.", "smile"), n("사냥패는 윗줄만 걷어 갈 것이다. 그 전에 능선의 그림자가 돌아오지만 않는다면.")], do: [{ flag: "hunters_gone" }, { flag: "gold_taken" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }, { leave: true }, { xp: 150 }] },
     paid: { lines: [he("…스무 닢이면 네 사람 노자네. 나는 걸어가지."), ja("고맙습니다. 저는, 저는 이 일 안 맞는 것 같았어요.", "sad"), n("떠나기 전에 일제가 끈을 풀어 귀 여섯을 하나씩 땅에 묻는다. 아무도 말리지 않는다.")], do: [{ flag: "hunters_gone" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }, { leave: true }, { xp: 150 }] },
-    scared: { lines: [n("헤다가 당신의 어깨 너머를, 능선을, 하늘을 차례로 본다. 셈을 다시 하는 눈치다."), he("위험한 데 비해 남는 게 없네. 접자."), rl("덫은 걷고 가야 돼. 여우 다친다.", { here: "rolf" })], do: [{ flag: "hunters_gone" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }, { leave: true }, { xp: 125 }] },
+    scared: { lines: [n("헤다가 이쪽의 어깨 너머를, 능선을, 하늘을 차례로 본다. 셈을 다시 하는 눈치다."), he("위험한 데 비해 남는 게 없네. 접자."), rl("덫은 걷고 가야 돼. 여우 다친다.", { here: "rolf" })], do: [{ flag: "hunters_gone" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }, { leave: true }, { xp: 125 }] },
     rob: { lines: [he("그럼 빌려 가지 뭐.", "smile")], do: [{ turn: true }] },
     sour: { lines: [he("백 닢. 어디서든.", "calm")], opts: [{ text: "골짜기에 엎어진 마차가 있어요. 새 금화 백 닢이 그대로 있고요.", if: { flag: "lead_seen", not: "gold_taken" }, to: "wreckgold" }, { text: "스무 닢 줄게요. 집에 갈 노자로.", if: { gold: 20 }, do: [{ gold: -20 }], to: "paid" }, { text: "(무기를 든다)", do: [{ turn: true }] }, { text: "물러난다." }] },
   },
 };
 const brief = (lines: Scene["beats"][string]["lines"], flag: string): Scene => ({ start: [{ to: "open" }], beats: { open: { lines, do: [{ flag }] } } });
 export const rolf = brief([rl("발밑 봐. 북쪽 풀밭에 셋 놨어. 오크 발에 맞춘 거라 너희는 무릎까지 나가."), rl("여우 덫은 따로 놨어. 여우는 안 다치는 걸로.", "smile")], "rolf_word");
-export const minka = brief([mi("귀가 여섯이면 세 쌍인데, 하나가 짝이 안 맞아요. 그러니까 넷이거나, 아니면 하나가 한쪽이 원래 없었거나…"), n("그녀는 끈을 처음부터 다시 센다. 스무 번째쯤인 것 같다."), mi("…틀리면 안 되잖아요. 돈인데.", "sad")], "minka_word");
+export const minka = brief([mi("귀가 여섯이면 세 쌍인데, 하나가 짝이 안 맞아요. 그러니까 넷이거나, 아니면 하나가 한쪽이 원래 없었거나…"), n("민카가 끈의 귀를 처음부터 다시 센다. 스무 번째쯤인 것 같다."), mi("…틀리면 안 되잖아요. 돈인데.", "sad")], "minka_word");
 export const jaro = brief([ja("저는 농부였어요. 밭을 빚으로 넘기기 전에는."), ja("오크는 괴물이라고 들었어요. 근데 물 뜨러 온 그 사람, 노래를 하고 있었어요. 자장가 같은 거.", "sad")], "jaro_word");
-export const ilse = brief([n("그녀는 능선을 보고 있다. 당신을 보지 않고 손가락 하나를 든다. 조용히 하라는 뜻이다."), n("구름 그림자 하나가 다른 구름들과 반대로 움직인다."), il("오늘만 세 번째. …대장은 안 믿어.")], "talon_word");
+export const ilse = brief([n("활잡이 여자가 능선을 보고 있다. 이쪽은 보지도 않고 손가락 하나를 든다. 조용히 하라는 뜻이다."), n("구름 그림자 하나가 다른 구름들과 반대로 움직인다."), il("오늘만 세 번째. …대장은 안 믿어.")], "talon_word");

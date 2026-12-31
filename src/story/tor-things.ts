@@ -57,7 +57,7 @@ export const leadchest: Scene = {
   beats: {
     open: {
       lines: [
-        n("엎어진 마차 밑에 쇠테를 두른 함이 있다. 자물쇠에 붉은 봉랍이 찍혀 있고, 문양은 긁혀 있지 않다."),
+        n("엎어진 마차 밑에 쇠테를 두른 함이 있다. 자물쇠에 붉은 봉랍이 찍혀 있고, 문양은 긁어내지 않은 그대로다."),
         n("본 적이 있는 문양이다. 상단의 짐에, 그리고 고블린의 품에 있던 것.", { flag: "noble_hint" }),
         s("제가 지키던 마차에 찍혀 있던 것과 같은 봉랍입니다.", "fight", { with: "surina" }),
       ],
@@ -129,7 +129,7 @@ const plant = (title: string, where: string, after: string[], effects: Effect[])
     hide: { lines: [...after.map((q) => n(q)), a("사냥꾼의 솜씨다. 칭찬은 아니다.", "calm", { with: "naivara" }), we("적으로 적을 치는 건 병법이지. 다만 저 비명은 우리가 낸 거다.", "sad", { with: "westra" })], do: [{ clear: "egg_held" }, { clear: "eggs_gone" }, ...effects, { xp: 150 }] },
   },
 });
-export const eggcamp = plant("진의 가장자리", "진의 장작더미 뒤다. 경비는 불 쪽을 보고 있다.", ["얼마 지나지 않아 해가 꺼진다. 구름이 아니다.", "불가에서 솥이 날고, 천막이 찢어지고, 북이 울리다 만다. 긴 울음이 능선으로 돌아갈 때 그 발톱에는 알이 둘 들려 있다. 진에는 성한 천막이 하나도 없다."], [{ flag: "egg_camp" }, { flag: "karga_sore" }, { rout: "camp", n: 3 }, { rout: "guards", n: 2 }]);
+export const eggcamp = plant("진의 가장자리", "진의 장작더미 뒤다. 경비는 불 쪽을 보고 있다.", ["얼마 지나지 않아 해가 꺼진다. 구름이 아니다.", "불가에서 솥이 날고, 천막이 찢어지고, 북이 울리다 만다. 어미가 긴 울음을 끌며 능선으로 돌아간다. 발톱에는 알이 둘 들려 있다. 진에는 성한 천막이 하나도 없다."], [{ flag: "egg_camp" }, { flag: "karga_sore" }, { rout: "camp", n: 3 }, { rout: "guards", n: 2 }]);
 export const egghunt = plant("귀를 꿴 끈 밑", "사냥패의 짐 더미 옆이다. 다섯 사람은 귀를 세느라 바쁘다.", ["헤다가 하늘을 올려다보며 셈을 한다. 그림자의 크기, 다섯 사람, 화살의 수. 셈은 맞지 않는다.", "끈이 끊어지고, 귀가 흩어지고, 사람들이 흩어진다. 늪 쪽으로 달려간 둘은 다시 보이지 않는다. 알은 제 어미에게 돌아간다."], [{ flag: "egg_hunt" }, { flag: "hunters_gone" }, { off: "heda" }, { off: "rolf" }, { off: "minka" }, { off: "jaro" }, { off: "ilse" }]);
 
 /** 묻힌 왕의 관. */
@@ -146,7 +146,7 @@ export const coffin: Scene = {
       ],
     },
     heavy: { lines: [n("뚜껑이 손가락 하나만큼 밀리다 멎는다. 틈으로 들여다본 어둠은 이상하게 비어 보인다. 이만큼 밀렸으면 다음은 쉬울 것이다.")], opts: [{ text: "숨을 고르고 마저 민다.", to: "stones0" }, { text: "그만둔다." }] },
-    unnamed: { lines: [n("글자는 닳았고, 부족의 말은 서로 다르다. 읽을 수 있는 것은 하나뿐이다. '여기 우리가 진 사람이 눕다.'")], to: "open" },
+    unnamed: { lines: [n("글자는 닳았고, 부족의 말은 서로 다르다. 읽을 수 있는 것은 하나뿐이다. '우리 모두를 이긴 사람이 여기 누웠다.'")], to: "open" },
     names: { lines: [n("이름이 아니다. 아홉 이름은 저마다 그 부족의 말로 같은 뜻이다. '아무도 아님.'"), t("거짓말인데, 슬프지 않아요. 이상한 거짓말이에요.", "blink", { with: "tallis" })], do: [{ flag: "howe_truth" }, { xp: 100 }], to: "open" },
     stones0: { lines: [n("돌이 돌을 긁는 소리가 방을 채운다. 백 년 묵은 공기가 한숨처럼 나온다.")], do: [{ flag: "king_open" }, { flag: "howe_truth" }, { xp: 100 }], to: "stones" },
     stones: {
@@ -168,14 +168,14 @@ export const sunken: Scene = {
   start: [{ if: { flag: "sunken_out" }, to: "done" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("부들 사이로 쇠의 모서리가 보인다. 사람의 어깨다. 갑옷을 입은 채로 가라앉은 사람이, 한 손을 위로 뻗고 있다."), n("손은 뼈만 남았는데, 아직 무언가를 물 위로 들고 있다. 깃대다.")],
+      lines: [n("부들 사이로 쇠 모서리가 보인다. 사람의 어깨다. 갑옷을 입은 채로 가라앉은 사람이, 한 손을 위로 뻗고 있다."), n("손은 뼈만 남았는데, 아직 무언가를 물 위로 들고 있다. 깃대다.")],
       opts: [
         { text: "짐을 벗고, 배를 깔고 기어가 끌어낸다.", if: { flag: "bog_way" }, to: "out" },
         { text: "밧줄을 걸어 당긴다.", check: { skill: "운동", dc: 14, adv: { with: "vola" }, ok: "out", no: "sink", react: { vola: [["당기는 건 내가 좀 하지.", "smile"], ["놔. 같이 빠져.", "shout"]] } } },
         { text: "그대로 둔다." },
       ],
     },
-    sink: { lines: [n("진흙이 한 번 쩝, 하고 소리를 낸다. 당신의 무릎까지 삼키고 나서야 놓아준다. 뭍을 따라 다가가는 법을 아는 사람이 있을 것이다.")], do: [{ wear: 0.1 }] },
+    sink: { lines: [n("진흙이 한 번 쩝, 하고 소리를 낸다. 무릎까지 삼키고 나서야 놓아준다. 뭍을 따라 다가가는 법을 아는 사람이 있을 것이다.")], do: [{ wear: 0.1 }] },
     out: {
       lines: [
         n("진흙이 마지못해 내준다. 갑옷은 녹 하나 없다. 늪은 가져간 것을 잘 보관한다."),

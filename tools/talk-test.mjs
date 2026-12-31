@@ -77,7 +77,7 @@ await Promise.all([
   (async () => {
     const p = await open();
     await begin(p); await p.mouse.click(300, 200); await p.waitForTimeout(100); await tick(p, 2);
-    const run = async () => { const a = (await st(p)).tone; for (let i = 0; i < 24; i++) { await tick(p, 1); await p.waitForTimeout(28); } return (await st(p)).tone - a; };
+    const run = async () => { const a = (await st(p)).tone; for (let i = 0; i < 40; i++) { await tick(p, 1); await p.waitForTimeout(28); } return (await st(p)).tone - a; };
     // 지문이 나오는 동안에는 조용하고, 말이 나오는 동안에는 소리가 난다
     const line = () => p.evaluate(() => window.__game.talk.state?.line?.by);
     let quiet = null, loud = null;

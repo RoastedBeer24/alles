@@ -13,11 +13,11 @@ const s = voice("surina"), v = voice("vistra"), c = voice("cora"), a = voice("na
 /** 비밀 하나를 값으로 냈다. 하나를 물을 수 있고, 지나가도 된다. */
 const SOLD: Effect[] = [{ flag: "counter_paid" }, { flag: "counter_owes" }];
 const BUY: Opt[] = [
-  { text: "동쪽 방의 측량사에 대해.", if: { not: ["hester_doomed", "hester_dead", "hester_turned"] }, to: "tellHester" },
-  { text: "맨 아래의 문에 대해.", if: { not: "door_secret" }, to: "tellDoor" },
-  { text: "이 밑에 숨어 있는 사람에 대해.", if: { not: ["tallis_hint", "tallis_met"] }, to: "tellTallis" },
-  { text: "우리를 이리로 오게 한 사람에 대해.", if: { not: "noble_secret" }, to: "tellNoble" },
-  { text: "당신에 대해.", if: { not: "nurse_known" }, to: "tellSelf" },
+  { text: "동쪽 방의 측량사 이야기요.", if: { not: ["hester_doomed", "hester_dead", "hester_turned"] }, to: "tellHester" },
+  { text: "맨 아래의 문 이야기요.", if: { not: "door_secret" }, to: "tellDoor" },
+  { text: "이 밑에 숨어 있는 사람 이야기요.", if: { not: ["tallis_hint", "tallis_met"] }, to: "tellTallis" },
+  { text: "우리를 이리로 오게 한 사람 이야기요.", if: { not: "noble_secret" }, to: "tellNoble" },
+  { text: "당신 이야기요.", if: { not: "nurse_known" }, to: "tellSelf" },
   { text: "아무것도 듣지 않을래요.", to: "wise" },
 ];
 
@@ -80,7 +80,7 @@ export const counter: Scene = {
       ],
     },
     grown: { lines: [n("눈이 천천히 깜빡인다. 한 번. 두 번."), u("이가 빠질 만큼 살았어? 사과를 팔 만큼?", "surprise"), u("그럼 늦은 게 아니구나. 내가 못 찾은 게 아니라, 그 애가 이긴 거구나. 숨바꼭질을.", "smile"), v("…나 안 울어. 이건 습기야.", "sad", { with: "vistra" })], do: [{ flag: "shoes_paired" }, { xp: 150 }], to: "leave" },
-    alive: { lines: [n("당신은 물길에서 주운 뜨개 신발을 내민다. 그것이 목에 건 한 짝과 나란히 놓인다. 두 짝은 크기가 같다."), u("…물길로. 그래. 그 애는 거기를 좋아했어. 내가 가지 말라고 했지. 천 번은 말했어.", "sad"), u("말을 안 들었구나. 착하기도 하지.", "smile")], do: [{ flag: "shoes_paired" }, { xp: 100 }], to: "leave" },
+    alive: { lines: [n("물길에서 주운 뜨개 신발을 내민다. 그것이 목에 건 한 짝을 나란히 대 본다. 두 짝은 크기가 같다."), u("…물길로. 그래. 그 애는 거기를 좋아했어. 내가 가지 말라고 했지. 천 번은 말했어.", "sad"), u("말을 안 들었구나. 착하기도 하지.", "smile")], do: [{ flag: "shoes_paired" }, { xp: 100 }], to: "leave" },
     blank: { lines: [u("비어 있어? 그럼, 안 죽었구나. 그 집 어른들은 죽은 아이 이름만 적었어.", "surprise")], to: "rest" },
     rest: { lines: [u("그렇구나. 다 찾았으면, 세지 않아도 되지."), n("그것이 자기 팔을 내려다본다. 빼곡한 금들 위를 손바닥으로 한 번 쓴다. 칠판을 지우듯이.")], to: "leave" },
     leave: {
@@ -98,11 +98,11 @@ export const counter: Scene = {
     // ---- 비밀을 판다
     self: {
       lines: [
-        n("당신은 아무에게도 하지 않은 말을 고른다. 입 밖으로 내자, 생각보다 짧다."),
+        n("아무에게도 한 적 없는 말을 고른다. 입 밖에 내고 보니, 생각보다 짧다."),
         n("고향에서 도망치던 밤, 당신은 뒤를 돌아보지 않았다. 부르는 소리를 들었는데도.", { back: ["criminal", "outlander", "sailor", "urchin"] }),
-        n("당신이 외운 기도문 가운데 하나는, 당신이 지어낸 것이다. 아무도 눈치채지 못했다.", { back: ["acolyte", "hermit", "sage"] }),
+        n("늘 외우는 기도문 가운데 하나는, 당신이 지어낸 것이다. 아무도 눈치채지 못했다.", { back: ["acolyte", "hermit", "sage"] }),
         n("명령이 아니었다. 그날 그 문을 닫은 것은 당신의 생각이었다.", { back: ["soldier", "noble"] }),
-        n("그 노래는, 그 물건은, 그 솜씨는 당신의 것이 아니었다. 먼저 간 사람의 것이었다.", { back: ["entertainer", "artisan", "folk"] }),
+        n("그 노래도, 그 물건도, 그 솜씨도 당신 것이 아니었다. 먼저 간 사람의 것이었다.", { back: ["entertainer", "artisan", "folk"] }),
         n("눈이 천천히 깜빡인다. 삼키는 소리가 난다."),
         u("맛있구나. 오래 묵은 거네."),
         n("이상하게도, 말하고 나니 그것이 무엇이었는지 잠깐 떠오르지 않는다."),
@@ -117,15 +117,15 @@ export const counter: Scene = {
         { text: "나이바라가 삯을 받고 길을 바꾼 것.", if: { flag: "naivara_truth", not: "sold_naivara" }, do: [{ flag: "sold_naivara" }], to: "soldNaivara" },
         { text: "코라가 젠타림에게 진 빚.", if: { flag: "cora_zhent", not: "sold_cora" }, do: [{ flag: "sold_cora" }], to: "soldCora" },
         { text: "칼리스타의 옷깃 안에 있는 은빛 하프.", if: { flag: "callista_harper", not: "sold_callista" }, do: [{ flag: "sold_callista" }], to: "soldCallista" },
-        { text: "로완의 피에 대한 이야기.", if: { flag: "rowan_met", not: "sold_rowan" }, do: [{ flag: "sold_rowan" }], to: "soldRowan" },
+        { text: "로완의 피를 두고 도는 이야기.", if: { flag: "rowan_met", not: "sold_rowan" }, do: [{ flag: "sold_rowan" }], to: "soldRowan" },
         { text: "로이윈이 두 달 전 편지에 쓴 가설.", if: { flag: "roywyn_truth", not: "sold_roywyn" }, do: [{ flag: "sold_roywyn" }], to: "soldRoywyn" },
         { text: "아니에요. 그만두죠.", to: "ask" },
       ],
     },
     soldSurina: { lines: [u("쇠를 입은 아이구나. 무거운 걸 들고 있었네.", "calm"), s("…그건 제 입으로 말씀드릴 일이었습니다.", "sad", { with: "surina" })], opts: [{ text: "미안해요. 먼저 물었어야 했어요.", if: { with: "surina" }, check: { skill: "설득", dc: 12, ok: "amends", no: "hurtSurina", react: { vistra: [["…쟤가 고개 끄덕이면 진짜 끄덕인 거야.", "blink"], ["나라도 화났을 거야.", "sad"]], callista: [["사과는 짧을수록 좋아. 잘했어.", "calm"], ["박자가 한 박 늦었네.", "sad"]] } } }, { text: "지나가야 했어요.", if: { with: "surina" }, to: "hurtSurina" }, { text: "(아무 말도 하지 않는다)", to: "quiet" }] },
-    hurtSurina: { lines: [s("지휘관이 부하를 값으로 치를 때도 있습니다. 압니다.", "calm"), s("하지만 저는 부하가 되기로 한 적은 없습니다. 야영지에 있겠습니다.", "sad"), n("그녀는 돌아서서 계단을 올라간다. 발소리가 규칙적이다. 화가 났다는 뜻이다.")], do: [...SOLD, { flag: "surina_sore" }, { send: "surina" }], to: "owe" },
+    hurtSurina: { lines: [s("지휘관이 부하를 값으로 치를 때도 있습니다. 압니다.", "calm"), s("하지만 저는 부하가 되기로 한 적은 없습니다. 야영지에 있겠습니다.", "sad"), n("수리나는 돌아서서 계단을 올라간다. 발소리가 규칙적이다. 화가 났다는 뜻이다.")], do: [...SOLD, { flag: "surina_sore" }, { send: "surina" }], to: "owe" },
     soldNaivara: { lines: [u("돌아가지 않은 아이. 후회는 짜지."), a("…", "sad", { with: "naivara" })], opts: [{ text: "당신을 판 게 아니에요. 그날의 일을 내려놓은 거예요.", if: { with: "naivara" }, check: { skill: "설득", dc: 12, ok: "amends", no: "hurtNaivara", react: { callista: [["저 침묵은 괜찮은 침묵이야.", "calm"], ["저건 안 괜찮은 침묵이고.", "sad"]], surina: [["들어 주셔서 다행입니다.", "calm"], ["시간을 드리지요.", "sad"]] } } }, { text: "값이 필요했어요.", if: { with: "naivara" }, to: "hurtNaivara" }, { text: "(아무 말도 하지 않는다)", to: "quiet" }] },
-    hurtNaivara: { lines: [a("값이라. 나도 그날 그렇게 말했다."), n("그녀는 활을 어깨에 걸고 어둠 속으로 물러난다. 언제 갔는지 아무도 듣지 못한다. 야영지의 모닥불 가에 화살 하나가 먼저 꽂혀 있을 것이다.")], do: [...SOLD, { flag: "naivara_sore" }, { send: "naivara" }], to: "owe" },
+    hurtNaivara: { lines: [a("값이라. 나도 그날 그렇게 말했다."), n("나이바라는 활을 어깨에 걸고 어둠 속으로 물러난다. 가는 소리를 들은 사람은 없다. 야영지의 모닥불 가에 화살 하나가 먼저 꽂혀 있을 것이다.")], do: [...SOLD, { flag: "naivara_sore" }, { send: "naivara" }], to: "owe" },
     soldCora: { lines: [u("빚이 있는 아이. 숫자가 달구나.", "smile"), c("야! 그걸 왜 네가 팔아! 팔 거면 내가 팔지!", "fight", { with: "cora" }), c("…반은 내 거야. 뭘 물어볼지는 나도 껴.", "blink", { with: "cora" })], do: SOLD, to: "owe" },
     soldCallista: { lines: [u("줄이 끊어지지 않는 하프. 예쁜 비밀이야."), k("와. 남의 무대 소품을 객석에 던졌네.", "calm", { with: "callista" })], opts: [{ text: "다음부터는 먼저 물어볼게요.", if: { with: "callista" }, check: { skill: "설득", dc: 13, ok: "amends", no: "hurtCallista", react: { cora: [["한 번은 봐주는 얼굴이다, 저거.", "blink"], ["쟤 웃는데 화난 거야. 조심해.", "blink"]], naivara: [["받아들였다.", "calm"], ["웃고 있지만 멀다.", "calm"]] } } }, { text: "당신이라면 이해할 줄 알았어요.", if: { with: "callista" }, to: "hurtCallista" }, { text: "(아무 말도 하지 않는다)", to: "quiet" }] },
     hurtCallista: { lines: [k("이해하지. 그래서 화내는 거야.", "smile"), k("이름이 새면 죽는 사람이 있어, 자기. 나 말고. 야영지에서 줄이나 갈고 있을게.", "sad")], do: [...SOLD, { flag: "callista_sore" }, { send: "callista" }], to: "owe" },
@@ -133,7 +133,7 @@ export const counter: Scene = {
     hurtRowan: { lines: [ro("응. 나 좀 올라가 있을게. 상자 안에서도 이렇게 어둡지는 않았거든."), gu("…나도 같이 갈게.", "sad", { with: "gureum" }), ro("구름은 있어. 저 사람들 발밑 좀 봐 줘. 나처럼 헛디디지 않게.", "smile", { with: "gureum" })], do: [...SOLD, { flag: "rowan_sore" }, { send: "rowan" }], to: "owe" },
     soldRoywyn: { lines: [u("궁금한 아이. 궁금해서 문을 열었구나."), r("맞아. 정확한 요약이네.", "sad", { with: "roywyn" }), r("근데 나한테 물어봤으면 더 비싼 걸 줬을 텐데. 나 비밀 많아. 정리가 안 돼서 그렇지.", "blink", { with: "roywyn" })], do: SOLD, to: "owe" },
     amends: { lines: [n("긴 침묵 끝에 작은 끄덕임이 돌아온다. 다 풀린 건 아니다. 그래도 같이 내려가기로 한다."), u("화해하는 아이들은 예쁘지. 이 비밀은 반값만 받으마. 아니, 그런 건 없지. 하나에 하나야.", "smile")], do: [...SOLD, { xp: 50 }], to: "owe" },
-    quiet: { lines: [n("눈이 깜빡인다. 삼키는 소리가 난다. 한동안 아무도 말하지 않는다. 방금 한 말이 당신 귀에 가장 크게 남는다.")], do: SOLD, to: "owe" },
+    quiet: { lines: [n("눈이 깜빡인다. 삼키는 소리가 난다. 한동안 아무도 말하지 않는다. 방금 한 말이 귀에 가장 크게 남는다.")], do: SOLD, to: "owe" },
     // ---- 하나를 돌려받는다
     owe: { lines: [u("자, 그럼 하나 돌려주마. 무엇이 듣고 싶니?")], opts: BUY },
     tellHester: { lines: [u("자를 든 아이. 삼 년 동안 숫자를 먹고 살았지. 얼마 전 사과를 깎던 아이가 그 애 얼굴을 보면서 생각했단다. '이 사람도 남은 자들에 든다'고."), u("그 애는 몰라. 아무도 말해 주지 않았거든.", "sad")], do: [{ flag: "hester_doomed" }, { flag: "hester_hint" }, { flag: "apple_man" }, { flag: "apple_here" }, { clear: "counter_owes" }, { xp: 75 }], to: "after" },
@@ -146,10 +146,12 @@ export const counter: Scene = {
     lure: {
       lines: [
         u("많아? 위에?", "surprise"),
-        n("그것이 천천히 일어나 계단을 오른다. 네 발로. 열셋을 세고, 어둠이 이어진다."),
-        n("잠시 뒤 위층에서 술병 깨지는 소리와, 두 사람이 동시에 지르는 비명과, 두 사람이 동시에 달리는 소리가 난다."),
-        n("그것이 다시 내려와 앉는다. 만족스러운 얼굴이다. 얼굴이라고 할 만한 것이 있다면."),
-        u("하나는 술에 물을 탔고, 하나는 고향에 편지를 안 썼대. 네 몫도 치러 주마. 지나가렴.", "smile"),
+        n("그것이 천천히 일어나 계단을 오른다. 네 발로. 열둘까지 세는 소리가 위쪽 어둠 속으로 멀어진다."),
+        n("잠시 뒤 위층에서 술병 깨지는 소리와, 두 사람이 동시에 지르는 비명과, 두 사람이 동시에 달리는 소리가 난다.", { here: "benna" }),
+        n("그것이 다시 내려와 앉는다. 만족스러운 얼굴이다. 얼굴이라고 할 만한 것이 있다면.", { here: "benna" }),
+        u("하나는 술에 물을 탔고, 하나는 고향에 편지를 안 썼대. 네 몫도 치러 주마. 지나가렴.", "smile", { here: "benna" }),
+        n("잠시 뒤 위층에서 술병 깨지는 소리가 나고, 비명이 나고, 달리는 소리가 멀어진다. 그것이 다시 내려와 앉는다.", { none: "benna" }),
+        u("술에 물을 탔대. 친구한테는 끝까지 말을 못 했고. 네 몫도 치러 주마. 지나가렴.", "smile", { none: "benna" }),
       ],
       do: [{ flag: "counter_paid" }, { flag: "counter_fed" }, { flag: "corin_gone" }, { flag: "benna_gone" }, { off: "corin" }, { off: "benna" }, { xp: 150 }],
     },
@@ -181,7 +183,7 @@ export const tallis: Scene = {
     why: { lines: [t("밝으면 아무것도 안 보이니까요. 다들 반대로 말하던데, 저는 그래요."), t("그리고 그분도 불빛을 따라 보시거든요. 제 눈으로.", "sad")], opts: [{ text: "불을 끈다.", to: "dark" }, { text: "불은 켜 둘게요.", to: "lit" }] },
     dark: {
       lines: [
-        n("당신은 불을 덮는다. 어둠이 한꺼번에 밀려왔다가, 천천히 물러난다. 버섯의 푸른빛 속에 사람 하나가 서 있다."),
+        n("불을 덮는다. 어둠이 한꺼번에 밀려왔다가, 천천히 물러난다. 버섯의 푸른빛 속에 사람 하나가 서 있다."),
         n("흰 머리카락, 이마 위로 올려 둔 검은 눈가리개. 허리에는 꺼진 등불. 겉옷이 흔들릴 때마다 안감에 수놓은 별들이 보인다. 별은 모두 같은 간격으로 줄지어 있다."),
         t("고마워요. 부탁을 들어준 사람은 처음이에요. 보통은 불을 더 켜요."),
         t("탈리스예요.", "smile"),
@@ -189,8 +191,8 @@ export const tallis: Scene = {
       do: [{ flag: "tallis_dark" }, { flag: "tallis_trust" }, { xp: 50 }],
       to: "ask",
     },
-    kin: { lines: [n("불이 꺼지자 틈의 모양이 잿빛으로 또렷해진다. 그녀가 당신을 보고, 당신이 그녀를 본다."), t("…아. 당신도 아래에서 왔군요.", "surprise"), t("위는 어때요? 정말로 천장이 없어요?")], do: [{ flag: "tallis_dark" }, { flag: "tallis_trust" }, { flag: "tallis_kin" }, { xp: 75 }], to: "ask" },
-    lit: { lines: [n("불빛이 틈 안쪽을 훑는다. 흰 머리카락이 번쩍하고, 손이 얼른 검은 눈가리개를 끌어내린다."), t("네. 여기요. 탈리스예요. 이제 저는 당신이 안 보이지만요.", "sad"), n("그녀는 목소리가 나는 쪽을 향해 정중하게 서 있다. 등불의 온기가 닿을 때마다 어깨가 움츠러든다.")], do: [{ flag: "tallis_lit" }], to: "ask" },
+    kin: { lines: [n("불이 꺼지자 틈의 모양이 잿빛으로 또렷해진다. 그 안에 선 드로우와 눈이 마주친다."), t("…아. 당신도 아래에서 왔군요.", "surprise"), t("위는 어때요? 정말로 천장이 없어요?")], do: [{ flag: "tallis_dark" }, { flag: "tallis_trust" }, { flag: "tallis_kin" }, { xp: 75 }], to: "ask" },
+    lit: { lines: [n("불빛이 틈 안쪽을 훑는다. 흰 머리카락이 번쩍하고, 손이 얼른 검은 눈가리개를 끌어내린다."), t("네. 여기요. 탈리스예요. 이제 저는 당신이 안 보이지만요.", "sad"), n("탈리스는 목소리가 나는 쪽을 향해 정중하게 서 있다. 등불의 온기가 닿을 때마다 어깨가 움츠러든다.")], do: [{ flag: "tallis_lit" }], to: "ask" },
     again: { lines: [t("발소리 기억해요. 왼발이 조금 무거운 분.", "smile"), t("등불은… 아, 껐네요. 고마워요.", "smile", { flag: "tallis_lit", not: "tallis_dark" })], do: [{ flag: "tallis_dark" }], to: "ask" },
     ask: {
       lines: [t("물어보셔도 돼요. 저도 물어볼 거니까요.")],
@@ -208,7 +210,7 @@ export const tallis: Scene = {
       lines: [
         t("계약이 있어요. '문 너머를 보고 오라.' 그것만 하면 저를 놓아주신댔어요."),
         t("그분은 멀리 계세요. 아주 멀리. 별과 별 사이에요. 이름은 없고, 부르면 대답 대신 추워져요.", "sad"),
-        n("그녀의 숨이 하얗게 언다. 방은 춥지 않다."),
+        n("탈리스의 숨이 하얗게 언다. 방은 춥지 않다."),
         t("석 달 동안 저 문 앞에 갔어요. 밤마다. 손도 대 봤어요. 그분은 뭔가 보신 것 같은데, 저한테는 말을 안 해 주세요. 제 눈인데."),
         w("주군을 고를 때는 얼굴을 보고 골라라.", "calm", { with: "westra" }),
         t("얼굴이 없으신데요.", "blink", { with: "westra" }),
@@ -229,9 +231,9 @@ export const tallis: Scene = {
         { text: "직접 보면 되죠.", to: "real" },
       ],
     },
-    real: { lines: [t("혼자 있는 별도 있어요?", "surprise"), n("그녀는 그 말을 오래 곱씹는다. 그러고는 안감의 별 하나를 손끝으로 짚는다. 실밥을 뜯으려는 것 같다가, 그만둔다."), t("…보고 싶네요. 보고 나서 고칠래요.", "shy")], do: [{ flag: "tallis_stars" }, { xp: 50 }], to: "ask" },
+    real: { lines: [t("혼자 있는 별도 있어요?", "surprise"), n("탈리스는 그 말을 오래 곱씹는다. 그러고는 안감의 별 하나를 손끝으로 짚는다. 실밥을 뜯으려는 것 같다가, 그만둔다."), t("…보고 싶네요. 보고 나서 고칠래요.", "shy")], do: [{ flag: "tallis_stars" }, { xp: 50 }], to: "ask" },
     kind: { lines: [t("거짓말이에요, 그거?", "blink"), t("거짓말이어도 좋네요. 처음 들어 보는 종류예요.", "shy")], do: [{ flag: "tallis_stars" }, { flag: "tallis_trust" }], to: "ask" },
-    nurse: { lines: [t("아, 그분. 밤에 세시는 소리를 들으면서 자요. 열둘까지 들으면 잠이 와요."), t("한 번은 저도 세셨어요. '너는 열셋이 아니구나' 하고. 미안하다고 했어요, 저한테. 이상하죠. 그런 말은 처음 들었는데.", "sad")], do: [{ flag: "tallis_trust" }, { flag: "thirteenth" }], to: "ask" },
+    nurse: { lines: [t("아, 그분. 밤에 세시는 소리를 들으면서 자요. 열둘까지 들으면 잠이 와요."), t("한번은 저도 세셨어요. '너는 열셋이 아니구나' 하고. 미안하다고 했어요, 저한테. 이상하죠. 그런 말은 처음 들었는데.", "sad")], do: [{ flag: "tallis_trust" }, { flag: "thirteenth" }], to: "ask" },
     told: {
       lines: [
         t("보셨어요? 뭐라고 했어요? 문이요.", "surprise"),
@@ -244,7 +246,7 @@ export const tallis: Scene = {
     join: {
       lines: [
         t("하늘을요. 지금요?", "surprise"),
-        n("그녀가 틈 안쪽을 돌아본다. 석 달을 산 곳이다. 챙길 것은 담요 한 장과, 꺼진 등불뿐이다."),
+        n("탈리스가 틈 안쪽을 돌아본다. 석 달을 산 곳이다. 챙길 것은 담요 한 장과, 꺼진 등불뿐이다."),
         t("약속 하나만요. 낮에는 이걸 쓸게요. 손을 잡아 주시면 돼요. 넘어지면, 웃으셔도 되고요.", "shy"),
         v("안 웃어. 나도 맨날 넘어져. 난 눈도 안 가렸는데.", "laugh", { with: "vistra" }),
         s("발밑은 제가 불러 드리겠습니다. '왼쪽에 돌' 하는 식으로.", "calm", { with: "surina" }),
@@ -252,19 +254,19 @@ export const tallis: Scene = {
       ],
       do: [{ flag: "tallis_in" }, { join: true }, { xp: 100 }],
     },
-    tocamp: { lines: [t("지붕이 없는데 거기서 자요? 다들?", "surprise"), n("그녀는 눈가리개를 내려 쓰고, 벽을 짚고 걷기 시작한다. 야영지로 가는 길은 묻지 않는다. 바람 냄새가 나는 쪽이라고 한다.")], do: [{ flag: "tallis_camp" }, { leave: true }] },
+    tocamp: { lines: [t("지붕이 없는데 거기서 자요? 다들?", "surprise"), n("탈리스는 눈가리개를 내려 쓰고, 벽을 짚으며 걷기 시작한다. 야영지로 가는 길은 묻지 않는다. 바람 냄새가 나는 쪽이라고 한다.")], do: [{ flag: "tallis_camp" }, { leave: true }] },
     // ---- 일행이 된 뒤
     camp: {
       lines: [t("네. 듣고 있어요. 늘 듣고 있어요.", "smile")],
       opts: [
         { text: "그분은 지금도 보고 있어요?", once: true, to: "watching" },
-        { text: "등불은 왜 꺼진 채로 가지고 다녀요?", once: true, to: "lantern" },
+        { text: "등불은 왜 꺼진 채로 들고 다녀요?", once: true, to: "lantern" },
         { text: "땅 위는 어때요?", once: true, to: "above" },
         { text: "문을 묻었는데, 괜찮아요?", if: { flag: "door_buried" }, once: true, to: "buried" },
         ...PART,
       ],
     },
-    watching: { lines: [n("그녀가 한쪽 눈을 감는다. 그러고는 다른 쪽을 감는다."), t("왼쪽만요. 그래서 예쁜 건 오른쪽으로 봐요.", "wink")], do: [{ flag: "tallis_eye" }], to: "camp" },
+    watching: { lines: [n("탈리스가 한쪽 눈을 감아 본다. 그러고는 다른 쪽을 감아 본다."), t("왼쪽만요. 그래서 예쁜 건 오른쪽으로 봐요.", "wink")], do: [{ flag: "tallis_eye" }], to: "camp" },
     lantern: { lines: [t("언젠가 켜려고요. 제가 켜고 싶을 때."), t("남이 켜는 불은 무섭잖아요. 제가 켜면, 음, 덜 무서울 것 같아서요.", "shy"), gu("좋은 생각이십니다. 심지는 가끔 갈아 두시지요.", "smile", { with: "gureum" })], to: "camp" },
     above: { lines: [t("시끄러워요. 냄새도 많고요. 다들 '해가 뜬다'고 하던데, 누가 띄우는 건지는 아무도 모르더라고요.", "blink"), t("좋아요. 아주요.", "smile")], to: "camp" },
     buried: { lines: [t("그날 밤에 추웠어요. 아주 많이. 화가 나셨나 봐요."), t("근데 아침에 일어났더니 따뜻하더라고요. 담요를 누가 덮어 줬어요. 누구였어요?", "surprise")], to: "camp" },

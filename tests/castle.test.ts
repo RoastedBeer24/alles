@@ -232,7 +232,7 @@ describe("성의 이야기", () => {
     run(w, 3);
     p.talk ?? w.talks.greet(p, who(w, "gureum"));
     expect(p.talk!.beat).toBe("reunion");
-    chat(w, p, "같이 갑시다");
+    chat(w, p, "같이 가요");
     expect(w.party.all().map((e) => e.who).sort()).toEqual([null, "gureum", "rowan"].sort());
     // 저장했다가 다시 열어도 둘은 일행이고, 성에 또 서 있지 않다
     const again = new World(map, 1);

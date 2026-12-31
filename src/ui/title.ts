@@ -643,7 +643,7 @@ export class Title {
     );
     box.append(way);
     const top = el("div", "points");
-    if (d.rolled) top.append(el("span", "", this.swap ? `${ABIL_NAME[this.swap]}과 바꿀 능력치를 누른다` : "두 능력치를 차례로 누르면 서로 바뀐다"), btn("", "다시 굴리기", () => this.roll()));
+    if (d.rolled) top.append(el("span", "", this.swap ? `${josa(ABIL_NAME[this.swap], "과", "와")} 바꿀 능력치를 누른다` : "두 능력치를 차례로 누르면 서로 바뀐다"), btn("", "다시 굴리기", () => this.roll()));
     else top.append(el("span", "", "남은 점수"), el("b", left ? "" : "done", String(left)), btn("", "추천대로", () => ((this.touched = false), this.set({ raw: { ...c.base }, two: c.boost[0], one: c.boost[1] }))));
     box.append(top);
     const head = el("div", "score head");

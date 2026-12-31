@@ -71,7 +71,7 @@ export interface Perks {
   rageDmg: number;
   rageAll: number;
   ragePace: number;
-  /** 분노한 저와 맞붙은 적을 일행이 유리하게 때린다. */
+  /** 분노한 자신과 맞붙은 적을 일행이 유리하게 때린다. */
   wolves: number;
   // ---- 주문
   /** 주문의 명중과 난이도, 주문이 주는 피해. power면 주문 피해에 주문 보정을 더한다. */
@@ -160,7 +160,7 @@ export const GAINS: Record<ClassId, Steps> = {
     11: [has("추가 공격 (둘)", "휘두를 때마다 두 번 더 때린다", { twin: 1 })],
   },
   barbarian: {
-    2: [has("위험 감지", "민첩 내성에 유리함", {})], 5: [TWIN, has("빠른 걸음", "걸음이 1할 빨라진다", { pace: 0.1 })],
+    2: [has("위험 감지", "민첩 내성에 유리함", {})], 5: [TWIN, has("빠른 걸음", "걸음이 10% 빨라진다", { pace: 0.1 })],
     7: [has("야성의 본능", "우선권 +5, 지각 +2", { init: 5, seek: 2 })], 9: [has("잔혹한 치명타", "치명타에 무기 주사위를 하나 더 굴리고, 분노의 피해가 +1", { critDice: 1, rageDmg: 1 })],
     11: [has("끈질긴 분노", "쓰러질 피해를 휴식마다 한 번 버틴다", { last: 1 })],
   },
@@ -170,11 +170,11 @@ export const GAINS: Record<ClassId, Steps> = {
     11: [has("확실한 재주", "숙련한 판정에서 10보다 낮은 눈은 10으로 친다", { reliable: 1 })],
   },
   ranger: {
-    2: [has("활쏘기", "활의 명중 +2", { bow: 2 })], 5: [has("추가 공격", "쏠 때마다 화살 하나를 더 건다", { twin: 1 })], 6: [has("숲의 발", "걸음이 1할 빨라지고, 덩굴과 얼음에 발이 묶이지 않는다", { pace: 0.1, sure: 1 })],
+    2: [has("활쏘기", "활의 명중 +2", { bow: 2 })], 5: [has("추가 공격", "쏠 때마다 화살 하나를 더 건다", { twin: 1 })], 6: [has("숲의 발", "걸음이 10% 빨라지고, 덩굴과 얼음에 발이 묶이지 않는다", { pace: 0.1, sure: 1 })],
     9: [learn("volley")], 10: [has("자연의 위장", "은신 +4", { stealth: 4 })],
   },
   paladin: {
-    2: [has("방어 전투법", "방어도 +1", { ac: 1 })], 5: [TWIN], 6: [has("수호의 오라", "저와 곁의 일행이 내성에 매력 보정을 더한다", { aura: 1 })],
+    2: [has("방어 전투법", "방어도 +1", { ac: 1 })], 5: [TWIN], 6: [has("수호의 오라", "자신과 곁의 일행이 내성에 매력 보정을 더한다", { aura: 1 })],
     9: [learn("crusade")], 10: [has("용기의 오라", "겁먹거나 멍해지지 않는다", { calm: 1 })], 11: [has("향상된 강타", "무기에 언제나 광휘 피해 1d8이 붙는다", { brand: 1 })],
   },
   cleric: {
@@ -187,14 +187,14 @@ export const GAINS: Record<ClassId, Steps> = {
     2: [has("만물박사", "익히지 않은 판정에 +1", { jack: 1 })], 3: [learn("shatter")], 5: [learn("pattern"), has("샘솟는 영감", "횟수를 세는 기술을 한 번씩 더 쓴다", { uses: 1 })], 7: [learn("massheal")], 9: [has("달변", "말로 하는 판정 +2", { face: 2 })], 11: [learn("dirge")],
   },
   monk: {
-    2: [learn("wind"), has("빠른 걸음", "걸음이 1.15배 빨라진다", { pace: 0.15 })], 5: [learn("stunning"), has("추가 공격", "휘두를 때마다 한 번 더 때린다", { twin: 1 })], 7: [has("회피와 고요", "폭발을 흘려보내고, 겁먹거나 멍해지지 않는다", { evade: 1, calm: 1 })],
-    8: [has("단련된 주먹", "맨손의 주사위가 커진다", { fists: 2 })], 9: [has("물 위의 걸음", "걸음이 1할 더 빨라진다", { pace: 0.1 })], 10: [has("맑은 몸", "독을 절반만 받고, 모든 내성 +1", { resist: ["독"], saves: 1 })],
+    2: [learn("wind"), has("빠른 걸음", "걸음이 15% 빨라진다", { pace: 0.15 })], 5: [learn("stunning"), has("추가 공격", "휘두를 때마다 한 번 더 때린다", { twin: 1 })], 7: [has("회피와 고요", "폭발을 흘려보내고, 겁먹거나 멍해지지 않는다", { evade: 1, calm: 1 })],
+    8: [has("단련된 주먹", "맨손의 주사위가 커진다", { fists: 2 })], 9: [has("물 위의 걸음", "걸음이 10% 더 빨라진다", { pace: 0.1 })], 10: [has("맑은 몸", "독을 절반만 받고, 모든 내성 +1", { resist: ["독"], saves: 1 })],
   },
   wizard: {
     2: [has("비전 회복", "짧은 휴식에 주문 슬롯이 모두 돌아온다", { renew: 1 })], 3: [learn("misty")], 5: [learn("fireball"), BRIGHTER("지팡이")], 7: [learn("icestorm")], 9: [learn("coldcone")], 11: [learn("disintegrate"), BRIGHTER("지팡이")],
   },
   sorcerer: {
-    2: [has("마법의 샘", "주문 슬롯 +1", { slots: 1 })], 3: [has("가속된 주문", "기술을 다시 쓰기까지의 시간이 3할 줄어든다", { quick: 0.3 })], 5: [learn("lightning"), BRIGHTER("수정")], 7: [learn("firewall")], 9: [learn("coldcone")], 11: [learn("chain"), BRIGHTER("수정")],
+    2: [has("마법의 샘", "주문 슬롯 +1", { slots: 1 })], 3: [has("가속된 주문", "기술을 다시 쓰기까지의 시간이 30% 줄어든다", { quick: 0.3 })], 5: [learn("lightning"), BRIGHTER("수정")], 7: [learn("firewall")], 9: [learn("coldcone")], 11: [learn("chain"), BRIGHTER("수정")],
   },
   warlock: {
     2: [has("고통의 방출", "섬뜩한 방출의 피해에 매력 보정을 더한다", {})], 5: [learn("hunger"), has("두 줄기 방출", "방출이 한 줄기 더 나간다", { twin: 1 })], 7: [learn("blight")], 9: [learn("shackle")],
@@ -214,7 +214,7 @@ export interface Path {
 export const PATHS: Record<PathId, Path> = {
   champion: {
     cls: "fighter", name: "챔피언", note: "군더더기 없이 강해진다. 칼이 더 자주 깊이 들어간다.",
-    gains: { 3: [has("향상된 치명타", "19가 나와도 치명타다", { crit: 1 })], 7: [has("비범한 체력", "밀기와 운동 +2, 스태미나를 2할 덜 쓴다", { brawn: 2, ease: 0.2 })], 10: [has("우월한 치명타", "18이 나와도 치명타다", { crit: 1 })] },
+    gains: { 3: [has("향상된 치명타", "19가 나와도 치명타다", { crit: 1 })], 7: [has("비범한 체력", "밀기와 운동 +2, 스태미나를 20% 덜 쓴다", { brawn: 2, ease: 0.2 })], 10: [has("우월한 치명타", "18이 나와도 치명타다", { crit: 1 })] },
   },
   battlemaster: {
     cls: "fighter", name: "배틀 마스터", note: "싸움을 읽는다. 넘어뜨리고, 되받아치고, 일행을 부린다.",
@@ -222,11 +222,11 @@ export const PATHS: Record<PathId, Path> = {
   },
   berserker: {
     cls: "barbarian", name: "광전사의 길", note: "분노에 몸을 맡긴다. 빠르고, 멈추지 않는다.",
-    gains: { 3: [has("광란", "분노하는 동안 공격이 2할 빨라진다", { fury: 0.2 })], 6: [has("분별없는 분노", "분노하는 동안 겁먹거나 멍해지지 않는다", { bold: 1 })], 10: [learn("menace")] },
+    gains: { 3: [has("광란", "분노하는 동안 공격이 20% 빨라진다", { fury: 0.2 })], 6: [has("분별없는 분노", "분노하는 동안 겁먹거나 멍해지지 않는다", { bold: 1 })], 10: [learn("menace")] },
   },
   totem: {
     cls: "barbarian", name: "토템 전사의 길", note: "곰과 늑대와 독수리가 곁에 선다. 일행의 방패가 된다.",
-    gains: { 3: [has("곰의 정기", "분노하는 동안 정신 피해가 아닌 모든 피해를 절반만 받는다", { rageAll: 1 })], 6: [has("늑대의 정기", "분노한 저와 맞붙은 적을 일행이 유리하게 때린다", { wolves: 1 })], 10: [has("독수리의 정기", "분노하는 동안 걸음이 4분의 1 빨라진다", { ragePace: 0.25 })] },
+    gains: { 3: [has("곰의 정기", "분노하는 동안 정신 피해가 아닌 모든 피해를 절반만 받는다", { rageAll: 1 })], 6: [has("늑대의 정기", "분노한 자신과 맞붙은 적을 일행이 유리하게 때린다", { wolves: 1 })], 10: [has("독수리의 정기", "분노하는 동안 걸음이 25% 빨라진다", { ragePace: 0.25 })] },
   },
   assassin: {
     cls: "rogue", name: "암살자", note: "싸움은 시작하기 전에 끝낸다.",
@@ -250,11 +250,11 @@ export const PATHS: Record<PathId, Path> = {
   },
   vengeance: {
     cls: "paladin", name: "복수의 맹세", note: "죄지은 자를 끝까지 쫓는다.",
-    gains: { 3: [learn("vow")], 7: [has("가차없는 추격", "걸음이 1할 빨라지고, 근접에 맞은 적이 느려진다", { pace: 0.1, hinder: 1 })] },
+    gains: { 3: [learn("vow")], 7: [has("가차없는 추격", "걸음이 10% 빨라지고, 근접에 맞은 적이 느려진다", { pace: 0.1, hinder: 1 })] },
   },
   life: {
     cls: "cleric", name: "생명 권역", note: "살리는 일에 신의 힘을 쏟는다.",
-    gains: { 3: [has("생명의 사도", "회복이 4만큼 커진다", { heal: 4 })], 6: [has("축복받은 치유자", "남을 고치면 저도 조금 회복한다", { kindred: 1 })], 10: [has("지고의 치유", "회복 주사위가 언제나 가장 높은 눈이 된다", { fullHeal: 1 })] },
+    gains: { 3: [has("생명의 사도", "회복이 4만큼 커진다", { heal: 4 })], 6: [has("축복받은 치유자", "남을 치유하면 자신도 조금 회복한다", { kindred: 1 })], 10: [has("지고의 치유", "회복 주사위가 언제나 가장 높은 눈이 된다", { fullHeal: 1 })] },
   },
   war: {
     cls: "cleric", name: "전쟁 권역", note: "신의 이름으로 앞장선다.",
@@ -266,7 +266,7 @@ export const PATHS: Record<PathId, Path> = {
   },
   spores: {
     cls: "druid", name: "포자의 회합", note: "썩는 것에서 자라는 것을 본다. 곁에 있는 적부터 시든다.",
-    gains: { 3: [has("포자의 고리", "둘레의 적이 2초마다 1d6 독 피해를 받는다", { spores: 1 })], 6: [has("곰팡이의 몸", "체력이 레벨마다 1씩 더 오르고, 독을 절반만 받는다", { hp: 1, resist: ["독"] })], 10: [has("퍼지는 포자", "포자의 고리가 2d6이 된다", { spores: 1 })] },
+    gains: { 3: [has("포자의 고리", "주위의 적이 2초마다 1d6 독 피해를 받는다", { spores: 1 })], 6: [has("곰팡이의 몸", "체력이 레벨마다 1씩 더 오르고, 독을 절반만 받는다", { hp: 1, resist: ["독"] })], 10: [has("퍼지는 포자", "포자의 고리가 2d6이 된다", { spores: 1 })] },
   },
   lore: {
     cls: "bard", name: "전승 학회", note: "모르는 이야기가 없다. 남의 마법도 이야기로 배운다.",
@@ -286,7 +286,7 @@ export const PATHS: Record<PathId, Path> = {
   },
   evoker: {
     cls: "wizard", name: "방출학파", note: "불과 얼음을 마음대로 빚는다. 일행은 비켜서.",
-    gains: { 3: [has("주문 조형", "제 폭발이 일행을 비켜 간다", { sculpt: 1 })], 6: [has("강력한 캔트립", "지팡이의 피해 +3", { dmg: 3 })], 10: [has("강화된 방출", "주문 피해에 지능 보정을 더한다", { power: 1 })] },
+    gains: { 3: [has("주문 조형", "자신의 폭발이 일행을 비켜 간다", { sculpt: 1 })], 6: [has("강력한 캔트립", "지팡이의 피해 +3", { dmg: 3 })], 10: [has("강화된 방출", "주문 피해에 지능 보정을 더한다", { power: 1 })] },
   },
   abjurer: {
     cls: "wizard", name: "방호학파", note: "먼저 막고 나서 생각한다.",
@@ -297,7 +297,7 @@ export const PATHS: Record<PathId, Path> = {
     gains: { 3: [has("용의 비늘", "방어도 +2, 체력이 레벨마다 1씩 더 오른다", { ac: 2, hp: 1 })], 6: [has("원소 친화", "주문 피해에 매력 보정을 더한다", { power: 1 })], 10: [has("용의 위용", "불과 냉기를 절반만 받는다. 겁먹거나 멍해지지 않는다", { resist: ["불", "냉기"], calm: 1 })] },
   },
   wild: {
-    cls: "sorcerer", name: "야생 마법", note: "무엇이 터질지는 저도 모른다. 그래서 강하다.",
+    cls: "sorcerer", name: "야생 마법", note: "무엇이 터질지는 자신도 모른다. 그래서 강하다.",
     gains: { 3: [learn("tides")], 6: [has("휘어진 운", "1이나 2가 나오면 한 번 다시 굴린다", { luck: 1 })], 10: [has("길들인 혼돈", "주문의 명중과 난이도 +1, 주문 슬롯 +2", { magic: 1, slots: 2 })] },
   },
   fiend: {
@@ -323,7 +323,7 @@ const spells = (h: Hero) => !!CLASSES[h.cls].cast, wand = (h: Hero) => CLASSES[h
 export const FEATS: Record<FeatId, Feat> = {
   tough: { name: "강인함", note: "체력이 레벨마다 2씩 더 오른다", perk: { hp: 2 } },
   alert: { name: "경계심", note: "우선권 +5, 지각 +2", perk: { init: 5, seek: 2 } },
-  mobile: { name: "날랜 발", note: "걸음이 1할 빨라지고, 스태미나를 1할 덜 쓴다", perk: { pace: 0.1, ease: 0.1 } },
+  mobile: { name: "날랜 발", note: "걸음이 10% 빨라지고, 스태미나를 10% 덜 쓴다", perk: { pace: 0.1, ease: 0.1 } },
   sentinel: { name: "파수꾼", note: "근접에 맞은 적이 1.5초 동안 느려진다", perk: { hinder: 1 }, fits: (h) => !wand(h) },
   great: { name: "큰 무기의 달인", note: "주사위가 10면 이상인 근접 무기의 피해 +3", perk: { great: 3 }, fits: (h) => CLASSES[h.cls].weapons === "martial" },
   sharp: { name: "명사수", note: "활의 피해 +3", perk: { sharp: 3 }, fits: (h) => CLASSES[h.cls].weapons === "martial" },

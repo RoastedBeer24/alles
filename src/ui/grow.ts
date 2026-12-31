@@ -143,7 +143,7 @@ export class GrowPage {
       const i = at.indexOf(l), b = h.grow?.boons[i];
       if (i >= 0) b ? add(boonText(b, ABIL_NAME).name, boonText(b, ABIL_NAME).note, "boon") : add("단련", "능력치에 점수 둘, 또는 재주 하나", "open");
       // 얻는 것이 적은 레벨에도 체력과 자원은 오른다
-      if (!body.childElementCount) add("몸이 여문다", `최대 체력 +${maxHpOf(h, l) - maxHpOf(h, l - 1)}`, "plain");
+      if (!body.childElementCount) add("몸이 단단해진다", `최대 체력 +${maxHpOf(h, l) - maxHpOf(h, l - 1)}`, "plain");
       row.append(el("span", "lv", String(l)), body);
       list.append(row);
     }

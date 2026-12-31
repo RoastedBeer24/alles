@@ -275,6 +275,7 @@ function start(): void {
     overlay.dice = o.dice;
     view.range = Math.max(VIEW.near, Math.min(VIEW.far, o.view));
     ui.set(o.size);
+    document.documentElement.style.setProperty("--w", String(o.words));
     view.uiScale = ui.k;
     if (view.scale !== o.scale) (view.scale = o.scale), view.resize();
     hud.sync();

@@ -62,7 +62,7 @@ export const PEOPLE: Record<Npc, Person> = {
   },
   rowan: {
     name: "로완", title: "상단이 나르던 사람", side: "abbey", grow: { path: "wild", boons: ["cha+cha", "adept", "caster"] }, brave: true,
-    cries: { turn: ["…결국 당신도 나를 묶으러 온 거네.", "가까이 오지 마. 나도 어떻게 될지 몰라!"], join: ["구름한테서 떨어져!", "그만해! 다들 그만하라고!"] },
+    cries: { turn: ["…결국 너도 나를 묶으러 온 거네.", "가까이 오지 마. 나도 어떻게 될지 몰라!"], join: ["구름한테서 떨어져!", "그만해! 다들 그만하라고!"] },
     hero: { name: "로완", race: "human", cls: "sorcerer", sex: "f", back: "acolyte", role: "passenger", abil: abil(9, 14, 14, 13, 11, 17), looks: firstLooks("human", "f") },
   },
   gureum: {
@@ -173,7 +173,7 @@ export const PEOPLE: Record<Npc, Person> = {
   willa: { name: "윌라", title: "기침하는 재꾼", side: "digger", band: "diggers", brave: false, cries: { flee: ["콜록, 나, 난 품삯만 받으러…!"] }, hero: local("윌라", "human", "f", "monk", "digger", { hair: "braid", hairColor: 3, eyes: "round", eyeColor: 3, mark: "freckles", main: 13, accent: 14 }, abil(10, 12, 9, 11, 13, 12)) },
   juno: { name: "주노", title: "재꾼들의 감정사", side: "digger", band: "diggers", brave: false, cries: { flee: ["유물은 놓고 가요! 아니, 하나만!"] }, hero: local("주노", "gnome", "m", "wizard", "digger", { hair: "crop", hairColor: 5, beard: "goatee", eyes: "round", eyeColor: 8, charm: "glasses", main: 3, accent: 6 }, abil(8, 13, 12, 16, 12, 10)) },
   tolm: { name: "톨름", title: "갱을 받치던 재꾼", side: "digger", band: "diggers", hp: 18, brave: true, cries: { turn: ["곡괭이 자루가 근질근질했지."] }, hero: local("톨름", "dwarf", "m", "fighter", "digger", { hair: "short", hairColor: 5, beard: "braided", eyes: "droop", eyeColor: 1, build: "strong", main: 13, accent: 4 }, abil(13, 10, 13, 10, 12, 9)) },
-  reeve: { name: "리브", title: "망을 보는 재꾼", side: "digger", band: "diggers", hp: 14, brave: true, cries: { turn: ["그럴 줄 알았어! 활 이미 걸어 놨지!"] }, hero: local("리브", "halfling", "f", "ranger", "digger", { hair: "bob", hairColor: 6, eyes: "sharp", eyeColor: 4, main: 13, accent: 12 }, abil(9, 16, 12, 11, 15, 11)) },
+  reeve: { name: "리브", title: "망을 보는 재꾼", side: "digger", band: "diggers", hp: 14, brave: true, cries: { turn: ["그럴 줄 알았어! 시위는 벌써 걸어 놨지!"] }, hero: local("리브", "halfling", "f", "ranger", "digger", { hair: "bob", hairColor: 6, eyes: "sharp", eyeColor: 4, main: 13, accent: 12 }, abil(9, 16, 12, 11, 15, 11)) },
   orsa: { name: "오르사", title: "재가 된 산파", hero: null, kind: "ashen", side: "orsa", brave: false, cries: {} },
   maud: { name: "모드", title: "재가 된 빵집 안주인", hero: null, kind: "ashen", side: "maud", brave: false, cries: {} },
   brann: { name: "브란", title: "재가 된 여관 주인", hero: null, kind: "ashen", side: "brann", brave: false, cries: {} },
@@ -194,7 +194,7 @@ export const PEOPLE: Record<Npc, Person> = {
   cotton: { name: "목화", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
   pebble: { name: "조약돌", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
   button: { name: "단추", title: "이소의 양", hero: null, kind: "sheep", side: "flock", brave: false, cries: {} },
-  heda: { name: "헤다", title: "현상금 사냥패의 대장", side: "hunter", band: "hunters", hp: 48, brave: true, cries: { turn: ["귀는 여럿이 좋지. 너희 것도 두 개씩이네."], join: ["손님이 오셨다! 활 걸어!"] }, hero: local("헤다", "human", "f", "ranger", "bandit", { hair: "tail", bangs: "swept", hairColor: 5, eyes: "keen", eyeColor: 5, mark: "slash", main: 14, accent: 2 }, abil(13, 17, 13, 12, 14, 12)) },
+  heda: { name: "헤다", title: "현상금 사냥패의 대장", side: "hunter", band: "hunters", hp: 48, brave: true, cries: { turn: ["귀는 많을수록 좋지. 너희 것도 두 개씩이네."], join: ["손님이 오셨다! 시위 걸어!"] }, hero: local("헤다", "human", "f", "ranger", "bandit", { hair: "tail", bangs: "swept", hairColor: 5, eyes: "keen", eyeColor: 5, mark: "slash", main: 14, accent: 2 }, abil(13, 17, 13, 12, 14, 12)) },
   rolf: { name: "롤프", title: "덫을 놓는 사냥꾼", side: "hunter", band: "hunters", hp: 44, brave: true, hero: local("롤프", "dwarf", "m", "fighter", "bandit", { hair: "short", hairColor: 5, beard: "full", eyes: "sleepy", eyeColor: 1, build: "heavy", main: 5, accent: 14 }, abil(16, 10, 15, 11, 12, 8)) },
   minka: { name: "민카", title: "귀를 세는 사냥꾼", side: "hunter", band: "hunters", hp: 34, brave: true, hero: local("민카", "gnome", "f", "rogue", "bandit", { hair: "twin", hairColor: 13, eyes: "round", eyeColor: 8, main: 9, accent: 14 }, abil(9, 17, 12, 13, 11, 11)) },
   jaro: { name: "야로", title: "빚이 있는 사냥꾼", side: "hunter", band: "hunters", hp: 38, brave: true, hero: local("야로", "human", "m", "fighter", "bandit", { hair: "crop", hairColor: 3, eyes: "droop", eyeColor: 4, beard: "goatee", main: 0, accent: 14 }, abil(14, 13, 13, 9, 10, 10)) },
@@ -250,10 +250,10 @@ export const SHOUTS = {
 export const LURES: Record<"lure" | "dim" | "wise" | "corpse" | "fire" | "arson", { brute: string[]; folk: string[] }> = {
   lure: { brute: ["뭐 떨어졌다. 보고 온다.", "저쪽에서 소리 났다. 너 아니지?", "쥐냐? 쥐면 내 거다."], folk: ["…무슨 소리지?", "거기 누구 있어요?", "방금 뭐가 떨어졌나."] },
   fire: { brute: ["불이다! 뜨겁다!", "탄다! 저거 탄다!"], folk: ["불이야! 물 가져와요, 물!", "어어, 탄다, 저거 타잖아!", "뒤로 물러나요! 불 옮겨붙어요!"] },
-  arson: { brute: ["너! 네가 불 놨다!", "불장난 하는 놈, 다음엔 네가 탄다!"], folk: ["지금 여기다 불을 놓은 거예요?", "제정신이야? 다 태워 먹을 셈이야?", "당신이 그랬지. 내가 다 봤어."] },
+  arson: { brute: ["너! 네가 불 놨다!", "불장난하는 놈, 다음엔 네가 탄다!"], folk: ["지금 여기다 불을 놓은 거예요?", "제정신이야? 다 태워 먹을 셈이야?", "당신이 그랬지. 내가 다 봤어."] },
   dim: { brute: ["어, 불 꺼졌다. 네가 껐냐?", "깜깜하다. 불 다시 붙인다.", "바람도 없는데 왜 꺼지냐."], folk: ["불이 왜 나갔지.", "어두워졌네. 기름이 다 됐나.", "가만있어 봐, 불부터 켜고."] },
   wise: { brute: ["또 소리다. 안 속는다. 눈 떠라.", "누가 장난친다. 이제 안 간다."], folk: ["세 번이면 쥐가 아니야. 정신 차려.", "누가 돌을 던지고 있어. 자리 지켜."] },
-  corpse: { brute: ["야, 이거 봐라! 죽었다! 누가 죽였다!", "피다! 아직 따뜻하다! 찾아라!", "일어나라. 어? 안 일어난다. 죽은 거다!"], folk: ["사람이 쓰러졌다! 이쪽이다!", "죽었어. 아직 식지도 않았다. 흩어져서 찾아!"] },
+  corpse: { brute: ["야, 이거 봐라! 죽었다! 누가 죽였다!", "피다! 아직 따뜻하다! 찾아라!", "일어나라. 어? 안 일어난다. 죽은 거다!"], folk: ["사람이 쓰러졌다! 이쪽이다!", "죽었어. 아직 식지도 않았어. 흩어져서 찾아!"] },
 };
 
 /** 싸움터와 길에서 불쑥 하는 말. */
@@ -288,7 +288,7 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
   naivara: {
     fight: ["바람이 좋다.", "숨을 고르고, 하나씩.", "발소리로 이미 세어 두었다."],
     hurt: ["…얕다.", "나무도 도끼 한 번에는 안 쓰러진다."],
-    down: ["거기 누워 있을 곳이 아니다.", "버텨라. 길은 아직 이어진다."],
+    down: ["거긴 누울 자리가 아니다.", "버텨라. 길은 아직 이어진다."],
     win: ["조용해졌군. 새들이 돌아온다.", "화살을 거두겠다."],
     rise: ["…신세를 졌다.", "아직 갈 길이 있었군."],
     focus: ["보인다.", "겨누었다."],
@@ -319,7 +319,7 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
     win: ["더 다친 분은 없습니까.", "멈췄습니다. 이제 손을 펴도 됩니다."],
     rise: ["…면목 없습니다.", "하늘이 보이기에, 잠깐 쉬었습니다."],
     focus: ["알겠습니다.", "그쪽으로 흐르지요."],
-    boss: ["큰 나무는 뿌리를 봅니다."],
+    boss: ["큰 나무는 뿌리부터 봅니다."],
   },
   roywyn: {
     fight: ["거리, 바람, 습도… 됐어, 그냥 쏜다!", "이건 실험이야. 도망치지 마!", "실험 노트 마흔두 번째 장!"],
@@ -332,8 +332,8 @@ export const BARKS: Record<Pal, Record<"fight" | "hurt" | "down" | "win" | "rise
   },
   westra: {
     fight: ["내 뒤로.", "근위대, 앞으로. …한 명이지만.", "맹세는 아직 유효하다."],
-    hurt: ["흉갑이 하는 일이다.", "그 정도로는 근무가 끝나지 않는다."],
-    down: ["일어나라. 교대는 아직이다.", "내가 선다. 네 자리까지."],
+    hurt: ["흉갑은 이러라고 입는 거다.", "그 정도로는 근무가 끝나지 않는다."],
+    down: ["일어나라. 교대는 아직이다.", "내가 선다. 자네 자리까지."],
     win: ["이름을 아는 자가 있으면 적어 두겠다.", "끝났다. 검부터 닦아라."],
     rise: ["…빚은 적어 두었다.", "아직 설 수 있군. 다행이다."],
     focus: ["저자인가. 알겠다.", "받들지."],

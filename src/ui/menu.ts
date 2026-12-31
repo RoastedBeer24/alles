@@ -212,6 +212,7 @@ export class Menu {
       body.append(
         ...(TOUCH ? [] : [this.check("다른 창으로 나가면 멈추기", "away", "혼자 할 때만. 함께하는 사람이 있으면 멈추지 않는다")]),
         this.pick("대화의 글자 속도", "pace", [[0.5, "느리게"], [1, "보통"], [2, "빠르게"], [0, "바로"]]),
+        this.pick("대화의 글자 크기", "words", [[1, "보통"], [1.15, "크게"], [1.3, "아주 크게"]], "대화와 내레이션, 머리 위의 말, 지난 대화에만 쓴다"),
         this.pick("적의 공격 예고선", "danger", [[0.6, "옅게"], [1, "보통"], [1.7, "진하게"]]),
         this.check("주사위 눈 보이기", "dice", "피해 숫자 아래에 d20의 눈과 방어도를 적는다"),
         this.check("아군 오폭", "friendly", "끄면 우리 편의 광역 주문과 폭발이 일행을 비켜 간다"),
@@ -267,7 +268,7 @@ export class Menu {
     w.append(i, v);
     return this.row(name, w, sub);
   }
-  private pick(name: string, k: "scale" | "size" | "shake" | "danger" | "pace", list: [number, string][], sub = ""): HTMLElement {
+  private pick(name: string, k: "scale" | "size" | "shake" | "danger" | "pace" | "words", list: [number, string][], sub = ""): HTMLElement {
     const w = el("span", "pick"), r = el("div", "opt"), t = el("span", "", name);
     if (sub) t.append(el("small", "", sub));
     for (const [v, label] of list) {

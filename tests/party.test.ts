@@ -162,7 +162,7 @@ describe("대화", () => {
     const g = play(field([], [folk("vistra", 13, 12)]));
     g.run(2);
     g.act({ kind: "interact" });
-    chat(g, (t) => { const i = t.findIndex((s) => s.startsWith("같이 갑시다") || s.startsWith("그냥 지켜본다")); return i >= 0 ? i : t.length - 1; });
+    chat(g, (t) => { const i = t.findIndex((s) => s.startsWith("같이 가요") || s.startsWith("그냥 지켜본다")); return i >= 0 ? i : t.length - 1; });
     expect([...g.w.party.done].some((k) => k.startsWith("vistra.toss"))).toBe(true);
   });
   it("합류하면 일행이 되고 레벨을 따라잡는다", () => {
@@ -170,7 +170,7 @@ describe("대화", () => {
     g.w.fight.gain(g.me(), LEVEL_XP[2]);
     g.run(2);
     g.act({ kind: "interact" });
-    chat(g, (t) => { const i = t.indexOf("함께 갑시다."); return i >= 0 ? i : t.length - 2 >= 0 ? t.length - 2 : 0; });
+    chat(g, (t) => { const i = t.indexOf("함께 가요."); return i >= 0 ? i : t.length - 2 >= 0 ? t.length - 2 : 0; });
     const s = g.who("surina");
     expect(s.npc).toBeNull();
     expect(s.bot?.leader).toBe(g.g.id);

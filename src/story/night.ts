@@ -123,7 +123,7 @@ export const nightcall: Scene = {
   start: [{ if: { cross: true }, to: "again" }, { if: { dear: true }, to: "dear" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("머리카락이 한쪽만 납작하다. 눈은 뜨고 있지만, 아직 이쪽으로 다 건너오지는 못했다.")],
+      lines: [n("머리카락이 한쪽만 납작하다. 눈은 떴지만, 잠에서 아직 다 건너오지 못했다.")],
       opts: [{ text: "급한 일이에요. 잠깐이면 돼요.", check: { skill: "설득", dc: 12, ok: "up", no: "no" } }, sleep],
     },
     dear: {
@@ -147,7 +147,7 @@ export const intruder: Scene = {
   start: [{ if: { dear: true }, to: "friend" }, { if: { faced: true }, to: "twice" }, { to: "open" }],
   beats: {
     open: {
-      lines: [n("등불이 켜지고, 당신의 그림자가 벽에 크게 선다. 물건에 손을 대지 않았더라도 이 시간에 여기 서 있는 까닭은 따로 필요하다.")],
+      lines: [n("등불이 켜지고, 벽에 그림자가 크게 선다. 물건에 손을 대지 않았더라도, 이 시간에 왜 여기 서 있는지는 설명해야 한다.")],
       opts: [
         sorry,
         { text: "문이 열려 있던데요. 무슨 일이라도 있나 해서 들어와 봤어요.", check: { skill: "기만", dc: 16, ok: "fooled", no: "doubted" } },
@@ -156,8 +156,8 @@ export const intruder: Scene = {
         ...rough,
       ],
     },
-    twice: { lines: [n("이번에는 놀라지도 않는다. 등불을 당신의 코앞까지 들이댈 뿐이다.")], opts: [sorry, ...rough] },
-    friend: { lines: [n("등불을 들어 당신의 얼굴을 비춘다. 들렸던 어깨가 내려온다. 다음부터는 두드리라는 말과 함께, 의자 하나가 당신 쪽으로 밀려온다.")], do: [{ night: "stay" }] },
+    twice: { lines: [n("이번에는 놀라지도 않는다. 등불을 코앞까지 들이댈 뿐이다.")], opts: [sorry, ...rough] },
+    friend: { lines: [n("등불을 들어 이쪽 얼굴을 비춘다. 들렸던 어깨가 내려온다. 다음부터는 두드리라는 말과 함께, 의자를 하나 밀어 준다.")], do: [{ night: "stay" }] },
     out: { lines: [n("상대는 문까지 따라 나올 기세다. 등불이 당신의 등을 민다.")], do: [{ night: "out" }] },
     fooled: { lines: [n("문고리를 만져 보더니 고개를 갸웃한다. 어제도 잠그는 걸 잊었다며, 도리어 고맙다고 한다.")], do: [{ night: "clean" }] },
     doubted: { lines: [n("빗장을 가리킨다. 빗장은 안에서만 열린다고, 아주 천천히 말해 준다.")], opts: [sorry, ...rough] },
@@ -180,7 +180,7 @@ export const EAVES: Record<string, { at: string; who: [Npc, Npc]; not?: string |
       ["mirna", "그런 건 적을 칸이 없어서요. 파도 메아리 동굴 지도, 사본으로 삼백 닢. 원본은 금고에 두고요."],
       ["cedric", "사본에 물때도 적혀 있습니까?"],
       ["mirna", "적혀 있죠. 그 줄은 따로 백 닢이에요."],
-      ["cedric", "내일까지 마련해 보겠습니다. 그 돈을 못 구하면, 강에서 찾게 될 사람은 저니까요."],
+      ["cedric", "내일까지 마련해 보겠습니다. 그 돈을 못 구하면, 다음에 강에서 건져질 사람은 저니까요."],
       ["mirna", "그것도 적을 칸이 없네요. 살펴 가세요."],
     ],
     hush: "…날이 차군요. 이만 들어가시지요.",

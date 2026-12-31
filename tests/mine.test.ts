@@ -308,14 +308,14 @@ describe("의식", () => {
   it("끝까지 지켜보면 왕이 선다. 말리지 않아도 이야기는 이어진다", () => {
     const { w, p } = start(1);
     meet(w, p, "emil");
-    chat(w, p, "시작하시오", "끝까지 말없이");
+    chat(w, p, "시작하세요", "끝까지 말없이");
     expect(no(w, "rite_over", "crowned")).toEqual([]);
   });
   it("장갑의 까닭을 알아보고, 문의 글을 들려주면 에밀이 돌아선다", () => {
     const { w, p } = start(1, "gureum_secret", "door_text");
     lucky(w);
     meet(w, p, "emil");
-    chat(w, p, "한 손에만 장갑", "문에 뭐라고 썼는지", "할 일은 이게 아니오");
+    chat(w, p, "한 손에만 장갑", "문에 뭐라고 썼는지", "할 일은 이게 아니에요");
     expect(no(w, "emil_truth", "emil_text", "emil_turned")).toEqual([]);
     expect(w.party.flags.has("crowned")).toBe(false);
   });

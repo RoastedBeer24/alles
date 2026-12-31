@@ -46,7 +46,7 @@ export function pies(me: EntityState, camp = false, out = false, low = false): P
     { name: me.sneak ? "일어서기" : "은신", note: "몸을 낮추고 숨어 다닌다", icon: "sneak", action: { kind: "sneak" }, act: "sneak", off: fight ? "싸우는 중이다" : undefined },
     { name: "짧은 휴식", note: "체력과 기술을 되찾는다", icon: "rest", action: { kind: "rest" }, act: "rest", count: me.rests, off: fight ? "싸우는 중이다" : me.rests ? undefined : "모두 썼다" },
     camp ? { name: "길로 돌아가기", note: "야영지를 떠나 왔던 자리로 간다", icon: "camp", action: { kind: "camp" }, act: "camp", off: fight ? "싸우는 중이다" : undefined }
-      : { name: "야영지로", note: "긴 휴식을 할 수 있는 곳으로 떠난다. 둘레에 적이 없어야 한다", icon: "camp", action: { kind: "camp" }, act: "camp", count: countOf(me.food), off: fight ? "싸우는 중이다" : undefined },
+      : { name: "야영지로", note: "긴 휴식을 할 수 있는 곳으로 떠난다. 주위에 적이 없어야 한다", icon: "camp", action: { kind: "camp" }, act: "camp", count: countOf(me.food), off: fight ? "싸우는 중이다" : undefined },
     ...(out ? [{ name: "밤에 나선다", note: "자지 않고 해가 지기를 기다려 왔던 자리로 돌아간다. 사람들은 잠들고, 잠들지 않는 것들이 깨어난다", icon: "moon", action: { kind: "night" } } as Pie] : []),
     { name: "무기 뽑기 · 넣기", note: "싸울 채비를 한다", icon: "longsword", action: { kind: "draw" }, act: "draw", off: fight ? "싸우는 중이다" : undefined },
     { name: me.soft ? "살려 두기 끄기" : "살려 두기", note: me.soft ? "이제 근접 공격으로도 숨을 끊는다" : "근접 공격으로 쓰러진 적은 죽지 않고 기절한다. 활과 주문은 가리지 못한다", icon: "fists", action: { kind: "mercy" }, act: "mercy" },

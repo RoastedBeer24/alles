@@ -20,7 +20,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   },
   minewestx: { if: { flag: "door_buried" }, lines: [{ text: "옛 문의 안쪽이다. 문틈마다 흙이 비집고 들어와 있다. 저쪽에서 당신이 무너뜨린 흙이다. 이 길로는 아무도 드나들지 못한다." }] },
   minebog: { lines: [{ text: "천장에서 늪이 샌다. 머리 위 어딘가에 황야가 있고, 갈대 뿌리가 바위틈으로 내려와 있다. 붙잡고 오르면 못 오를 것도 없다." }], do: [{ flag: "boghole" }] },
-  minewood: { if: { flag: "bell_tolled" }, lines: [{ text: "뿌리가 재를 헤치고 내려와 길을 텄다. 풀 냄새가 난다. 숲이 살아나 맨 먼저 한 일이 길을 내는 일이었나 보다." }], do: [{ flag: "wood_path" }] },
+  minewood: { if: { flag: "bell_tolled" }, lines: [{ text: "뿌리가 재를 헤치고 내려와 길을 텄다. 풀 냄새가 난다. 살아난 숲이 맨 먼저 길부터 냈나 보다." }], do: [{ flag: "wood_path" }] },
   minewoodroot: { if: { flag: "village_rooted" }, lines: [{ text: "굵은 뿌리가 막힌 굴을 억지로 벌려 놓았다. 숲은 부탁하지 않는다. 그래도 사람 하나 지나갈 틈은 있다." }], do: [{ flag: "wood_path" }] },
   minewoodshut: { if: { not: ["bell_tolled", "village_rooted"] }, lines: [{ text: "길은 위로 이어지다가 재에 막혔다. 손으로 파면 파는 만큼 흘러내린다. 위의 숲이 저 모양인 동안에는 열리지 않을 것이다." }] },
 
@@ -58,7 +58,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   ritedais: {
     lines: [
       { text: "소리가 두 번 울린다. 문 앞이다." },
-      { text: "사람 키의 두 배가 넘는 문 앞에 붉은 천을 깐 단이 섰다. 왕좌가 하나, 의자가 셋.", if: { not: "rite_left" } }, { text: "의자는 왕좌를 보고, 왕좌는 문을 등지고 있다. 문이 아니라 의자를 위해 차린 자리다.", if: { not: "rite_left" } },
+      { text: "사람 키의 두 배가 넘는 문 앞에 붉은 천을 깐 단이 섰다. 왕좌가 하나, 긴 의자가 하나.", if: { not: "rite_left" } }, { text: "의자는 왕좌를 보고, 왕좌는 문을 등지고 있다. 문이 아니라 의자를 위해 차린 자리다.", if: { not: "rite_left" } },
       { text: "꽃잎과 촛농이 단 위에 말라붙어 있다. 할 일을 마친 무대다. 문은 여전히 닫혀 있다.", if: { flag: "rite_left", not: "seal_open" } },
     ],
   },
@@ -93,10 +93,10 @@ export const MINE_TELLS: Record<string, Tell> = {
     ],
   },
   wizardhall: { lines: [{ text: "책장과 책상, 마른 잉크병. 마법사들이 살던 방이다. 벽 하나가 유난히 따뜻하다. 책은 모두 그 벽에서 멀찍이 꽂혀 있다." }] },
-  wizardlectern: { look: "펼쳐진 책 읽기", scene: "wizardlectern" },
+  wizardlectern: { look: "펼쳐진 양피지 읽기", scene: "wizardlectern" },
   wizardshelf: { look: "책장 살피기", lines: [{ text: "'별을 줄이는 법', '별을 줄이는 법 (고침)', '별을 줄이는 법 (정말 마지막)'. 네 번째 권은 표지만 있다." }, { text: "로이윈이 네 번째 권을 품에 꼭 안는다. 이건 내가 쓸 거야, 하고 작게 중얼거린다.", if: { with: "roywyn" } }], do: [{ flag: "star_known" }, { xp: 75 }] },
   windwest: { look: "따뜻한 벽 살피기", scene: "windwest" },
-  drainbars: { look: "물 빠지는 쇠살 살피기", scene: "drainbars" },
+  drainbars: { look: "물 빠지는 창살 살피기", scene: "drainbars" },
   starpit: { look: "별 조각 살피기", scene: "starpit" },
   starhole: { if: { not: "shard_taken" }, lines: [{ text: "둥근 구덩이다. 바닥이 유리처럼 녹았다가 굳었다. 한가운데에 푸른 조각이 하나 박혀 있다. 볼 때마다 조금 전보다 큰 것 같다." }] },
 
@@ -124,8 +124,8 @@ export const MINE_TELLS: Record<string, Tell> = {
     if: { flag: "star_done" },
     lines: [
       { text: "마을이 조용하다. 아무도 까닭을 모르지만, 다들 어젯밤에는 잘 잤다고 한다. 늘 들리던 먼 파도 소리가 멎었다는 것을 알아챈 사람은 아직 없다.", if: { flag: "star_slept" } },
-      { text: "먼 파도 소리가 아직 들린다. 이제 당신은 그 소리가 무엇인지 안다. 누군가 문 안쪽에서 하루를 세는 소리다.", if: { flag: "star_kept", not: "star_locked" } },
-      { text: "파도 소리가 닫힌 문 너머에서 난다. 열쇠는 당신이 아는 사람의 주머니에 있다.", if: { flag: "star_locked" } },
+      { text: "먼 파도 소리가 아직 들린다. 이제는 그 소리가 무엇인지 안다. 누군가 문 안쪽에서 하루를 세는 소리다.", if: { flag: "star_kept", not: "star_locked" } },
+      { text: "파도 소리가 닫힌 문 너머에서 난다. 열쇠는 당신의 주머니에 있다.", if: { flag: "star_locked" } },
       { text: "광장에 새 천막이 섰다. 곡괭이를 사려는 사람들이 줄을 섰고, 값은 사흘 만에 두 배로 뛰었다. 다들 웃고 있다. 아무도 산 쪽을 오래 보지 않는다.", if: { flag: "star_town" } },
       { text: "새벽마다 산에서 망치 소리가 한 번 난다. 하루에 하나. 마을 사람들은 그 소리에 맞춰 빵을 굽기 시작했다.", if: { flag: "star_scholar" } },
       { text: "검은 뱀을 새긴 마차가 광장을 지나간다. 값을 치르고, 인사를 하고, 길가의 집을 하나씩 산다. 협박은 없다. 그럴 필요가 없다.", if: { flag: "star_black" } },
@@ -136,7 +136,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   aftertents: {
     if: { flag: "star_done" },
     lines: [
-      { text: "천막이 반으로 줄었다. 나머지 반은 짐을 싸는 중이다. 쫓겨서 싸는 짐이 아니라, 일하러 가려고 싸는 짐이다.", if: { flag: ["grun_mine"] } },
+      { text: "천막이 반으로 줄었다. 나머지 반은 짐을 싸고 있다. 쫓겨서 싸는 짐이 아니라, 일하러 가려고 싸는 짐이다.", if: { flag: ["grun_mine"] } },
       { text: "천막은 그대로다. 솥 주위에서 이야기 소리가 난다. 산이 다시 열렸다고, 아니 닫혔다고. 말하는 사람마다 다르다.", if: { not: "grun_mine" } },
     ],
   },
@@ -151,7 +151,7 @@ export const MINE_TELLS: Record<string, Tell> = {
   afterwood: {
     if: { flag: "star_done" },
     lines: [
-      { text: "숲이 숨을 고른다. 땅이 떨지 않는 아침은 오랜만이라, 새들이 어떻게 해야 할지 모르는 얼굴이다.", if: { flag: "star_slept", not: "star_voice" } },
+      { text: "숲이 숨을 고른다. 땅이 떨지 않는 아침은 오랜만이라, 새들이 어쩔 줄을 모른다.", if: { flag: "star_slept", not: "star_voice" } },
       { text: "숲 바닥이 가끔 한 번씩 떨린다. 잎이 지고, 진 잎 위에 얇은 재가 내려앉는다. 산이 다시 일을 시작했다.", if: { flag: "star_fed" } },
       { text: "숲은 어제와 같다. 오늘은 그것이 좋은 소식이다.", if: { not: ["star_slept", "star_fed"] } },
       { text: "뿌리들이 산 쪽을 피해 자란다. 하룻밤 사이의 일이다.", if: { flag: "star_voice" } },

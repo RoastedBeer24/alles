@@ -9,11 +9,10 @@ import { type Action, DT, type EntityState, type TalkOpt, type TalkState } from 
 import { btn, el, signed } from "./dom";
 import { ui } from "./scale";
 import { D20 } from "./hud";
+import { SPEED, typed } from "./pace";
 import { settings, TOUCH } from "./settings";
 import { standArt } from "./stands";
 
-/** 보통 빠르기에서 1초에 나타나는 글자 수. */
-const SPEED = 48;
 /** 휠을 이만큼 굴리면 한 칸. 마우스의 한 칸은 100쯤이고, 터치패드는 잘게 나눠 온다. */
 const NOTCH = 60;
 /** 동료의 한마디가 적어도 이만큼은 보인다 (초). */
@@ -177,7 +176,7 @@ export class TalkBox {
 
   /** 글자를 하나씩 내보내며 말소리를 낸다. 지문은 소리가 없다. */
   private type(dt: number, text: string, from: number, by: Npc | null, mood: Mood): number {
-    const pace = settings.opt.pace, to = pace ? Math.min(text.length, from + dt * SPEED * pace) : text.length;
+    const pace = settings.opt.pace, to = pace ? typed(text, from, dt * SPEED * pace) : text.length;
     if (by) for (let i = Math.ceil(from); i < to; i++) this.hooks.speak(by, text, i, mood);
     return to;
   }
@@ -235,7 +234,10 @@ export class TalkBox {
     if (o.fight) marks.append(el("span", "fight", o.fight === "sure" ? "싸움이 난다" : "실패하면 싸움"));
     else if (o.ends && !only) marks.append(el("span", "ends", "대화 끝"));
     if (o.old) b.title = "이미 물어보았다";
-    b.append(el("span", "t", o.text), marks);
+    // 괄호 안은 말이 아니라 몸짓이다. 지문의 색으로 적는다
+    const words = el("span", "t");
+    words.append(...o.text.split(/(\([^)]*\))/).filter(Boolean).map((s) => el("span", s[0] === "(" ? "act" : "", s)));
+    b.append(words, marks);
     return b;
   }
 

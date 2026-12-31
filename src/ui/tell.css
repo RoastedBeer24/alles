@@ -6,7 +6,7 @@
   width: min(620px, calc(82vw / var(--k, 1)));
   padding: 12px 40px;
   color: #d9d2c0;
-  font-size: 15px;
+  font-size: calc(16px * var(--w, 1));
   line-height: 1.55;
   text-align: center;
   text-wrap: balance;
@@ -24,7 +24,7 @@
 .tell em {
   display: block;
   color: #e2b450;
-  font-size: 12px;
+  font-size: 13px;
   font-style: normal;
 }
 .tell.found em::before {
