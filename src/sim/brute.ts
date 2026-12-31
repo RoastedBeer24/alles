@@ -59,19 +59,20 @@ export class Brutes {
     const m = e.mind!, w = this.world, f = this.fight, away = Math.hypot(e.x - m.homeX, e.z - m.homeZ);
     e.eyes = false;
     if (m.pry && m.pry.until <= w.tick) m.pry = null;
+    this.legs.scan(e, 0.09);
     if (m.pry) {
       const p = m.pry;
       if (!p.there && gap(e, p) > 0.9 && this.walk(e, p.x, p.z, p.y, false, -e.id)) {
         // 가는 중
       } else if (!p.there) (p.there = true), (p.until = w.tick + PRY.stay), (p.yaw = e.yaw), p.fire !== undefined && gap(e, p) < 1.9 && !isMute(e.kind) && w.traces.turn(p.fire, true, e.id);
-      else if ((w.tick + e.id) % 22 === 0) e.yaw = p.yaw + f.dice.range(-1.3, 1.3);
+      else if ((w.tick + e.id) % 22 === 0) e.scan = p.yaw + f.dice.range(-1.3, 1.3);
     } else if (away > 0.6) this.walk(e, m.homeX, m.homeZ, w.floor(m.homeX, m.homeZ), false, -e.id);
     else {
       if (g.state === "back" && g.foes.every((q) => q.hp <= 0 || Math.hypot(q.x - q.mind!.homeX, q.z - q.mind!.homeZ) <= 0.6)) g.state = "calm";
       // 이따금 고개를 돌린다
       if (--m.idle <= 0 && !m.doze) {
         m.idle = 70 + f.dice.d(130);
-        e.yaw = m.homeYaw + f.dice.range(-0.6, 0.6);
+        e.scan = m.homeYaw + f.dice.range(-0.6, 0.6);
       }
     }
     if ((w.tick + e.id) % 3) return;
@@ -222,7 +223,9 @@ export class Brutes {
     if (out && !e.buffs.has("held")) return void ((e.eyes = false), (e.input = { mx: out[0], mz: out[1], run: true }));
     if (--m.sideFor <= 0) {
       m.sideFor = 30 + f.dice.d(50);
-      m.side = -this.gapSide(e, t, alive) || (f.dice.d(2) === 1 ? 1 : -1);
+      // 제 편이 몰렸으면 빈 쪽으로, 아니면 대개 돌던 쪽으로 마저 돈다
+      const turn = f.dice.d(4) === 1;
+      m.side = -this.gapSide(e, t, alive) || (turn ? -m.side : m.side);
     }
     e.eyes = false;
     if ((m.fear > 0 || this.scared(g, e, alive)) && this.flee(g, e, foe)) return;
@@ -237,7 +240,7 @@ export class Brutes {
     /** 상대를 보며 옆으로 돈다. out이 양수면 물러서면서. */
     const circle = (out: number, speed: number) => {
       face();
-      const mx = (-dz * m.side - dx * out) / d, mz = (dx * m.side - dz * out) / d, l = Math.hypot(mx, mz) || 1, go = this.legs.open(e, mx / l, mz / l, 0.45);
+      const mx = (-dz * m.side - dx * out) / d, mz = (dx * m.side - dz * out) / d, l = Math.hypot(mx, mz) || 1, open = this.legs.open(e, mx / l, mz / l, 0.45), go = open && this.legs.bend(e, open[0], open[1]);
       // 막혔으면 다음 틱부터 반대로 돈다
       if (!w.free(e, e.x + (mx / l) * 0.2, e.z + (mz / l) * 0.2)) (m.side = -m.side), (m.sideFor = 40);
       e.input = go ? { mx: go[0] * speed, mz: go[1] * speed, run: false } : { mx: 0, mz: 0, run: false };
@@ -278,9 +281,9 @@ export class Brutes {
       // 늑대는 뛰어들 틈을 기다리며 맴돈다
       if (!(wolf && see && d < 3 && (d < 1.1 || (m.ready[0] ?? 0) > w.tick))) return this.close(e, t, d, d > 4 || e.rushing > 0, alive, face);
     }
-    if (wolf && see && d < 5) circle(d < 2.6 ? 1.2 : d > 3.6 ? -0.7 : 0, 0.8);
+    if (wolf && see && d < 5) circle(Math.max(-0.7, Math.min(1.2, (2.55 - d) * 1.8)), 0.8);
     else if (d > 3.2 || !see || Math.abs(t.y - e.y) > SWING_TALL) this.close(e, t, d, false, alive, face);
-    else circle(d < 1.7 ? 1.1 : d > 2.4 ? -0.5 : 0, 0.6);
+    else circle(Math.max(-0.5, Math.min(1.1, (2.05 - d) * 2.4)), 0.6);
   }
 
   /** 상대에게 다가간다. 가까워지면 제 편이 없는 쪽으로 돌아 들어가 둘러싼다. 닿을 길이 없으면 몸을 숨긴다. */
@@ -320,7 +323,8 @@ export class Brutes {
   /** 마지막으로 본 자리에 왔는데 없다. 둘러보며 찾는다. */
   private search(e: Ent): void {
     e.eyes = true;
-    if ((this.world.tick + e.id * 7) % 26 === 0) e.yaw += this.fight.dice.range(0.8, 1.6) * e.mind!.side;
+    if ((this.world.tick + e.id * 7) % 26 === 0) e.scan = e.yaw + this.fight.dice.range(0.8, 1.6) * e.mind!.side;
+    this.legs.scan(e, 0.11);
   }
 
   /** 닿을 길이 없다. 상대의 눈이 닿지 않는 데로 물러나 기다린다. */

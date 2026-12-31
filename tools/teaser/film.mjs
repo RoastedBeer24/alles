@@ -23,7 +23,7 @@ for (const name of names) {
   await page.waitForFunction(() => window.__game, null, { timeout: 60000 });
   await page.evaluate(() => window.__game.ready);
   await page.evaluate(read("stage.js"));
-  await page.evaluate(read("clips.js"));
+  await page.evaluate(read(arg("clips", "clips.js")));
   const dur = await page.evaluate((n) => window.R.begin(n), name), frames = Math.round(dur * FPS);
   const enc = draft
     ? ["-framerate", "4", "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", `scale=480:-1,tile=5x${Math.ceil(frames / SKIP / 5)}`, "-frames:v", "1", `${out}/${name}.png`]

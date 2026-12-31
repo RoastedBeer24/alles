@@ -30,10 +30,14 @@ export interface Bot {
   loop: number;
   /** 따라 걷는 중이다. */
   going: boolean;
+  /** 따라 걷는 빠르기. 앞사람과의 거리와 앞사람의 걸음에 맞춰 천천히 바뀐다. */
+  pace: number;
+  /** 서 있는 자리가 누구와 겹친 틱. */
+  crowd: number;
   /** 제자리를 지키라는 지시를 받은 자리. */
   stay: { x: number; z: number } | null;
 }
-export const newBot = (leader: number): Bot => ({ leader, rest: 0, think: 30, side: 1, foe: 0, foeTil: 0, spot: null, spotTil: 0, loop: 0, going: false, stay: null });
+export const newBot = (leader: number): Bot => ({ leader, rest: 0, think: 30, side: 1, foe: 0, foeTil: 0, spot: null, spotTil: 0, loop: 0, going: false, pace: 0, crowd: 0, stay: null });
 
 export interface Purse {
   gold: number;

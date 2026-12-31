@@ -7,7 +7,7 @@ import type { Fight, Group, Spot } from "./fight";
 import type { Legs } from "./legs";
 import type { Bot, Order } from "./party";
 import { ALLY, isBig, STAMINA, STATS } from "./rules";
-import { yawOf, type Ent, type World } from "./world";
+import { RUN_SPEED, WALK_SPEED, yawOf, type Ent, type World } from "./world";
 
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -41,6 +41,7 @@ export class Allies {
   think(e: Ent): void {
     const b = e.bot!, w = this.world, L = w.party.lead(e);
     e.input = { mx: 0, mz: 0, run: false };
+    e.eyes = false;
     if (b.rest > 0) b.rest--;
     if (b.think > 0) b.think--;
     if (e.hp <= 0 || e.lifted || e.stop > 0) return;
@@ -104,8 +105,46 @@ export class Allies {
     // 멈췄다 걷기를 되풀이하지 않게, 멀어지면 따라가고 가까워지면 선다
     const near = ALLY.near + n * 0.7;
     b.going = d > near + 0.9 || (b.going && d > near);
-    if (!b.going) return void (e.jam = 0);
-    this.walk(e, L.x, L.z, L.y, !L.sneak && (d > 4.5 || (L.speed > 4 && d > near + 0.6)), L.id);
+    if (!b.going) return void ((e.jam = 0), (b.pace = 0), this.apart(e, b));
+    b.crowd = 0;
+    // 걷다 뛰다를 번갈아 하지 않고 앞사람의 걸음에 맞춘다. 뒤처질수록 조금씩 빨라지고, 다 와 가면 느려진다
+    const want = Math.max(1.1, Math.min(L.sneak ? WALK_SPEED : d > 4 ? RUN_SPEED * ALLY.haste : RUN_SPEED, L.speed + (d - near) * 1.7));
+    b.pace += Math.max(-0.5, Math.min(0.45, want - b.pace));
+    if (!this.walk(e, L.x, L.z, L.y, b.pace > WALK_SPEED, L.id)) return;
+    this.fan(e, L, n);
+    const k = Math.min(1, b.pace / (e.input.run ? RUN_SPEED : WALK_SPEED));
+    e.input = { ...e.input, mx: e.input.mx * k, mz: e.input.mz * k };
+  }
+
+  /** 서 있다가 누구와 겹치면 반걸음 비켜 선다. 몸은 돌리지 않는다. */
+  private apart(e: Ent, b: Bot): void {
+    if (!e.grounded || e.climb || e.resting > 0) return;
+    let x = 0, z = 0;
+    for (const q of this.world.party.all()) {
+      const d = gap(e, q);
+      if (q === e || q.hp <= 0 || q.lifted || d > 0.72 || Math.abs(q.y - e.y) > 0.8 || (q.bot && q.id > e.id)) continue;
+      const a = d > 0.05 ? Math.atan2(e.z - q.z, e.x - q.x) : e.id * 2.4;
+      (x += Math.cos(a) * (0.8 - d)), (z += Math.sin(a) * (0.8 - d));
+    }
+    const l = Math.hypot(x, z), to = l > 0.05 ? this.legs.open(e, x / l, z / l, 0.3) : null;
+    b.crowd = to ? b.crowd + 1 : 0;
+    // 막 멈춰 서자마자 되돌아 걷지 않는다
+    if (!to || b.crowd < 9) return;
+    e.input = { ...e.input, mx: to[0] * 0.4, mz: to[1] * 0.4, run: false };
+    e.eyes = true;
+  }
+
+  /** 한 줄로 늘어서지 않고 앞사람의 양옆 뒤로 벌려 걷는다. 옆이 좁으면 그대로 따라간다. */
+  private fan(e: Ent, L: Ent, n: number): void {
+    if (n > 2 || e.climb) return;
+    const { mx, mz } = e.input, hx = -Math.sin(L.yaw), hz = -Math.cos(L.yaw);
+    // 같은 쪽으로 가고 있을 때만
+    if (mx * hx + mz * hz < 0.6) return;
+    const lat = (e.x - L.x) * -hz + (e.z - L.z) * hx, off = [-0.9, 0.9, 0][n] - lat, a = Math.max(-0.5, Math.min(0.5, off * 0.6));
+    if (Math.abs(a) < 0.06) return;
+    const c = Math.cos(a), s = Math.sin(a), tx = mx * c - mz * s, tz = mx * s + mz * c, w = this.world;
+    for (const far of [0.2, 0.7]) if (!w.free(e, e.x + tx * far, e.z + tz * far)) return;
+    e.input = { ...e.input, mx: tx, mz: tz };
   }
 
   /** 놓친 상대를 마지막으로 본 자리로 가서 둘러본다. */
@@ -114,7 +153,8 @@ export class Allies {
     const s = at.sort((p, q) => gap(e, p) - gap(e, q))[0];
     if (gap(e, s) > 1.2 && this.walk(e, s.x, s.z, s.y, true, 4000 + e.id)) return;
     e.eyes = true;
-    if ((this.world.tick + e.id * 7) % 26 === 0) e.yaw += this.fight.dice.range(0.8, 1.6);
+    if ((this.world.tick + e.id * 7) % 26 === 0) e.scan = e.yaw + this.fight.dice.range(0.8, 1.6);
+    this.legs.scan(e, 0.11);
   }
 
   // ---- 쓰러진 일행

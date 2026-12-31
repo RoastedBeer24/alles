@@ -155,9 +155,9 @@ wait
 - 동료를 새로 넣으면 `PEOPLE`과 `BARKS`(`src/story/cast.ts`), 대본, 맵의 `folk`에 자리를 적는다. AI는 고치지 않아도 된다.
 - 새 기술 모양(`form`)을 만들면 `src/sim/aim.ts`(겨누기 표시)와 `src/sim/ally.ts`(동료의 판단)에도 넣는다.
 
-## 티저 영상 만들기
+## 티저와 트레일러 영상 만들기
 
-장면은 `tools/teaser/clips.js`에 있다. 놓인 상황과 카메라, 누르는 조작만 적고 싸움은 실제 규칙이 돌린다.
+장면은 `tools/teaser/clips.js`(티저)와 `trailer.js`(트레일러)에 있다. 놓인 상황과 카메라, 누르는 조작만 적고 싸움은 실제 규칙이 돌린다.
 
 ```
 npx vite build
@@ -166,6 +166,8 @@ node tools/teaser/film.mjs boss,final --fps 30 --port 4402   # 1080p 본 촬영.
 node tools/teaser/edit.mjs                              # 음악, 효과음, 자막을 얹어 records/teaser.mp4로
 ```
 
+- 트레일러는 `film.mjs`에 `--clips trailer.js --out .cache/trailer`를 붙여 찍고 `edit.mjs trailer`로 묶는다. `--sound`는 소리만 다시 만든다.
+- 장면의 순서, 자막, 어두워지는 때는 `cut.mjs`에 편마다 있다. 악기와 섞기는 `band.js`, 곡은 `music.js`(티저)와 `trailer-music.js`(트레일러)다.
 - 자막 글꼴은 `.cache/font`에서 읽는다: `npm pack @fontsource/nanum-myeongjo@6.0.0`으로 받아 `.cache/font/fontsource-nanum-myeongjo-6.0.0/`에 푼다.
 - 영상과 찍은 조각은 저장소에 올리지 않는다 (`records/`, `.cache/`).
 - 음악은 분당 96박이다. 장면의 길이를 박(0.625초)의 배수로 두면 편집점이 저절로 박에 맞는다.

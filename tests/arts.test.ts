@@ -423,3 +423,22 @@ it("같은 입력이면 모든 클래스에서 같은 결과가 나온다", () =
     expect(once()).toBe(once());
   }
 });
+
+describe("이펙트의 때", () => {
+  it("모으는 앞부분을 건너뛰어, 피해가 들어가는 순간에 터진다", async () => {
+    const { LEAD } = await import("../src/render/fx"), { createFx, createFrame, clearFrame } = await import("pixelfx");
+    const names = new Set(Object.values(SKILLS).flatMap((d) => (d.form.kind === "burst" || d.form.kind === "ring") && d.form.fx.includes("/") && !d.form.fx.startsWith("alles/") ? [d.form.fx] : []));
+    for (const n of [...names, "nature/healing-bloom"]) {
+      const mod = await import(/* @vite-ignore */ `pixelfx/fx/${n}`), [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin, fx = createFx(mod, { seed: 3 }), f = createFrame(w, h, -ox, -oy), lead = LEAD[n] ?? 0;
+      const glow: number[] = [];
+      for (let t = 0; t < lead + 0.8; t += 1 / 30) {
+        fx.update(1 / 30), clearFrame(f), fx.draw(f);
+        let s = 0;
+        for (let k = 0; k < f.light.length; k += 7) s += (f.light[k] & 255) + ((f.light[k] >>> 8) & 255) + ((f.light[k] >>> 16) & 255) + (f.color[k] >>> 24);
+        glow.push(s);
+      }
+      const at = Math.round(lead * 30);
+      expect(Math.max(...glow.slice(at, at + 8)) / Math.max(...glow), n).toBeGreaterThan(0.45);
+    }
+  });
+});

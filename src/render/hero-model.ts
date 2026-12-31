@@ -61,6 +61,7 @@ const EVEN_LIGHT = 0.6;
 const TAN_PITCH = Math.tan(PITCH);
 /** 한 걸음 한 바퀴가 제 속도로 도는 이동 속도. 이보다 빠르면 동작도 그만큼 빨라진다. */
 const PACE = { walk: 2.2, run: 4.2 };
+const STILL = new THREE.Quaternion(), TURN_Q = new THREE.Quaternion(), TURN_E = new THREE.Euler();
 
 const SOURCE: Record<Kind, string> = { player: heroGltf, goblin: goblinGltf, archer: archerGltf, wolf: wolfGltf, boss: bossGltf, king: kingGltf, shaman: shamanGltf, owlbear: owlbearGltf, skeleton: skeletonGltf, nothic: nothicGltf, horse: horseGltf, ashen: ashenGltf, blight: blightGltf, drake: drakeGltf, stag: stagGltf, orc: orcGltf, hurler: hurlerGltf, chief: chiefGltf, ogre: ogreGltf, wyvern: wyvernGltf, rothe: rotheGltf, sheep: sheepGltf, delver: delverGltf, raider: raiderGltf, rust: rustGltf };
 /** 레벨이 이만큼 되는 고블린은 투구와 쇠판을 갖춘 모습이다. 멀리서도 어느 쪽인지 보여야 한다. */
@@ -174,6 +175,13 @@ export class ActorModel {
   /** 대화처럼 표정을 정해 줄 때 쓴다. null이면 하는 일을 따라 저절로 바뀐다. */
   mood: string | null = null;
   private blink = 0;
+  /** 바라보는 자리 (화면이 정해 준다). 고개만 돌리고, 등 뒤로는 돌리지 않는다. */
+  gaze: { x: number; y: number; z: number } | null = null;
+  private turnY = 0;
+  private turnX = 0;
+  private heed = 0;
+  /** 제자리에서 돌아서느라 발을 옮기는 중. */
+  private pacing = 0;
   private look: Look | null = null;
   private lookAs = "";
   private gone = false;
@@ -242,6 +250,11 @@ export class ActorModel {
         this.weight.set(name, name === "idle" ? 1 : 0);
         if (name === "carry") this.weight.delete(name);
       }
+      // 사람마다 숨과 눈 깜박임의 때가 다르다. 모두 한꺼번에 움직이면 인형처럼 보인다
+      const own_ = (this.id * 0.618034) % 1;
+      for (const [name, a] of this.actions) if (!ONCE.has(name) && !DRIVEN.has(name)) a.time = own_ * a.getClip().duration;
+      this.actions.get("idle")?.setEffectiveTimeScale(0.88 + own_ * 0.24);
+      this.blink = own_ * 3.7;
     });
   }
 
@@ -388,7 +401,10 @@ export class ActorModel {
     let d = e.yaw - this.yaw;
     d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
     if (e.lifted || this.fresh) this.yaw = e.yaw;
-    else if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : 14));
+    else if (e.act !== "down" && e.act !== "prone") this.yaw += d * Math.min(1, dt * (e.act === "roll" || e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? 40 : e.npc && e.speed < 0.2 && e.mode !== "combat" ? 5 : 14));
+    // 선 채로 크게 돌아설 때는 발을 옮겨 딛는다
+    const about = e.act === "none" && e.speed <= 0.2 && !this.fresh && !e.sneak && !e.lifted;
+    this.pacing = about && Math.abs(d) > 0.45 ? 0.16 : Math.max(0, this.pacing - dt);
     this.pivot.rotation.y = this.yaw;
     for (const g of this.ghosts) g.visible = ghost && show === 1;
     this.glow = Math.max(0, this.glow - dt * 5);
@@ -425,7 +441,7 @@ export class ActorModel {
       : e.act === "soar" ? (this.actions.has("soar") ? "soar" : "jump")
       : e.act === "jump" ? (e.actT < 0.5 ? "jump" : "fall")
       : e.sneak ? (e.speed > 0.2 ? "sneak" : "crouch")
-      : e.speed > 4.5 ? "run" : e.speed > 0.2 ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : still;
+      : e.speed > 4.5 ? "run" : e.speed > 0.2 ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : this.pacing > 0 && about ? (armed && this.actions.has("stalk") ? "stalk" : "walk") : still;
     // 짐승에게는 없는 동작이 있다 (주문, 밀기). 비슷한 것으로 갈음한다
     const next: Clip = this.actions.has(wish) ? wish : e.act === "attack" || e.act === "cast" || e.act === "shove" || e.act === "throw" ? "attack1" : still;
     if (next !== this.now) {
@@ -463,6 +479,7 @@ export class ActorModel {
     this.gripped.clear();
     this.mixer.update(dt);
     this.hang(dt, e);
+    this.regard(dt, e, x, y, z);
     // 앉고 눕고 숙이는 높이는 다리 길이를 따른다
     const root = this.joints.get("root"), hips = this.joints.get("tumble");
     if (root && hips && this.closet && !this.own) root.position.y = (HIPS * PX + hips.position.y - TUMBLE * PX) * (this.legs - 1);
@@ -491,6 +508,36 @@ export class ActorModel {
       this.gripped.set(o, o.quaternion.clone());
       o.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180, "ZYX")), this.grip);
     }
+  }
+
+  /** 보는 자리로 고개를 돌린다. 동작이 하던 고갯짓은 그만큼 잦아든다. */
+  private regard(dt: number, e: EntityState, x: number, y: number, z: number): void {
+    const h = this.joints.get("head"), g = this.gaze;
+    if (!h) return;
+    let to = 0, ty = 0, tx = 0;
+    if (g && (e.act === "none" || e.act === "rest" || e.act === "kneel")) {
+      const dx = g.x - x, dz = g.z - z, far = Math.hypot(dx, dz);
+      let a = Math.atan2(-dx, -dz) - this.yaw;
+      a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+      if (far > 0.3 && Math.abs(a) < 1.95) {
+        to = 1;
+        ty = Math.max(-1.05, Math.min(1.05, a));
+        tx = Math.max(-0.4, Math.min(0.45, Math.atan2(g.y - (y + this.headRest), far)));
+      }
+    }
+    const k = 1 - Math.exp(-dt * 7);
+    this.heed += (to - this.heed) * k;
+    this.turnY += (ty - this.turnY) * k;
+    this.turnX += (tx - this.turnX) * k;
+    if (this.heed < 0.01) return;
+    if (!this.gripped.has(h)) this.gripped.set(h, h.quaternion.clone());
+    h.quaternion.slerp(STILL, this.heed * 0.7).premultiply(TURN_Q.setFromEuler(TURN_E.set(this.turnX, this.turnY, 0, "YXZ")));
+  }
+
+  private headAt_ = 0;
+  /** 서 있을 때의 눈높이. 한 번만 잰다. */
+  private get headRest(): number {
+    return this.headAt_ || (this.headAt_ = this.headAt);
   }
 
   /** 하는 일에 맞는 얼굴을 켠다. 평소와 싸움 중에는 몇 초에 한 번 눈을 깜박인다. */

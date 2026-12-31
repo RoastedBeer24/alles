@@ -100,6 +100,15 @@ export const hasFx = (name: string) => name in REGISTRY;
 /** 이펙트는 초당 30장으로 그려져 있다. 그보다 자주 다시 그릴 필요가 없다. */
 const FRAME_TIME = 1 / 30;
 
+/**
+ * 힘을 모으는 앞부분 (초). 규칙은 때리는 순간에 이펙트를 부르므로 그대로 틀면 적이 쓰러진 뒤에야 벼락이 떨어진다.
+ * 시전하는 몸짓이 모으는 시늉을 이미 했으니, 터지기 직전부터 튼다.
+ */
+export const LEAD: Record<string, number> = {
+  "lightning/lightning-strike": 0.47, "holy/holy-pillar": 0.5, "holy/smite": 0.47, "fire/flame-pillar": 0.5, "shadow/dark-explosion": 0.4, "nature/root-snare": 0.47, "nature/vine-whip": 0.4,
+  "nature/healing-bloom": 0.8, "arcane/magic-circle-cast": 1.37, "explosions/smoke-bomb": 0.9, "shadow/hex-sigil": 2.4, "arcane/mana-burst": 0.1, "ice/icicle-fall": 0.9, "fire/fire-ring": 0.27,
+};
+
 const VERT = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -200,6 +209,7 @@ export class FxLayer {
     if (!mod) return { end() {} };
     const [w, h] = mod.meta.size, [ox, oy] = mod.meta.origin;
     const fx = createFx(mod, { ...o.with, ...(o.seed === undefined ? {} : { seed: o.seed }) });
+    for (let t = LEAD[name] ?? 0; t > 0.001; t -= FRAME_TIME) fx.update(Math.min(t, FRAME_TIME));
     // 이펙트는 자기 기준점(발밑)을 (0, 0)으로 두고 그린다. 프레임의 왼쪽 위를 그만큼 당겨 둔다.
     const frame = createFrame(w, h, -ox, -oy);
     const texC = asTexture(frame.color, w, h), texL = asTexture(frame.light, w, h);

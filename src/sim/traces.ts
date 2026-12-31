@@ -153,7 +153,7 @@ export class Traces {
       const who = g.foes.filter((e) => e.hp > 0 && !e.lifted && !e.mind!.doze && !e.mind!.hidden && !ALOOF.has(e.kind) && heard(e));
       if (!who.length) continue;
       const far = (e: Ent) => gap(e, at);
-      for (const e of who) if (!e.mind!.pry && f.senses.inCone(e, at) === false) (e.yaw = yawOf(at.x - e.x, at.z - e.z)), (e.mind!.idle = 90);
+      for (const e of who) if (!e.mind!.pry && f.senses.inCone(e, at) === false) (e.scan = yawOf(at.x - e.x, at.z - e.z)), (e.mind!.idle = 90);
       // 거듭 속으면 더는 나서지 않고 곤두선다
       const past = (this.tricks.get(g) ?? []).filter((t) => w.tick - t < TRACE.memory);
       const busy = g.foes.find((e) => e.hp > 0 && e.mind!.pry);

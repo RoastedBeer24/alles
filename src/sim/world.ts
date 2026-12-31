@@ -83,6 +83,8 @@ const SPEED_UP = 54, SLOW_DOWN = 62;
 const AIR_TURN = 24;
 /** 얼음과 기름 위에서 발이 먹는 정도. */
 const SLICK = 0.16;
+/** 저절로 움직이는 인물이 한 틱에 빨라지고, 돌아서려고 느려지는 빠르기 (칸/초). */
+const GAIT = { up: 1.5, back: 1.9 };
 /** 아직 할 수 없는 때에 누른 조작을 받아 두는 시간 (틱). 움직임은 짧게, 휘두르는 끝에 누른 기술은 조금 길게. */
 const EAGER = { move: 6, art: 13 };
 /** 턱에서 막 발을 헛디딘 뒤에도 뛸 수 있는 시간 (틱). */
@@ -876,6 +878,8 @@ export class World {
           let sp = ((e.grounded ? e.input.run && !tired && !e.sneak : e.airRun) ? RUN_SPEED : WALK_SPEED) * e.pace * (e.rushing > 0 ? ORDER_RUSH.pace : 1);
           sp *= (e.sheet.pace + (e.buffs.has("rage") ? e.sheet.perks.ragePace : 0)) * (e.buffs.has("haste") ? 1.3 : 1) * (e.buffs.has("stride") ? 1.12 : 1) * this.ground.drag(e) * this.works.heath.mire(e) * (e.buffs.has("slow") ? 0.5 : 1) * (e.hold ? this.things.burden(e) : 1);
           if (e.sneak) sp *= SNEAK.pace;
+          // 뒤처진 동료는 조금 더 서두른다
+          if (e.bot?.going && e.mode !== "combat" && e.bot.pace > RUN_SPEED) sp *= e.bot.pace / RUN_SPEED;
           // 휘두른 뒤에는 자세가 풀리면서 걸음이 돌아온다
           if (e.swing) sp *= Math.max(SWING_SLOW, SWING_LOOSE * this.fight.loosened(e));
           else if (e.parry > 0 || e.task) sp *= SWING_SLOW;
@@ -889,7 +893,17 @@ export class World {
           if (!e.swing && !e.task && !e.eyes && e.parry <= 0) e.yaw = e.mind ? turnTo(e.yaw, yawOf(mx, mz), TURN.free) : yawOf(mx, mz);
         }
         // 저절로 움직이는 인물은 길 찾기가 이미 결을 골라 준다. 한 박자 늦으면 턱과 모서리에서 어긋난다
-        if (halt || e.mind || e.bot || e.npc || (e.spring && (gx || gz))) (e.vx = gx), (e.vz = gz);
+        if (halt || (e.spring && (gx || gz))) (e.vx = gx), (e.vz = gz);
+        else if (e.mind || e.bot || e.npc) {
+          // 그래서 방향은 바로 따르고 빠르기만 고르게 바꾼다. 거꾸로 돌아설 때는 먼저 발을 멈춘다
+          const was = Math.hypot(e.vx, e.vz), go = Math.hypot(gx, gz);
+          if (!e.grounded || go < 0.01 || was > RUN_SPEED * 2) (e.vx = gx), (e.vz = gz);
+          else if (gx * e.vx + gz * e.vz < -0.3 * was * go && was > GAIT.back) (e.vx *= 1 - GAIT.back / was), (e.vz *= 1 - GAIT.back / was);
+          else {
+            const k = Math.min(1, (Math.min(was, go) + GAIT.up) / go);
+            (e.vx = gx * k), (e.vz = gz * k);
+          }
+        }
         else {
           // 몸에는 무게가 있다. 한순간에 빨라지거나 멎지 않고, 달리다 돌아서면 발을 버틴다
           const ux = gx - e.vx, uz = gz - e.vz, l = Math.hypot(ux, uz), brake = gx * e.vx + gz * e.vz <= 0 && (e.vx !== 0 || e.vz !== 0);

@@ -302,6 +302,10 @@ export interface Body {
   /** 걸으려는데 나아가지 못한 틱과, 비켜 가 보는 남은 틱 (부호가 방향). */
   jam: number;
   veer: number;
+  /** 마지막으로 걸은 쪽과 그 틱. */
+  course: { x: number; z: number; t: number } | null;
+  /** 둘러보느라 천천히 돌아서는 쪽. */
+  scan: number | null;
   /** 하늘을 나는 중이다. 자리는 heath.ts가 옮긴다. */
   soar: boolean;
   /** 뛰어 내려설 자리. */
@@ -325,7 +329,7 @@ export const mighty = (e: { buffs: Map<BuffId, unknown> }): boolean => e.buffs.h
 export function freshBody(kind: Kind, h: Hero | null = null): Body {
   const s = STATS[kind], hero = s.foe ? null : (h ?? DEFAULT_HERO), gear = hero ? gearFor(hero) : null, role = hero ? ROLES[hero.role] : null, level = BASE_LEVEL[kind], sheet = sheetOf(kind, level, gear, hero), hp = hero ? maxHpOf(hero, 1) : s.hp;
   return {
-    hero, task: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, slumber: 0, nod: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
+    hero, task: null, course: null, scan: null, buffs: new Map(), focus: null, slots: sheet.slots, ki: sheet.ki, ready: {}, uses: {}, endure: true, stand: true, echo: null, sneakAt: 0, hold: 0, flasks: role ? FLASKS + role.flasks : 0, food: role ? START_FOOD : {}, abed: false, slumber: 0, nod: false, sting: 0, slipAt: 0, npc: null, bot: null, talk: null, away: 0, lifted: 0, aboard: 0, jam: 0, veer: 0, soar: false, hopTo: null, climb: null, heed: null, asleep: false,
     level, gold: role?.gold ?? 0, gear, bag: [], sheet, surging: 0, surgeReady: true, carry: [], spoils: null,
     hp, maxHp: hp, stout: 1, pace: s.pace, swing: null, blow: 0, hurt: 0, mercy: 0, prone: 0, tossed: 0, struck: false, tap: 0, fly: 0, flyX: 0, flyZ: 0, rushing: 0, poise: 0, stop: 0, kx: 0, kz: 0, downFor: 0, bonus: 0, potions: role ? POTIONS + role.potions : 0, xp: 0, saves: [0, 0], die: 0, stamina: STAMINA.max, winded: false, rest: 0,
     bare: false, drawn: false, sheathe: 0, slack: 0, wary: 0, sore: 0, soreAt: -1e9, soreBy: 0, home: null, seenBy: [], stunned: false, eyes: false, mind: null,

@@ -346,8 +346,9 @@ export class Mine {
         if (iron && gap(iron, e) < 1.5) return (e.yaw = yawOf(iron.x - e.x, iron.z - e.z)), w.things.hurt(iron, 4, e.id, 0, 0);
         const at = iron ?? lead;
         if (!at || (!iron && gap(at, e) > 26)) return;
-        const l = gap(at, e) || 1, far = iron ? 1.1 : 1.9 + i * 0.8;
-        if (l > far + 0.8) (m.homeX = at.x + ((e.x - at.x) / l) * far), (m.homeZ = at.z + ((e.z - at.z) / l) * far);
+        const l = gap(at, e) || 1, far = iron ? 0.8 : 1.9 + i * 0.8;
+        // 쇠에는 입이 닿는 데까지 다가선다
+        if (l > far + (iron ? 0.6 : 0.8)) (m.homeX = at.x + ((e.x - at.x) / l) * far), (m.homeZ = at.z + ((e.z - at.z) / l) * far);
         if (l > 6) f.march(e, m.homeX, m.homeZ);
       });
       // 갑옷 입은 사람들 곁을 지나가면 갑옷이 남아나지 않는다

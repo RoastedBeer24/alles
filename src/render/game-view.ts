@@ -45,6 +45,8 @@ interface Actor {
   seen: boolean;
   /** 보는 사람이 들어가지 않은 집 안에 있다. 벽 너머로 이름표만 떠 보이므로 감춘다. */
   tucked: boolean;
+  /** 바라보는 사람. */
+  regards: number | null;
   /** 마지막으로 무기가 반짝인 순간의 상태. */
   glint: EntityState | null;
   /** 시야를 보여 주는 선 (C 키). */
@@ -328,7 +330,7 @@ export class GameView {
       } else {
         const sprite = new ActorModel(e.kind, this.waterCol, this.foamCol, (e.who && PERSONAL[e.who]) ?? null, e.level);
         this.scene.add(sprite.mesh);
-        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, tucked: false, glint: null, cone: this.sightCone(e) });
+        this.actors.set(e.id, { sprite, prev: e, curr: e, wade: 0, rustle: 0, x: e.x, y: e.y, z: e.z, seen: false, tucked: false, regards: null, glint: null, cone: this.sightCone(e) });
       }
     }
     for (const [id, a] of this.actors)
@@ -685,6 +687,31 @@ export class GameView {
     for (const a of this.actors.values()) yield { e: a.curr, x: a.x, y: a.y, z: a.z, seen: a.seen, tucked: a.tucked };
   }
 
+  private beat = 0;
+
+  /** 누구를 바라보는가. 이야기하는 사이와 말하는 사람을 먼저 보고, 곁에 온 사람에게는 눈길을 준다. 내내 노려보지는 않는다. */
+  private heeds(id: number, a: Actor, focusId: number): number | null {
+    const e = a.curr, person = e.kind === "player" && (!e.foe || e.npc);
+    if (!person || e.hp <= 0 || e.mode === "combat" || e.act === "sleep" || e.stunned) return null;
+    if (e.talk?.to) return e.talk.to;
+    const near = (q: Actor) => Math.hypot(q.curr.x - e.x, q.curr.z - e.z);
+    let best: number | null = null, d = e.speed > 0.5 ? 2.2 : 3.6;
+    for (const [n, q] of this.actors) {
+      if (q.curr.talk?.to === id) return n;
+      // 곁에서 오가는 이야기: 말하는 사람을 본다
+      if (n !== id && this.speaking?.id === n && near(q) < 6) return n;
+      if (n === id || q.curr.kind !== "player" || q.curr.hp <= 0 || q.tucked || !q.seen) continue;
+      // 숨어서 다가온 사람은 알아채지 못한다
+      if (e.npc && q.curr.sneak) continue;
+      // 주민은 찾아온 사람을, 우리는 서로와 주민을 본다
+      if (e.npc && q.curr.npc) continue;
+      const l = near(q) - (n === focusId ? 0.6 : 0);
+      if (l < d) (d = l), (best = n);
+    }
+    // 바로 앞이면 보고 있고, 조금 떨어졌으면 이따금 본다
+    return best !== null && (d < 1.5 && e.npc || (this.time * 0.17 + id * 0.618) % 1 < 0.45) ? best : null;
+  }
+
   /** 시간을 흘린다: 보간, 카메라, 이펙트. */
   update(dt: number, alpha: number, focusId: number): void {
     this.time += dt;
@@ -695,6 +722,7 @@ export class GameView {
     this.site.terrain.tide(this.tide);
     this.ground.tide = this.tide;
 
+    this.beat++;
     let fx = 0, fy = 0, fz = 0, found = false;
     const sneaking = this.actors.get(focusId)?.curr.sneak;
     const fighting = this.actors.get(focusId)?.curr.mode === "combat";
@@ -715,6 +743,9 @@ export class GameView {
       a.cone.rotation.y = a.curr.yaw;
       const st0 = this.stage, pose = st0 && id === focusId ? { ...a.curr, yaw: st0.yaw, speed: 0, act: "none" as const, mode: st0.armed ? ("combat" as const) : ("adventure" as const) } : a.curr;
       if (a.sprite instanceof ActorModel) a.sprite.mood = st0 && id === focusId ? (st0.mood ?? null) : this.speaking?.id === id ? this.speaking.mood : null;
+      if ((this.beat + id) % 9 === 0) a.regards = this.heeds(id, a, focusId);
+      const at = a.regards !== null && !st0 ? this.actors.get(a.regards) : undefined;
+      a.sprite.gaze = at && at.seen ? { x: at.x, y: at.y + (at.curr.act === "rest" || at.curr.act === "down" ? 0.4 : at.sprite.crown * 0.8), z: at.z } : null;
       a.sprite.update(dt, x, y, z, pose, inWater ? wl : null,
         // 가려진 적은 전투 상태에서만 비쳐 보인다. 모험 상태에서는 매복이 드러나지 않는다.
         (!a.curr.foe && !under) || (fighting && a.curr.hp > 0), seen);

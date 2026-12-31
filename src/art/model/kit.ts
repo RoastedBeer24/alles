@@ -106,6 +106,8 @@ export const strands = (r: Ramp, N: number) => (lift = 0): Paint => (t) => {
     const ring = t.y - (N + 8.9) - Math.abs((s % 6) - 3) * 0.2;
     if (ring > -0.5 && ring < 0.35) v += 0.27;
     if (p.low < 0.34) v -= 0.14;
+    // 옆은 정수리보다 그늘지고 귀 쪽으로 갈수록 짙다. 위에서 비스듬히 봐도 정수리와 옆이 한 면으로 붙어 보이지 않는다
+    if (t.nx !== 0 && p.n === 0) v -= 0.1 + Math.max(0, Math.min(5, N + 9.4 - t.y)) * 0.035;
   }
   return pick(r, v);
 };

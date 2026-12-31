@@ -297,10 +297,12 @@ describe("늑대", () => {
 
   it("곁에 제 편이 있으면 유리함을 받고, 혼자면 받지 못한다", () => {
     const adv = (foes: Foe[]) => {
-      const g = play(field(foes), 3);
-      g.me().hp = g.me().maxHp = 9000;
-      g.run(1500);
-      const h = g.of("hit");
+      const h = [3, 4, 5].flatMap((seed) => {
+        const g = play(field(foes), seed);
+        g.me().hp = g.me().maxHp = 9000;
+        g.run(1500);
+        return g.of("hit");
+      });
       return h.filter((e) => e.adv).length / h.length;
     };
     expect(adv([foe(12, 9, SOUTH, "wolf")])).toBe(0);
@@ -728,6 +730,8 @@ describe("습격 현장의 적", () => {
     me.hp = me.maxHp = 9999;
     (g.x = 22.8), (g.z = 12.3), (g.y = w.floor(22.8, 12.3));
     expect(me.y - g.y).toBeGreaterThan(1.5);
+    // 혼자 남았다고 빌지 않게 한다
+    g.mind!.begged = true;
     let hit = false;
     for (let i = 0; i < 900 && !hit; i++) {
       w.step();

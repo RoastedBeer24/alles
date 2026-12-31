@@ -5,7 +5,7 @@ import { DT } from "./types";
 import type { Fight, Spot } from "./fight";
 import type { Way } from "./nav";
 import { fixed, tough } from "./rules";
-import { RUN_SPEED, type Ent, type World } from "./world";
+import { RUN_SPEED, turnGap, turnTo, type Ent, type World } from "./world";
 
 /** 곧장 갈 수 없을 때 틀어 보는 각도. */
 const TURNS = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
@@ -15,6 +15,8 @@ const NOCK = { min: 3.4, best: 5.4, max: 7 };
 const DETOUR = 6;
 /** 이만큼 앞의 사람을 비켜 간다. */
 const AHEAD = 1.3;
+/** 걸으며 한 틱에 돌아설 수 있는 각도. */
+const BEND = 0.45;
 
 export class Legs {
   constructor(private world: World, private fight: Fight) {}
@@ -89,12 +91,34 @@ export class Legs {
       // 앞이 트였으면 더 볼 것 없다
       if (a === 0 && !bias && v > 0.99) break;
     }
+    [bx, bz] = this.bend(e, bx, bz);
     // 가파른 데서는 달리는 걸음이 턱에 걸린다. 걸어서 오른다
     if (run) {
       const s = RUN_SPEED * e.pace * DT;
       if (!w.free(e, e.x + bx * s, e.z + bz * s) && w.free(e, e.x + bx * s * 0.57, e.z + bz * s * 0.57)) run = false;
     }
     e.input = { ...e.input, mx: bx, mz: bz, run };
+  }
+
+  /** 둘러본다: 정해 둔 쪽으로 천천히 돌아선다. 걸으면 그만둔다. */
+  scan(e: Ent, pace: number): void {
+    if (e.scan === null) return;
+    if (e.speed > 0.3 || Math.abs(turnGap(e.yaw, e.scan)) < 0.02) return void (e.scan = null);
+    e.yaw = turnTo(e.yaw, e.scan, pace);
+  }
+
+  /** 모서리에서 두 갈래를 번갈아 고르며 떨지 않게, 트인 데서는 가던 쪽에서 조금씩만 돌아선다. */
+  bend(e: Ent, mx: number, mz: number): [number, number] {
+    const w = this.world, was = e.course;
+    if (was && w.tick - was.t < 4 && e.speed > 0.5) {
+      const from = Math.atan2(was.z, was.x), d = turnGap(from, Math.atan2(mz, mx)), most = e.mode === "combat" ? BEND * 1.6 : BEND;
+      if (Math.abs(d) > most) {
+        const a = from + Math.sign(d) * most, x = Math.cos(a), z = Math.sin(a), far = RUN_SPEED * DT * 1.5;
+        if (w.free(e, e.x + x * far, e.z + z * far) && !w.ground.hot(e.x + x * 0.4, e.z + z * 0.4, w.floor(e.x + x * 0.4, e.z + z * 0.4))) (mx = x), (mz = z);
+      }
+    }
+    e.course = { x: mx, z: mz, t: w.tick };
+    return [mx, mz];
   }
 
   /** 쏠 자리: 상대가 보이고 알맞게 멀다. 높은 데를 좋아하고, 제 편과 겹쳐 서지 않는다. */

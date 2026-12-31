@@ -319,6 +319,7 @@ export class Overlay {
       if (!seen.has(id)) {
         p.bar.remove();
         p.sign.remove();
+        p.name.remove();
         this.plates.delete(id);
         this.wasFighting.delete(id);
         this.found.delete(id);
